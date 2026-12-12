@@ -6,7 +6,7 @@ updated: 2026-12-12
 
 # Índice
 
-> Última atualização: 2026-12-12 · 14 páginas · 2 fontes
+> Última atualização: 2026-12-12 · 26 páginas · 2 fontes
 
 ## Visão geral
 - [[overview]] — Hub profissional local-first para vagas, dados pessoais e posts, com agentes ADK.
@@ -31,6 +31,20 @@ updated: 2026-12-12
 ## UI Specs
 
 ## Sínteses
+
+## Tasks de Implementação
+- [[scaffold-projeto]] — Criar scaffold Python com FastAPI, docker compose e config de provedores · vertical: base · status: planned · issue: #1
+- [[importador-dossie]] — Importar o dossiê para o Postgres com chunking e embeddings · vertical: dados · status: planned · issue: #2
+- [[importador-shares-csv]] — Importar Shares.csv e gerar guia de estilo revisável · vertical: posts · status: planned · issue: #3
+- [[backlog-de-ideias]] — Criar backlog de ideias de posts com CRUD e UI · vertical: posts · status: planned · issue: #4
+- [[pipeline-adk-posts]] — Implementar pipeline ADK de posts: Refinador, Redator e Crítico · vertical: posts · status: planned · issue: #5
+- [[validador-regras-publicacao]] — Aplicar regras de publicação do dossiê no Crítico · vertical: posts · status: planned · issue: #6
+- [[settings-integrations]] — Criar Settings > Integrations com credenciais em .env · vertical: integracoes · status: planned · issue: #7
+- [[modelo-de-vagas]] — Modelar vagas e candidaturas e criar UI de acompanhamento · vertical: vagas · status: planned · issue: #8
+- [[ferramentas-busca-vagas]] — Criar ferramentas ADK de busca de vagas a partir dos CLIs do my-job-search · vertical: vagas · status: planned · issue: #9
+- [[agentes-extrator-fit]] — Criar agentes Extrator e Avaliador de fit · vertical: vagas · status: planned · issue: #10
+- [[agentes-cv-carta]] — Criar agentes Redator e Revisor de CV e carta · vertical: vagas · status: planned · issue: #11
+- [[gmail-mcp-leitura]] — Integrar Gmail por MCP somente leitura com fila de sugestões · vertical: integracoes · status: planned · issue: #12
 
 ## Fontes
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill.
