@@ -1,0 +1,10 @@
+# Dados pessoais e segredos: o repo é público (schema R1, R2)
+.env
+.env.*
+!.env.example
+data/
+pgdata/
+*.csv
+dossie/
+__pycache__/
+.venv/
