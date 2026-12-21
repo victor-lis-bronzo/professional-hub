@@ -56,16 +56,20 @@
 
 // ---------- cabeçalho ----------
 #let link-text(u) = u.replace(regex("^https?://(www\.)?"), "").trim("/", at: end)
-#let contact-items = {
-  let items = (field(data, "email"), field(data, "phone"), field(data, "location"))
+// Duas linhas: contato e links. Links na mesma linha de contato quebram no meio
+// de um endereço quando a linha é longa, e o analisador perde o link.
+#let contact-items = (field(data, "email"), field(data, "phone"), field(data, "location")).filter(x => x != none)
+#let link-items = {
+  let items = ()
   for l in dicts(get(data, "links")) {
     let url = field(l, "url")
-    if url != none { items.push(link(if url.starts-with("http") { url } else { "https://" + url })[#link-text(url)]) }
+    if url != none { items.push(box(link(if url.starts-with("http") { url } else { "https://" + url })[#link-text(url)])) }
   }
-  items.filter(x => x != none)
+  items
 }
 #if name != none { align(center, text(size: 20pt, weight: "bold", name)) }
 #if contact-items.len() > 0 { align(center, contact-items.join([ | ])) }
+#if link-items.len() > 0 { align(center, link-items.join([ | ])) }
 
 // ---------- resumo ----------
 #let summary = field(data, "summary")
@@ -89,9 +93,13 @@
 #if education.len() > 0 {
   section(titles.education, {
     for e in education {
+      // Instituição na primeira linha, curso na segunda: o analisador separa melhor.
       let degree = join((field(e, "degree"), field(e, "field")), " – ")
-      let head = join((degree, field(e, "institution"), field(e, "location")), ", ")
-      block(breakable: false, above: 0.8em, below: 0.3em, row(strong(head), period(e)))
+      let head = join((field(e, "institution"), field(e, "location")), ", ")
+      block(breakable: false, above: 0.8em, below: 0.3em, {
+        if head != none { row(strong(head), period(e)) } else if period(e) != none { align(right, period(e)) }
+        if degree != none { if head != none { linebreak() }; degree }
+      })
       let details = field(e, "details")
       if details != none { details }
     }
