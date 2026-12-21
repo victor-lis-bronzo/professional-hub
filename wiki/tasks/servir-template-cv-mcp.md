@@ -1,7 +1,7 @@
 ---
 title: "Servir template e validar dados do CV pelo MCP; PDF compilado no navegador"
 type: task
-status: planned
+status: in-progress
 vertical: "integracoes"
 priority: high
 depends_on: ["[[cv-typst-ats]]", "[[servidor-mcp-hub]]"]
@@ -19,15 +19,24 @@ updated: 2026-12-21
 O hub entrega template, regras e instruções; o agente envia só JSON; o PDF nasce no navegador. Ver [[2026-12-21-template-de-cv-no-mcp]].
 
 ## Critérios de Aceite
-- [ ] Ferramenta que devolve o template, as regras de ATS e as instruções; campo `instructions` do MCP preenchido
-- [ ] Contrato dos dados do CV (JSON) com campos obrigatórios e opcionais, documentado
-- [ ] Envio incompleto é recusado com a lista exata do que falta e orientação ao agente: perguntar ao usuário, nunca inventar
+- [x] Ferramenta que devolve o template, as regras de ATS e as instruções; campo `instructions` do MCP preenchido
+- [x] Contrato dos dados do CV (JSON) com campos obrigatórios e opcionais, documentado
+- [x] Envio incompleto é recusado com a lista exata do que falta e orientação ao agente: perguntar ao usuário, nunca inventar
 - [ ] Ferramenta de pré-visualização devolve avisos (ex.: "sem resumo profissional") e o resultado da checagem do PDF
 - [ ] Interface web compila o PDF no navegador (typst.ts em versão fixa, fontes embutidas) a partir do JSON e do template da candidatura; pré-visualização e download
-- [ ] Servidor não compila nem guarda PDF
-- [ ] Candidatura guarda a versão do template e do compilador; ao marcar `enviada`, congela a versão e grava o hash do JSON
+- [x] Servidor não compila nem guarda PDF
+- [x] Candidatura guarda a versão do template e do compilador; ao marcar `enviada`, congela a versão e grava o hash do JSON
 - [ ] Funciona em Claude, Codex e Gemini CLI
 
 ## Casos de Borda e Erros (Alvos do TDD)
-- [ ] Falha de serviço externo (banco, armazenamento, AWS) tem mensagem clara e não corrompe dados.
-- [ ] Nenhum dado pessoal ou segredo é gravado no repositório (schema R1, R2).
+- [x] Falha de serviço externo (banco, armazenamento, AWS) tem mensagem clara e não corrompe dados.
+- [x] Nenhum dado pessoal ou segredo é gravado no repositório (schema R1, R2).
+
+## Entrega (parcial)
+- Ferramentas MCP `obter_template_cv` (versão, compilador, código-fonte do template, contrato dos dados e regras de ATS) e `validar_curriculo` (valid, missing, warnings; não registra nada); o campo `instructions` do servidor orienta o fluxo. Contrato em `templates/cv/v1/CONTRACT.md`, embutido no binário.
+- `registrar_candidatura` valida no servidor e recusa com a lista exata do que falta e a orientação de perguntar ao usuário; guarda a versão do template e do compilador e congela ao enviar ([[modelo-de-vagas]], [[servidor-mcp-hub]]). O servidor não tem ferramenta de PDF.
+
+## Pendente
+- [ ] Ferramenta de pré-visualização devolve avisos e **o resultado da checagem do PDF**: os avisos existem (`validar_curriculo`), mas a checagem de PDF não roda no servidor (decisão: sem compilação no servidor); ela roda nos testes do template ([[cv-typst-ats]]). Rever o critério com o usuário.
+- [ ] Interface web compila o PDF no navegador (typst.ts fixado, fontes embutidas), com pré-visualização e download: depende da UI ([[ui-acompanhamento-candidaturas]]). A compatibilidade do template com o typst.ts 0.7.0 já foi verificada em Node ([[cv-typst-ats]]).
+- [ ] Funciona em Claude, Codex e Gemini CLI: só o transporte HTTP streamable foi testado, com o cliente do SDK; falta testar nos três clientes.

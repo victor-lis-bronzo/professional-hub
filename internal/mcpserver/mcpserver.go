@@ -230,6 +230,42 @@ func (s *Server) register(m *mcp.Server) {
 			return r.GetCompany(ctx, in.CompanyID)
 		}))
 
+	mcp.AddTool(m, &mcp.Tool{Name: "obter_template_cv", Annotations: ro("Template e contrato do currículo"),
+		Description: "Devolve a versão do template de currículo (Typst), o contrato dos dados em JSON (obrigatórios e opcionais) e as regras de triagem automática. " +
+			"Você envia só os dados; o PDF é compilado no navegador do usuário. Leia o contrato antes de montar o currículo."},
+		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
+			return map[string]any{
+				"template_version": cvtemplate.Version,
+				"compiler":         cvtemplate.Compiler,
+				"typst_core":       cvtemplate.TypstCoreInBrowser,
+				"data_contract":    cvtemplate.Contract,
+				"template_source":  cvtemplate.V1,
+				"instructions":     "Monte os dados só com fatos do dossiê, respeitando as regras de publicação. Valide com validar_curriculo e registre com registrar_candidatura.",
+			}, nil
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "validar_curriculo", Annotations: ro("Validar currículo (pré-visualização)"),
+		Description: "Valida os dados do currículo sem registrar nada. Devolve valid, o que falta (missing) e avisos (warnings, ex.: \"sem resumo profissional\"). " +
+			"Mostre os avisos ao usuário antes de registrar a candidatura. O servidor não compila PDF."},
+		handle(s, func(ctx context.Context, r *store.Repo, in Curriculo) (any, error) {
+			data, err := json.Marshal(in)
+			if err != nil {
+				return nil, err
+			}
+			res, err := cv.Validate(data)
+			var missing *cv.MissingError
+			var invalidCV *cv.InvalidError
+			switch {
+			case errors.As(err, &missing):
+				return map[string]any{"valid": false, "missing": missing.Missing, "message": missing.Error()}, nil
+			case errors.As(err, &invalidCV):
+				return map[string]any{"valid": false, "message": invalidCV.Error()}, nil
+			case err != nil:
+				return nil, err
+			}
+			return map[string]any{"valid": true, "warnings": nonNil(res.Warnings), "template_version": cvtemplate.Version}, nil
+		}))
+
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_candidatura", Annotations: write("Registrar candidatura"),
 		Description: "Registra uma candidatura \"pendente\" com os dados do currículo. Informe job_id ou job_url (+ job_title se o hub não conhece a vaga: ele cria vaga e empresa). " +
 			"O hub valida o currículo: nome, e-mail e ao menos uma experiência ou formação são obrigatórios; se faltar algo, pergunte ao usuário, nunca invente. " +

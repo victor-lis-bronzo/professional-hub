@@ -114,3 +114,6 @@ type: log
 ## [2026-12-21] implement | Servidor MCP entregue (#13)
 - Task [[servidor-mcp-hub]] concluída: 11 ferramentas, dono pela credencial, currículo validado, avisos de repetição, sem apagar nem exportar (BR-020). Atualizada [[integracoes-e-mcp]].
 - Corrigido no caminho: arquivo do banco passou a ser criado com permissão 0600.
+
+## [2026-12-21] implement | Isolamento por dono (#22) e template pelo MCP (#26, parcial)
+- [[isolamento-por-dono]] concluída (guarda de camada, isolamento no banco e na API). [[servir-template-cv-mcp]] em andamento: ferramentas `obter_template_cv` e `validar_curriculo` prontas; faltam a compilação no navegador (UI) e o teste nos três clientes.

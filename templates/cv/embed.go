@@ -20,3 +20,9 @@ const (
 //
 //go:embed v1/cv.typ
 var V1 string
+
+// Contract descreve os dados do currículo (campos obrigatórios e opcionais) e as
+// regras de triagem automática, em texto para o agente.
+//
+//go:embed v1/CONTRACT.md
+var Contract string

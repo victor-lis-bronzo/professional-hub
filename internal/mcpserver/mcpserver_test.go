@@ -132,7 +132,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := "checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,ler_criterio_ativo," +
-		"marcar_candidatura_enviada,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga"
+		"marcar_candidatura_enviada,obter_template_cv,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga,validar_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -310,5 +310,31 @@ func TestErroInternoEhMascarado(t *testing.T) {
 	text := res.Content[0].(*mcp.TextContent).Text
 	if !strings.Contains(text, "nada foi alterado") || strings.Contains(strings.ToLower(text), "sql") {
 		t.Errorf("mensagem = %q", text)
+	}
+}
+
+func TestTemplateEValidacaoDoCurriculo(t *testing.T) {
+	e := setup(t)
+	out := e.mustCall(t, "obter_template_cv", nil)
+	if str(out, "template_version") != "v1" || !strings.Contains(str(out, "template_source"), "data.json") ||
+		!strings.Contains(str(out, "data_contract"), "Nunca invente") || !strings.Contains(str(out, "compiler"), "typst.ts") {
+		t.Errorf("template: %v", out)
+	}
+	// incompleto: valid=false, lista exata do que falta, sem registrar nada
+	v := e.mustCall(t, "validar_curriculo", map[string]any{"name": "Ana"})
+	missing, _ := v["missing"].([]any)
+	if v["valid"] != false || len(missing) != 2 || !strings.Contains(str(v, "message"), "Pergunte ao usuário") {
+		t.Errorf("incompleto: %v", v)
+	}
+	v = e.mustCall(t, "validar_curriculo", curriculo())
+	warns, _ := v["warnings"].([]any)
+	if v["valid"] != true || len(warns) == 0 {
+		t.Errorf("válido: %v", v)
+	}
+	if v = e.mustCall(t, "validar_curriculo", map[string]any{"name": "Ana", "email": "sem-arroba", "education": []any{map[string]any{"degree": "X"}}}); v["valid"] != false {
+		t.Errorf("e-mail inválido: %v", v)
+	}
+	if jobs := e.mustCall(t, "consultar_vagas", nil)["jobs"].([]any); len(jobs) != 0 {
+		t.Error("validar não pode registrar nada")
 	}
 }
