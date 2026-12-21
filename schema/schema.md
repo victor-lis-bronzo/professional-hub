@@ -1,7 +1,7 @@
 ---
 title: Schema
 type: schema
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
 # Schema do projeto Professional Hub
@@ -27,10 +27,9 @@ Padrão da skill: `overview`, `entity`, `concept`, `decision`, `ui-spec`, `synth
 ## 3. Taxonomia de tags
 | Tag | Significado |
 |---|---|
-| posts | Módulo de posts (MVP) |
-| vagas | Módulo de vagas (fase 2) |
-| adk | Agentes do Google ADK |
-| integracoes | Conectores e MCP |
+| vagas | Vagas, empresas e candidaturas |
+| integracoes | Servidor MCP e autenticação |
+| seguranca | Segurança, custo e regras de publicação |
 
 ## 4. Workflows do projeto
 - Ingestão: um a um com discussão (padrão)
@@ -39,28 +38,44 @@ Padrão da skill: `overview`, `entity`, `concept`, `decision`, `ui-spec`, `synth
 
 ## 5. Convenções de código e arquitetura
 ### R1 — Dados pessoais nunca versionados
-- **Regra:** o repo é público. Banco, dossiê importado, `Shares.csv`, e-mails e qualquer dado do Victor ficam fora do git (gitignore).
-- **Motivo:** o dossiê tem material confidencial e o hub é público.
-- **Exemplo:** ✅ caminho do dossiê em config local / ❌ copiar `experience.md` para o repo
-- **Origem:** [[2026-12-12-dossie-como-fonte]] · 2026-12-12
+- **Regra:** o repo é público. Banco, anexos, CVs, e-mails e qualquer dado do Victor ficam fora do git (gitignore).
+- **Motivo:** o hub é público e os dados são pessoais.
+- **Exemplo:** ✅ CV só no banco/armazenamento do hub / ❌ copiar um CV ou `experience.md` para o repo
+- **Origem:** decisão de 2026-12-12 · mantida em 2026-12-21
 
 ### R2 — Credenciais só em .env
-- **Regra:** chaves de API e tokens de MCP ficam em `.env` local (com `.env.example` sem valores). Nunca no banco, no repo ou em logs.
+- **Regra:** chaves de API, tokens do MCP e senhas ficam em `.env` local ou segredo do host (com `.env.example` sem valores). Nunca no banco, no repo ou em logs.
 - **Motivo:** repo público.
-- **Origem:** [[integracoes-e-mcp]] · 2026-12-12
+- **Origem:** 2026-12-12
 
-### R3 — Todo texto publicável passa pelo Crítico
-- **Regra:** nenhum rascunho de post, CV ou carta é marcado como revisado sem passar pela checagem das [[regras-de-publicacao]].
-- **Origem:** [[regras-de-publicacao]] · 2026-12-12
+### R3 — Fatos do currículo só do dossiê
+- **Regra:** CV e candidaturas gerados pelo Claude usam apenas fatos do dossiê e respeitam as [[regras-de-publicacao]]. O hub não aplica essas regras sozinho.
+- **Origem:** [[regras-de-publicacao]] · reformulada em 2026-12-21
 
-### R4 — Humano no meio das decisões
-- **Regra:** agentes sugerem; o usuário confirma mudanças de estado (ângulo do post, status de candidatura vindo de e-mail). Gmail é somente leitura.
-- **Origem:** [[2026-12-12-gmail-somente-leitura]] · 2026-12-12
+### R4 — Humano confirma descartes
+- **Regra:** o Claude pode marcar candidatura como enviada e registrar eventos de status. Descartar vaga, quando sugerido pelo agente, exige motivo e confirmação do usuário no hub.
+- **Origem:** [[2026-12-21-claude-como-cerebro-hub-como-mcp]] · substitui a regra do Gmail somente leitura
 
-### R5 — Modelo configurável por agente
-- **Regra:** provedor e modelo de cada agente vêm de configuração, nunca fixos no código.
-- **Origem:** [[2026-12-12-modelos-e-embeddings]] · 2026-12-12
+### R5 — Hub online exige autenticação forte
+- **Regra:** o MCP e a UI só respondem com credencial válida (MFA obrigatório no login do usuário), pois o hub roda 24/7 com dados pessoais.
+- **Origem:** [[2026-12-21-claude-como-cerebro-hub-como-mcp]] · 2026-12-21
 
+### R6 — Toda tabela tem dono; isolamento na camada de dados
+- **Regra:** toda tabela de negócio tem `owner_id`, e todo acesso passa por uma camada de dados única que filtra por dono, coberta por teste de isolamento. A identidade vem do token, nunca do corpo da requisição. RLS no Postgres entra se o hub migrar de SQLite.
+- **Motivo:** hub preparado para vários usuários, sem custo de memória agora.
+- **Origem:** [[2026-12-21-sqlite-no-inicio]] · 2026-12-21 (antes: RLS obrigatório)
+
+### R7 — Privilégio mínimo e contenção de dano
+- **Regra:** a credencial do Claude tem escopos mínimos e vida curta; apagar de vez e exportar em massa só pela UI com MFA recente. Credenciais de banco e AWS também com o mínimo necessário.
+- **Motivo:** mesmo com uma invasão, o atacante não pode fazer tudo.
+- **Origem:** [[contencao-de-dano]] · 2026-12-21
+
+### R8 — Custo da AWS com teto e alertas
+- **Regra:** nenhum recurso AWS sobe antes de existirem orçamento, alertas e Budget Action ([[guardrails-de-custo-aws]]).
+- **Origem:** 2026-12-21
 
 ## 6. Outras regras
-- Dados pessoais do Victor (candidaturas, e-mails, tokens) nunca entram no repositório: o repo pode ser público.
+- Dados pessoais do Victor (candidaturas, CVs, anexos, tokens) nunca entram no repositório: o repo pode ser público.
+
+## Camada de negócio
+Regras e requisitos em linguagem de negócio vivem em `wiki/business/` e seguem `schema/business-rules.md`. Tasks que implementam comportamento declaram `implements: [BR-###, REQ-###]`.

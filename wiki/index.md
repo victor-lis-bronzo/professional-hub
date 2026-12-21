@@ -1,53 +1,112 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
 # Índice
 
-> Última atualização: 2026-12-12 · 26 páginas · 2 fontes
+> Última atualização: 2026-12-21 · 69 páginas · 10 fontes
 
 ## Visão geral
-- [[overview]] — Hub profissional local-first para vagas, dados pessoais e posts, com agentes ADK.
+- [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
+
+## Negócio
+- [[catalog]] — Porta de entrada do negócio: objetivo, escopo, atores, processos, regras e requisitos
+- [[glossary]] — Termos oficiais do negócio
+- [[usuario]] — Ator: quem procura emprego e decide
+- [[agente-de-ia]] — Ator: assistente que busca e monta
+- [[empresa-contratante]] — Ator: quem oferece a vaga e responde
+- [[curadoria-de-vagas]] — Processo: busca e revisão das vagas
+- [[candidatura-direta]] — Processo: da vaga escolhida à candidatura pendente
+- [[acompanhamento-de-candidaturas]] — Processo: do envio à resposta da empresa
+- [[montagem-do-curriculo]] — Processo: do dossiê ao currículo pronto
+- [[br-001-candidatura-sempre-tem-vaga]] — Uma candidatura deve estar sempre ligada a uma vaga · BR-001 · status: active
+- [[br-002-vaga-sempre-tem-empresa]] — Uma vaga deve estar sempre ligada a uma empresa · BR-002 · status: active
+- [[br-003-vaga-aceita-varias-candidaturas]] — Uma vaga pode ter mais de uma candidatura quando a empresa permitir nova candidatura · BR-003 · status: active
+- [[br-004-candidatura-cria-vaga-desconhecida]] — Ao registrar uma candidatura a uma vaga que o hub não conhece, o hub deve registrar também a vaga e, se faltar, a empresa, a partir do endereço da vaga · BR-004 · status: active
+- [[br-005-empresa-igual-por-nome-site-links]] — Duas empresas devem ser tratadas como a mesma quando o nome é parecido, o site é o mesmo ou os endereços de divulgação coincidem · BR-005 · status: active
+- [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar · BR-006 · status: active
+- [[br-007-agente-so-envia-vagas-que-cumprem-criterio]] — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo · BR-007 · status: active
+- [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez · BR-008 · status: active
+- [[br-009-agente-confere-se-vaga-ja-existe]] — O agente deve conferir se a vaga já existe no hub antes de enviá-la · BR-009 · status: active
+- [[br-010-agente-marca-candidatura-enviada]] — O agente pode marcar uma candidatura como enviada quando o usuário disser que a enviou · BR-010 · status: active
+- [[br-011-descarte-sugerido-exige-motivo-e-confirmacao]] — O agente que sugere o descarte de uma vaga deve informar o motivo, e o descarte só vale depois da confirmação do usuário · BR-011 · status: active
+- [[br-012-vaga-nova-comeca-para-revisar]] — Toda vaga enviada pelo agente deve começar na situação "para revisar · BR-012 · status: active
+- [[br-013-candidatura-nova-comeca-pendente]] — Toda candidatura registrada com o currículo pronto deve começar na situação "pendente · BR-013 · status: active
+- [[br-014-curriculo-exige-informacoes-minimas]] — Um currículo só pode ser registrado com nome, e-mail e ao menos uma experiência ou formação · BR-014 · status: active
+- [[br-015-agente-nao-inventa-informacao]] — O agente não pode inventar nem completar com texto de enchimento uma informação que falte no currículo; deve perguntar ao usuário · BR-015 · status: active
+- [[br-016-curriculo-sem-titulo-vazio]] — O currículo não pode mostrar título, rótulo ou marcador de uma informação sem conteúdo · BR-016 · status: active
+- [[br-017-curriculo-so-com-fatos-do-dossie]] — O currículo deve conter apenas fatos do dossiê e respeitar as regras de publicação do dossiê · BR-017 · status: active
+- [[br-018-curriculo-legivel-por-triagem-automatica]] — O currículo deve ser organizado de forma que a triagem automática o leia por inteiro e na ordem certa · BR-018 · status: active
+- [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo · BR-019 · status: draft
+- [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada · BR-020 · status: active
+- [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou · BR-021 · status: active
+- [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
+- [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
+- [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
+- [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas · REQ-004 · prioridade: should · status: active
+- [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub · REQ-005 · prioridade: must · status: active
+- [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente · REQ-006 · prioridade: must · status: active
+- [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer · REQ-007 · prioridade: must · status: active
 
 ## Entidades
-- [[dossie-linkedin-skill]] — Repo privado com os fatos profissionais, fonte do hub · fontes: 1
+- [[dossie-linkedin-skill]] — Repo privado com os fatos profissionais, consultado pelo Claude · fontes: 2
 - [[my-job-search]] — Framework de busca e candidatura a vagas sobre Claude Code · fontes: 1
 
 ## Conceitos
-- [[pipeline-de-posts]] — MVP: ideia, refinada, rascunho, com 3 agentes ADK · fontes: 1
-- [[aprendizado-de-voz]] — RAG com pgvector sobre posts e dossiê · fontes: 1
-- [[regras-de-publicacao]] — O que o Crítico checa antes de publicar · fontes: 1
-- [[pipeline-de-vagas]] — Fase 2: busca, fit, CV, carta e acompanhamento · fontes: 1
-- [[integracoes-e-mcp]] — Settings > Integrations e Gmail por MCP · fontes: 1
+- [[modelo-de-dominio]] — Candidatura → vaga → empresa, critério, anexos e eventos · fontes: 1
+- [[pipeline-de-vagas]] — Fluxos de curadoria e candidatura direta, estados e regras · fontes: 2
+- [[integracoes-e-mcp]] — Servidor MCP do hub e o que ficou fora do escopo · fontes: 1
+- [[regras-de-publicacao]] — O que nunca vai no CV e nas candidaturas · fontes: 1
+- [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1
+- [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
 
 ## Decisões
-- [[2026-12-12-stack-e-banco]] — Python, ADK, FastAPI, HTMX, Postgres + pgvector · fontes: 1
-- [[2026-12-12-modelos-e-embeddings]] — Groq e Gemini por API key; EmbeddingGemma configurável · fontes: 1
-- [[2026-12-12-dossie-como-fonte]] — Dossiê é a fonte; hub importa · fontes: 1
-- [[2026-12-12-gmail-somente-leitura]] — Gmail só leitura, usuário confirma · fontes: 1
+- [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1
+- [[2026-12-21-go-e-spa-react]] — Backend em Go; front-end React como SPA estática; sem Node em produção · fontes: 1
+- [[2026-12-21-cv-em-typst]] — CV em Typst, com verificação de extração de texto para ATS · fontes: 1
+- [[2026-12-21-autenticacao-cognito]] — Cognito na UI, token de API no MCP · fontes: 3
+- [[2026-12-21-template-de-cv-no-mcp]] — Hub guarda só os dados do CV (JSON); PDF compilado no navegador; template adaptável a campos vazios · fontes: 3
+- [[2026-12-21-claude-como-cerebro-hub-como-mcp]] — Claude é o agente; hub é plataforma MCP 24/7; só vagas · fontes: 1
+- [[2026-12-21-hospedar-em-ec2]] — EC2 t4g.nano com SQLite (~US$ 9/mês); sobe se faltar memória · fontes: 3
 
 ## UI Specs
 
 ## Sínteses
 
 ## Tasks de Implementação
-- [[scaffold-projeto]] — Criar scaffold Python com FastAPI, docker compose e config de provedores · vertical: base · status: planned · issue: #1
-- [[importador-dossie]] — Importar o dossiê para o Postgres com chunking e embeddings · vertical: dados · status: planned · issue: #2
-- [[importador-shares-csv]] — Importar Shares.csv e gerar guia de estilo revisável · vertical: posts · status: planned · issue: #3
-- [[backlog-de-ideias]] — Criar backlog de ideias de posts com CRUD e UI · vertical: posts · status: planned · issue: #4
-- [[pipeline-adk-posts]] — Implementar pipeline ADK de posts: Refinador, Redator e Crítico · vertical: posts · status: planned · issue: #5
-- [[validador-regras-publicacao]] — Aplicar regras de publicação do dossiê no Crítico · vertical: posts · status: planned · issue: #6
-- [[settings-integrations]] — Criar Settings > Integrations com credenciais em .env · vertical: integracoes · status: planned · issue: #7
-- [[modelo-de-vagas]] — Modelar vagas e candidaturas e criar UI de acompanhamento · vertical: vagas · status: planned · issue: #8
-- [[ferramentas-busca-vagas]] — Criar ferramentas ADK de busca de vagas a partir dos CLIs do my-job-search · vertical: vagas · status: planned · issue: #9
-- [[agentes-extrator-fit]] — Criar agentes Extrator e Avaliador de fit · vertical: vagas · status: planned · issue: #10
-- [[agentes-cv-carta]] — Criar agentes Redator e Revisor de CV e carta · vertical: vagas · status: planned · issue: #11
-- [[gmail-mcp-leitura]] — Integrar Gmail por MCP somente leitura com fila de sugestões · vertical: integracoes · status: planned · issue: #12
+- [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: planned · issue: #1
+- [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: planned · issue: #8
+- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: planned · issue: #18
+- [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: planned · issue: #13
+- [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: planned · issue: #14
+- [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: planned · issue: #15
+- [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: planned · issue: #16
+- [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: planned · issue: #17
+- [[cv-typst-ats]] — Construir template de CV em Typst perfeito para ATS e adaptável a campos vazios · vertical: vagas · status: planned · issue: #20
+- [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
+- [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: planned · issue: #26
+- [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: planned · issue: #22
+- [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: planned · issue: #23
+- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: planned · issue: #24
+- [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: planned · issue: #25
+- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19
 
 ## Fontes
-- raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill.
+- raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).
 - raw/2026-12-12-pedido-inicial.md — pedido inicial do usuário (ditado).
+- raw/2026-12-21-sqlite-e-seguranca-multiusuario.md — SQLite no início e RLS adiado.
+- raw/2026-12-21-go-e-frontend-leve.md — linguagem mais leve e front-end enxuto.
+- raw/2026-12-21-compilacao-no-navegador-e-free-tier.md — compilação no navegador e dúvida sobre o nível gratuito.
+- raw/2026-12-21-ec2-e-decisoes-tecnicas.md — EC2, descarte da stack ADK e decisões técnicas.
+- raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md — CV compilado sob demanda e proteção contra campos vazios.
+- raw/2026-12-21-login-mcp-e-template-de-cv.md — login do MCP por token e template de CV servido pelo hub.
+- raw/2026-12-21-respostas-dominio-e-seguranca.md — respostas sobre domínio, formato do CV e segurança.
+- raw/2026-12-21-pivot-claude-como-cerebro.md — mudança de rumo: Claude como agente, hub como plataforma MCP 24/7.
 
 ## Lacunas
+- Medir a memória real do hub na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
+- Backup diário leve do SQLite (usuário aceita o risco); avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
+- SDK de MCP em Go ainda instável: fixar a versão e validar o comportamento com Claude, Codex e Gemini.
+- Perguntas abertas de domínio: ver [[modelo-de-dominio]].

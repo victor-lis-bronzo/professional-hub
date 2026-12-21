@@ -2,32 +2,56 @@
 title: Pipeline de vagas
 type: concept
 status: active
-tags: [vagas, adk, fase-2]
-sources: [raw/2026-12-12-grill-professional-hub.md]
-related: [my-job-search, integracoes-e-mcp, dossie-linkedin-skill]
+tags: [vagas]
+sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
+related: [my-job-search, integracoes-e-mcp, dossie-linkedin-skill, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
 # Pipeline de vagas
 
-Fase 2: buscar vagas, avaliar fit, gerar CV e carta, e acompanhar o estado das candidaturas, tudo dentro do hub (decisão: cobrir tudo, incluindo CV e carta).
+> [!NOTE] As regras e os processos em linguagem de negócio ficam em `wiki/business/` (ver [[catalog]]). Esta página guarda só o desenho técnico do fluxo; em caso de divergência, vale a regra de negócio.
 
-## Como funciona no projeto
-| Peça no [[my-job-search]] | No hub |
+O Claude (em qualquer lugar) busca e avalia vagas e prepara candidaturas; o hub guarda tudo e acompanha o estado. Decisão: [[2026-12-21-claude-como-cerebro-hub-como-mcp]].
+
+> Entidades e relações: [[modelo-de-dominio]] (candidatura → vaga → empresa).
+
+> [!NOTE] Substitui o desenho de 2026-12-12, em que agentes ADK dentro do hub (Extrator, Avaliador de fit, Redator, Revisor) faziam o trabalho.
+
+## Entidades de negócio
+| Entidade | O que é |
 |---|---|
-| CLIs de busca por portal (gupy, freehire, github-jobs, em TypeScript) | Ferramentas do ADK que chamam os CLIs por subprocesso (exige Node) |
-| `/apply <url>`: fit, depois CV e carta | `SequentialAgent`: Extrator → Avaliador de fit → (usuário decide) → Redator → Revisor |
-| Skills em Markdown | Instruções dos agentes, reaproveitando os prompts |
-| CV em LaTeX | Primeira versão gera Markdown; LaTeX fica para depois |
+| Critério de busca | Perfil que o usuário edita no hub; um perfil ativo por vez. Hoje: CLT, home office, júnior. |
+| Vaga | Oportunidade com link, ligada a uma empresa, e origem (agente, manual ou candidatura). Pode existir sem candidatura. |
+| Empresa | Dona da pesquisa: links (ex.: Glassdoor) e anexos para avaliar se vale a pena. Tem várias vagas. |
+| Candidatura | Envio (ou preparo de envio) a uma vaga, com os dados do CV em JSON (o PDF é compilado na hora, a partir do template do hub). Sempre tem uma vaga. |
 
-Estados da candidatura: `salva`, `avaliada`, `aplicada`, `entrevista`, `oferta`, `reprovada`, `arquivada`, com histórico em eventos de status.
+## Fluxo 1 — curadoria
+1. O agente pede o critério ativo ao hub (MCP).
+2. Varre a internet (my-job-search ou outra ferramenta) e checa se a vaga já existe no hub.
+3. Envia ao hub só as que cumprem o critério, com link e a empresa (com material de pesquisa); chegam como `para revisar`.
+4. O usuário revisa na UI: aprova ou descarta (apaga).
+5. O agente também pode marcar vaga como descartada, com um motivo; o usuário confirma no hub.
+6. Vaga aprovada vira candidatura quando o usuário decide tentar.
+
+## Fluxo 2 — candidatura direta
+O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidatura ao hub. Se a vaga não existe, o hub a cria a partir do link; se existe, liga a ela.
+
+## Estados
+- **Vaga:** `para revisar` → `aprovada` ou `descartada`; `candidatada` quando há candidatura. Descarte sugerido pelo agente fica aguardando confirmação.
+- **Candidatura:** `pendente` (CV pronto, não enviado) → `enviada` → `entrevista` → `oferta`; ou `reprovada`, `arquivada`. Histórico em eventos de status.
 
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |
 |---|---|---|
 | Fatos do currículo | Só do dossiê, sob as [[regras-de-publicacao]] | [[dossie-linkedin-skill]] |
-| E-mail sugere novo status | Vira sugestão; muda só com confirmação do usuário | [[integracoes-e-mcp]] |
+| Candidatura sem vaga existente | Hub cria a vaga automaticamente a partir do link | raw 2026-12-21 |
+| Vaga duplicada enviada | Aceita e sinaliza com aviso; o agente deve checar antes de enviar (decidido) | raw 2026-12-21 |
+| Nova candidatura em vaga que já tem uma | Permitida, se a vaga permitir | raw 2026-12-21 |
+| Claude marca candidatura como enviada | Permitido | raw 2026-12-21 |
+| Claude marca vaga como descartada | Permitido com motivo; usuário confirma no hub | raw 2026-12-21 |
 
 ## Contradições e incertezas
-> [!CAUTION] Refazer CV e carta substitui parte do my-job-search, que já funciona. É a fase de maior esforço.
+> [!CAUTION] Ambiguidade a confirmar: "um perfil por fase" foi entendido como um perfil de critério ativo por vez.
+> Abertos: ver [[modelo-de-dominio]]. Depois de `enviada`, o CV fica congelado na versão do template ([[2026-12-21-template-de-cv-no-mcp]]).

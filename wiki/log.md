@@ -12,20 +12,89 @@ type: log
 - Criados: [[overview]], wiki/index.md, wiki/log.md, schema/schema.md, raw/2026-12-12-pedido-inicial.md.
 
 ## [2026-12-12] grill | Professional Hub
-- Criados: [[pipeline-de-posts]], [[aprendizado-de-voz]], [[regras-de-publicacao]], [[pipeline-de-vagas]], [[integracoes-e-mcp]], [[dossie-linkedin-skill]], [[my-job-search]], [[2026-12-12-stack-e-banco]], [[2026-12-12-modelos-e-embeddings]], [[2026-12-12-dossie-como-fonte]], [[2026-12-12-gmail-somente-leitura]].
+- Criados: `pipeline-de-posts` (removida), `aprendizado-de-voz` (removida), [[regras-de-publicacao]], [[pipeline-de-vagas]], [[integracoes-e-mcp]], [[dossie-linkedin-skill]], [[my-job-search]], `2026-12-12-stack-e-banco` (removida), `2026-12-12-modelos-e-embeddings` (removida), `2026-12-12-dossie-como-fonte` (removida), `2026-12-12-gmail-somente-leitura` (removida).
 - Atualizados: [[overview]], schema/schema.md (regras R1 a R5), wiki/index.md.
 - Fonte primária: raw/2026-12-12-grill-professional-hub.md.
 
 ## [2026-12-12] ticket:new | Backlog inicial do Professional Hub
 - Criado: [[scaffold-projeto]] (issue #1, vertical: base)
-- Criado: [[importador-dossie]] (issue #2, vertical: dados)
-- Criado: [[importador-shares-csv]] (issue #3, vertical: posts)
-- Criado: [[backlog-de-ideias]] (issue #4, vertical: posts)
-- Criado: [[pipeline-adk-posts]] (issue #5, vertical: posts)
-- Criado: [[validador-regras-publicacao]] (issue #6, vertical: posts)
-- Criado: [[settings-integrations]] (issue #7, vertical: integracoes)
+- Criado: `importador-dossie` (removida) (issue #2, vertical: dados)
+- Criado: `importador-shares-csv` (removida) (issue #3, vertical: posts)
+- Criado: `backlog-de-ideias` (removida) (issue #4, vertical: posts)
+- Criado: `pipeline-adk-posts` (removida) (issue #5, vertical: posts)
+- Criado: `validador-regras-publicacao` (removida) (issue #6, vertical: posts)
+- Criado: `settings-integrations` (removida) (issue #7, vertical: integracoes)
 - Criado: [[modelo-de-vagas]] (issue #8, vertical: vagas)
-- Criado: [[ferramentas-busca-vagas]] (issue #9, vertical: vagas)
-- Criado: [[agentes-extrator-fit]] (issue #10, vertical: vagas)
-- Criado: [[agentes-cv-carta]] (issue #11, vertical: vagas)
-- Criado: [[gmail-mcp-leitura]] (issue #12, vertical: integracoes)
+- Criado: `ferramentas-busca-vagas` (removida) (issue #9, vertical: vagas)
+- Criado: `agentes-extrator-fit` (removida) (issue #10, vertical: vagas)
+- Criado: `agentes-cv-carta` (removida) (issue #11, vertical: vagas)
+- Criado: `gmail-mcp-leitura` (removida) (issue #12, vertical: integracoes)
+
+## [2026-12-21] grill-business | Mudança de rumo: Claude como cérebro, hub como MCP 24/7
+- Criados: raw/2026-12-21-pivot-claude-como-cerebro.md, [[2026-12-21-claude-como-cerebro-hub-como-mcp]].
+- Reescritos: [[pipeline-de-vagas]], [[integracoes-e-mcp]]. Atualizados: [[overview]], `2026-12-12-stack-e-banco` (removida) (nota de superação parcial), wiki/index.md.
+- Adiados (posts): `pipeline-de-posts` (removida), `aprendizado-de-voz` (removida), [[regras-de-publicacao]], `importador-shares-csv` (removida), `backlog-de-ideias` (removida), `pipeline-adk-posts` (removida), `validador-regras-publicacao` (removida), `importador-dossie` (removida), `gmail-mcp-leitura` (removida).
+- Cancelados: `ferramentas-busca-vagas` (removida), `agentes-extrator-fit` (removida), `agentes-cv-carta` (removida).
+- A rever: [[scaffold-projeto]], `settings-integrations` (removida), [[modelo-de-vagas]].
+- Issues do GitHub (#1 a #12) não alteradas; schema não alterado.
+
+## [2026-12-21] refactor | Foco só em vagas; entidade empresa; backlog refeito
+- Decisão do usuário: posts, RAG, agentes ADK, importação do dossiê, Gmail e Settings > Integrations não serão feitos.
+- Removidas páginas: pipeline-de-posts, aprendizado-de-voz, decisões de modelos/embeddings, Gmail somente leitura e dossiê como fonte, e 10 tasks obsoletas (histórico no git).
+- Criado: [[modelo-de-dominio]] (candidatura → vaga → empresa). Reescritos: [[integracoes-e-mcp]], [[pipeline-de-vagas]], [[dossie-linkedin-skill]], [[overview]], [[regras-de-publicacao]] (agora para CV), schema/schema.md (R3 a R5 novas, tags).
+- Issues #2 a #7 e #9 a #12 fechadas como "not planned" com comentário. #1 e #8 reescritas. Novas: #13 a #19, no GitHub Project.
+- Novas tasks: [[servidor-mcp-hub]], [[criterios-de-busca]], [[anexos-e-links]], [[ui-revisao-de-vagas]], [[ui-acompanhamento-candidaturas]], [[autenticacao-mcp-e-ui]], [[deploy-24x7]].
+
+## [2026-12-21] grill-business | Domínio, formato do CV e segurança
+- Fonte: raw/2026-12-21-respostas-dominio-e-seguranca.md.
+- Atualizados: [[modelo-de-dominio]] (várias candidaturas por vaga, casamento aproximado de empresa, duplicata só avisa), [[pipeline-de-vagas]], wiki/index.md.
+- Em análise (sem decisão): Typst vs LaTeX para ATS; Cognito como autenticação.
+
+## [2026-12-21] ticket:new | Segurança, custo e formato do CV
+- Aprovado pelo usuário: Typst, Cognito provisório, multiusuário com RLS. Novo requisito: limitar o estrago de uma invasão.
+- Criadas decisões: [[2026-12-21-cv-em-typst]], [[2026-12-21-autenticacao-cognito]]. Criados conceitos: [[guardrails-de-custo-aws]], [[contencao-de-dano]].
+- Criadas tasks: [[cv-typst-ats]] (#20), [[spike-cognito-oauth-mcp]] (#21), [[isolamento-por-dono]] (#22), [[controles-de-custo-aws]] (#23), [[auditoria-e-logs]] (#24), [[limitar-estrago-invasao]] (#25).
+- Atualizadas: [[autenticacao-mcp-e-ui]] (#18), [[deploy-24x7]] (#19), schema/schema.md (R5 reforçada; novas R6, R7, R8).
+
+## [2026-12-21] grill-business | Login do MCP por token e template de CV no hub
+- Fonte: raw/2026-12-21-login-mcp-e-template-de-cv.md.
+- Criada decisão proposta: [[2026-12-21-template-de-cv-no-mcp]]. Revista: [[2026-12-21-autenticacao-cognito]] (token de API no MCP, Cognito na UI).
+- Nova task: [[servir-template-cv-mcp]] (#26). Reescritas: [[cv-typst-ats]] (#20), [[spike-cognito-oauth-mcp]] (#21); ajustada [[autenticacao-mcp-e-ui]] (#18).
+- Atualizados: [[my-job-search]], [[dossie-linkedin-skill]], [[contencao-de-dano]], wiki/index.md.
+
+## [2026-12-21] decision | CV só em dados; PDF compilado sob demanda
+- Fonte: raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md. Referência de padrão: projeto privado do trabalho do usuário (só a ideia; nada copiado para este repo, que é público).
+- Decisão [[2026-12-21-template-de-cv-no-mcp]] agora **ativa**: hub guarda JSON e versão do template; compila o PDF na hora; três camadas contra campos vazios.
+- Atualizados: [[modelo-de-dominio]], [[pipeline-de-vagas]], [[integracoes-e-mcp]], [[cv-typst-ats]] (#20), [[servir-template-cv-mcp]] (#26), [[anexos-e-links]] (#15), [[servidor-mcp-hub]] (#13), [[ui-acompanhamento-candidaturas]] (#17), [[modelo-de-vagas]] (#8), [[2026-12-21-cv-em-typst]].
+
+## [2026-12-21] decision | EC2, stack descartada, login do MCP encerrado
+- Fonte: raw/2026-12-21-ec2-e-decisoes-tecnicas.md.
+- Removida: decisão de stack Python/ADK (2026-12-12-stack-e-banco). Criada (proposta): [[2026-12-21-hospedar-em-ec2]] com estimativa de custo.
+- [[spike-cognito-oauth-mcp]] (#21) encerrada: MCP usa token de API. Campos obrigatórios do CV confirmados. Uso pelo celular não é requisito.
+- Conta AWS já é paga: [[guardrails-de-custo-aws]] e #23 ajustadas. #1 (scaffold), #18 e #19 reescritas.
+
+## [2026-12-21] decision | PDF no navegador; EC2 micro enxuta; nível gratuito
+- Fonte: raw/2026-12-21-compilacao-no-navegador-e-free-tier.md.
+- [[2026-12-21-template-de-cv-no-mcp]] reescrita: PDF compilado no navegador (typst.ts), servidor sem compilação, hash do JSON no lugar do hash do PDF.
+- [[2026-12-21-hospedar-em-ec2]] agora ativa com t4g.micro, plano enxuto e seção sobre o nível gratuito (sem EC2 gratuita permanente; fontes divergem).
+- Atualizadas: [[servir-template-cv-mcp]], [[cv-typst-ats]], [[modelo-de-vagas]], [[ui-acompanhamento-candidaturas]], [[deploy-24x7]], [[scaffold-projeto]].
+
+## [2026-12-21] decision | Go e SPA React estática
+- Fonte: raw/2026-12-21-go-e-frontend-leve.md.
+- Criada decisão [[2026-12-21-go-e-spa-react]]. Reescrita [[scaffold-projeto]] (#1). [[2026-12-21-hospedar-em-ec2]]: seção sobre t4g.nano e decisão de não consultar o Billing.
+
+## [2026-12-21] decision | SQLite no início; RLS adiado
+- Fonte: raw/2026-12-21-sqlite-e-seguranca-multiusuario.md.
+- Criada [[2026-12-21-sqlite-no-inicio]]. Renomeada a task [[isolamento-por-dono]] (#22; antes isolamento por RLS). Schema R6 reescrita (isolamento na camada de dados).
+- Atualizadas: [[scaffold-projeto]] (#1), [[deploy-24x7]] (#19, agora nano), [[modelo-de-vagas]] (#8), [[limitar-estrago-invasao]] (#25), [[contencao-de-dano]], [[2026-12-21-hospedar-em-ec2]].
+
+## [2026-12-21] grill-business | Camada de negócio criada na reestruturação
+- Fontes: raw/2026-12-21-*.md (decisões do pivô).
+- Criados [[catalog]], [[glossary]], 3 atores, 4 processos, 21 regras (BR-001 a BR-021) e 7 requisitos (REQ-001 a REQ-007). [[br-019-curriculo-enviado-nao-muda]] está em rascunho, aguardando confirmação do usuário.
+- Criado `schema/business-rules.md` (adaptação ao pt-BR do modelo do RWS).
+- Tasks passaram a declarar `implements:` para as regras e requisitos; status normalizado (`done` virou `completed`).
+
+## [2026-12-21] lint | Reestruturação e saneamento
+- [[regras-de-publicacao]] generalizada: os detalhes sensíveis ficam só no dossiê privado (schema R1). O texto anterior continua no histórico do git (commit 2476098); o repositório é privado.
+- Links quebrados do log para páginas removidas viraram texto simples. Lint: 69 páginas, 0 erros, 0 avisos.
+- Backup do SQLite: diário e leve, sem processo residente; o usuário aceita o risco (ver [[2026-12-21-sqlite-no-inicio]] e [[deploy-24x7]]).

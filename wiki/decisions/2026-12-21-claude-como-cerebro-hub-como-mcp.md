@@ -1,0 +1,35 @@
+---
+title: "Claude como cérebro e hub como plataforma MCP 24/7"
+type: decision
+status: active
+tags: [decisao, vagas, integracoes]
+sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
+related: [pipeline-de-vagas, integracoes-e-mcp, modelo-de-dominio, 2026-12-21-hospedar-em-ec2]
+supersedes: "decisões de 2026-12-12 (stack Python/ADK, modelos e embeddings, Gmail somente leitura, dossiê como fonte), removidas"
+created: 2026-12-21
+updated: 2026-12-21
+---
+
+# Claude como cérebro e hub como plataforma MCP 24/7
+
+## Contexto
+O desenho de 2026-12-12 colocava agentes ADK dentro do hub, rodando local e sob demanda. O usuário quer fazer tudo pelo Claude, de qualquer lugar (desktop, celular, remoto, terminal), e usar o hub só para guardar e acompanhar.
+
+## Decisão
+- O **Claude, rodando onde o usuário estiver, é o agente**: busca vagas, avalia contra o critério, gera CV (Typst e PDF) e conversa com o usuário.
+- O **hub é a plataforma**: guarda vagas, candidaturas, anexos, links e critérios; mostra o acompanhamento; expõe um **servidor MCP** que o Claude usa para ler o critério e gravar vagas e candidaturas.
+- O hub roda **24/7 em VPS ou EC2**.
+- O módulo de **posts sai do escopo**, junto com RAG, embeddings, agentes ADK, importação do dossiê, Gmail e Settings > Integrations. Só vagas. Issues correspondentes fechadas como "not planned".
+- Modelo: **candidatura → vaga → empresa** ([[modelo-de-dominio]]).
+
+## Alternativas consideradas
+| Alternativa | Por que não |
+|---|---|
+| Manter agentes ADK no hub, local e sob demanda | Não atende o uso pelo celular e por Claude remoto |
+
+## Consequências
+- ✅ Um só lugar de verdade, acessível de qualquer Claude. ⚠️ O hub fica online com dados pessoais: exige autenticação no MCP e na UI (a definir). ⚠️ Substitui o "local-first, sob demanda" e os agentes ADK do desenho de 2026-12-12.
+- Hospedagem em [[2026-12-21-hospedar-em-ec2]]; linguagem e framework em [[scaffold-projeto]].
+
+## Origem
+- Conversa de 2026-12-21, ver `raw/2026-12-21-pivot-claude-como-cerebro.md`.

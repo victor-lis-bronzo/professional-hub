@@ -1,0 +1,53 @@
+---
+title: "Montagem do currículo"
+type: process
+status: active
+tags: [business]
+sources: [raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md, raw/2026-12-21-respostas-dominio-e-seguranca.md, raw/2026-12-21-login-mcp-e-template-de-cv.md]
+related: ["[[catalog]]", "[[usuario]]", "[[agente-de-ia]]"]
+created: 2026-12-21
+updated: 2026-12-21
+---
+
+# Montagem do currículo
+
+O agente monta o currículo de uma candidatura com os fatos do dossiê, no modelo do hub, sem inventar nada.
+
+## Gatilho
+O usuário quer se candidatar a uma vaga.
+
+## Resultado esperado
+Um currículo completo, lido por inteiro pela triagem automática e sem seções vazias.
+
+## Atores
+- [[agente-de-ia]] — reúne, pergunta o que falta e monta.
+- [[usuario]] — responde e revisa.
+
+## Como deve ser
+```mermaid
+flowchart TD
+  A[Agente obtém o modelo do hub] --> B[Agente reúne os fatos do dossiê]
+  B --> C{Falta informação obrigatória?}
+  C -- Sim --> D[Agente pergunta ao usuário]
+  D --> C
+  C -- Não --> E[Agente registra o currículo]
+  E --> F{Hub aprova?}
+  F -- Faltam informações --> D
+  F -- Sim --> G[Usuário revisa e vê a pré-visualização]
+  G --> H[Candidatura pendente]
+```
+
+## Passos e regras aplicadas
+| # | Passo | Quem | Regras |
+|---|---|---|---|
+| 1 | Usar só fatos do dossiê e suas regras de publicação | [[agente-de-ia]] | [[br-017-curriculo-so-com-fatos-do-dossie]] |
+| 2 | Conferir as informações mínimas | [[agente-de-ia]] | [[br-014-curriculo-exige-informacoes-minimas]] |
+| 3 | Perguntar em vez de inventar | [[agente-de-ia]] | [[br-015-agente-nao-inventa-informacao]] |
+| 4 | Omitir o que não tem conteúdo | hub | [[br-016-curriculo-sem-titulo-vazio]] |
+| 5 | Manter o formato lido pela triagem automática | hub | [[br-018-curriculo-legivel-por-triagem-automatica]] |
+| 6 | Congelar o currículo ao enviar | hub | [[br-019-curriculo-enviado-nao-muda]] |
+
+## Exceções
+| Situação | O que deve acontecer | Regra |
+|---|---|---|
+| O usuário não quer informar algo opcional | O currículo sai sem a informação | [[br-015-agente-nao-inventa-informacao]] |
