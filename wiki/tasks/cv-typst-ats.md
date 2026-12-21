@@ -43,3 +43,4 @@ Ver [[2026-12-21-cv-em-typst]] e [[2026-12-21-template-de-cv-no-mcp]].
 
 ## Pendente
 - [ ] Testado com PDFs reais em pelo menos dois analisadores de currículo (serviços como Jobscan ou Affinda exigem envio manual do PDF; os extratores de texto acima não substituem um analisador de currículo). Ação do usuário: subir `completo.pdf` gerado pelo template em dois analisadores e registrar o resultado.
+- Tentativa local (2026-12-21): `pyresparser` 1.0.6 e `resume-parser` 0.8.4 (código aberto, instalados em venv descartável) não rodam: trazem modelos do spaCy 2 e falham ao carregar no spaCy 3.8 (`E053`, config.cfg ausente). Não há parser de currículo mantido e local que sirva; o teste precisa ser feito em serviço real (envio manual do `completo.pdf`, dados fictícios).
