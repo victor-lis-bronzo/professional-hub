@@ -139,3 +139,6 @@ type: log
 ## [2026-12-21] implement | Lixeira com retenção (#25)
 - [[limitar-estrago-invasao]]: apagar vai para a lixeira e some de vez depois de 30 dias. Restam os itens de AWS.
 
+## [2026-12-21] test | Primeiro analisador de currículo real (#20)
+- [[cv-typst-ats]]: Affinda (Docker local) leu o PDF fictício com qualidade 0,95; achados no GitHub quebrado em duas linhas, formação duplicada e conquistas vazias. Falta o segundo analisador.
+
