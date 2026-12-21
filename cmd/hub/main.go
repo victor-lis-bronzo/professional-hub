@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/api"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
@@ -43,12 +44,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	st := store.New(database)
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
 			APIToken: cfg.APIToken,
 			OwnerID:  cfg.OwnerID,
-			MCP:      mcpserver.New(version, store.New(database)),
+			MCP:      mcpserver.New(version, st),
+			API:      api.New(st),
 			Static:   static,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

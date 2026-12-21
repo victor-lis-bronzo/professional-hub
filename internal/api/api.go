@@ -1,0 +1,116 @@
+// Package api é a API HTTP/JSON usada pela interface web. A identidade do dono
+// vem do contexto autenticado (schema R6), nunca do corpo da requisição.
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+)
+
+// New devolve as rotas da API (montadas sob /api).
+func New(s *store.Store) http.Handler {
+	a := &API{store: s}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /criteria", a.repo(a.listCriteria))
+	mux.HandleFunc("POST /criteria", a.repo(a.saveCriteria))
+	mux.HandleFunc("PUT /criteria/{id}", a.repo(a.saveCriteria))
+	mux.HandleFunc("POST /criteria/{id}/activate", a.repo(a.activateCriteria))
+	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
+	return mux
+}
+
+// API reúne os handlers.
+type API struct{ store *store.Store }
+
+func (a *API) repo(fn func(http.ResponseWriter, *http.Request, *store.Repo)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		owner, ok := auth.Owner(r.Context())
+		if !ok {
+			httpserver.WriteError(w, http.StatusUnauthorized, "não autenticado")
+			return
+		}
+		fn(w, r, a.store.ForOwner(owner))
+	}
+}
+
+func fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		httpserver.WriteError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition):
+		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+	default:
+		log.Printf("api: erro interno: %v", err)
+		httpserver.WriteError(w, http.StatusInternalServerError, "erro interno ao acessar o banco; nada foi alterado, tente novamente")
+	}
+}
+
+func (a *API) listCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	cs, err := repo.ListCriteria(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if cs == nil {
+		cs = []store.Criteria{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"criteria": cs})
+}
+
+type criteriaBody struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Params      json.RawMessage `json:"params"`
+	Activate    bool            `json:"activate"`
+}
+
+func (a *API) saveCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b criteriaBody
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	c, err := repo.SaveCriteria(r.Context(), store.CriteriaInput{
+		ID: r.PathValue("id"), Name: b.Name, Description: b.Description, Params: b.Params, Activate: b.Activate})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	status := http.StatusOK
+	if r.Method == http.MethodPost {
+		status = http.StatusCreated
+	}
+	httpserver.WriteJSON(w, status, c)
+}
+
+func (a *API) activateCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	if err := repo.ActivateCriteria(r.Context(), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	c, err := repo.ActiveCriteria(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, c)
+}
+
+func (a *API) criteriaHistory(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	h, err := repo.CriteriaHistory(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if h == nil {
+		h = []store.CriteriaChange{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"history": h})
+}

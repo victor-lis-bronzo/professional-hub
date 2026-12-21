@@ -95,8 +95,9 @@ func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, 
 		return Criteria{}, invalid("params deve ser um objeto JSON")
 	}
 	err = r.tx(ctx, func(q querier) error {
-		id, now := in.ID, r.ts()
+		id, now, action := in.ID, r.ts(), "editado"
 		if id == "" {
+			action = "criado"
 			id = r.newID()
 			if _, e := q.ExecContext(ctx, `INSERT INTO search_criteria (id, owner_id, name, description, params, active, created_at, updated_at)
 				VALUES (?,?,?,?,?,0,?,?)`, id, r.owner, name, desc, params, now, now); e != nil {
@@ -111,6 +112,9 @@ func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, 
 			if n, _ := res.RowsAffected(); n == 0 {
 				return fmt.Errorf("%w: critério %s", ErrNotFound, id)
 			}
+		}
+		if e := r.criteriaHistory(ctx, q, id, action); e != nil {
+			return e
 		}
 		if in.Activate {
 			if e := r.activate(ctx, q, id); e != nil {
@@ -128,8 +132,53 @@ func (r *Repo) activate(ctx context.Context, q querier, id string) error {
 	if _, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 0 WHERE owner_id = ? AND active = 1`, r.owner); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 1, updated_at = ? WHERE owner_id = ? AND id = ?`, r.ts(), r.owner, id)
+	if _, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 1, updated_at = ? WHERE owner_id = ? AND id = ?`, r.ts(), r.owner, id); err != nil {
+		return err
+	}
+	return r.criteriaHistory(ctx, q, id, "ativado")
+}
+
+// CriteriaChange é um registro do histórico de alterações do critério.
+type CriteriaChange struct {
+	ID          string          `json:"id"`
+	Action      string          `json:"action"` // criado | editado | ativado
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Params      json.RawMessage `json:"params"`
+	At          string          `json:"at"`
+}
+
+func (r *Repo) criteriaHistory(ctx context.Context, q querier, id, action string) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO search_criteria_history (id, owner_id, criteria_id, action, name, description, params, created_at)
+		SELECT ?, owner_id, id, ?, name, description, params, ? FROM search_criteria WHERE owner_id = ? AND id = ?`,
+		r.newID(), action, r.ts(), r.owner, id)
 	return err
+}
+
+// CriteriaHistory devolve as alterações de um critério, da mais recente à mais antiga.
+func (r *Repo) CriteriaHistory(ctx context.Context, id string) (out []CriteriaChange, err error) {
+	err = r.read(ctx, func(q querier) error {
+		if _, e := r.getCriteria(ctx, q, `AND id = ?`, id); e != nil {
+			return e
+		}
+		rows, e := q.QueryContext(ctx, `SELECT id, action, name, description, params, created_at FROM search_criteria_history
+			WHERE owner_id = ? AND criteria_id = ? ORDER BY id DESC`, r.owner, id)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var c CriteriaChange
+			var params string
+			if e := rows.Scan(&c.ID, &c.Action, &c.Name, &c.Description, &params, &c.At); e != nil {
+				return e
+			}
+			c.Params = json.RawMessage(params)
+			out = append(out, c)
+		}
+		return rows.Err()
+	})
+	return
 }
 
 // ActivateCriteria torna um critério o ativo (e desativa o anterior).

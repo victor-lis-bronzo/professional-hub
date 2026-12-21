@@ -117,3 +117,6 @@ type: log
 
 ## [2026-12-21] implement | Isolamento por dono (#22) e template pelo MCP (#26, parcial)
 - [[isolamento-por-dono]] concluída (guarda de camada, isolamento no banco e na API). [[servir-template-cv-mcp]] em andamento: ferramentas `obter_template_cv` e `validar_curriculo` prontas; faltam a compilação no navegador (UI) e o teste nos três clientes.
+
+## [2026-12-21] implement | Critério de busca editável (#14)
+- Task [[criterios-de-busca]] concluída: API, histórico e primeira tela do front-end React. #20 segue aberta só pelo teste em analisadores reais de currículo.
