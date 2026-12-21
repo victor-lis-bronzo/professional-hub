@@ -1,8 +1,8 @@
 # Professional Hub
 
-Hub profissional local-first: acompanha vagas e candidaturas, guarda meus dados profissionais num banco local (Postgres + pgvector) e me ajuda a escrever posts na minha voz, com agentes do Google ADK e modelos de baixo custo (Groq, Gemini, Gemma).
+Plataforma para acompanhar vagas e candidaturas. Roda 24/7 e expõe um servidor MCP: o Claude, em qualquer lugar (desktop, celular, remoto, terminal), busca vagas, confere o critério guardado no hub e envia vagas e candidaturas (com o CV em Typst e PDF). No hub eu reviso, aprovo ou descarto vagas e acompanho o estado de cada candidatura.
 
-Roda na minha máquina, sob demanda. O código é público; os dados pessoais nunca entram no repositório.
+O código é público; os dados pessoais nunca entram no repositório.
 
 ## Status
 Em planejamento. O contexto do projeto (decisões, conceitos, regras) está na base de conhecimento RWS:
@@ -12,3 +12,8 @@ Em planejamento. O contexto do projeto (decisões, conceitos, regras) está na b
 - [`schema/schema.md`](schema/schema.md): regras do projeto
 
 O backlog está nas issues e no GitHub Project deste repositório.
+
+## Onde ler primeiro
+- Negócio (sem jargão técnico): `wiki/business/catalog.md`.
+- Visão geral e decisões técnicas: `wiki/overview.md` e `wiki/index.md`.
+- Regras do projeto: `schema/schema.md` e `schema/business-rules.md`.

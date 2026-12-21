@@ -3,10 +3,10 @@ title: Dossiê linkedin-skill
 type: entity
 status: active
 tags: [fonte-de-dados, privado]
-sources: [raw/2026-12-12-grill-professional-hub.md]
-related: [aprendizado-de-voz, regras-de-publicacao, 2026-12-12-dossie-como-fonte]
+sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
+related: [regras-de-publicacao, my-job-search]
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
 # Dossiê linkedin-skill
@@ -15,18 +15,10 @@ Repo privado `victor-lis-bronzo/victor-lis-bronzo-linkedin-skill`: fonte única 
 
 ## Responsabilidades
 - Fatos de perfil, experiência, métricas, projetos, formação, certificações (`resources/`).
-- Textos prontos para o LinkedIn (`linkedin/`) e resumo derivado (`references/`).
 - Regras de publicação ([[regras-de-publicacao]]).
 
 ## Onde vive
-| Item | Local |
-|---|---|
-| Código | repo privado, clone local em caminho configurável no hub |
-| Dados no hub | Postgres local, importados (ver [[2026-12-12-dossie-como-fonte]]) |
+Repo privado. Desde 2026-12-21 o hub **não importa** o dossiê: o Claude o consulta direto ao gerar CV. Nenhum dado do dossiê entra no repositório do hub nem no banco.
 
 ## Interfaces e dependências
-- É usado por: [[my-job-search]] e, a partir do hub, pelos agentes de [[aprendizado-de-voz]].
-
-## Perguntas em aberto
-- Quais arquivos podem ser enviados a APIs de LLM (Groq, Gemini)?
-- Não contém posts antigos; a voz depende do `Shares.csv`.
+- É usado por: [[my-job-search]] e por qualquer agente ao gerar CV: o dossiê diz **o que** escrever; o template do hub diz **como** montar ([[2026-12-21-template-de-cv-no-mcp]]).

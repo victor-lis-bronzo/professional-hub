@@ -6,7 +6,7 @@ tags: [vagas, privado]
 sources: [raw/2026-12-12-grill-professional-hub.md]
 related: [pipeline-de-vagas, dossie-linkedin-skill]
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
 # my-job-search
@@ -19,7 +19,7 @@ Repo privado `victor-lis-bronzo/my-job-search`, derivado de um framework de busc
 
 ## Interfaces e dependências
 - Depende de: [[dossie-linkedin-skill]] para os fatos.
-- É usado por: [[pipeline-de-vagas]], que reaproveita os CLIs como ferramentas e os prompts como instruções de agentes.
+- É usado pelo Claude (fora do hub) para buscar vagas; o hub recebe o resultado por MCP, ver [[pipeline-de-vagas]].
 
 ## Perguntas em aberto
-- Quando o hub assumir CV e carta, o que acontece com o my-job-search?
+- O CV em Typst vem do template do hub ([[2026-12-21-template-de-cv-no-mcp]]): o my-job-search deve parar de gerar CV em LaTeX e ficar só com a busca e o fit.

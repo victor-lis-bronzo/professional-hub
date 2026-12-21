@@ -3,30 +3,31 @@ title: Professional Hub — Visão geral
 type: overview
 status: active
 tags: [overview]
-sources: [raw/2026-12-12-pedido-inicial.md, raw/2026-12-12-grill-professional-hub.md]
-related: []
+sources: [raw/2026-12-12-pedido-inicial.md, raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
+related: [pipeline-de-vagas, modelo-de-dominio, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
 # Professional Hub
 
-Hub profissional local-first (front-end + back-end) que centraliza meus dados (LinkedIn, GitHub, vagas), acompanha candidaturas e apoia a criação de posts, orquestrado por agentes (Google ADK) com modelos de baixo custo ou locais.
+Plataforma 24/7 (VPS ou EC2), com front-end, back-end e um servidor MCP, para acompanhar vagas e candidaturas. O Claude, rodando onde o usuário estiver (desktop, celular, remoto, terminal), é o agente: busca vagas, avalia contra o critério guardado no hub e envia vagas e candidaturas por MCP. Ver [[2026-12-21-claude-como-cerebro-hub-como-mcp]].
 
-## Objetivos e Escopo Inicial
-- Acompanhar vagas e candidaturas (estado, reprovações, atualizações via Gmail/MCP).
-- Base de dados pessoal consultável (RAG): LinkedIn, GitHub, outras fontes.
-- Backlog de ideias de posts, refinadas com a minha voz.
-- Conectores/MCPs configuráveis em Settings > Integrations.
-- Rodar local, sob demanda; sem deploy contínuo. Repo possivelmente público.
-- Origem: repos `my-job-search` e `victor-lis-bronzo-linkedin-skill`.
+## Objetivos e Escopo
+- Acompanhar vagas e candidaturas e seus estados.
+- Guardar a pesquisa sobre cada empresa (links, anexos).
+- Manter o critério de busca do momento, editável no hub e lido pelo agente.
+- Receber tudo por MCP, de qualquer Claude, e revisar na UI.
+- Fora do escopo por ora: posts, RAG, agentes ADK dentro do hub, Gmail.
 
 ## Arquitetura e Módulos Centrais
-- Posts (MVP): [[pipeline-de-posts]], com [[aprendizado-de-voz]] e [[regras-de-publicacao]].
-- Vagas (fase 2): [[pipeline-de-vagas]], reaproveitando [[my-job-search]].
-- Integrações: [[integracoes-e-mcp]].
-- Fonte dos fatos: [[dossie-linkedin-skill]].
-- Decisões: [[2026-12-12-stack-e-banco]], [[2026-12-12-modelos-e-embeddings]], [[2026-12-12-dossie-como-fonte]], [[2026-12-12-gmail-somente-leitura]].
+- Domínio: [[modelo-de-dominio]] (candidatura → vaga → empresa).
+- Fluxos e estados: [[pipeline-de-vagas]].
+- Servidor MCP: [[integracoes-e-mcp]].
+- Fatos do currículo: [[dossie-linkedin-skill]], consultado pelo Claude, sob as [[regras-de-publicacao]].
+- Busca de vagas: [[my-job-search]], usado pelo Claude.
+- Hospedagem: [[2026-12-21-hospedar-em-ec2]]. Stack: [[2026-12-21-go-e-spa-react]].
 
 ## Próximos Passos
-- Implementar pelas tasks em `wiki/tasks/` (backlog no GitHub Project).
+- Backlog no GitHub Project: ver `Tasks de Implementação` em [[index]].
+- Definir a parte técnica: stack, hospedagem, autenticação, armazenamento de arquivos.

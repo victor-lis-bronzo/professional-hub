@@ -1,0 +1,33 @@
+---
+title: "Publicar o hub em EC2 rodando 24/7"
+type: task
+status: planned
+vertical: "base"
+priority: medium
+depends_on: ["[[scaffold-projeto]]", "[[autenticacao-mcp-e-ui]]", "[[controles-de-custo-aws]]"]
+github_issue: 19
+sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
+related: ["[[2026-12-21-claude-como-cerebro-hub-como-mcp]]"]
+created: 2026-12-21
+updated: 2026-12-21
+---
+
+# Publicar o hub em EC2 rodando 24/7
+
+## Contexto e Objetivo
+Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: estudar EC2.
+
+## Critérios de Aceite
+- [ ] EC2 t4g.nano (sobe para micro se a memória apertar), com o banco SQLite num volume EBS criptografado
+- [ ] Aplicação como serviço do sistema (sem Docker em produção), com swap de 1 GiB
+- [ ] Modo de créditos de CPU `standard`; alarme de memória e de swap em uso constante
+- [ ] HTTPS com Caddy e certificado gratuito, sem load balancer
+- [ ] Acesso administrativo por SSM, sem SSH aberto; função IAM mínima
+- [ ] Controles de custo ativos antes de subir ([[controles-de-custo-aws]])
+- [ ] Backup leve e diário do SQLite (tarefa agendada, sem processo residente) para S3 versionado e criptografado, com restauração testada uma vez; contínuo só se medido como leve
+- [ ] Reinício automático após falha ou reboot
+- [ ] Região escolhida e registrada na decisão
+
+## Casos de Borda e Erros (Alvos do TDD)
+- [ ] Falha de serviço externo (banco, armazenamento) tem mensagem clara e não corrompe dados.
+- [ ] Nenhum dado pessoal ou segredo é gravado no repositório (schema R1, R2).

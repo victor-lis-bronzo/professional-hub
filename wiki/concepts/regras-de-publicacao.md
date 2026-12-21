@@ -2,23 +2,26 @@
 title: Regras de publicação
 type: concept
 status: active
-tags: [posts, seguranca]
+tags: [vagas, seguranca]
 sources: [raw/2026-12-12-grill-professional-hub.md]
-related: [pipeline-de-posts, dossie-linkedin-skill]
+related: [pipeline-de-vagas, dossie-linkedin-skill]
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 ---
 
-# Regras de publicação
+# Regras de publicação (CV e candidaturas)
 
-O dossiê define o que nunca pode ser publicado. No hub, o agente Crítico aplica essas regras a todo texto antes de o usuário ver o rascunho como revisado.
+> [!NOTE] Desde 2026-12-21 as regras valem para o CV e as candidaturas gerados pelo agente; o hub não as aplica sozinho. Regra de negócio: [[br-017-curriculo-so-com-fatos-do-dossie]].
 
-## Regras vindas do dossiê (SKILL.md, seção Regras de publicação)
-- Números só se `confirmado` ou `medido` em `metrics.md`; sem número, usar a frase qualitativa de `impact.md`.
-- Nomes de terceiros só ao citar a recomendação.
+O dossiê define o que nunca pode ser publicado. O agente lê essas regras no dossiê antes de gerar o CV e de enviar a candidatura ao hub.
+
+## O que esta página não guarda
+Os detalhes das regras (valores cobrados, identificação de clientes, prazos de sigilo, situação do emprego atual e afins) ficam **somente no dossiê**, que é privado. Esta wiki só aponta para ele, para que nada sensível seja versionado aqui (schema, R1).
 
 ## Como funciona no projeto
-O Crítico recebe o rascunho e os trechos do dossiê usados, lista violações e reprova ou aprova. A fonte das regras é o dossiê, lido na importação; o hub não mantém cópia própria.
+- A fonte das regras é a seção "Regras de publicação" do dossiê ([[dossie-linkedin-skill]]); o hub não mantém cópia.
+- Números só entram no CV se o dossiê os marcar como confirmados ou medidos; sem número, usa-se a frase qualitativa do dossiê.
+- Informação que o dossiê proíbe nunca é enviada ao hub, mesmo que o usuário peça sem perceber: o agente avisa e pergunta.
 
 ## Contradições e incertezas
-> [!CAUTION] O dossiê pode mudar as regras. O hub deve reler as regras a cada importação.
+> [!CAUTION] As regras do dossiê mudam com o tempo (inclusive prazos). O agente deve reler o dossiê a cada uso, nunca confiar em memória.
