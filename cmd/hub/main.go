@@ -1,0 +1,71 @@
+// Comando hub: servidor único (API, MCP e SPA) do Professional Hub.
+package main
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/config"
+	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
+	"github.com/victor-lis-bronzo/professional-hub/web"
+)
+
+const version = "0.1.0"
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatalf("hub: %v", err)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load(".env")
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+
+	static, err := fs.Sub(web.Dist, "dist")
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{
+		Addr: cfg.Addr,
+		Handler: httpserver.New(httpserver.Options{
+			APIToken: cfg.APIToken,
+			MCP:      mcpserver.New(version),
+			Static:   static,
+		}),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		srv.Shutdown(sctx)
+	}()
+	if cfg.APIToken == "" {
+		log.Print("aviso: HUB_API_TOKEN vazio; API e MCP recusam todas as chamadas")
+	}
+	log.Printf("hub %s ouvindo em %s", version, cfg.Addr)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

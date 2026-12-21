@@ -5,7 +5,7 @@ Plataforma para acompanhar vagas e candidaturas. Roda 24/7 e expõe um servidor 
 O código é público; os dados pessoais nunca entram no repositório.
 
 ## Status
-Em planejamento. O contexto do projeto (decisões, conceitos, regras) está na base de conhecimento RWS:
+Em implementação (scaffold em Go + SQLite + React pronto). Para rodar: `cp .env.example .env`, preencher `HUB_API_TOKEN` e `make run` (precisa de Go e Node). O contexto do projeto (decisões, conceitos, regras) está na base de conhecimento RWS:
 
 - [`wiki/overview.md`](wiki/overview.md): visão geral
 - [`wiki/index.md`](wiki/index.md): índice

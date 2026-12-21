@@ -98,3 +98,7 @@ type: log
 - [[regras-de-publicacao]] generalizada: os detalhes sensíveis ficam só no dossiê privado (schema R1). O texto anterior continua no histórico do git (commit 2476098); o repositório é privado.
 - Links quebrados do log para páginas removidas viraram texto simples. Lint: 69 páginas, 0 erros, 0 avisos.
 - Backup do SQLite: diário e leve, sem processo residente; o usuário aceita o risco (ver [[2026-12-21-sqlite-no-inicio]] e [[deploy-24x7]]).
+
+## [2026-12-21] implement | Scaffold do hub entregue (#1)
+- Task [[scaffold-projeto]] concluída: módulo Go com API, MCP e SPA React no mesmo binário; SQLite em WAL com migrações; build ARM64; RSS em repouso ~14 MiB.
+- Atualizados: [[2026-12-21-go-e-spa-react]] e [[2026-12-21-sqlite-no-inicio]] (estado real), índice.

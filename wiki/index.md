@@ -76,14 +76,14 @@ updated: 2026-12-21
 ## Sínteses
 
 ## Tasks de Implementação
-- [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: planned · issue: #1
+- [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
 - [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: planned · issue: #8
-- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: planned · issue: #18
-- [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: planned · issue: #13
-- [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: planned · issue: #14
-- [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: planned · issue: #15
-- [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: planned · issue: #16
-- [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: planned · issue: #17
+- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: completed · issue: #18
+- [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: completed · issue: #13
+- [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: completed · issue: #14
+- [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: completed · issue: #15
+- [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: completed · issue: #16
+- [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: completed · issue: #17
 - [[cv-typst-ats]] — Construir template de CV em Typst perfeito para ATS e adaptável a campos vazios · vertical: vagas · status: planned · issue: #20
 - [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: planned · issue: #26
@@ -91,7 +91,7 @@ updated: 2026-12-21
 - [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: planned · issue: #23
 - [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: planned · issue: #24
 - [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: planned · issue: #25
-- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19
+- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: completed · issue: #19
 
 ## Fontes
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).
@@ -106,7 +106,7 @@ updated: 2026-12-21
 - raw/2026-12-21-pivot-claude-como-cerebro.md — mudança de rumo: Claude como agente, hub como plataforma MCP 24/7.
 
 ## Lacunas
-- Medir a memória real do hub na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
+- Memória em repouso medida em dev: ~14 MiB RSS (task [[scaffold-projeto]]). Falta medir sob carga e na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
 - Backup diário leve do SQLite (usuário aceita o risco); avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
 - SDK de MCP em Go ainda instável: fixar a versão e validar o comportamento com Claude, Codex e Gemini.
 - Perguntas abertas de domínio: ver [[modelo-de-dominio]].

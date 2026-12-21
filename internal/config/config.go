@@ -1,0 +1,72 @@
+// Package config carrega a configuração do hub a partir de variáveis de
+// ambiente, com um .env local opcional (schema R2: credenciais só em .env).
+package config
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+)
+
+// Config reúne tudo o que o hub lê do ambiente.
+type Config struct {
+	Addr     string // endereço de escuta HTTP (API, MCP e SPA)
+	DBPath   string // caminho do arquivo SQLite (fora do git, schema R1)
+	APIToken string // token do MCP e da API; vazio desliga o acesso (schema R5)
+	OwnerID  string // dono dos dados enquanto o hub tem um único usuário (schema R6)
+}
+
+// Load lê o arquivo .env (se existir) e depois o ambiente. Variáveis já
+// definidas no ambiente têm precedência sobre o arquivo.
+func Load(envFile string) (Config, error) {
+	if err := loadEnvFile(envFile); err != nil {
+		return Config{}, err
+	}
+	c := Config{
+		Addr:     get("HUB_ADDR", "127.0.0.1:8080"),
+		DBPath:   get("HUB_DB_PATH", "data/hub.db"),
+		APIToken: os.Getenv("HUB_API_TOKEN"),
+		OwnerID:  get("HUB_OWNER_ID", "owner"),
+	}
+	if c.OwnerID == "" {
+		return Config{}, errors.New("config: HUB_OWNER_ID não pode ser vazio")
+	}
+	return c, nil
+}
+
+func get(key, def string) string {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v
+	}
+	return def
+}
+
+func loadEnvFile(path string) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("config: abrir %s: %w", path, err)
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			return fmt.Errorf("config: %s:%d: esperado CHAVE=valor", path, n)
+		}
+		k = strings.TrimSpace(k)
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if _, set := os.LookupEnv(k); !set {
+			os.Setenv(k, v)
+		}
+	}
+	return sc.Err()
+}
