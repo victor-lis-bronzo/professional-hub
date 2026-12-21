@@ -131,12 +131,16 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 			if e != nil {
 				return invalid("endereço da vaga: %v", e)
 			}
-			found, e := r.queryJobs(ctx, q, `AND j.url_key = ? ORDER BY j.id DESC LIMIT 1`, key)
+			found, e := r.queryJobs(ctx, q, `AND j.url_key = ? ORDER BY j.id DESC`, key)
 			if e != nil {
 				return e
 			}
 			if len(found) > 0 {
 				job = found[0]
+				if len(found) > 1 {
+					res.Warnings = append(res.Warnings, Warning{Code: "vaga_ambigua", RelatedID: job.ID,
+						Message: fmt.Sprintf("o hub tem %d vagas com este endereço; a candidatura foi ligada à mais recente (%s). Use job_id para escolher a vaga", len(found), job.ID)})
+				}
 				break
 			}
 			jr, e := r.createJob(ctx, q, JobInput{

@@ -338,3 +338,41 @@ func TestTemplateEValidacaoDoCurriculo(t *testing.T) {
 		t.Error("validar não pode registrar nada")
 	}
 }
+
+func TestFerramentaInexistenteNaoVirouErroDePermissao(t *testing.T) {
+	e := setup(t)
+	res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: "apagar_tudo", Arguments: map[string]any{}})
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	} else {
+		for _, c := range res.Content {
+			if tc, ok := c.(*mcp.TextContent); ok {
+				msg += tc.Text
+			}
+		}
+	}
+	if strings.Contains(msg, "permissão") || strings.Contains(msg, "escopo necessário") || !strings.Contains(msg, "apagar_tudo") {
+		t.Errorf("mensagem enganosa para ferramenta inexistente: %q", msg)
+	}
+}
+
+func TestCandidaturaPorEnderecoComVagaDuplicadaAvisaDaAmbiguidade(t *testing.T) {
+	e := setup(t)
+	vaga := map[string]any{"url": "https://careers.acme-exemplo.test/vaga/1", "title": "Dev Go", "company_name": "Acme Exemplo"}
+	e.mustCall(t, "registrar_vaga", vaga)
+	e.mustCall(t, "registrar_vaga", vaga) // repetição aceita, com aviso
+	out := e.mustCall(t, "registrar_candidatura", map[string]any{
+		"job_url":   "https://careers.acme-exemplo.test/vaga/1",
+		"curriculo": map[string]any{"name": "Maria Exemplo", "email": "m@example.com", "experience": []any{map[string]any{"role": "Dev"}}},
+	})
+	found := false
+	for _, w := range out["warnings"].([]any) {
+		if w.(map[string]any)["code"] == "vaga_ambigua" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("sem aviso de vaga ambígua: %v", out["warnings"])
+	}
+}

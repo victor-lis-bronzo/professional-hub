@@ -148,3 +148,6 @@ type: log
 ## [2026-12-21] test | Clientes MCP (#26)
 - [[servir-template-cv-mcp]]: Claude Code instalado, mas com login expirado e aprovação manual pendente; Codex e Gemini CLI ausentes. Critério dos três clientes segue aberto.
 
+## [2026-12-21] test | Subagente Claude no MCP (#26)
+- [[servir-template-cv-mcp]]: fluxo completo exercitado por um agente independente; corrigidos aviso de vaga ambígua, instruções, ferramenta desconhecida e descrições de parâmetros. Os três clientes reais seguem sem teste.
+

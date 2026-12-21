@@ -22,15 +22,17 @@ import (
 const Instructions = `Professional Hub guarda as vagas, empresas e candidaturas do usuário. Você é o agente; as decisões são do usuário.
 
 Fluxo de curadoria:
-1. Chame ler_criterio_ativo e só considere vagas que cumprem esse critério (nunca envie vagas fora dele).
-2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe.
+1. Chame ler_criterio_ativo e só considere vagas que cumprem esse critério (nunca envie vagas fora dele). Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
+2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe. Se achar correspondências, não registre de novo: use o id (job_id) da vaga existente.
 3. Envie com registrar_vaga, incluindo a empresa e links de pesquisa (ex.: avaliações). A vaga chega "para revisar"; o usuário aprova ou descarta no hub.
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
 
 Candidatura:
-- Monte o currículo só com fatos do dossiê do usuário e respeite as regras de publicação dele. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
+- O hub não guarda o dossiê nem as regras de publicação do usuário: peça-os a ele (ou use os que ele já deu na conversa). Monte o currículo só com fatos do dossiê e respeite as regras. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
+- Ordem: obter_template_cv (contrato dos dados e regras de ATS; o campo template_source você pode ignorar), monte o JSON, validar_curriculo (recebe os campos do currículo na raiz) e então registrar_candidatura (os mesmos campos dentro de "curriculo").
 - registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente". Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo.
-- Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário.
+- Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
+- Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
 - Se o hub devolver erro, leia a mensagem: ela diz o que falta.`
 
 // Server reúne as ferramentas MCP sobre a camada de dados.
@@ -67,8 +69,11 @@ func requireScope(next mcp.MethodHandler) mcp.MethodHandler {
 		if method == "tools/call" {
 			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
 				need, known := toolScopes[p.Name]
+				if !known {
+					return next(ctx, method, req) // o próprio servidor diz que a ferramenta não existe
+				}
 				who, authed := auth.From(ctx)
-				if !known || !authed || !who.Has(need) {
+				if !authed || !who.Has(need) {
 					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{
 						Text: "esta credencial não tem permissão para " + p.Name + " (escopo necessário: " + need + "); nada foi alterado"}}}, nil
 				}
@@ -132,12 +137,12 @@ type registrarVagaIn struct {
 
 type listarVagasIn struct {
 	Status    string `json:"status,omitempty" jsonschema:"filtra por situação: para_revisar, aprovada, descartada ou candidatada"`
-	CompanyID string `json:"company_id,omitempty"`
+	CompanyID string `json:"company_id,omitempty" jsonschema:"filtra pelas vagas desta empresa (id da empresa, como devolvido por consultar_vaga)"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"máximo de vagas (padrão 100)"`
 }
 
 type idIn struct {
-	ID string `json:"id" jsonschema:"identificador"`
+	ID string `json:"id" jsonschema:"id da candidatura (ou da vaga, em consultar_vaga), como devolvido pelas outras ferramentas"`
 }
 
 type sugerirDescarteIn struct {
@@ -213,9 +218,9 @@ type registrarCandidaturaIn struct {
 	JobURL         string    `json:"job_url,omitempty" jsonschema:"endereço da vaga; se o hub não a conhece, cria vaga e empresa"`
 	JobTitle       string    `json:"job_title,omitempty" jsonschema:"título da vaga (obrigatório quando o hub ainda não a conhece)"`
 	CompanyName    string    `json:"company_name,omitempty" jsonschema:"empresa (obrigatória se não der para deduzir do endereço)"`
-	CompanyWebsite string    `json:"company_website,omitempty"`
+	CompanyWebsite string    `json:"company_website,omitempty" jsonschema:"site da empresa, quando o hub ainda não a conhece"`
 	Curriculo      Curriculo `json:"curriculo" jsonschema:"dados do currículo, só com fatos do dossiê"`
-	Notes          string    `json:"notes,omitempty"`
+	Notes          string    `json:"notes,omitempty" jsonschema:"anotação livre sobre esta candidatura (não faz parte do currículo)"`
 }
 
 // ---------- registro das ferramentas ----------
