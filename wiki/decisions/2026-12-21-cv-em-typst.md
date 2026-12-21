@@ -33,7 +33,7 @@ Mesmo currículo, extraído com `pdftotext` (poppler):
 | Acentos e ligaduras (fi, fl, ffi) | ✅ extrai "ineficiência", "fluxo", "office" corretamente | ✅ só com `\usepackage[T1]{fontenc}`; **sem ele** a extração vira "Fictı́cia" (ı + acento solto), o que quebra a busca por palavra-chave |
 | PDF com tags (estrutura de acessibilidade) | ✅ por padrão; também compila com `--pdf-standard ua-1` | ❌ sem `StructTreeRoot` |
 | Fontes | OpenType embutidas, sem configuração | Type 1; exige pacotes (`fontenc`, `cmap`) para o texto sair certo |
-| Compilação (currículo de 1 página) | ~0,03 s, binário único | ~0,3 s, instalação de GBs; faltou o pacote de idioma `babel` brasileiro no ambiente de teste |
+| Compilação (currículo de 1 página, medida local) | ~0,02 s, binário único | ~0,1 s, exige distribuição TeX instalada (e faltou o pacote `babel` de português no ambiente de teste) |
 **Conclusão:** a escolha por Typst se confirma. A armadilha do LaTeX é silenciosa (o PDF parece certo e a triagem lê errado), o que reforça a escolha.
 
 ## Origem
