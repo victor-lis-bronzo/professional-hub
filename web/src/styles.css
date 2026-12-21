@@ -1,8 +1,8 @@
 /* Layout de barra lateral (proposta A) com a paleta editorial quente (proposta C). */
 :root {
-  --bg: #fbf8f3; --card: #fffdf9; --line: #e6dfd2; --text: #2a2520; --muted: #7a7064;
+  --bg: #fbf8f3; --card: #fffdf9; --line: #e6dfd2; --text: #2a2520; --muted: #6f6559;
   --accent: #9a3412; --accent-soft: #f6e9df; --sunken: #f3ede2;
-  --ok: #3f6212; --ok-bg: #eef3e0; --warn: #a16207; --warn-bg: #f8efd6; --bad: #9f1239; --bad-bg: #f9e6e9;
+  --ok: #3f6212; --ok-bg: #eef3e0; --warn: #8a5606; --warn-bg: #f8efd6; --bad: #9f1239; --bad-bg: #f9e6e9;
   --serif: Georgia, 'Source Serif 4', 'Times New Roman', serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --r: 10px;
