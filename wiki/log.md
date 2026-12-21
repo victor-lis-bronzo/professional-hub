@@ -151,3 +151,6 @@ type: log
 ## [2026-12-21] test | Subagente Claude no MCP (#26)
 - [[servir-template-cv-mcp]]: fluxo completo exercitado por um agente independente; corrigidos aviso de vaga ambígua, instruções, ferramenta desconhecida e descrições de parâmetros. Os três clientes reais seguem sem teste.
 
+
+## [2026-12-21] ui | Redesenho da interface
+- Layout de barra lateral com lista e detalhe e paleta quente editorial (creme, marrom, terracota), escolhidos pelo usuário entre cinco propostas. Só o visual mudou; a lógica das telas é a mesma. Código em `web/src/styles.css` e nas telas de `web/src`.
