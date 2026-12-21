@@ -1,0 +1,18 @@
+{
+  "name": "  Ana   Patológica  ",
+  "email": "ana@example.com",
+  "phone": "N/A",
+  "location": "-",
+  "links": [{"label": "x", "url": "  "}, {"label": "y", "url": null}, {"url": "https://example.com/ana"}],
+  "summary": "   ",
+  "experience": [
+    {"role": "", "company": "", "start": "2020", "bullets": ["Tarefa sem cargo nem empresa"]},
+    {"role": "Cargo com texto longo", "company": "n/a", "start": "-", "end": "null",
+     "bullets": ["", "   ", "N/A", "-", null, "Texto muito longo que precisa quebrar linha várias vezes sem estourar a margem nem perder nenhuma palavra no meio da frase, repetindo para forçar a quebra: alfa beta gama delta épsilon zeta eta teta iota kappa lambda mu nu xi ômicron pi rô sigma tau ípsilon fi chi psi ômega."]},
+    {"role": "Cargo sem bullets", "company": "Empresa B", "start": "2019", "end": "2020", "bullets": ["", null]}
+  ],
+  "education": [{"degree": "", "institution": "   "}, {"degree": "Curso Técnico", "institution": "Escola Exemplo", "details": "N/A"}],
+  "skills": ["", "N/A", {"category": "Vazia", "items": ["", "-"]}, "Go", {"category": "", "items": ["SQL"]}],
+  "certifications": [{"name": "", "issuer": "Emissor órfão"}],
+  "languages": [{"name": "  ", "level": "Fluente"}]
+}

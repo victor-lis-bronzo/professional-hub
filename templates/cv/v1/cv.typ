@@ -1,0 +1,131 @@
+// Template de CV do Professional Hub — v1.
+// Coluna única, fonte embutida do Typst, texto real (sem tabelas nem imagens).
+// Os dados vêm de `data.json` (nunca de concatenação de texto). Campo vazio some
+// com o rótulo; seção sem conteúdo some com o título (BR-016).
+
+#let data = json("data.json")
+
+// ---------- normalização: "", null, "N/A" e "-" valem como vazio ----------
+#let clean(v) = {
+  if type(v) == int or type(v) == float { return str(v) }
+  if type(v) != str { return none }
+  let t = v.replace(regex("\s+"), " ").trim()
+  if t == "" or lower(t) in ("n/a", "-", "null") { none } else { t }
+}
+#let get(d, k) = if type(d) == dictionary { d.at(k, default: none) } else { none }
+#let field(d, k) = clean(get(d, k))
+#let strs(v) = if type(v) == array { v.map(clean).filter(x => x != none) } else { () }
+#let dicts(v) = if type(v) == array { v.filter(x => type(x) == dictionary) } else { () }
+#let join(parts, sep) = parts.filter(x => x != none).join(sep)
+
+#let lang = if field(data, "lang") == "en" { "en" } else { "pt" }
+#let titles = if lang == "en" {
+  (summary: "Professional Summary", experience: "Work Experience", education: "Education",
+   skills: "Skills", certifications: "Certifications", languages: "Languages", present: "Present")
+} else {
+  (summary: "Resumo Profissional", experience: "Experiência Profissional", education: "Formação Acadêmica",
+   skills: "Habilidades", certifications: "Certificações", languages: "Idiomas", present: "Presente")
+}
+
+#let name = field(data, "name")
+#set document(title: if name != none { name + " – " + (if lang == "en" { "Resume" } else { "Currículo" }) } else { "Currículo" },
+  author: if name != none { name } else { () })
+#set page(paper: "a4", margin: (x: 1.8cm, y: 1.6cm))
+#set text(font: "Libertinus Serif", size: 10.5pt, lang: lang)
+#set par(justify: false, leading: 0.55em, spacing: 0.7em)
+#set list(indent: 0.6em, body-indent: 0.5em, spacing: 0.45em)
+#show heading.where(level: 1): it => block(above: 1.1em, below: 0.55em, {
+  text(weight: "bold", size: 11.5pt, it.body)
+  v(-0.45em)
+  line(length: 100%, stroke: 0.5pt)
+})
+
+#let section(title, body) = {
+  heading(level: 1, title)
+  body
+}
+
+// Período: "início – fim"; sem fim, só o início; `current: true` vira "Presente".
+#let period(d) = {
+  let s = field(d, "start")
+  let e = if get(d, "current") == true { titles.present } else { field(d, "end") }
+  if s != none and e != none { s + " – " + e } else if s != none { s } else { e }
+}
+// Linha com texto à esquerda e período à direita; some o período se vazio.
+#let row(left, right) = if right != none { [#left #h(1fr) #right] } else { left }
+
+// ---------- cabeçalho ----------
+#let link-text(u) = u.replace(regex("^https?://(www\.)?"), "").trim("/", at: end)
+#let contact-items = {
+  let items = (field(data, "email"), field(data, "phone"), field(data, "location"))
+  for l in dicts(get(data, "links")) {
+    let url = field(l, "url")
+    if url != none { items.push(link(if url.starts-with("http") { url } else { "https://" + url })[#link-text(url)]) }
+  }
+  items.filter(x => x != none)
+}
+#if name != none { align(center, text(size: 20pt, weight: "bold", name)) }
+#if contact-items.len() > 0 { align(center, contact-items.join([ | ])) }
+
+// ---------- resumo ----------
+#let summary = field(data, "summary")
+#if summary != none { section(titles.summary, summary) }
+
+// ---------- experiência ----------
+#let experience = dicts(get(data, "experience")).filter(e => field(e, "role") != none or field(e, "company") != none)
+#if experience.len() > 0 {
+  section(titles.experience, {
+    for e in experience {
+      let head = join((field(e, "role"), field(e, "company"), field(e, "location")), ", ")
+      block(breakable: false, above: 0.8em, below: 0.3em, row(strong(head), period(e)))
+      let bullets = strs(get(e, "bullets"))
+      if bullets.len() > 0 { list(..bullets) }
+    }
+  })
+}
+
+// ---------- formação ----------
+#let education = dicts(get(data, "education")).filter(e => field(e, "institution") != none or field(e, "degree") != none)
+#if education.len() > 0 {
+  section(titles.education, {
+    for e in education {
+      let degree = join((field(e, "degree"), field(e, "field")), " – ")
+      let head = join((degree, field(e, "institution"), field(e, "location")), ", ")
+      block(breakable: false, above: 0.8em, below: 0.3em, row(strong(head), period(e)))
+      let details = field(e, "details")
+      if details != none { details }
+    }
+  })
+}
+
+// ---------- habilidades ----------
+#let skill-lines = {
+  let lines = ()
+  let flat = ()
+  for s in (if type(get(data, "skills")) == array { get(data, "skills") } else { () }) {
+    if type(s) == dictionary {
+      let items = strs(get(s, "items"))
+      if items.len() > 0 {
+        let cat = field(s, "category")
+        lines.push(if cat != none { cat + ": " + items.join(", ") } else { items.join(", ") })
+      }
+    } else if clean(s) != none { flat.push(clean(s)) }
+  }
+  if flat.len() > 0 { lines.insert(0, flat.join(", ")) }
+  lines
+}
+#if skill-lines.len() > 0 { section(titles.skills, skill-lines.join(linebreak())) }
+
+// ---------- certificações ----------
+#let certs = dicts(get(data, "certifications")).filter(c => field(c, "name") != none)
+#if certs.len() > 0 {
+  section(titles.certifications, list(..certs.map(c =>
+    join((field(c, "name"), field(c, "issuer"), field(c, "date")), ", "))))
+}
+
+// ---------- idiomas ----------
+#let langs = dicts(get(data, "languages")).filter(l => field(l, "name") != none)
+#if langs.len() > 0 {
+  section(titles.languages, list(..langs.map(l =>
+    join((field(l, "name"), field(l, "level")), " – "))))
+}

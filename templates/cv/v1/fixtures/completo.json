@@ -1,0 +1,19 @@
+{
+  "lang": "pt",
+  "name": "Maria Exemplo Silva",
+  "email": "maria.exemplo@example.com",
+  "phone": "+55 11 90000-0000",
+  "location": "São Paulo, SP",
+  "links": [{"label": "LinkedIn", "url": "https://www.linkedin.com/in/maria-exemplo"}, {"label": "GitHub", "url": "github.com/mariaexemplo"}],
+  "summary": "Desenvolvedora back-end com foco em APIs e dados, acostumada a entregar em equipes pequenas.",
+  "experience": [
+    {"role": "Desenvolvedora Back-end", "company": "Empresa Fictícia Ltda", "location": "Remoto", "start": "Jan 2022", "current": true,
+     "bullets": ["Reduziu o tempo de resposta da API de pedidos em 40%.", "Migrou rotinas em lote para filas, eliminando falhas noturnas.", "Reduziu a ineficiência do fluxo de aprovação e do office de suporte."]},
+    {"role": "Estagiária de Desenvolvimento", "company": "Startup Exemplo", "start": "Mar 2020", "end": "Dez 2021",
+     "bullets": ["Construiu relatórios em SQL usados pela diretoria."]}
+  ],
+  "education": [{"degree": "Bacharelado", "field": "Sistemas de Informação", "institution": "Universidade Exemplo", "start": "2016", "end": "2021", "details": "Projeto de conclusão sobre filas de mensagens."}],
+  "skills": [{"category": "Linguagens", "items": ["Go", "SQL", "TypeScript"]}, {"category": "Ferramentas", "items": ["Git", "Docker"]}],
+  "certifications": [{"name": "Certificação Fictícia de Nuvem", "issuer": "Entidade Exemplo", "date": "2023"}],
+  "languages": [{"name": "Português", "level": "Nativo"}, {"name": "Inglês", "level": "Avançado"}]
+}

@@ -102,3 +102,7 @@ type: log
 ## [2026-12-21] implement | Scaffold do hub entregue (#1)
 - Task [[scaffold-projeto]] concluída: módulo Go com API, MCP e SPA React no mesmo binário; SQLite em WAL com migrações; build ARM64; RSS em repouso ~14 MiB.
 - Atualizados: [[2026-12-21-go-e-spa-react]] e [[2026-12-21-sqlite-no-inicio]] (estado real), índice.
+
+## [2026-12-21] implement | Template de CV em Typst (#20, parcial)
+- Task [[cv-typst-ats]] em andamento: template v1, fixtures, testes com `pdftotext` e `pypdf`, equivalência CLI × typst.ts, comparativo com LaTeX (em [[2026-12-21-cv-em-typst]]).
+- Pendente: validação em analisadores reais de currículo (ação do usuário).

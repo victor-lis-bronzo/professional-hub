@@ -26,5 +26,15 @@ CV em **Typst**: coluna única, fonte padrão, seções com nomes convencionais,
 ## Consequências
 - ✅ Binário único, compilação rápida, fácil de rodar em qualquer ambiente do Claude. ⚠️ Falta adaptar ou substituir a geração do my-job-search, que usa LaTeX. ⚠️ A escolha é revista se o teste comparativo mostrar o contrário.
 
+## Resultado do teste comparativo com LaTeX (2026-12-21)
+Mesmo currículo, extraído com `pdftotext` (poppler):
+| Critério | Typst (template v1) | LaTeX (`article`, pdflatex) |
+|---|---|---|
+| Acentos e ligaduras (fi, fl, ffi) | ✅ extrai "ineficiência", "fluxo", "office" corretamente | ✅ só com `\usepackage[T1]{fontenc}`; **sem ele** a extração vira "Fictı́cia" (ı + acento solto), o que quebra a busca por palavra-chave |
+| PDF com tags (estrutura de acessibilidade) | ✅ por padrão; também compila com `--pdf-standard ua-1` | ❌ sem `StructTreeRoot` |
+| Fontes | OpenType embutidas, sem configuração | Type 1; exige pacotes (`fontenc`, `cmap`) para o texto sair certo |
+| Compilação (currículo de 1 página) | ~0,03 s, binário único | ~0,3 s, instalação de GBs; faltou o pacote de idioma `babel` brasileiro no ambiente de teste |
+**Conclusão:** a escolha por Typst se confirma. A armadilha do LaTeX é silenciosa (o PDF parece certo e a triagem lê errado), o que reforça a escolha.
+
 ## Origem
 - Conversa de 2026-12-21.
