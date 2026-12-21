@@ -1,0 +1,487 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+)
+
+var ctx = context.Background()
+
+const validCV = `{"name":"Ana Silva","email":"ana@example.com","experience":[{"role":"Analista","company":"Empresa X"}]}`
+
+func newStore(t *testing.T) (*Store, *sql.DB) {
+	t.Helper()
+	d, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	s := New(d)
+	base := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	n := 0
+	s.SetClock(func() time.Time { n++; return base.Add(time.Duration(n) * time.Second) })
+	return s, d
+}
+
+func count(t *testing.T, d *sql.DB, table string) (n int) {
+	t.Helper()
+	if err := d.QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return
+}
+
+func hasWarning(ws []Warning, code string) bool {
+	for _, w := range ws {
+		if w.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+func mustJob(t *testing.T, r *Repo, in JobInput) JobResult {
+	t.Helper()
+	res, err := r.CreateJob(ctx, in)
+	if err != nil {
+		t.Fatalf("CreateJob: %v", err)
+	}
+	return res
+}
+
+func appInput(url, title string) ApplicationInput {
+	return ApplicationInput{JobURL: url, JobTitle: title, CVData: json.RawMessage(validCV), TemplateVersion: "v1", CompilerVersion: "typst.ts@0.7.0"}
+}
+
+// BR-001 e BR-002: o próprio banco recusa candidatura sem vaga e vaga sem empresa.
+func TestBancoImpedeCandidaturaSemVagaEVagaSemEmpresa(t *testing.T) {
+	_, d := newStore(t)
+	_, err := d.Exec(`INSERT INTO jobs (id, owner_id, company_id, title, title_key, url, url_key, origin, status, created_at, updated_at)
+		VALUES ('j','o','nao-existe','t','t','u','u','agente','para_revisar','x','x')`)
+	if err == nil {
+		t.Error("vaga sem empresa foi aceita")
+	}
+	_, err = d.Exec(`INSERT INTO applications (id, owner_id, job_id, status, cv_data, cv_template_version, cv_compiler_version, created_at, updated_at)
+		VALUES ('a','o','nao-existe','pendente','{}','v1','c','x','x')`)
+	if err == nil {
+		t.Error("candidatura sem vaga foi aceita")
+	}
+}
+
+// BR-012: vaga enviada pelo agente começa "para revisar"; mudança gera evento datado.
+func TestVagaDoAgenteComecaParaRevisar(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	res := mustJob(t, r, JobInput{Title: "Analista Júnior", URL: "https://careers.exemplo.com/vaga/1", CompanyName: "Empresa Exemplo Ltda"})
+	if res.Job.Status != JobToReview || res.Job.Origin != OriginAgent {
+		t.Fatalf("status/origem = %s/%s", res.Job.Status, res.Job.Origin)
+	}
+	d, _ := r.GetJob(ctx, res.Job.ID)
+	if len(d.Events) != 1 || d.Events[0].To != JobToReview || d.Events[0].At == "" {
+		t.Errorf("eventos = %+v", d.Events)
+	}
+	j, err := r.TransitionJob(ctx, res.Job.ID, JobApproved, ActorUser, "")
+	if err != nil || j.Status != JobApproved {
+		t.Fatalf("aprovar: %v %v", j.Status, err)
+	}
+	d, _ = r.GetJob(ctx, res.Job.ID)
+	if len(d.Events) != 2 || d.Events[1].From != JobToReview || d.Events[1].To != JobApproved {
+		t.Errorf("eventos = %+v", d.Events)
+	}
+}
+
+// BR-005 exemplo 1: "Empresa Exemplo" chega e já existe "Empresa Exemplo Ltda".
+func TestEmpresaMesmaPorNomeNormalizado(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	a := mustJob(t, r, JobInput{Title: "Dev", URL: "https://boards.greenhouse.io/exemplo/jobs/1", CompanyName: "Empresa Exemplo Ltda"})
+	b := mustJob(t, r, JobInput{Title: "Analista", URL: "https://jobs.lever.co/exemplo/2", CompanyName: "Empresa Exemplo"})
+	if a.Job.CompanyID != b.Job.CompanyID || b.CompanyCreated || count(t, d, "companies") != 1 {
+		t.Errorf("deveria reaproveitar a empresa: %s vs %s, empresas=%d", a.Job.CompanyID, b.Job.CompanyID, count(t, d, "companies"))
+	}
+}
+
+func TestEmpresaMesmaPorSiteELinksDeDivulgacao(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	a := mustJob(t, r, JobInput{Title: "Dev", URL: "https://acme-corp.gupy.io/jobs/1", CompanyName: "Acme Corp"})
+	// nome diferente, mas o mesmo endereço de divulgação (gupy.io/acme-corp)
+	b := mustJob(t, r, JobInput{Title: "QA", URL: "https://acme-corp.gupy.io/jobs/2", CompanyName: "ACME Brasil"})
+	if a.Job.CompanyID != b.Job.CompanyID {
+		t.Error("mesmo endereço de divulgação deveria ligar à mesma empresa")
+	}
+	// mesmo site, nome muito diferente
+	c := mustJob(t, r, JobInput{Title: "Dev", URL: "https://x.com.br/v/1", CompanyName: "Xis Tecnologia", CompanyWebsite: "https://xis.com.br"})
+	e := mustJob(t, r, JobInput{Title: "Dev 2", URL: "https://careers.xis.com.br/v/2", CompanyName: "Outra Razão Social"})
+	if c.Job.CompanyID != e.Job.CompanyID {
+		t.Error("mesmo site deveria ligar à mesma empresa")
+	}
+	if n := count(t, d, "companies"); n != 2 {
+		t.Errorf("empresas = %d, quer 2", n)
+	}
+}
+
+// BR-005 exemplo 2: nomes parecidos, sites diferentes: avisa e não junta.
+func TestNomeParecidoComSiteDiferenteSoAvisa(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	mustJob(t, r, JobInput{Title: "Dev", URL: "https://a.com/v/1", CompanyName: "Empresa Exemplo", CompanyWebsite: "https://exemplo.com"})
+	b := mustJob(t, r, JobInput{Title: "Dev", URL: "https://b.com/v/1", CompanyName: "Empresa Exemplo", CompanyWebsite: "https://outro-site.com.br"})
+	if !b.CompanyCreated || !hasWarning(b.Warnings, "empresa_parecida") || count(t, d, "companies") != 2 {
+		t.Errorf("created=%v warnings=%v empresas=%d", b.CompanyCreated, b.Warnings, count(t, d, "companies"))
+	}
+	c := mustJob(t, r, JobInput{Title: "Dev", URL: "https://c.com/v/1", CompanyName: "Empresa Exemplos", CompanyWebsite: "https://terceiro.io"})
+	if !hasWarning(c.Warnings, "empresa_parecida") {
+		t.Error("nome quase igual deveria avisar")
+	}
+}
+
+// BR-006 e BR-009: repetição só avisa; o agente confere antes.
+func TestVagaRepetidaRegistraComAviso(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	a := mustJob(t, r, JobInput{Title: "Analista Júnior", URL: "https://careers.exemplo.com/vaga/1?utm_source=x", CompanyName: "Empresa Exemplo"})
+	m, err := r.CheckJob(ctx, "https://www.careers.exemplo.com/vaga/1/", "", "")
+	if err != nil || len(m) != 1 || m[0].Job.ID != a.Job.ID || m[0].Reason != "mesmo_endereco" {
+		t.Fatalf("CheckJob = %+v %v", m, err)
+	}
+	m, _ = r.CheckJob(ctx, "https://outro.com/v/9", "analista junior", "Empresa Exemplo Ltda")
+	if len(m) != 1 || m[0].Reason != "mesmo_titulo_e_empresa" {
+		t.Errorf("CheckJob por título e empresa = %+v", m)
+	}
+	b := mustJob(t, r, JobInput{Title: "Analista Júnior", URL: "https://careers.exemplo.com/vaga/1", CompanyName: "Empresa Exemplo"})
+	if !hasWarning(b.Warnings, "vaga_repetida") || count(t, d, "jobs") != 2 {
+		t.Errorf("warnings=%v jobs=%d", b.Warnings, count(t, d, "jobs"))
+	}
+	c := mustJob(t, r, JobInput{Title: "ANALISTA JUNIOR", URL: "https://careers.exemplo.com/vaga/77", CompanyName: "Empresa Exemplo"})
+	if !hasWarning(c.Warnings, "vaga_parecida") {
+		t.Errorf("warnings=%v", c.Warnings)
+	}
+	if _, err := r.CheckJob(ctx, "", "só título", ""); err == nil {
+		t.Error("CheckJob sem dados suficientes deveria falhar")
+	}
+}
+
+// BR-004 e REQ-005: candidatura a vaga desconhecida cria vaga e empresa.
+func TestCandidaturaCriaVagaEEmpresa(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	res, err := r.CreateApplication(ctx, appInput("https://careers.exemplo.com.br/vaga/42", "Analista"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.JobCreated || !res.CompanyCreated || res.Application.Status != AppPending {
+		t.Fatalf("res = %+v", res)
+	}
+	if res.Application.CompanyName != "Exemplo" {
+		t.Errorf("empresa deduzida = %q", res.Application.CompanyName)
+	}
+	det, _ := r.GetJob(ctx, res.Application.JobID)
+	if det.Job.Status != JobApplied || det.Job.Origin != OriginApplication || len(det.Applications) != 1 {
+		t.Errorf("vaga = %+v", det.Job)
+	}
+	ad, _ := r.GetApplication(ctx, res.Application.ID)
+	if len(ad.Events) != 1 || ad.Events[0].To != AppPending {
+		t.Errorf("eventos = %+v", ad.Events)
+	}
+	if count(t, d, "jobs") != 1 || count(t, d, "companies") != 1 {
+		t.Error("contagens inesperadas")
+	}
+
+	// empresa já existe, vaga não: cria só a vaga e liga à empresa existente
+	res2, err := r.CreateApplication(ctx, appInput("https://careers.exemplo.com.br/vaga/43", "Analista Sênior"))
+	if err != nil || !res2.JobCreated || res2.CompanyCreated || count(t, d, "companies") != 1 {
+		t.Errorf("res2 = %+v err=%v empresas=%d", res2, err, count(t, d, "companies"))
+	}
+}
+
+func TestCandidaturaEmSiteDeVagasExigeNomeDaEmpresa(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	_, err := r.CreateApplication(ctx, appInput("https://www.linkedin.com/jobs/view/123", "Dev"))
+	if !errors.Is(err, ErrCompanyRequired) {
+		t.Fatalf("err = %v", err)
+	}
+	in := appInput("https://www.linkedin.com/jobs/view/123", "Dev")
+	in.CompanyName = "Empresa Exemplo"
+	if _, err = r.CreateApplication(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if count(t, d, "applications") != 1 {
+		t.Error("candidatura não criada")
+	}
+}
+
+// Currículo inválido não deixa vaga nem empresa para trás (transação).
+func TestCurriculoInvalidoNaoDeixaRestos(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	in := appInput("https://careers.exemplo.com/vaga/1", "Dev")
+	in.CVData = json.RawMessage(`{"name":"Ana"}`)
+	_, err := r.CreateApplication(ctx, in)
+	if err == nil || !strings.Contains(err.Error(), "faltam") {
+		t.Fatalf("err = %v", err)
+	}
+	for _, tb := range []string{"companies", "jobs", "applications"} {
+		if n := count(t, d, tb); n != 0 {
+			t.Errorf("%s ficou com %d linhas", tb, n)
+		}
+	}
+	// falha no meio (título vazio, depois de validar o CV) também desfaz
+	in = appInput("https://careers.exemplo.com/vaga/1", "")
+	if _, err = r.CreateApplication(ctx, in); err == nil {
+		t.Fatal("deveria falhar sem título")
+	}
+	if count(t, d, "companies") != 0 {
+		t.Error("empresa ficou para trás")
+	}
+}
+
+// BR-003 e BR-006: várias candidaturas na mesma vaga, com aviso.
+func TestVariasCandidaturasNaMesmaVaga(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	a, _ := r.CreateApplication(ctx, appInput("https://careers.exemplo.com/vaga/1", "Dev"))
+	b, err := r.CreateApplication(ctx, appInput("https://careers.exemplo.com/vaga/1", "Dev"))
+	if err != nil || b.JobCreated || b.Application.JobID != a.Application.JobID || !hasWarning(b.Warnings, "candidatura_repetida") {
+		t.Fatalf("b = %+v err=%v", b, err)
+	}
+	det, _ := r.GetJob(ctx, a.Application.JobID)
+	if len(det.Applications) != 2 {
+		t.Errorf("candidaturas = %d", len(det.Applications))
+	}
+}
+
+func TestCandidaturaEmVagaAprovadaMudaVagaParaCandidatada(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"})
+	r.TransitionJob(ctx, j.Job.ID, JobApproved, ActorUser, "")
+	in := appInput("", "")
+	in.JobID = j.Job.ID
+	if _, err := r.CreateApplication(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := r.GetJob(ctx, j.Job.ID)
+	if d.Job.Status != JobApplied || len(d.Events) != 3 {
+		t.Errorf("status=%s eventos=%d", d.Job.Status, len(d.Events))
+	}
+}
+
+// BR-011: o agente só sugere; o usuário confirma ou recusa.
+func TestDescarteSugeridoExigeMotivoEConfirmacao(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"}).Job
+	if _, err := r.SuggestDiscard(ctx, j.ID, "  "); err == nil {
+		t.Error("sem motivo deveria falhar")
+	}
+	if _, err := r.TransitionJob(ctx, j.ID, JobDiscarded, ActorAgent, "x"); !errors.Is(err, ErrTransition) {
+		t.Errorf("agente descartando direto: %v", err)
+	}
+	got, err := r.SuggestDiscard(ctx, j.ID, "exige presença no escritório")
+	if err != nil || got.Status != JobToReview || got.DiscardSuggestedReason == "" {
+		t.Fatalf("sugestão: %+v %v", got, err)
+	}
+	// recusar: volta para revisar, sem sugestão
+	got, err = r.RejectDiscard(ctx, j.ID)
+	if err != nil || got.Status != JobToReview || got.DiscardSuggestedReason != "" {
+		t.Fatalf("recusa: %+v %v", got, err)
+	}
+	if _, err = r.ConfirmDiscard(ctx, j.ID); !errors.Is(err, ErrTransition) {
+		t.Errorf("confirmar sem sugestão: %v", err)
+	}
+	r.SuggestDiscard(ctx, j.ID, "salário abaixo do critério")
+	got, err = r.ConfirmDiscard(ctx, j.ID)
+	if err != nil || got.Status != JobDiscarded || got.DiscardReason != "salário abaixo do critério" {
+		t.Fatalf("confirmação: %+v %v", got, err)
+	}
+	d, _ := r.GetJob(ctx, j.ID)
+	kinds := []string{}
+	for _, e := range d.Events {
+		kinds = append(kinds, e.Kind)
+	}
+	if strings.Join(kinds, ",") != "situacao,descarte_sugerido,descarte_recusado,descarte_sugerido,situacao" {
+		t.Errorf("eventos = %v", kinds)
+	}
+}
+
+// Marcar enviada congela o currículo: versões, hash e dados não mudam (BR-010).
+func TestMarcarEnviadaCongelaCurriculo(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	res, _ := r.CreateApplication(ctx, appInput("https://careers.exemplo.com/v/1", "Dev"))
+	id := res.Application.ID
+	if _, err := r.UpdateCV(ctx, id, json.RawMessage(`{"name":"Ana S.","email":"ana@example.com","education":[{"degree":"X"}]}`), "v2", ""); err != nil {
+		t.Fatalf("editar antes de enviar: %v", err)
+	}
+	a, err := r.MarkSent(ctx, id, ActorAgent)
+	if err != nil || a.Status != AppSent || a.SentAt == "" || len(a.CVHash) != 64 {
+		t.Fatalf("enviada: %+v %v", a, err)
+	}
+	if a.TemplateVersion != "v2" || a.CompilerVersion != "typst.ts@0.7.0" {
+		t.Errorf("versões = %s/%s", a.TemplateVersion, a.CompilerVersion)
+	}
+	if _, err = r.UpdateCV(ctx, id, json.RawMessage(validCV), "v3", "x"); !errors.Is(err, ErrFrozen) {
+		t.Errorf("editar depois de enviar: %v", err)
+	}
+	again, err := r.MarkSent(ctx, id, ActorAgent) // idempotente
+	if err != nil || again.SentAt != a.SentAt || again.CVHash != a.CVHash {
+		t.Errorf("reenviar mudou algo: %+v %v", again, err)
+	}
+	det, _ := r.GetApplication(ctx, id)
+	if len(det.Events) != 2 {
+		t.Errorf("eventos = %d, quer 2 (pendente, enviada)", len(det.Events))
+	}
+}
+
+func TestTransicoesDeCandidatura(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	res, _ := r.CreateApplication(ctx, appInput("https://careers.exemplo.com/v/1", "Dev"))
+	id := res.Application.ID
+	if _, err := r.TransitionApplication(ctx, id, AppInterview, ActorUser, ""); !errors.Is(err, ErrTransition) {
+		t.Errorf("pendente -> entrevista: %v", err)
+	}
+	for _, to := range []string{AppSent, AppInterview, AppOffer} {
+		if _, err := r.TransitionApplication(ctx, id, to, ActorUser, ""); err != nil {
+			t.Fatalf("-> %s: %v", to, err)
+		}
+	}
+	if _, err := r.TransitionApplication(ctx, id, "inventada", ActorUser, ""); !errors.Is(err, ErrInvalid) {
+		t.Errorf("situação inventada: %v", err)
+	}
+	det, _ := r.GetApplication(ctx, id)
+	if len(det.Events) != 4 || det.Events[3].To != AppOffer {
+		t.Errorf("eventos = %+v", det.Events)
+	}
+}
+
+// Isolamento por dono (R6): um dono não vê nem altera dados do outro.
+func TestIsolamentoPorDono(t *testing.T) {
+	s, d := newStore(t)
+	a, b := s.ForOwner("alice"), s.ForOwner("bob")
+	ja := mustJob(t, a, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"})
+	appA, _ := a.CreateApplication(ctx, appInput("https://careers.exemplo.com/v/1", "Dev"))
+	critA, _ := a.SaveCriteria(ctx, CriteriaInput{Name: "CLT", Description: "CLT remoto júnior", Activate: true})
+
+	if jobs, _ := b.ListJobs(ctx, JobFilter{}); len(jobs) != 0 {
+		t.Error("bob vê vagas da alice")
+	}
+	if apps, _ := b.ListApplications(ctx, ""); len(apps) != 0 {
+		t.Error("bob vê candidaturas da alice")
+	}
+	if cs, _ := b.ListCompanies(ctx); len(cs) != 0 {
+		t.Error("bob vê empresas da alice")
+	}
+	if _, err := b.ActiveCriteria(ctx); !errors.Is(err, ErrNotFound) {
+		t.Error("bob vê o critério da alice")
+	}
+	if _, err := b.GetJob(ctx, ja.Job.ID); !errors.Is(err, ErrNotFound) {
+		t.Error("bob lê a vaga da alice")
+	}
+	if _, err := b.GetApplication(ctx, appA.Application.ID); !errors.Is(err, ErrNotFound) {
+		t.Error("bob lê a candidatura da alice")
+	}
+	if _, err := b.MarkSent(ctx, appA.Application.ID, ActorUser); !errors.Is(err, ErrNotFound) {
+		t.Error("bob marca enviada a candidatura da alice")
+	}
+	if _, err := b.TransitionJob(ctx, ja.Job.ID, JobApproved, ActorUser, ""); !errors.Is(err, ErrNotFound) {
+		t.Error("bob aprova a vaga da alice")
+	}
+	if _, err := b.SuggestDiscard(ctx, ja.Job.ID, "x"); !errors.Is(err, ErrNotFound) {
+		t.Error("bob sugere descarte da vaga da alice")
+	}
+	if err := b.ActivateCriteria(ctx, critA.ID); !errors.Is(err, ErrNotFound) {
+		t.Error("bob ativa o critério da alice")
+	}
+	// bob não consegue pendurar uma candidatura na vaga da alice
+	in := appInput("", "")
+	in.JobID = ja.Job.ID
+	if _, err := b.CreateApplication(ctx, in); !errors.Is(err, ErrNotFound) {
+		t.Errorf("candidatura cruzada: %v", err)
+	}
+	// nem a vaga reutiliza a empresa da alice
+	jb := mustJob(t, b, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"})
+	if !jb.CompanyCreated || jb.Job.CompanyID == ja.Job.CompanyID || len(jb.Warnings) != 0 {
+		t.Errorf("bob reaproveitou dado da alice: %+v", jb)
+	}
+	// e o banco recusa ligações entre donos mesmo por SQL direto
+	_, err := d.Exec(`INSERT INTO jobs (id, owner_id, company_id, title, title_key, url, url_key, origin, status, created_at, updated_at)
+		VALUES ('x','bob',?,'t','t','u','u','agente','para_revisar','x','x')`, ja.Job.CompanyID)
+	if err == nil {
+		t.Error("o banco aceitou vaga de bob ligada à empresa da alice")
+	}
+	if _, err := s.ForOwner("").ListJobs(ctx, JobFilter{}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("dono vazio: %v", err)
+	}
+}
+
+// BR-008: só um critério ativo por vez, garantido pelo banco.
+func TestUmCriterioAtivoPorVez(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	if _, err := r.ActiveCriteria(ctx); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("sem critério: %v", err)
+	}
+	a, _ := r.SaveCriteria(ctx, CriteriaInput{Name: "Fase 1", Description: "CLT, remoto, júnior", Activate: true})
+	b, _ := r.SaveCriteria(ctx, CriteriaInput{Name: "Fase 2", Description: "CLT, remoto, pleno"})
+	act, _ := r.ActiveCriteria(ctx)
+	if act.ID != a.ID {
+		t.Fatal("ativo deveria ser o primeiro")
+	}
+	if err := r.ActivateCriteria(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	act, _ = r.ActiveCriteria(ctx)
+	if act.ID != b.ID || count(t, d, "search_criteria WHERE active = 1") != 1 {
+		t.Error("ao ativar o segundo, o primeiro deveria ser desativado")
+	}
+	if _, err := d.Exec(`UPDATE search_criteria SET active = 1 WHERE id = ?`, a.ID); err == nil {
+		t.Error("o banco aceitou dois critérios ativos")
+	}
+	if _, err := r.SaveCriteria(ctx, CriteriaInput{Name: "x", Description: " "}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("critério vazio: %v", err)
+	}
+}
+
+func TestLinksDePesquisaDaEmpresa(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo",
+		ResearchLinks: []LinkInput{{Label: "Glassdoor", URL: "https://www.glassdoor.com.br/exemplo"}, {URL: "glassdoor.com.br/exemplo/"}}})
+	c, _ := r.GetCompany(ctx, j.Job.CompanyID)
+	if len(c.Links) != 1 || c.Links[0].Label != "Glassdoor" {
+		t.Errorf("links = %+v", c.Links)
+	}
+	if _, err := r.AddCompanyLink(ctx, c.ID, "", "isto não é url", "pesquisa"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("link inválido: %v", err)
+	}
+	if err := r.SetCompanyNotes(ctx, c.ID, "boa cultura"); err != nil {
+		t.Error(err)
+	}
+	if count(t, d, "attachments") != 1 {
+		t.Error("anexos inesperados")
+	}
+}
+
+func TestIDsSaoOrdenadosPorCriacao(t *testing.T) {
+	s, _ := newStore(t)
+	var g idGen
+	prev := ""
+	now := s.now()
+	for i := 0; i < 50; i++ {
+		id := g.New(now) // mesmo instante: o aleatório incrementa
+		if len(id) != 26 || id <= prev {
+			t.Fatalf("id %q não é maior que %q", id, prev)
+		}
+		prev = id
+	}
+}

@@ -106,3 +106,7 @@ type: log
 ## [2026-12-21] implement | Template de CV em Typst (#20, parcial)
 - Task [[cv-typst-ats]] em andamento: template v1, fixtures, testes com `pdftotext` e `pypdf`, equivalência CLI × typst.ts, comparativo com LaTeX (em [[2026-12-21-cv-em-typst]]).
 - Pendente: validação em analisadores reais de currículo (ação do usuário).
+
+## [2026-12-21] implement | Modelo de vagas entregue (#8)
+- Task [[modelo-de-vagas]] concluída: esquema com isolamento por dono no banco, camada de dados única, regras BR-001 a BR-006, BR-008, BR-010 a BR-013 testadas, congelamento do CV ao enviar.
+- Atualizada [[modelo-de-dominio]] (estado real). Suposições a confirmar listadas na task.

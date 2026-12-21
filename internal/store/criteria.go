@@ -1,0 +1,143 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
+)
+
+// Criteria é um critério de busca; só um fica ativo por vez (BR-008).
+type Criteria struct {
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Params      json.RawMessage `json:"params,omitempty"`
+	Active      bool            `json:"active"`
+	CreatedAt   string          `json:"created_at"`
+	UpdatedAt   string          `json:"updated_at"`
+}
+
+// CriteriaInput cria ou edita um critério (ID vazio cria).
+type CriteriaInput struct {
+	ID          string
+	Name        string
+	Description string
+	Params      json.RawMessage
+	Activate    bool
+}
+
+func (r *Repo) getCriteria(ctx context.Context, q querier, where string, args ...any) (Criteria, error) {
+	var c Criteria
+	var params string
+	var active int
+	err := q.QueryRowContext(ctx, `SELECT id, name, description, params, active, created_at, updated_at
+		FROM search_criteria WHERE owner_id = ? `+where, append([]any{r.owner}, args...)...).
+		Scan(&c.ID, &c.Name, &c.Description, &params, &active, &c.CreatedAt, &c.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Criteria{}, fmt.Errorf("%w: critério de busca", ErrNotFound)
+	}
+	c.Params, c.Active = json.RawMessage(params), active == 1
+	return c, err
+}
+
+// ActiveCriteria devolve o critério de busca ativo (o que o agente lê).
+func (r *Repo) ActiveCriteria(ctx context.Context) (c Criteria, err error) {
+	err = r.read(ctx, func(q querier) (e error) { c, e = r.getCriteria(ctx, q, `AND active = 1`); return })
+	if errors.Is(err, ErrNotFound) {
+		err = fmt.Errorf("%w: não há critério de busca ativo; o usuário precisa defini-lo no hub", ErrNotFound)
+	}
+	return
+}
+
+// ListCriteria lista todos os critérios do dono.
+func (r *Repo) ListCriteria(ctx context.Context) (out []Criteria, err error) {
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT id FROM search_criteria WHERE owner_id = ? ORDER BY id`, r.owner)
+		if e != nil {
+			return e
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			rows.Scan(&id)
+			ids = append(ids, id)
+		}
+		rows.Close()
+		for _, id := range ids {
+			c, e := r.getCriteria(ctx, q, `AND id = ?`, id)
+			if e != nil {
+				return e
+			}
+			out = append(out, c)
+		}
+		return nil
+	})
+	return
+}
+
+// SaveCriteria cria ou edita um critério; com Activate, ele vira o ativo e o
+// anterior é desativado na mesma transação.
+func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, err error) {
+	name, desc := norm.Text(in.Name), norm.Text(in.Description)
+	if norm.IsEmpty(name) || norm.IsEmpty(desc) {
+		return Criteria{}, invalid("critério precisa de nome e descrição")
+	}
+	params := string(in.Params)
+	if params == "" {
+		params = "{}"
+	}
+	var probe map[string]any
+	if json.Unmarshal([]byte(params), &probe) != nil {
+		return Criteria{}, invalid("params deve ser um objeto JSON")
+	}
+	err = r.tx(ctx, func(q querier) error {
+		id, now := in.ID, r.ts()
+		if id == "" {
+			id = r.newID()
+			if _, e := q.ExecContext(ctx, `INSERT INTO search_criteria (id, owner_id, name, description, params, active, created_at, updated_at)
+				VALUES (?,?,?,?,?,0,?,?)`, id, r.owner, name, desc, params, now, now); e != nil {
+				return e
+			}
+		} else {
+			res, e := q.ExecContext(ctx, `UPDATE search_criteria SET name = ?, description = ?, params = ?, updated_at = ?
+				WHERE owner_id = ? AND id = ?`, name, desc, params, now, r.owner, id)
+			if e != nil {
+				return e
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return fmt.Errorf("%w: critério %s", ErrNotFound, id)
+			}
+		}
+		if in.Activate {
+			if e := r.activate(ctx, q, id); e != nil {
+				return e
+			}
+		}
+		var e error
+		c, e = r.getCriteria(ctx, q, `AND id = ?`, id)
+		return e
+	})
+	return
+}
+
+func (r *Repo) activate(ctx context.Context, q querier, id string) error {
+	if _, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 0 WHERE owner_id = ? AND active = 1`, r.owner); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 1, updated_at = ? WHERE owner_id = ? AND id = ?`, r.ts(), r.owner, id)
+	return err
+}
+
+// ActivateCriteria torna um critério o ativo (e desativa o anterior).
+func (r *Repo) ActivateCriteria(ctx context.Context, id string) error {
+	return r.tx(ctx, func(q querier) error {
+		if _, err := r.getCriteria(ctx, q, `AND id = ?`, id); err != nil {
+			return err
+		}
+		return r.activate(ctx, q, id)
+	})
+}

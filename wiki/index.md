@@ -77,7 +77,7 @@ updated: 2026-12-21
 
 ## Tasks de Implementação
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
-- [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: planned · issue: #8
+- [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: completed · issue: #8
 - [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: completed · issue: #18
 - [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: completed · issue: #13
 - [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: completed · issue: #14

@@ -52,3 +52,26 @@ func TestOpenFalhaComMensagemClara(t *testing.T) {
 		t.Errorf("quer erro com contexto \"banco:\", veio %v", err)
 	}
 }
+
+// Guarda de portabilidade (decisão sqlite-no-inicio): as migrações só podem usar
+// SQL que o Postgres também aceita, exceto a palavra STRICT (removida na migração).
+func TestMigracoesSaoPortaveis(t *testing.T) {
+	entries, _ := migrationsFS.ReadDir("migrations")
+	banned := []string{"rowid", "json_", "fts5", "autoincrement", "without rowid", "strftime", "pragma", "glob "}
+	for _, e := range entries {
+		b, _ := migrationsFS.ReadFile("migrations/" + e.Name())
+		var code []string
+		for _, l := range strings.Split(string(b), "\n") { // ignora comentários
+			if i := strings.Index(l, "--"); i >= 0 {
+				l = l[:i]
+			}
+			code = append(code, l)
+		}
+		sql := strings.ToLower(strings.Join(code, "\n"))
+		for _, w := range banned {
+			if strings.Contains(sql, w) {
+				t.Errorf("%s usa %q, exclusivo do SQLite", e.Name(), w)
+			}
+		}
+	}
+}

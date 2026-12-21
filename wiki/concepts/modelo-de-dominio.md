@@ -33,5 +33,8 @@ Quatro entidades principais, em cadeia: **candidatura → vaga → empresa**. Mo
 - **Duplicatas só avisam**, nunca bloqueiam (decidido em 2026-12-21).
 - Preparado para múltiplos usuários: toda entidade pertence a um usuário (ver [[autenticacao-mcp-e-ui]]).
 
+## Estado real (2026-12-21)
+Implementado em [[modelo-de-vagas]]: tabelas `companies`, `jobs`, `applications`, `status_events`, `search_criteria`, `attachments`, todas com `owner_id` e chaves estrangeiras compostas `(owner_id, id)`. Valores de situação gravados em português sem acento (`para_revisar`, `candidatada`, `pendente`, `enviada`...). Anexos pertencem à empresa (pesquisa ou endereço de divulgação) ou à candidatura. Descarte sugerido fica na própria vaga (`discard_suggested_*`) até o usuário confirmar ou recusar.
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
