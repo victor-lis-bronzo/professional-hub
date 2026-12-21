@@ -74,7 +74,7 @@ func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, e
 
 func (r *Repo) companyLinks(ctx context.Context, q querier, companyID string) ([]Link, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, label, url, purpose, origin FROM attachments
-		WHERE owner_id = ? AND company_id = ? AND kind = 'link' ORDER BY id`, r.owner, companyID)
+		WHERE owner_id = ? AND deleted_at IS NULL AND company_id = ? AND kind = 'link' ORDER BY id`, r.owner, companyID)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +139,7 @@ func (r *Repo) addresses(ctx context.Context, q querier) (map[string]map[string]
 	}
 	rows.Close()
 	rows, err = q.QueryContext(ctx, `SELECT company_id, url FROM attachments
-		WHERE owner_id = ? AND company_id IS NOT NULL AND kind = 'link' AND purpose = 'divulgacao'`, r.owner)
+		WHERE owner_id = ? AND deleted_at IS NULL AND company_id IS NOT NULL AND kind = 'link' AND purpose = 'divulgacao'`, r.owner)
 	if err != nil {
 		return nil, err
 	}

@@ -20,7 +20,7 @@ Ver [[contencao-de-dano]].
 
 ## Critérios de Aceite
 - [x] Credencial do Claude com escopos mínimos e vida curta; sem apagar em massa nem exportar tudo
-- [ ] Ações destrutivas e exportação só pela UI, com MFA recente; exclusão vai para lixeira com retenção
+- [x] Ações destrutivas e exportação só pela UI, com MFA recente; exclusão vai para lixeira com retenção
 - [x] Quota e rate limit por credencial, com alerta em pico
 - [x] Arquivo do banco com permissão 0600 e dono único; disco EBS criptografado; nenhuma porta de banco exposta
 - [ ] Função IAM mínima na instância, sem chaves longas; acesso por SSM, sem SSH aberto
@@ -41,3 +41,7 @@ Ver [[contencao-de-dano]].
 
 ## Atualização (com a #18)
 - Tokens do agente têm escopo mínimo e validade de no máximo 90 dias; apagar e emitir token exigem MFA recente na UI; `revoke-all` derruba tudo. Isso fecha, no que o código alcança, o critério de credencial do Claude e de ações destrutivas só pela UI com MFA. **Ainda aberto:** lixeira com retenção (hoje apagar é definitivo, mas só pela UI com MFA) e toda a parte de AWS.
+
+## Atualização (lixeira)
+- Apagar vaga ou anexo pela UI (com MFA recente) manda para a lixeira (`deleted_at`); a tela "Lixeira" restaura; depois de `HUB_TRASH_RETENTION_DAYS` (padrão 30) uma limpeza diária apaga de vez, inclusive o arquivo do armazenamento. Não há exportação em massa em lugar nenhum (nem na UI). Testado no armazenamento (isolamento por dono, restauração, retenção); a tela nova só compila, não foi clicada em navegador.
+- Continuam abertos só os itens de AWS (EBS, IAM, SSM, backups) e a falha de serviço externo.

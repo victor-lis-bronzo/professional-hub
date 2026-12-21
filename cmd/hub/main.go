@@ -89,6 +89,7 @@ func run() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go purgeTrash(ctx, st, files, time.Duration(cfg.TrashRetentionDays)*24*time.Hour)
 	go aud.Purge(ctx, time.Duration(cfg.AuditRetentionDays)*24*time.Hour)
 	go func() {
 		<-ctx.Done()
@@ -136,4 +137,31 @@ func command(cfg config.Config, name string, args []string) error {
 		return nil
 	}
 	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token` ou `hub mfa-secret`", name)
+}
+
+// purgeTrash apaga de vez o que passou da retenção na lixeira, ao iniciar e todo dia.
+func purgeTrash(ctx context.Context, st *store.Store, files *blob.FS, retention time.Duration) {
+	run := func() {
+		keys, err := st.PurgeTrash(ctx, time.Now().Add(-retention))
+		if err != nil {
+			log.Printf("lixeira: limpeza falhou: %v", err)
+			return
+		}
+		for _, k := range keys {
+			if err := files.Delete(k); err != nil {
+				log.Printf("lixeira: apagar arquivo %s: %v", k, err)
+			}
+		}
+	}
+	run()
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			run()
+		}
+	}
 }

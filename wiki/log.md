@@ -136,3 +136,6 @@ type: log
 ## [2026-12-21] implement | Autenticação do MCP e da UI (#18, parcial)
 - [[autenticacao-mcp-e-ui]] em andamento: login simulado com senha e TOTP, tokens de API com escopo, validade, hash e revogação, MFA recente para ações destrutivas, interruptor de revogação total. Falta o Cognito real e a passkey. Atualizadas [[limitar-estrago-invasao]] e [[auditoria-e-logs]].
 
+## [2026-12-21] implement | Lixeira com retenção (#25)
+- [[limitar-estrago-invasao]]: apagar vai para a lixeira e some de vez depois de 30 dias. Restam os itens de AWS.
+

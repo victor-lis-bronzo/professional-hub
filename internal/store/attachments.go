@@ -35,7 +35,7 @@ type FileInput struct {
 
 func (r *Repo) attachments(ctx context.Context, q querier, parentCol, parentID, kind string) ([]Attachment, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, label, filename, mime_type, size_bytes, origin, created_at, storage_key
-		FROM attachments WHERE owner_id = ? AND `+parentCol+` = ? AND kind = ? ORDER BY id`, r.owner, parentID, kind)
+		FROM attachments WHERE owner_id = ? AND deleted_at IS NULL AND `+parentCol+` = ? AND kind = ? ORDER BY id`, r.owner, parentID, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (r *Repo) AddFile(ctx context.Context, in FileInput) (a Attachment, err err
 func (r *Repo) GetFile(ctx context.Context, id string) (a Attachment, err error) {
 	err = r.read(ctx, func(q querier) error {
 		e := q.QueryRowContext(ctx, `SELECT id, label, filename, mime_type, size_bytes, origin, created_at, storage_key
-			FROM attachments WHERE owner_id = ? AND id = ? AND kind = 'arquivo'`, r.owner, id).
+			FROM attachments WHERE owner_id = ? AND id = ? AND kind = 'arquivo' AND deleted_at IS NULL`, r.owner, id).
 			Scan(&a.ID, &a.Label, &a.Filename, &a.MimeType, &a.SizeBytes, &a.Origin, &a.CreatedAt, &a.StorageKey)
 		if errors.Is(e, sql.ErrNoRows) {
 			return fmt.Errorf("%w: anexo %s", ErrNotFound, id)
@@ -106,19 +106,17 @@ func (r *Repo) GetFile(ctx context.Context, id string) (a Attachment, err error)
 	return
 }
 
-// DeleteAttachment apaga o registro de um anexo ou link (ação do usuário) e devolve
-// a chave do arquivo no armazenamento, se houver, para o chamador apagá-lo.
-func (r *Repo) DeleteAttachment(ctx context.Context, id string) (storageKey string, err error) {
-	err = r.tx(ctx, func(q querier) error {
-		e := q.QueryRowContext(ctx, `SELECT storage_key FROM attachments WHERE owner_id = ? AND id = ?`, r.owner, id).Scan(&storageKey)
-		if errors.Is(e, sql.ErrNoRows) {
-			return fmt.Errorf("%w: anexo %s", ErrNotFound, id)
-		}
+// DeleteAttachment manda um anexo ou link para a lixeira (ação da UI). O arquivo
+// continua no armazenamento até o fim da retenção.
+func (r *Repo) DeleteAttachment(ctx context.Context, id string) error {
+	return r.tx(ctx, func(q querier) error {
+		res, e := q.ExecContext(ctx, `UPDATE attachments SET deleted_at = ? WHERE owner_id = ? AND id = ? AND deleted_at IS NULL`, r.ts(), r.owner, id)
 		if e != nil {
 			return e
 		}
-		_, e = q.ExecContext(ctx, `DELETE FROM attachments WHERE owner_id = ? AND id = ?`, r.owner, id)
-		return e
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: anexo %s", ErrNotFound, id)
+		}
+		return nil
 	})
-	return
 }

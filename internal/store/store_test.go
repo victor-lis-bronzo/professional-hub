@@ -519,3 +519,69 @@ func TestTokenGuardadoComoHashEExpira(t *testing.T) {
 		t.Errorf("revogou token de outro dono: %v", err)
 	}
 }
+
+func TestLixeiraRestauraEApagaDeVezDepoisDaRetencao(t *testing.T) {
+	d, _ := db.Open(":memory:")
+	defer d.Close()
+	s := New(d)
+	now := time.Now()
+	s.SetClock(func() time.Time { return now })
+	r := s.ForOwner("dono")
+	ctx := t.Context()
+	res, err := r.CreateJob(ctx, JobInput{URL: "https://x.exemplo.com/1", Title: "Dev", CompanyName: "Acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := r.AddFile(ctx, FileInput{CompanyID: res.Job.CompanyID, Filename: "a.txt", MimeType: "text/plain", SizeBytes: 2, StorageKey: "01ARZ3NDEKTSV4RRFFQ69G5FAV"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeleteJob(ctx, res.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeleteAttachment(ctx, f.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.GetJob(ctx, res.Job.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("vaga apagada ainda aparece: %v", err)
+	}
+	if js, _ := r.ListJobs(ctx, JobFilter{}); len(js) != 0 {
+		t.Errorf("lista mostra a vaga apagada: %v", js)
+	}
+	if _, err := r.GetFile(ctx, f.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("anexo apagado ainda baixa: %v", err)
+	}
+	tr, _ := r.ListTrash(ctx)
+	if len(tr) != 2 {
+		t.Fatalf("lixeira = %v", tr)
+	}
+	// outro dono não vê nem restaura
+	if o, _ := s.ForOwner("outro").ListTrash(ctx); len(o) != 0 {
+		t.Errorf("outro dono vê a lixeira: %v", o)
+	}
+	if err := s.ForOwner("outro").RestoreFromTrash(ctx, "vaga", res.Job.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("restaurou de outro dono: %v", err)
+	}
+	// restaura a vaga; o anexo fica
+	if err := r.RestoreFromTrash(ctx, "vaga", res.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.GetJob(ctx, res.Job.ID); err != nil {
+		t.Errorf("vaga restaurada não voltou: %v", err)
+	}
+	// dentro da retenção nada some; depois dela, só o que continua na lixeira
+	if keys, err := s.PurgeTrash(ctx, now.Add(-time.Hour)); err != nil || len(keys) != 0 {
+		t.Errorf("purga antecipada: %v %v", keys, err)
+	}
+	s.SetClock(func() time.Time { return now.Add(31 * 24 * time.Hour) })
+	keys, err := s.PurgeTrash(ctx, now.Add(31*24*time.Hour).Add(-30*24*time.Hour))
+	if err != nil || len(keys) != 1 || keys[0] != "01ARZ3NDEKTSV4RRFFQ69G5FAV" {
+		t.Errorf("purga: %v %v", keys, err)
+	}
+	if tr, _ := r.ListTrash(ctx); len(tr) != 0 {
+		t.Errorf("lixeira depois da purga: %v", tr)
+	}
+	if _, err := r.GetJob(ctx, res.Job.ID); err != nil {
+		t.Errorf("a purga levou a vaga restaurada: %v", err)
+	}
+}

@@ -43,6 +43,8 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("POST /tokens", a.repo(needMFA(a.createToken)))
 	mux.HandleFunc("POST /tokens/revoke-all", a.repo(a.revokeAll))
 	mux.HandleFunc("DELETE /tokens/{id}", a.repo(a.revokeToken))
+	mux.HandleFunc("GET /trash", a.repo(a.listTrash))
+	mux.HandleFunc("POST /trash/{kind}/{id}/restore", a.repo(a.restore))
 	mux.HandleFunc("GET /audit", a.repo(a.listAudit))
 	mux.HandleFunc("GET /companies", a.repo(a.listCompanies))
 	mux.HandleFunc("GET /companies/{id}", a.repo(a.getCompany))

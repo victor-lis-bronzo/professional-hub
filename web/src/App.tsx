@@ -3,6 +3,7 @@ import CriteriaPage from './Criteria'
 import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import TokensPage from './Tokens'
+import TrashPage from './Trash'
 import { getToken, login, logout } from './api'
 
 export default function App() {
@@ -12,7 +13,7 @@ export default function App() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(!!getToken())
-  const [page, setPage] = useState<'jobs' | 'applications' | 'criteria' | 'tokens'>('jobs')
+  const [page, setPage] = useState<'jobs' | 'applications' | 'criteria' | 'tokens' | 'trash'>('jobs')
 
   useEffect(() => {
     const out = () => setSaved(false)
@@ -45,10 +46,11 @@ export default function App() {
             <button onClick={() => setPage('jobs')} aria-pressed={page === 'jobs'}>Vagas</button>{' '}
             <button onClick={() => setPage('applications')} aria-pressed={page === 'applications'}>Candidaturas</button>{' '}
             <button onClick={() => setPage('criteria')} aria-pressed={page === 'criteria'}>Critério de busca</button>{' '}
+            <button onClick={() => setPage('trash')} aria-pressed={page === 'trash'}>Lixeira</button>{' '}
             <button onClick={() => setPage('tokens')} aria-pressed={page === 'tokens'}>Acesso do MCP</button>{' '}
             <button onClick={() => { logout().then(() => setSaved(false)) }}>Sair</button>
           </p>
-          {page === 'jobs' ? <JobsPage /> : page === 'applications' ? <ApplicationsPage /> : page === 'tokens' ? <TokensPage /> : <CriteriaPage />}
+          {page === 'jobs' ? <JobsPage /> : page === 'applications' ? <ApplicationsPage /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : <CriteriaPage />}
         </>
       )}
     </main>

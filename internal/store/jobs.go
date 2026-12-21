@@ -56,7 +56,7 @@ func scanJob(s rowScanner) (Job, error) {
 }
 
 func (r *Repo) getJob(ctx context.Context, q querier, id string) (Job, error) {
-	j, err := scanJob(q.QueryRowContext(ctx, `SELECT `+jobCols+jobFrom+`WHERE j.owner_id = ? AND j.id = ?`, r.owner, id))
+	j, err := scanJob(q.QueryRowContext(ctx, `SELECT `+jobCols+jobFrom+`WHERE j.owner_id = ? AND j.id = ? AND j.deleted_at IS NULL`, r.owner, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, fmt.Errorf("%w: vaga %s", ErrNotFound, id)
 	}
@@ -64,7 +64,7 @@ func (r *Repo) getJob(ctx context.Context, q querier, id string) (Job, error) {
 }
 
 func (r *Repo) queryJobs(ctx context.Context, q querier, where string, args ...any) ([]Job, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+jobCols+jobFrom+`WHERE j.owner_id = ? `+where, append([]any{r.owner}, args...)...)
+	rows, err := q.QueryContext(ctx, `SELECT `+jobCols+jobFrom+`WHERE j.owner_id = ? AND j.deleted_at IS NULL `+where, append([]any{r.owner}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -335,10 +335,8 @@ func (r *Repo) DeleteJob(ctx context.Context, id string) error {
 		if n > 0 {
 			return fmt.Errorf("%w: a vaga tem %d candidatura(s); arquive-as em vez de apagar a vaga", ErrTransition, n)
 		}
-		if _, e := q.ExecContext(ctx, `DELETE FROM status_events WHERE owner_id = ? AND entity_type = 'vaga' AND entity_id = ?`, r.owner, id); e != nil {
-			return e
-		}
-		_, e := q.ExecContext(ctx, `DELETE FROM jobs WHERE owner_id = ? AND id = ?`, r.owner, id)
+		// Vai para a lixeira; só some de vez depois da retenção (PurgeTrash).
+		_, e := q.ExecContext(ctx, `UPDATE jobs SET deleted_at = ? WHERE owner_id = ? AND id = ?`, r.ts(), r.owner, id)
 		return e
 	})
 }

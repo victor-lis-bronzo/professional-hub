@@ -13,6 +13,7 @@ import (
 
 // Config reúne tudo o que o hub lê do ambiente.
 type Config struct {
+	TrashRetentionDays int    // dias que o apagado fica na lixeira
 	RateLimit          int    // chamadas por minuto na credencial (task #25)
 	LockdownFile       string // se existir, recusa todo acesso (interruptor de emergência)
 	Addr               string // endereço de escuta HTTP (API, MCP e SPA)
@@ -36,6 +37,7 @@ func Load(envFile string) (Config, error) {
 		Addr:               get("HUB_ADDR", "127.0.0.1:8080"),
 		DBPath:             get("HUB_DB_PATH", "data/hub.db"),
 		AuditRetentionDays: 90,
+		TrashRetentionDays: 30,
 		RateLimit:          300,
 		LockdownFile:       get("HUB_LOCKDOWN_FILE", "data/LOCKDOWN"),
 		FilesDir:           get("HUB_FILES_DIR", "data/files"),
@@ -51,6 +53,13 @@ func Load(envFile string) (Config, error) {
 			return Config{}, fmt.Errorf("config: HUB_AUDIT_RETENTION_DAYS deve ser um número de dias maior que zero, veio %q", v)
 		}
 		c.AuditRetentionDays = n
+	}
+	if v := os.Getenv("HUB_TRASH_RETENTION_DAYS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return Config{}, fmt.Errorf("config: HUB_TRASH_RETENTION_DAYS deve ser um número de dias maior que zero, veio %q", v)
+		}
+		c.TrashRetentionDays = n
 	}
 	if v := os.Getenv("HUB_RATE_LIMIT_PER_MIN"); v != "" {
 		n, err := strconv.Atoi(v)

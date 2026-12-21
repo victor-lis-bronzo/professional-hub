@@ -99,9 +99,9 @@ func TestLoginExigeSenhaEMFA(t *testing.T) {
 	e := authSetup(t)
 	good := identity.TOTPNow(totpSecret, time.Now())
 	for name, b := range map[string]string{
-		"senha errada":  `{"username":"maria","password":"errada-errada-1","code":"` + good + `"}`,
-		"sem MFA":       `{"username":"maria","password":"senha-bem-longa-123","code":""}`,
-		"MFA errado":    `{"username":"maria","password":"senha-bem-longa-123","code":"000000"}`,
+		"senha errada":   `{"username":"maria","password":"errada-errada-1","code":"` + good + `"}`,
+		"sem MFA":        `{"username":"maria","password":"senha-bem-longa-123","code":""}`,
+		"MFA errado":     `{"username":"maria","password":"senha-bem-longa-123","code":"000000"}`,
 		"corpo inválido": `{`,
 	} {
 		if code, _ := e.req(t, "", "POST", "/api/auth/login", b); code != 401 && code != 400 {

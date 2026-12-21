@@ -182,15 +182,26 @@ func (a *API) downloadFile(w http.ResponseWriter, r *http.Request, repo *store.R
 }
 
 func (a *API) deleteAttachment(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	key, err := repo.DeleteAttachment(r.Context(), r.PathValue("id"))
+	if err := repo.DeleteAttachment(r.Context(), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) listTrash(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	items, err := repo.ListTrash(r.Context())
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	if key != "" {
-		if err := a.files.Delete(key); err != nil {
-			log.Printf("api: apagar arquivo %s: %v", key, err)
-		}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) restore(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	if err := repo.RestoreFromTrash(r.Context(), r.PathValue("kind"), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
