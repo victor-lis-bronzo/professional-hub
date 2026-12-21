@@ -35,3 +35,6 @@ Saber quem mudou o quê e quando, via UI ou MCP.
 - Alerta: 5 falhas de login em 10 minutos geram uma linha `ALERTA` no log do processo. **Não há notificação externa ainda**; ela depende do deploy (#19) e dos alarmes (#23).
 - `GET /api/audit` lista as últimas 100 entradas do dono. Sem tela ainda.
 - Pendente: a task depende da autenticação real (#18). Hoje só existe um token único, então "usuário" na auditoria é o dono configurado e a origem do login é só o endereço de rede.
+
+## Atualização (com a #18)
+- O "usuário" da auditoria agora vem da credencial verificada (dono, não mais um token único) e falhas de login do formulário e de tokens inválidos entram no alerta. O login real pelo Cognito continua pendente.

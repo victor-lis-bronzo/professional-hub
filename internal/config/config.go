@@ -19,7 +19,10 @@ type Config struct {
 	DBPath             string // caminho do arquivo SQLite (fora do git, schema R1)
 	AuditRetentionDays int    // por quantos dias guardar a auditoria
 	FilesDir           string // pasta dos arquivos anexados, fora do git (schema R1)
-	APIToken           string // token do MCP e da API; vazio desliga o acesso (schema R5)
+	MockUser           string // login SIMULADO da UI (troca pelo Cognito no deploy, task #18)
+	MockPassword       string
+	MockTOTPSecret     string // base32
+	RequireHTTPS       bool   // recusa chamadas sem HTTPS (atrás do proxy)
 	OwnerID            string // dono dos dados enquanto o hub tem um único usuário (schema R6)
 }
 
@@ -36,7 +39,10 @@ func Load(envFile string) (Config, error) {
 		RateLimit:          300,
 		LockdownFile:       get("HUB_LOCKDOWN_FILE", "data/LOCKDOWN"),
 		FilesDir:           get("HUB_FILES_DIR", "data/files"),
-		APIToken:           os.Getenv("HUB_API_TOKEN"),
+		MockUser:           os.Getenv("HUB_MOCK_USER"),
+		MockPassword:       os.Getenv("HUB_MOCK_PASSWORD"),
+		MockTOTPSecret:     os.Getenv("HUB_MOCK_TOTP_SECRET"),
+		RequireHTTPS:       os.Getenv("HUB_REQUIRE_HTTPS") == "1",
 		OwnerID:            get("HUB_OWNER_ID", "owner"),
 	}
 	if v := os.Getenv("HUB_AUDIT_RETENTION_DAYS"); v != "" {

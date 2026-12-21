@@ -2,24 +2,32 @@
 package httpserver
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Options define o que o servidor expõe.
 type Options struct {
-	APIToken string       // exigido em /api/* e /mcp (schema R5); vazio = recusa tudo
-	OwnerID  string       // dono dos dados a que o token dá acesso (schema R6)
-	MCP      http.Handler // handler do MCP (pode ser nil)
-	API      http.Handler // rotas de /api/ já sem o prefixo (pode ser nil)
-	Static   fs.FS        // SPA construída (raiz com index.html)
-	Audit    Auditor      // auditoria (pode ser nil)
-	Limiter  *Limiter     // limite de chamadas da credencial (pode ser nil)
+	APIToken     string       // exigido em /api/* e /mcp (schema R5); vazio = recusa tudo
+	OwnerID      string       // dono dos dados a que o token dá acesso (schema R6)
+	MCP          http.Handler // handler do MCP (pode ser nil)
+	API          http.Handler // rotas de /api/ já sem o prefixo (pode ser nil)
+	Static       fs.FS        // SPA construída (raiz com index.html)
+	Audit        Auditor      // auditoria (pode ser nil)
+	Resolve      Resolver     // credenciais do banco; nil usa APIToken/OwnerID (dev e testes)
+	Login        http.Handler // POST /api/auth/login, público (pode ser nil)
+	LoginLimiter *Limiter     // limite do login, que não tem credencial ainda
+	RequireHTTPS bool         // recusa chamadas que não chegaram por HTTPS (atrás do proxy)
+	Limiter      *Limiter     // limite de chamadas da credencial (pode ser nil)
 	// LockdownFile: se este arquivo existir, toda chamada autenticada é recusada
 	// (interruptor que "revoga" todos os acessos de uma vez). Vazio desliga.
 	LockdownFile string
@@ -37,32 +45,69 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	resolve, configured := o.Resolve, o.Resolve != nil
+	if resolve == nil {
+		resolve, configured = StaticResolver(o.APIToken, o.OwnerID), o.APIToken != ""
+	}
+	if o.Login != nil {
+		login := guard(o.LockdownFile, o.LoginLimiter, o.Login)
+		mux.Handle("POST /api/auth/login", login)
+	}
 	if o.API != nil {
-		mux.Handle("/api/", requireToken(o.APIToken, o.OwnerID, o.Audit, guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, http.StripPrefix("/api", o.API)))))
+		mux.Handle("/api/", requireToken(resolve, configured, o.Audit, []string{auth.KindSession}, guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, http.StripPrefix("/api", o.API)))))
 	}
 	if o.MCP != nil {
-		mux.Handle("/mcp", requireToken(o.APIToken, o.OwnerID, o.Audit, guard(o.LockdownFile, o.Limiter, o.MCP)))
-		mux.Handle("/mcp/", requireToken(o.APIToken, o.OwnerID, o.Audit, guard(o.LockdownFile, o.Limiter, o.MCP)))
+		mux.Handle("/mcp", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, guard(o.LockdownFile, o.Limiter, o.MCP)))
+		mux.Handle("/mcp/", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, guard(o.LockdownFile, o.Limiter, o.MCP)))
 	}
 	mux.Handle("/", spa(o.Static))
+	if o.RequireHTTPS {
+		return httpsOnly(mux)
+	}
 	return mux
 }
 
-// RequireToken recusa a chamada sem credencial válida, sem vazar detalhes, e
-// coloca o dono dos dados no contexto. Se nenhum token foi configurado, recusa
-// tudo (falha fechada). A autenticação definitiva (Cognito, MFA) vem na task #18.
-func RequireToken(token, ownerID string, next http.Handler) http.Handler {
-	return requireToken(token, ownerID, nil, next)
+// Resolver confere o segredo e devolve quem ele representa.
+type Resolver func(ctx context.Context, secret string) (auth.Principal, error)
+
+// StaticResolver é o resolvedor de desenvolvimento e de testes: um segredo fixo
+// com acesso total ao dono dado. A produção usa tokens do banco.
+func StaticResolver(token, ownerID string) Resolver {
+	return func(_ context.Context, secret string) (auth.Principal, error) {
+		if token == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(token)) != 1 {
+			return auth.Principal{}, errors.New("credencial inválida")
+		}
+		return auth.Principal{Owner: ownerID, Kind: auth.KindStatic, Scopes: []string{auth.ScopeAll}, MFAAt: time.Now()}, nil
+	}
 }
 
-func requireToken(token, ownerID string, aud Auditor, next http.Handler) http.Handler {
+// RequireToken recusa a chamada sem credencial válida, sem vazar detalhes, e
+// coloca o chamador no contexto. Sem token configurado, recusa tudo (falha fechada).
+func RequireToken(token, ownerID string, next http.Handler) http.Handler {
+	return requireToken(StaticResolver(token, ownerID), token != "", nil, nil, next)
+}
+
+// requireToken aceita só credenciais dos tipos `kinds` (vazio = qualquer um).
+// A API aceita sessões da UI; o MCP aceita só tokens de API: um token vazado de
+// um cliente não alcança a API da interface (ações destrutivas, tokens).
+func requireToken(resolve Resolver, configured bool, aud Auditor, kinds []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token == "" {
-			WriteError(w, http.StatusServiceUnavailable, "acesso desativado: HUB_API_TOKEN não configurado")
+		if !configured {
+			WriteError(w, http.StatusServiceUnavailable, "acesso desativado: nenhuma credencial configurada")
 			return
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if got == r.Header.Get("Authorization") || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+		var p auth.Principal
+		var err error
+		if got == r.Header.Get("Authorization") || got == "" {
+			err = errors.New("sem credencial")
+		} else {
+			p, err = resolve(r.Context(), got)
+		}
+		if err == nil && len(kinds) > 0 && !slices.Contains(kinds, p.Kind) && p.Kind != auth.KindStatic {
+			err = errors.New("tipo de credencial não vale aqui")
+		}
+		if err != nil {
 			if aud != nil {
 				aud.LoginFailed(r)
 			}
@@ -70,7 +115,7 @@ func requireToken(token, ownerID string, aud Auditor, next http.Handler) http.Ha
 			WriteError(w, http.StatusUnauthorized, "credencial ausente ou inválida")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(auth.WithOwner(r.Context(), ownerID)))
+		next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), p)))
 	})
 }
 
@@ -125,5 +170,18 @@ func spa(static fs.FS) http.Handler {
 			r.URL.Path = "/"
 		}
 		files.ServeHTTP(w, r)
+	})
+}
+
+// httpsOnly recusa o que não chegou por HTTPS. O TLS é terminado no proxy da
+// instância, que informa o protocolo em X-Forwarded-Proto; /healthz fica livre
+// para o balanceador.
+func httpsOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" && r.TLS == nil && r.Header.Get("X-Forwarded-Proto") != "https" {
+			WriteError(w, http.StatusBadRequest, "HTTPS obrigatório")
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }

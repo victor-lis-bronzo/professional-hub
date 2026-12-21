@@ -19,7 +19,7 @@ updated: 2026-12-21
 Ver [[contencao-de-dano]].
 
 ## Critérios de Aceite
-- [ ] Credencial do Claude com escopos mínimos e vida curta; sem apagar em massa nem exportar tudo
+- [x] Credencial do Claude com escopos mínimos e vida curta; sem apagar em massa nem exportar tudo
 - [ ] Ações destrutivas e exportação só pela UI, com MFA recente; exclusão vai para lixeira com retenção
 - [x] Quota e rate limit por credencial, com alerta em pico
 - [x] Arquivo do banco com permissão 0600 e dono único; disco EBS criptografado; nenhuma porta de banco exposta
@@ -38,3 +38,6 @@ Ver [[contencao-de-dano]].
 - Banco com 0600 (já testado). O agente não tem ferramenta de apagar nem exportar (teste do MCP); a credencial dele não alcança nada além das 13 ferramentas.
 - Teste "agente tenta apagar e exportar e é barrado": coberto só no nível do MCP (as ferramentas não existem). Falta testar a barreira de MFA na UI, que depende da #18.
 - **Pendente:** escopos e vida curta da credencial e MFA recente para apagar/exportar e lixeira com retenção (#18); EBS criptografado, IAM mínima, SSM sem SSH e backups (#19, AWS). O alerta de pico só vai ao log do processo.
+
+## Atualização (com a #18)
+- Tokens do agente têm escopo mínimo e validade de no máximo 90 dias; apagar e emitir token exigem MFA recente na UI; `revoke-all` derruba tudo. Isso fecha, no que o código alcança, o critério de credencial do Claude e de ações destrutivas só pela UI com MFA. **Ainda aberto:** lixeira com retenção (hoje apagar é definitivo, mas só pela UI com MFA) e toda a parte de AWS.

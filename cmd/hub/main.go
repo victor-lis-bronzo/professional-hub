@@ -3,21 +3,28 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base32"
 	"errors"
+	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/api"
 	"github.com/victor-lis-bronzo/professional-hub/internal/auditlog"
+	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/blob"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	"github.com/victor-lis-bronzo/professional-hub/web"
@@ -36,6 +43,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if len(os.Args) > 1 {
+		return command(cfg, os.Args[1], os.Args[2:])
+	}
 	database, err := db.Open(cfg.DBPath)
 	if err != nil {
 		return err
@@ -52,13 +62,23 @@ func run() error {
 	}
 	st := store.New(database)
 	aud := auditlog.New(st)
+	var idp identity.Provider
+	var loginHandler http.Handler
+	if m, err := identity.NewMock(cfg.MockUser, cfg.MockPassword, cfg.MockTOTPSecret, cfg.OwnerID); err != nil {
+		log.Printf("aviso: login da interface desativado (%v); só tokens de API do MCP funcionam", err)
+	} else {
+		idp = m
+		loginHandler = api.NewLogin(st, m, aud.LoginFailed)
+	}
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
-			APIToken:     cfg.APIToken,
-			OwnerID:      cfg.OwnerID,
+			Resolve:      st.ResolveToken,
+			Login:        loginHandler,
+			LoginLimiter: httpserver.NewLimiter(10, time.Minute),
+			RequireHTTPS: cfg.RequireHTTPS,
 			MCP:          mcpserver.New(version, st, aud),
-			API:          api.New(st, files),
+			API:          api.New(st, files, idp),
 			Static:       static,
 			Audit:        aud,
 			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
@@ -76,12 +96,44 @@ func run() error {
 		defer cancel()
 		srv.Shutdown(sctx)
 	}()
-	if cfg.APIToken == "" {
-		log.Print("aviso: HUB_API_TOKEN vazio; API e MCP recusam todas as chamadas")
-	}
 	log.Printf("hub %s ouvindo em %s", version, cfg.Addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// command executa os subcomandos de administração, que rodam na própria máquina
+// e por isso não precisam de login: quem tem o terminal tem o banco.
+func command(cfg config.Config, name string, args []string) error {
+	switch name {
+	case "mfa-secret":
+		b := make([]byte, 20)
+		if _, err := rand.Read(b); err != nil {
+			return err
+		}
+		secret := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
+		fmt.Printf("HUB_MOCK_TOTP_SECRET=%s\n\nCadastre no app autenticador (tipo \"chave de configuração\", base32, 6 dígitos, 30 s).\n", secret)
+		return nil
+	case "token":
+		fl := flag.NewFlagSet("token", flag.ContinueOnError)
+		tname := fl.String("name", "", "nome do cliente (ex.: claude, codex, gemini)")
+		scopes := fl.String("scopes", strings.Join(auth.AllScopes, ","), "escopos separados por vírgula")
+		days := fl.Int("days", 30, "validade em dias (máximo 90)")
+		if err := fl.Parse(args); err != nil {
+			return err
+		}
+		database, err := db.Open(cfg.DBPath)
+		if err != nil {
+			return err
+		}
+		defer database.Close()
+		t, secret, err := store.New(database).ForOwner(cfg.OwnerID).CreateAPIToken(context.Background(), *tname, strings.Split(*scopes, ","), time.Duration(*days)*24*time.Hour)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Token %s (%s), vale até %s.\nGuarde agora, ele não aparece de novo:\n\n%s\n", t.Name, strings.Join(t.Scopes, " "), t.ExpiresAt, secret)
+		return nil
+	}
+	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token` ou `hub mfa-secret`", name)
 }

@@ -42,10 +42,40 @@ type Server struct {
 // O dono dos dados vem do contexto autenticado de cada chamada (auth.Owner).
 func New(version string, s *store.Store, aud ToolAuditor) http.Handler {
 	m := NewMCP(version, s)
+	m.AddReceivingMiddleware(requireScope)
 	if aud != nil {
 		m.AddReceivingMiddleware(auditTools(aud))
 	}
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return m }, nil)
+}
+
+// toolScopes diz qual escopo cada ferramenta exige (schema R7). Ferramenta fora
+// da lista não roda: um escopo novo precisa ser decidido ao criar a ferramenta.
+var toolScopes = map[string]string{
+	"ler_criterio_ativo": auth.ScopeVagasRead, "checar_vaga": auth.ScopeVagasRead,
+	"consultar_vagas": auth.ScopeVagasRead, "consultar_vaga": auth.ScopeVagasRead,
+	"registrar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
+	"registrar_pesquisa_empresa": auth.ScopeVagasWrite,
+	"consultar_candidaturas":     auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
+	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
+	"registrar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
+}
+
+// requireScope recusa a chamada de ferramenta que o token não cobre.
+func requireScope(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		if method == "tools/call" {
+			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+				need, known := toolScopes[p.Name]
+				who, authed := auth.From(ctx)
+				if !known || !authed || !who.Has(need) {
+					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{
+						Text: "esta credencial não tem permissão para " + p.Name + " (escopo necessário: " + need + "); nada foi alterado"}}}, nil
+				}
+			}
+		}
+		return next(ctx, method, req)
+	}
 }
 
 // ToolAuditor recebe o nome de cada ferramenta chamada e se ela falhou.

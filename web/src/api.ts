@@ -2,13 +2,44 @@
 export const getToken = () => sessionStorage.getItem('hub-token') ?? ''
 export const setToken = (t: string) => sessionStorage.setItem('hub-token', t)
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch('/api' + path, {
+async function raw(method: string, path: string, body?: unknown): Promise<Response> {
+  return fetch('/api' + path, {
     method,
     headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+}
+
+export async function login(username: string, password: string, code: string): Promise<void> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, code }),
+  })
   const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error ?? `erro ${res.status}`)
+  setToken(data.token)
+}
+
+export async function logout(): Promise<void> {
+  await raw('POST', '/auth/logout').catch(() => undefined)
+  sessionStorage.removeItem('hub-token')
+}
+
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res = await raw(method, path, body)
+  let data = await res.json().catch(() => ({}))
+  // Ação destrutiva ou emissão de token pede MFA recente: pergunta o código e repete.
+  if (res.status === 403 && data.code === 'mfa_recente') {
+    const code = window.prompt('Esta ação pede confirmação. Digite o código de 6 dígitos do app autenticador:')
+    if (!code) throw new Error('ação cancelada: o código MFA não foi informado')
+    const re = await raw('POST', '/auth/reauth', { code: code.trim() })
+    if (!re.ok) throw new Error((await re.json().catch(() => ({}))).error ?? 'código inválido')
+    res = await raw(method, path, body)
+    data = await res.json().catch(() => ({}))
+  }
+  if (res.status === 401) {
+    sessionStorage.removeItem('hub-token')
+    window.dispatchEvent(new Event('hub-logout'))
+  }
   if (!res.ok) throw new Error(data.error ?? `erro ${res.status}`)
   return data as T
 }
@@ -58,3 +89,5 @@ export async function downloadFile(f: FileItem): Promise<void> {
   a.click()
   URL.revokeObjectURL(url)
 }
+
+export type ApiToken = { id: string; name: string; scopes: string[]; created_at: string; expires_at: string; revoked_at?: string; last_used_at?: string }

@@ -2,7 +2,66 @@
 // da credencial verificada, nunca do corpo da requisição (schema R6).
 package auth
 
-import "context"
+import (
+	"context"
+	"time"
+)
+
+// Tipos de credencial.
+const (
+	KindAPI     = "api"      // token de um cliente MCP (Claude, Codex, Gemini)
+	KindSession = "sessao"   // sessão da UI, depois de senha e MFA
+	KindStatic  = "estatico" // só em testes e desenvolvimento: acesso total
+)
+
+// Escopos dos tokens de API (schema R7: privilégio mínimo).
+const (
+	ScopeVagasRead  = "vagas:ler"
+	ScopeVagasWrite = "vagas:escrever"
+	ScopeCandRead   = "candidaturas:ler"
+	ScopeCandWrite  = "candidaturas:escrever"
+	ScopeAll        = "*"
+)
+
+// AllScopes lista os escopos que um token de API pode ter.
+var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite}
+
+// Principal é quem fez a chamada, já verificado.
+type Principal struct {
+	Owner   string
+	TokenID string
+	Kind    string
+	Scopes  []string
+	MFAAt   time.Time // último MFA (só sessões)
+}
+
+// Has diz se a credencial tem o escopo pedido.
+func (p Principal) Has(scope string) bool {
+	for _, s := range p.Scopes {
+		if s == scope || s == ScopeAll {
+			return true
+		}
+	}
+	return false
+}
+
+// MFARecent diz se o MFA foi confirmado há menos de `within`.
+func (p Principal) MFARecent(now time.Time, within time.Duration) bool {
+	return !p.MFAAt.IsZero() && now.Sub(p.MFAAt) <= within
+}
+
+type principalKey struct{}
+
+// WithPrincipal devolve um contexto que carrega quem chamou (e o dono dos dados).
+func WithPrincipal(ctx context.Context, p Principal) context.Context {
+	return context.WithValue(WithOwner(ctx, p.Owner), principalKey{}, p)
+}
+
+// From devolve o chamador autenticado.
+func From(ctx context.Context) (Principal, bool) {
+	p, ok := ctx.Value(principalKey{}).(Principal)
+	return p, ok
+}
 
 type ownerKey struct{}
 

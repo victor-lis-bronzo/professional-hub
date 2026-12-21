@@ -485,3 +485,37 @@ func TestIDsSaoOrdenadosPorCriacao(t *testing.T) {
 		prev = id
 	}
 }
+
+func TestTokenGuardadoComoHashEExpira(t *testing.T) {
+	d, _ := db.Open(":memory:")
+	defer d.Close()
+	s := New(d)
+	now := time.Now()
+	s.SetClock(func() time.Time { return now })
+	r := s.ForOwner("dono")
+	_, secret, err := r.CreateAPIToken(t.Context(), "claude", []string{"vagas:ler"}, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored int
+	d.QueryRow(`SELECT COUNT(*) FROM api_tokens WHERE token_hash = ? OR token_hash LIKE ?`, secret, "%"+secret+"%").Scan(&stored)
+	if stored != 0 {
+		t.Error("o segredo foi guardado em claro")
+	}
+	if p, err := s.ResolveToken(t.Context(), secret); err != nil || p.Owner != "dono" || !p.Has("vagas:ler") || p.Has("vagas:escrever") {
+		t.Fatalf("resolve: %+v %v", p, err)
+	}
+	if _, err := s.ResolveToken(t.Context(), secret+"x"); !errors.Is(err, ErrCredential) {
+		t.Errorf("segredo errado: %v", err)
+	}
+	s.SetClock(func() time.Time { return now.Add(25 * time.Hour) })
+	if _, err := s.ResolveToken(t.Context(), secret); !errors.Is(err, ErrCredential) {
+		t.Errorf("token expirado ainda vale: %v", err)
+	}
+	// outro dono não revoga o token alheio
+	s.SetClock(func() time.Time { return now })
+	ts, _ := r.ListTokens(t.Context())
+	if err := s.ForOwner("outro").RevokeToken(t.Context(), ts[0].ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("revogou token de outro dono: %v", err)
+	}
+}

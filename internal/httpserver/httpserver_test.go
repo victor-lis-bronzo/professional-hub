@@ -98,3 +98,27 @@ func TestLimiteELockdown(t *testing.T) {
 		t.Errorf("depois de remover o interruptor: %d", c)
 	}
 }
+
+func TestHTTPSObrigatorio(t *testing.T) {
+	h := New(Options{APIToken: "t", OwnerID: "o", RequireHTTPS: true, API: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) }),
+		Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
+	get := func(path, proto string) int {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Authorization", "Bearer t")
+		if proto != "" {
+			r.Header.Set("X-Forwarded-Proto", proto)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := get("/api/x", ""); c != 400 {
+		t.Errorf("http puro: %d", c)
+	}
+	if c := get("/api/x", "https"); c != 200 {
+		t.Errorf("via proxy https: %d", c)
+	}
+	if c := get("/healthz", ""); c != 200 {
+		t.Errorf("healthz deve ficar livre: %d", c)
+	}
+}

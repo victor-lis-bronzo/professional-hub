@@ -133,3 +133,6 @@ type: log
 ## [2026-12-21] implement | Contenção de dano (#25, parcial)
 - [[limitar-estrago-invasao]] em andamento: rate limit por credencial com alerta e interruptor de emergência. Faltam MFA, lixeira e a parte de AWS.
 
+## [2026-12-21] implement | Autenticação do MCP e da UI (#18, parcial)
+- [[autenticacao-mcp-e-ui]] em andamento: login simulado com senha e TOTP, tokens de API com escopo, validade, hash e revogação, MFA recente para ações destrutivas, interruptor de revogação total. Falta o Cognito real e a passkey. Atualizadas [[limitar-estrago-invasao]] e [[auditoria-e-logs]].
+

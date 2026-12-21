@@ -5,7 +5,7 @@ Plataforma para acompanhar vagas e candidaturas. Roda 24/7 e expõe um servidor 
 O código é público; os dados pessoais nunca entram no repositório.
 
 ## Status
-Em implementação: scaffold, modelo de vagas e servidor MCP prontos (UI de revisão e acompanhamento ainda não). Para rodar: `cp .env.example .env`, preencher `HUB_API_TOKEN` e `make run` (precisa de Go e Node). O contexto do projeto (decisões, conceitos, regras) está na base de conhecimento RWS:
+Em implementação: scaffold, modelo de vagas e servidor MCP prontos (UI de revisão e acompanhamento ainda não). Para rodar: `cp .env.example .env`, preencher `HUB_MOCK_USER`, `HUB_MOCK_PASSWORD` (12+ caracteres) e `HUB_MOCK_TOTP_SECRET` (gere com `bin/hub mfa-secret` e cadastre no app autenticador), depois `make run`; o token de um cliente MCP sai de `bin/hub token -name claude` ou da tela "Acesso do MCP" (precisa de Go e Node). O contexto do projeto (decisões, conceitos, regras) está na base de conhecimento RWS:
 
 - [`wiki/overview.md`](wiki/overview.md): visão geral
 - [`wiki/index.md`](wiki/index.md): índice
