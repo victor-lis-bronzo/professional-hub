@@ -142,3 +142,6 @@ type: log
 ## [2026-12-21] test | Primeiro analisador de currículo real (#20)
 - [[cv-typst-ats]]: Affinda (Docker local) leu o PDF fictício com qualidade 0,95; achados no GitHub quebrado em duas linhas, formação duplicada e conquistas vazias. Falta o segundo analisador.
 
+## [2026-12-21] test | Segundo analisador de currículo (#20 concluída)
+- [[cv-typst-ats]]: OpenResume (código aberto, harness local) leu tudo no PDF em inglês e nada das seções no PDF em português (limite do parser, só inglês). Dois analisadores testados; task concluída.
+
