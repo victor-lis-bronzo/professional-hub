@@ -1,19 +1,304 @@
-// Package mcpserver expõe o hub por MCP (Model Context Protocol).
+// Package mcpserver expõe o hub por MCP (Model Context Protocol): a porta de
+// entrada do Claude (ou de outro agente) em qualquer lugar. O agente não
+// apaga nem exporta dados em massa (BR-020): essas ações não existem aqui.
 package mcpserver
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+	cvtemplate "github.com/victor-lis-bronzo/professional-hub/templates/cv"
 )
 
 // Instructions orienta o agente sobre como usar o hub.
-const Instructions = "Professional Hub: guarda vagas, empresas e candidaturas do usuário. " +
-	"Nunca invente informação de currículo; pergunte ao usuário o que faltar."
+const Instructions = `Professional Hub guarda as vagas, empresas e candidaturas do usuário. Você é o agente; as decisões são do usuário.
+
+Fluxo de curadoria:
+1. Chame ler_criterio_ativo e só considere vagas que cumprem esse critério (nunca envie vagas fora dele).
+2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe.
+3. Envie com registrar_vaga, incluindo a empresa e links de pesquisa (ex.: avaliações). A vaga chega "para revisar"; o usuário aprova ou descarta no hub.
+4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
+
+Candidatura:
+- Monte o currículo só com fatos do dossiê do usuário e respeite as regras de publicação dele. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
+- registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente". Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo.
+- Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário.
+- Se o hub devolver erro, leia a mensagem: ela diz o que falta.`
+
+// Server reúne as ferramentas MCP sobre a camada de dados.
+type Server struct {
+	store *store.Store
+}
 
 // New cria o servidor MCP e devolve o handler HTTP (transporte streamable).
-func New(version string) http.Handler {
-	s := mcp.NewServer(&mcp.Implementation{Name: "professional-hub", Version: version},
+// O dono dos dados vem do contexto autenticado de cada chamada (auth.Owner).
+func New(version string, s *store.Store) http.Handler {
+	m := NewMCP(version, s)
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return m }, nil)
+}
+
+// NewMCP cria o *mcp.Server com todas as ferramentas (também usado nos testes,
+// com transporte em memória).
+func NewMCP(version string, s *store.Store) *mcp.Server {
+	m := mcp.NewServer(&mcp.Implementation{Name: "professional-hub", Version: version},
 		&mcp.ServerOptions{Instructions: Instructions})
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, nil)
+	(&Server{store: s}).register(m)
+	return m
+}
+
+// ---------- entradas ----------
+
+type noInput struct{}
+
+type checarVagaIn struct {
+	URL         string `json:"url,omitempty" jsonschema:"endereço da vaga"`
+	Title       string `json:"title,omitempty" jsonschema:"título da vaga (use com company_name quando não houver endereço)"`
+	CompanyName string `json:"company_name,omitempty" jsonschema:"nome da empresa"`
+}
+
+type registrarVagaIn struct {
+	Title          string            `json:"title" jsonschema:"título da vaga"`
+	URL            string            `json:"url" jsonschema:"endereço (link) da vaga"`
+	Description    string            `json:"description,omitempty" jsonschema:"resumo ou texto da vaga"`
+	CompanyName    string            `json:"company_name,omitempty" jsonschema:"nome da empresa; obrigatório quando o link é de um site de vagas (LinkedIn, Indeed...)"`
+	CompanyWebsite string            `json:"company_website,omitempty" jsonschema:"site da empresa"`
+	ResearchLinks  []store.LinkInput `json:"research_links,omitempty" jsonschema:"links de pesquisa sobre a empresa (ex.: avaliações de funcionários)"`
+}
+
+type listarVagasIn struct {
+	Status    string `json:"status,omitempty" jsonschema:"filtra por situação: para_revisar, aprovada, descartada ou candidatada"`
+	CompanyID string `json:"company_id,omitempty"`
+	Limit     int    `json:"limit,omitempty" jsonschema:"máximo de vagas (padrão 100)"`
+}
+
+type idIn struct {
+	ID string `json:"id" jsonschema:"identificador"`
+}
+
+type sugerirDescarteIn struct {
+	ID     string `json:"id" jsonschema:"identificador da vaga"`
+	Motivo string `json:"motivo" jsonschema:"por que a vaga deve ser descartada (obrigatório)"`
+}
+
+type pesquisaIn struct {
+	CompanyID string            `json:"company_id" jsonschema:"identificador da empresa"`
+	Links     []store.LinkInput `json:"links,omitempty" jsonschema:"links de pesquisa a guardar"`
+	Notes     string            `json:"notes,omitempty" jsonschema:"anotações sobre a empresa (substitui as anteriores)"`
+}
+
+type listarCandidaturasIn struct {
+	Status string `json:"status,omitempty" jsonschema:"filtra por situação: pendente, enviada, entrevista, oferta, reprovada ou arquivada"`
+}
+
+// Curriculo são os dados do currículo. O PDF é compilado depois, no navegador,
+// a partir destes dados e do template do hub. Todos os campos são opcionais no
+// esquema para o hub poder dizer exatamente o que falta.
+type Curriculo struct {
+	Lang           string         `json:"lang,omitempty" jsonschema:"idioma: pt (padrão) ou en"`
+	Name           string         `json:"name,omitempty" jsonschema:"nome completo (obrigatório)"`
+	Email          string         `json:"email,omitempty" jsonschema:"e-mail (obrigatório)"`
+	Phone          string         `json:"phone,omitempty"`
+	Location       string         `json:"location,omitempty"`
+	Links          []cvLink       `json:"links,omitempty"`
+	Summary        string         `json:"summary,omitempty" jsonschema:"resumo profissional"`
+	Experience     []cvExperience `json:"experience,omitempty" jsonschema:"experiências (é obrigatória ao menos uma experiência ou formação)"`
+	Education      []cvEducation  `json:"education,omitempty"`
+	Skills         []cvSkill      `json:"skills,omitempty"`
+	Certifications []cvCert       `json:"certifications,omitempty"`
+	Languages      []cvLanguage   `json:"languages,omitempty"`
+}
+type cvLink struct {
+	Label string `json:"label,omitempty"`
+	URL   string `json:"url,omitempty"`
+}
+type cvExperience struct {
+	Role     string   `json:"role,omitempty"`
+	Company  string   `json:"company,omitempty"`
+	Location string   `json:"location,omitempty"`
+	Start    string   `json:"start,omitempty"`
+	End      string   `json:"end,omitempty"`
+	Current  bool     `json:"current,omitempty" jsonschema:"true se é o emprego atual (aparece como Presente)"`
+	Bullets  []string `json:"bullets,omitempty" jsonschema:"realizações, uma por item"`
+}
+type cvEducation struct {
+	Institution string `json:"institution,omitempty"`
+	Degree      string `json:"degree,omitempty"`
+	Field       string `json:"field,omitempty"`
+	Location    string `json:"location,omitempty"`
+	Start       string `json:"start,omitempty"`
+	End         string `json:"end,omitempty"`
+	Details     string `json:"details,omitempty"`
+}
+type cvSkill struct {
+	Category string   `json:"category,omitempty"`
+	Items    []string `json:"items,omitempty"`
+}
+type cvCert struct {
+	Name   string `json:"name,omitempty"`
+	Issuer string `json:"issuer,omitempty"`
+	Date   string `json:"date,omitempty"`
+}
+type cvLanguage struct {
+	Name  string `json:"name,omitempty"`
+	Level string `json:"level,omitempty"`
+}
+
+type registrarCandidaturaIn struct {
+	JobID          string    `json:"job_id,omitempty" jsonschema:"vaga que já está no hub"`
+	JobURL         string    `json:"job_url,omitempty" jsonschema:"endereço da vaga; se o hub não a conhece, cria vaga e empresa"`
+	JobTitle       string    `json:"job_title,omitempty" jsonschema:"título da vaga (obrigatório quando o hub ainda não a conhece)"`
+	CompanyName    string    `json:"company_name,omitempty" jsonschema:"empresa (obrigatória se não der para deduzir do endereço)"`
+	CompanyWebsite string    `json:"company_website,omitempty"`
+	Curriculo      Curriculo `json:"curriculo" jsonschema:"dados do currículo, só com fatos do dossiê"`
+	Notes          string    `json:"notes,omitempty"`
+}
+
+// ---------- registro das ferramentas ----------
+
+func ro(title string) *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true}
+}
+
+func write(title string) *mcp.ToolAnnotations {
+	f := false
+	return &mcp.ToolAnnotations{Title: title, DestructiveHint: &f}
+}
+
+func (s *Server) register(m *mcp.Server) {
+	mcp.AddTool(m, &mcp.Tool{Name: "ler_criterio_ativo", Annotations: ro("Critério de busca ativo"),
+		Description: "Devolve o critério de busca ativo (um por vez). Só envie ao hub vagas que cumprem este critério."},
+		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
+			c, err := r.ActiveCriteria(ctx)
+			return c, err
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "checar_vaga", Annotations: ro("Checar se a vaga já existe"),
+		Description: "Confere se a vaga já existe no hub, pelo endereço ou por título + empresa. Chame antes de registrar_vaga."},
+		handle(s, func(ctx context.Context, r *store.Repo, in checarVagaIn) (any, error) {
+			ms, err := r.CheckJob(ctx, in.URL, in.Title, in.CompanyName)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"exists": len(ms) > 0, "matches": nonNil(ms)}, nil
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "registrar_vaga", Annotations: write("Registrar vaga"),
+		Description: "Registra uma vaga (começa \"para revisar\"; o usuário decide). Cria a empresa se preciso. Repetição não bloqueia: vem em warnings."},
+		handle(s, func(ctx context.Context, r *store.Repo, in registrarVagaIn) (any, error) {
+			return r.CreateJob(ctx, store.JobInput{Title: in.Title, URL: in.URL, Description: in.Description,
+				Origin: store.OriginAgent, CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite, ResearchLinks: in.ResearchLinks})
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "consultar_vagas", Annotations: ro("Listar vagas"),
+		Description: "Lista as vagas do hub, das mais novas para as mais antigas, com filtro opcional por situação."},
+		handle(s, func(ctx context.Context, r *store.Repo, in listarVagasIn) (any, error) {
+			js, err := r.ListJobs(ctx, store.JobFilter{Status: in.Status, CompanyID: in.CompanyID, Limit: in.Limit})
+			return map[string]any{"jobs": nonNil(js)}, err
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "consultar_vaga", Annotations: ro("Detalhes da vaga"),
+		Description: "Devolve a vaga com a empresa (links de pesquisa e anotações), candidaturas e histórico de situações."},
+		handle(s, func(ctx context.Context, r *store.Repo, in idIn) (any, error) { return r.GetJob(ctx, in.ID) }))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "sugerir_descarte_vaga", Annotations: write("Sugerir descarte de vaga"),
+		Description: "Sugere descartar a vaga, com motivo. A vaga só é descartada quando o usuário confirmar no hub."},
+		handle(s, func(ctx context.Context, r *store.Repo, in sugerirDescarteIn) (any, error) {
+			return r.SuggestDiscard(ctx, in.ID, in.Motivo)
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "registrar_pesquisa_empresa", Annotations: write("Pesquisa da empresa"),
+		Description: "Guarda links de pesquisa e anotações sobre uma empresa, junto das vagas dela."},
+		handle(s, func(ctx context.Context, r *store.Repo, in pesquisaIn) (any, error) {
+			for _, l := range in.Links {
+				if _, err := r.AddCompanyLink(ctx, in.CompanyID, l.Label, l.URL, "pesquisa"); err != nil {
+					return nil, err
+				}
+			}
+			if in.Notes != "" {
+				if err := r.SetCompanyNotes(ctx, in.CompanyID, in.Notes); err != nil {
+					return nil, err
+				}
+			}
+			return r.GetCompany(ctx, in.CompanyID)
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "registrar_candidatura", Annotations: write("Registrar candidatura"),
+		Description: "Registra uma candidatura \"pendente\" com os dados do currículo. Informe job_id ou job_url (+ job_title se o hub não conhece a vaga: ele cria vaga e empresa). " +
+			"O hub valida o currículo: nome, e-mail e ao menos uma experiência ou formação são obrigatórios; se faltar algo, pergunte ao usuário, nunca invente. " +
+			"Devolve cv_warnings (ex.: sem resumo) e warnings (repetições) para mostrar ao usuário."},
+		handle(s, func(ctx context.Context, r *store.Repo, in registrarCandidaturaIn) (any, error) {
+			data, err := json.Marshal(in.Curriculo)
+			if err != nil {
+				return nil, err
+			}
+			return r.CreateApplication(ctx, store.ApplicationInput{
+				JobID: in.JobID, JobURL: in.JobURL, JobTitle: in.JobTitle,
+				CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite,
+				CVData: data, TemplateVersion: cvtemplate.Version, CompilerVersion: cvtemplate.Compiler,
+				Actor: store.ActorAgent, Notes: in.Notes,
+			})
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),
+		Description: "Marca a candidatura como enviada quando o usuário disser que a enviou. Congela o currículo. Repetir é inofensivo."},
+		handle(s, func(ctx context.Context, r *store.Repo, in idIn) (any, error) {
+			return r.MarkSent(ctx, in.ID, store.ActorAgent)
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidaturas", Annotations: ro("Listar candidaturas"),
+		Description: "Lista as candidaturas (sem os dados do currículo), com filtro opcional por situação."},
+		handle(s, func(ctx context.Context, r *store.Repo, in listarCandidaturasIn) (any, error) {
+			as, err := r.ListApplications(ctx, in.Status)
+			return map[string]any{"applications": nonNil(as)}, err
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidatura", Annotations: ro("Detalhes da candidatura"),
+		Description: "Devolve a candidatura com os dados do currículo e o histórico de situações."},
+		handle(s, func(ctx context.Context, r *store.Repo, in idIn) (any, error) { return r.GetApplication(ctx, in.ID) }))
+}
+
+func nonNil[T any](v []T) []T {
+	if v == nil {
+		return []T{}
+	}
+	return v
+}
+
+// handle adapta uma função de negócio a uma ferramenta MCP: resolve o dono
+// pela credencial, e traduz erros do hub em mensagens claras para o agente.
+func handle[In any](s *Server, fn func(context.Context, *store.Repo, In) (any, error)) mcp.ToolHandlerFor[In, any] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+		owner, ok := auth.Owner(ctx)
+		if !ok {
+			return nil, nil, errors.New("não autenticado")
+		}
+		out, err := fn(ctx, s.store.ForOwner(owner), in)
+		if err != nil {
+			return nil, nil, friendly(err)
+		}
+		return nil, out, nil
+	}
+}
+
+// friendly deixa passar os erros de negócio (a mensagem diz o que fazer) e
+// esconde detalhes internos de falhas de banco, registrando-os só no log.
+func friendly(err error) error {
+	var missing *cv.MissingError
+	var invalidCV *cv.InvalidError
+	switch {
+	case errors.As(err, &missing), errors.As(err, &invalidCV),
+		errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition),
+		errors.Is(err, store.ErrFrozen), errors.Is(err, store.ErrCompanyRequired):
+		return err
+	}
+	log.Printf("mcp: erro interno: %v", err)
+	return errors.New("o hub não conseguiu concluir a operação (erro interno ao acessar o banco); nada foi alterado, tente novamente em instantes")
 }

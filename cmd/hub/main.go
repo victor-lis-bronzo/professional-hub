@@ -16,10 +16,11 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	"github.com/victor-lis-bronzo/professional-hub/web"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -46,7 +47,8 @@ func run() error {
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
 			APIToken: cfg.APIToken,
-			MCP:      mcpserver.New(version),
+			OwnerID:  cfg.OwnerID,
+			MCP:      mcpserver.New(version, store.New(database)),
 			Static:   static,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

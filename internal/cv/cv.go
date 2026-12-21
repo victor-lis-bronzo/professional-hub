@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/mail"
 	"strings"
@@ -27,6 +26,14 @@ type Result struct {
 	Warnings []string
 }
 
+// InvalidError é um currículo malformado (JSON inválido, e-mail inválido...);
+// a mensagem diz ao agente o que corrigir.
+type InvalidError struct{ Msg string }
+
+func (e *InvalidError) Error() string { return e.Msg }
+
+func invalid(format string, a ...any) error { return &InvalidError{Msg: fmt.Sprintf(format, a...)} }
+
 // MissingError lista o que falta; o agente deve perguntar ao usuário (BR-015).
 type MissingError struct{ Missing []string }
 
@@ -38,17 +45,17 @@ func (e *MissingError) Error() string {
 // Validate normaliza e valida o JSON do currículo.
 func Validate(raw []byte) (Result, error) {
 	if len(raw) > MaxBytes {
-		return Result{}, fmt.Errorf("currículo grande demais (%d bytes; máximo %d)", len(raw), MaxBytes)
+		return Result{}, invalid("currículo grande demais (%d bytes; máximo %d)", len(raw), MaxBytes)
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
-		return Result{}, fmt.Errorf("currículo não é um JSON válido: %w", err)
+		return Result{}, invalid("currículo não é um JSON válido: %v", err)
 	}
 	obj, ok := v.(map[string]any)
 	if !ok {
-		return Result{}, errors.New("currículo deve ser um objeto JSON")
+		return Result{}, invalid("currículo deve ser um objeto JSON")
 	}
 	clean, _ := normalize(obj).(map[string]any)
 	if clean == nil {
@@ -57,7 +64,7 @@ func Validate(raw []byte) (Result, error) {
 
 	if l, has := clean["lang"]; has {
 		if s, _ := l.(string); s != "pt" && s != "en" {
-			return Result{}, errors.New(`campo "lang" deve ser "pt" ou "en"`)
+			return Result{}, invalid(`campo "lang" deve ser "pt" ou "en"`)
 		}
 	}
 
@@ -71,7 +78,7 @@ func Validate(raw []byte) (Result, error) {
 		missing = append(missing, "e-mail")
 	default:
 		if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.Index(email, "@"):], ".") {
-			return Result{}, fmt.Errorf("e-mail inválido: %q; peça o e-mail correto ao usuário", email)
+			return Result{}, invalid("e-mail inválido: %q; peça o e-mail correto ao usuário", email)
 		}
 	}
 	exp := entries(clean["experience"], "role", "company")

@@ -37,7 +37,7 @@ Pontos de atrito, a evitar desde o início:
 - **Custo:** nano ~US$ 3 por mês contra ~US$ 6 da micro; total do hub cerca de US$ 9 por mês.
 
 ## Estado real (2026-12-21)
-Implementado com `modernc.org/sqlite` v1.64.0 (Go puro), WAL, `foreign_keys` ligadas, uma conexão e migrações SQL embutidas ([[scaffold-projeto]]).
+Implementado com `modernc.org/sqlite` v1.64.0 (Go puro), WAL, `foreign_keys` ligadas, uma conexão e migrações SQL embutidas ([[scaffold-projeto]]). O arquivo do banco (e `-wal`/`-shm`) é criado com permissão 0600. Isolamento por dono: chaves estrangeiras compostas `(owner_id, id)` e camada `store.Repo` ([[modelo-de-vagas]]).
 
 ## Segurança com SQLite
 - ✅ Sem serviço de banco na rede: some uma porta e uma credencial de banco. O arquivo fica com permissão `0600`, dono único, em disco criptografado.

@@ -30,6 +30,25 @@ func TestOpenAplicaMigracoesComWALeFK(t *testing.T) {
 	}
 }
 
+func TestArquivoDoBancoEhSoDoDono(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Exec(`INSERT INTO hub_meta (key, value) VALUES ('k', 'v')`) // força o -wal
+	defer d.Close()
+	for _, f := range []string{path, path + "-wal", path + "-shm"} {
+		st, err := os.Stat(f)
+		if err != nil {
+			continue
+		}
+		if st.Mode().Perm()&0o077 != 0 {
+			t.Errorf("%s com permissão %v; quer 0600", f, st.Mode().Perm())
+		}
+	}
+}
+
 func TestMigrateEhIdempotente(t *testing.T) {
 	d, err := Open(":memory:")
 	if err != nil {

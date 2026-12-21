@@ -23,6 +23,15 @@ func Open(path string) (*sql.DB, error) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, fmt.Errorf("banco: criar diretório de %s: %w", path, err)
 		}
+		// dados pessoais: arquivo só do dono (0600); os arquivos -wal e -shm herdam.
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, 0o600)
+		if err != nil {
+			return nil, fmt.Errorf("banco: criar %s: %w", path, err)
+		}
+		f.Close()
+		if err := os.Chmod(path, 0o600); err != nil {
+			return nil, fmt.Errorf("banco: restringir permissões de %s: %w", path, err)
+		}
 	}
 	dsn := "file:" + path +
 		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)" +

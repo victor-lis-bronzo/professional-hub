@@ -10,7 +10,7 @@ import (
 func handler(token string) http.Handler {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	return New(Options{
-		APIToken: token, MCP: ok, API: ok,
+		APIToken: token, OwnerID: "o1", MCP: ok, API: ok,
 		Static: fstest.MapFS{"index.html": {Data: []byte("<html>spa</html>")}},
 	})
 }

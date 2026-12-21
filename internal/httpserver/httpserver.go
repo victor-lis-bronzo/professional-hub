@@ -4,6 +4,7 @@ package httpserver
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"io/fs"
 	"net/http"
 	"path"
@@ -13,6 +14,7 @@ import (
 // Options define o que o servidor expõe.
 type Options struct {
 	APIToken string       // exigido em /api/* e /mcp (schema R5); vazio = recusa tudo
+	OwnerID  string       // dono dos dados a que o token dá acesso (schema R6)
 	MCP      http.Handler // handler do MCP (pode ser nil)
 	API      http.Handler // rotas de /api/ já sem o prefixo (pode ser nil)
 	Static   fs.FS        // SPA construída (raiz com index.html)
@@ -25,19 +27,20 @@ func New(o Options) http.Handler {
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	if o.API != nil {
-		mux.Handle("/api/", RequireToken(o.APIToken, http.StripPrefix("/api", o.API)))
+		mux.Handle("/api/", RequireToken(o.APIToken, o.OwnerID, http.StripPrefix("/api", o.API)))
 	}
 	if o.MCP != nil {
-		mux.Handle("/mcp", RequireToken(o.APIToken, o.MCP))
-		mux.Handle("/mcp/", RequireToken(o.APIToken, o.MCP))
+		mux.Handle("/mcp", RequireToken(o.APIToken, o.OwnerID, o.MCP))
+		mux.Handle("/mcp/", RequireToken(o.APIToken, o.OwnerID, o.MCP))
 	}
 	mux.Handle("/", spa(o.Static))
 	return mux
 }
 
-// RequireToken recusa a chamada sem credencial válida, sem vazar detalhes.
-// Se nenhum token foi configurado, recusa tudo (falha fechada).
-func RequireToken(token string, next http.Handler) http.Handler {
+// RequireToken recusa a chamada sem credencial válida, sem vazar detalhes, e
+// coloca o dono dos dados no contexto. Se nenhum token foi configurado, recusa
+// tudo (falha fechada). A autenticação definitiva (Cognito, MFA) vem na task #18.
+func RequireToken(token, ownerID string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token == "" {
 			WriteError(w, http.StatusServiceUnavailable, "acesso desativado: HUB_API_TOKEN não configurado")
@@ -49,7 +52,7 @@ func RequireToken(token string, next http.Handler) http.Handler {
 			WriteError(w, http.StatusUnauthorized, "credencial ausente ou inválida")
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(auth.WithOwner(r.Context(), ownerID)))
 	})
 }
 

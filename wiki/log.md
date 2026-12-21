@@ -110,3 +110,7 @@ type: log
 ## [2026-12-21] implement | Modelo de vagas entregue (#8)
 - Task [[modelo-de-vagas]] concluída: esquema com isolamento por dono no banco, camada de dados única, regras BR-001 a BR-006, BR-008, BR-010 a BR-013 testadas, congelamento do CV ao enviar.
 - Atualizada [[modelo-de-dominio]] (estado real). Suposições a confirmar listadas na task.
+
+## [2026-12-21] implement | Servidor MCP entregue (#13)
+- Task [[servidor-mcp-hub]] concluída: 11 ferramentas, dono pela credencial, currículo validado, avisos de repetição, sem apagar nem exportar (BR-020). Atualizada [[integracoes-e-mcp]].
+- Corrigido no caminho: arquivo do banco passou a ser criado com permissão 0600.

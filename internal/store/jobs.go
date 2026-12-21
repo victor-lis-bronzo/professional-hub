@@ -95,8 +95,8 @@ type JobInput struct {
 
 // LinkInput é um link de pesquisa a guardar junto da empresa.
 type LinkInput struct {
-	Label string `json:"label"`
-	URL   string `json:"url"`
+	Label string `json:"label,omitempty" jsonschema:"rótulo do link (opcional)"`
+	URL   string `json:"url" jsonschema:"endereço do link"`
 }
 
 // JobResult é o resultado de um cadastro de vaga.
