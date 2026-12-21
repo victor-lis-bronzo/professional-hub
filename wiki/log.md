@@ -123,3 +123,7 @@ type: log
 
 ## [2026-12-21] implement | UI de revisão de vagas (#16)
 - Task [[ui-revisao-de-vagas]] concluída (apagar sem MFA recente, ver pendência na task). Cobre REQ-001 e BR-011.
+
+## [2026-12-21] implement | UI de acompanhamento (#17) e anexos e links (#15)
+- [[ui-acompanhamento-candidaturas]] e [[anexos-e-links]] concluídas: PDF compilado no navegador, armazenamento local de arquivos com limite e tipos permitidos, origem dos anexos. WASM do typst.ts medido em 28 MB. #20 segue aberta só pelo teste em analisadores reais; #26 ainda precisa do teste nos clientes Claude, Codex e Gemini CLI.
+

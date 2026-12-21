@@ -12,11 +12,12 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+	cvtemplate "github.com/victor-lis-bronzo/professional-hub/templates/cv"
 )
 
 // New devolve as rotas da API (montadas sob /api).
-func New(s *store.Store) http.Handler {
-	a := &API{store: s}
+func New(s *store.Store, files Blobs) http.Handler {
+	a := &API{store: s, files: files}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /criteria", a.repo(a.listCriteria))
 	mux.HandleFunc("POST /criteria", a.repo(a.saveCriteria))
@@ -31,11 +32,25 @@ func New(s *store.Store) http.Handler {
 	mux.HandleFunc("POST /jobs/{id}/discard/confirm", a.repo(a.confirmDiscard))
 	mux.HandleFunc("POST /jobs/{id}/discard/reject", a.repo(a.rejectDiscard))
 	mux.HandleFunc("DELETE /jobs/{id}", a.repo(a.deleteJob))
+	mux.HandleFunc("GET /applications", a.repo(a.listApplications))
+	mux.HandleFunc("GET /applications/{id}", a.repo(a.getApplication))
+	mux.HandleFunc("POST /applications/{id}/status", a.repo(a.setApplicationStatus))
+	mux.HandleFunc("GET /cv-template", a.cvTemplate)
+	mux.HandleFunc("GET /companies", a.repo(a.listCompanies))
+	mux.HandleFunc("GET /companies/{id}", a.repo(a.getCompany))
+	mux.HandleFunc("POST /companies/{id}/links", a.repo(a.addLink))
+	mux.HandleFunc("POST /companies/{id}/files", a.repo(a.uploadFile("company")))
+	mux.HandleFunc("POST /applications/{id}/files", a.repo(a.uploadFile("application")))
+	mux.HandleFunc("GET /files/{id}", a.repo(a.downloadFile))
+	mux.HandleFunc("DELETE /attachments/{id}", a.repo(a.deleteAttachment))
 	return mux
 }
 
 // API reúne os handlers.
-type API struct{ store *store.Store }
+type API struct {
+	store *store.Store
+	files Blobs
+}
 
 func (a *API) repo(fn func(http.ResponseWriter, *http.Request, *store.Repo)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -186,4 +201,54 @@ func (a *API) deleteJob(w http.ResponseWriter, r *http.Request, repo *store.Repo
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) listApplications(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	as, err := repo.ListApplications(r.Context(), r.URL.Query().Get("status"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if as == nil {
+		as = []store.Application{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"applications": as})
+}
+
+func (a *API) getApplication(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	d, err := repo.GetApplication(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, d)
+}
+
+// setApplicationStatus muda a situação a pedido do usuário (ex.: reprovada).
+func (a *API) setApplicationStatus(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Status string `json:"status"`
+		Note   string `json:"note"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	app, err := repo.TransitionApplication(r.Context(), r.PathValue("id"), b.Status, store.ActorUser, b.Note)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, app)
+}
+
+// cvTemplate entrega o template da versão pedida para o navegador compilar o PDF.
+// O servidor não compila nem guarda PDF.
+func (a *API) cvTemplate(w http.ResponseWriter, r *http.Request) {
+	if v := r.URL.Query().Get("version"); v != cvtemplate.Version {
+		httpserver.WriteError(w, http.StatusNotFound, "versão de template desconhecida: "+v)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]string{
+		"version": cvtemplate.Version, "compiler": cvtemplate.Compiler, "source": cvtemplate.V1})
 }

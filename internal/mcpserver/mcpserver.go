@@ -218,7 +218,7 @@ func (s *Server) register(m *mcp.Server) {
 		Description: "Guarda links de pesquisa e anotações sobre uma empresa, junto das vagas dela."},
 		handle(s, func(ctx context.Context, r *store.Repo, in pesquisaIn) (any, error) {
 			for _, l := range in.Links {
-				if _, err := r.AddCompanyLink(ctx, in.CompanyID, l.Label, l.URL, "pesquisa"); err != nil {
+				if _, err := r.AddCompanyLink(ctx, in.CompanyID, l.Label, l.URL, "pesquisa", store.ActorAgent); err != nil {
 					return nil, err
 				}
 			}

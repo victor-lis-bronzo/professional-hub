@@ -141,6 +141,9 @@ func (g *idGen) New(t time.Time) string {
 
 func (r *Repo) newID() string { return r.s.ids.New(r.s.now()) }
 
+// NewStorageKey gera a chave com que um arquivo é guardado no armazenamento.
+func (r *Repo) NewStorageKey() string { return r.newID() }
+
 // ---------- eventos de situação ----------
 
 // Event é um registro datado de mudança de situação.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Files } from './Files'
 import { call, type Job, type JobDetail } from './api'
 
 const tabs = [
@@ -73,9 +74,10 @@ export default function JobsPage() {
           <h4>Pesquisa da empresa</h4>
           {detail.company.notes && <p>{detail.company.notes}</p>}
           <ul>
-            {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a></li>)}
+            {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a> <small>({l.purpose}, origem: {l.origin ?? '—'})</small></li>)}
             {!detail.company.notes && !(detail.company.links ?? []).length && <li>Sem pesquisa registrada.</li>}
           </ul>
+          <Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => open(detail.job.id)} />
           <p>
             {detail.job.status === 'para_revisar' && <><button onClick={() => act(detail.job.id, '/approve')}>Aprovar</button>{' '}</>}
             {(detail.job.status === 'para_revisar' || detail.job.status === 'aprovada') && <><button onClick={() => discard(detail.job.id)}>Descartar</button>{' '}</>}

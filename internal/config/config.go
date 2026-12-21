@@ -14,6 +14,7 @@ import (
 type Config struct {
 	Addr     string // endereço de escuta HTTP (API, MCP e SPA)
 	DBPath   string // caminho do arquivo SQLite (fora do git, schema R1)
+	FilesDir string // pasta dos arquivos anexados, fora do git (schema R1)
 	APIToken string // token do MCP e da API; vazio desliga o acesso (schema R5)
 	OwnerID  string // dono dos dados enquanto o hub tem um único usuário (schema R6)
 }
@@ -27,6 +28,7 @@ func Load(envFile string) (Config, error) {
 	c := Config{
 		Addr:     get("HUB_ADDR", "127.0.0.1:8080"),
 		DBPath:   get("HUB_DB_PATH", "data/hub.db"),
+		FilesDir: get("HUB_FILES_DIR", "data/files"),
 		APIToken: os.Getenv("HUB_API_TOKEN"),
 		OwnerID:  get("HUB_OWNER_ID", "owner"),
 	}

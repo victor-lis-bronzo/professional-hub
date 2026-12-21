@@ -186,14 +186,18 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 
 // ApplicationDetail é a candidatura com o histórico.
 type ApplicationDetail struct {
-	Application Application `json:"application"`
-	Events      []Event     `json:"events"`
+	Application Application  `json:"application"`
+	Files       []Attachment `json:"files,omitempty"`
+	Events      []Event      `json:"events"`
 }
 
 // GetApplication devolve a candidatura com o histórico de situações.
 func (r *Repo) GetApplication(ctx context.Context, id string) (d ApplicationDetail, err error) {
 	err = r.read(ctx, func(q querier) error {
 		if d.Application, err = r.getApplication(ctx, q, id); err != nil {
+			return err
+		}
+		if d.Files, err = r.attachments(ctx, q, "application_id", id, "arquivo"); err != nil {
 			return err
 		}
 		d.Events, err = r.events(ctx, q, "candidatura", id)

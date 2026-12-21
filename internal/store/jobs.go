@@ -198,7 +198,7 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 			label = k
 		}
 		var out Link
-		if err = r.insertLink(ctx, q, company.ID, label, l.URL, "pesquisa", k, &out); err != nil {
+		if err = r.insertLink(ctx, q, company.ID, label, l.URL, "pesquisa", k, actor, &out); err != nil {
 			return JobResult{}, err
 		}
 	}

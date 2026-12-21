@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/api"
+	"github.com/victor-lis-bronzo/professional-hub/internal/blob"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
@@ -44,6 +45,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	files, err := blob.NewFS(cfg.FilesDir)
+	if err != nil {
+		return err
+	}
 	st := store.New(database)
 	srv := &http.Server{
 		Addr: cfg.Addr,
@@ -51,7 +56,7 @@ func run() error {
 			APIToken: cfg.APIToken,
 			OwnerID:  cfg.OwnerID,
 			MCP:      mcpserver.New(version, st),
-			API:      api.New(st),
+			API:      api.New(st, files),
 			Static:   static,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

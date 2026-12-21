@@ -11,13 +11,14 @@ import (
 
 // Company é uma empresa com a pesquisa guardada.
 type Company struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Website   string `json:"website,omitempty"`
-	Notes     string `json:"notes,omitempty"`
-	Links     []Link `json:"links,omitempty"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID        string       `json:"id"`
+	Name      string       `json:"name"`
+	Website   string       `json:"website,omitempty"`
+	Notes     string       `json:"notes,omitempty"`
+	Links     []Link       `json:"links,omitempty"`
+	Files     []Attachment `json:"files,omitempty"`
+	CreatedAt string       `json:"created_at"`
+	UpdatedAt string       `json:"updated_at"`
 }
 
 // Link é um link de pesquisa ou de divulgação de vagas da empresa.
@@ -26,6 +27,7 @@ type Link struct {
 	Label   string `json:"label"`
 	URL     string `json:"url"`
 	Purpose string `json:"purpose"` // pesquisa | divulgacao
+	Origin  string `json:"origin"`  // agente | usuario | sistema
 }
 
 type companyRow struct {
@@ -63,12 +65,15 @@ func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, e
 	if err != nil {
 		return Company{}, err
 	}
-	c.Links, err = r.companyLinks(ctx, q, id)
+	if c.Links, err = r.companyLinks(ctx, q, id); err != nil {
+		return c, err
+	}
+	c.Files, err = r.attachments(ctx, q, "company_id", id, "arquivo")
 	return c, err
 }
 
 func (r *Repo) companyLinks(ctx context.Context, q querier, companyID string) ([]Link, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, label, url, purpose FROM attachments
+	rows, err := q.QueryContext(ctx, `SELECT id, label, url, purpose, origin FROM attachments
 		WHERE owner_id = ? AND company_id = ? AND kind = 'link' ORDER BY id`, r.owner, companyID)
 	if err != nil {
 		return nil, err
@@ -77,7 +82,7 @@ func (r *Repo) companyLinks(ctx context.Context, q querier, companyID string) ([
 	var out []Link
 	for rows.Next() {
 		var l Link
-		if err := rows.Scan(&l.ID, &l.Label, &l.URL, &l.Purpose); err != nil {
+		if err := rows.Scan(&l.ID, &l.Label, &l.URL, &l.Purpose, &l.Origin); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -229,7 +234,7 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 
 // AddCompanyLink guarda um link de pesquisa ou de divulgação da empresa.
 // Repetir o mesmo endereço não duplica.
-func (r *Repo) AddCompanyLink(ctx context.Context, companyID, label, rawURL, purpose string) (l Link, err error) {
+func (r *Repo) AddCompanyLink(ctx context.Context, companyID, label, rawURL, purpose, origin string) (l Link, err error) {
 	if purpose == "" {
 		purpose = "pesquisa"
 	}
@@ -248,12 +253,12 @@ func (r *Repo) AddCompanyLink(ctx context.Context, companyID, label, rawURL, pur
 		if _, e := r.getCompany(ctx, q, companyID); e != nil {
 			return e
 		}
-		return r.insertLink(ctx, q, companyID, label, rawURL, purpose, key, &l)
+		return r.insertLink(ctx, q, companyID, label, rawURL, purpose, key, origin, &l)
 	})
 	return
 }
 
-func (r *Repo) insertLink(ctx context.Context, q querier, companyID, label, rawURL, purpose, key string, out *Link) error {
+func (r *Repo) insertLink(ctx context.Context, q querier, companyID, label, rawURL, purpose, key, origin string, out *Link) error {
 	links, err := r.companyLinks(ctx, q, companyID)
 	if err != nil {
 		return err
@@ -264,9 +269,12 @@ func (r *Repo) insertLink(ctx context.Context, q querier, companyID, label, rawU
 			return nil
 		}
 	}
-	l := Link{ID: r.newID(), Label: label, URL: norm.Text(rawURL), Purpose: purpose}
-	if _, err := q.ExecContext(ctx, `INSERT INTO attachments (id, owner_id, company_id, kind, purpose, label, url, created_at)
-		VALUES (?,?,?,'link',?,?,?,?)`, l.ID, r.owner, companyID, purpose, label, l.URL, r.ts()); err != nil {
+	if origin == "" {
+		origin = ActorUser
+	}
+	l := Link{ID: r.newID(), Label: label, URL: norm.Text(rawURL), Purpose: purpose, Origin: origin}
+	if _, err := q.ExecContext(ctx, `INSERT INTO attachments (id, owner_id, company_id, kind, purpose, label, url, origin, created_at)
+		VALUES (?,?,?,'link',?,?,?,?,?)`, l.ID, r.owner, companyID, purpose, label, l.URL, origin, r.ts()); err != nil {
 		return err
 	}
 	*out = l

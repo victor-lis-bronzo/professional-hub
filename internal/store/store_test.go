@@ -461,7 +461,7 @@ func TestLinksDePesquisaDaEmpresa(t *testing.T) {
 	if len(c.Links) != 1 || c.Links[0].Label != "Glassdoor" {
 		t.Errorf("links = %+v", c.Links)
 	}
-	if _, err := r.AddCompanyLink(ctx, c.ID, "", "isto não é url", "pesquisa"); !errors.Is(err, ErrInvalid) {
+	if _, err := r.AddCompanyLink(ctx, c.ID, "", "isto não é url", "pesquisa", ActorUser); !errors.Is(err, ErrInvalid) {
 		t.Errorf("link inválido: %v", err)
 	}
 	if err := r.SetCompanyNotes(ctx, c.ID, "boa cultura"); err != nil {
