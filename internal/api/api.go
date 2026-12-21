@@ -23,6 +23,14 @@ func New(s *store.Store) http.Handler {
 	mux.HandleFunc("PUT /criteria/{id}", a.repo(a.saveCriteria))
 	mux.HandleFunc("POST /criteria/{id}/activate", a.repo(a.activateCriteria))
 	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
+	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
+	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
+	mux.HandleFunc("POST /jobs/{id}/approve", a.repo(a.jobAction(store.JobApproved)))
+	mux.HandleFunc("POST /jobs/{id}/discard", a.repo(a.jobAction(store.JobDiscarded)))
+	mux.HandleFunc("POST /jobs/{id}/restore", a.repo(a.jobAction(store.JobToReview)))
+	mux.HandleFunc("POST /jobs/{id}/discard/confirm", a.repo(a.confirmDiscard))
+	mux.HandleFunc("POST /jobs/{id}/discard/reject", a.repo(a.rejectDiscard))
+	mux.HandleFunc("DELETE /jobs/{id}", a.repo(a.deleteJob))
 	return mux
 }
 
@@ -113,4 +121,69 @@ func (a *API) criteriaHistory(w http.ResponseWriter, r *http.Request, repo *stor
 		h = []store.CriteriaChange{}
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"history": h})
+}
+
+func (a *API) listJobs(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	q := r.URL.Query()
+	js, err := repo.ListJobs(r.Context(), store.JobFilter{Status: q.Get("status"), CompanyID: q.Get("company_id"),
+		SuggestedDiscard: q.Get("suggested_discard") == "1"})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if js == nil {
+		js = []store.Job{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"jobs": js})
+}
+
+func (a *API) getJob(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	d, err := repo.GetJob(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, d)
+}
+
+// jobAction aprova, descarta ou restaura uma vaga a pedido do usuário.
+func (a *API) jobAction(to string) func(http.ResponseWriter, *http.Request, *store.Repo) {
+	return func(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+		var b struct {
+			Reason string `json:"reason"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b) // corpo opcional
+		j, err := repo.TransitionJob(r.Context(), r.PathValue("id"), to, store.ActorUser, b.Reason)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		httpserver.WriteJSON(w, http.StatusOK, j)
+	}
+}
+
+func (a *API) confirmDiscard(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	j, err := repo.ConfirmDiscard(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+func (a *API) rejectDiscard(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	j, err := repo.RejectDiscard(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+func (a *API) deleteJob(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	if err := repo.DeleteJob(r.Context(), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

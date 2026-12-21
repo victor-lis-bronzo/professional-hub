@@ -256,9 +256,10 @@ func (r *Repo) CheckJob(ctx context.Context, rawURL, title, companyName string) 
 
 // JobFilter filtra a listagem de vagas.
 type JobFilter struct {
-	Status    string
-	CompanyID string
-	Limit     int
+	Status           string
+	CompanyID        string
+	SuggestedDiscard bool // só vagas com descarte sugerido aguardando o usuário
+	Limit            int
 }
 
 // ListJobs lista as vagas do dono, das mais novas para as mais antigas.
@@ -275,6 +276,9 @@ func (r *Repo) ListJobs(ctx context.Context, f JobFilter) (out []Job, err error)
 		where += "AND j.company_id = ? "
 		args = append(args, f.CompanyID)
 	}
+	if f.SuggestedDiscard {
+		where += "AND j.discard_suggested_reason <> '' "
+	}
 	limit := f.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
@@ -290,6 +294,7 @@ type JobDetail struct {
 	Job          Job           `json:"job"`
 	Company      Company       `json:"company"`
 	Applications []Application `json:"applications,omitempty"`
+	Duplicates   []Job         `json:"duplicates,omitempty"` // possíveis repetições (BR-006)
 	Events       []Event       `json:"events"`
 }
 
@@ -305,10 +310,37 @@ func (r *Repo) GetJob(ctx context.Context, id string) (d JobDetail, err error) {
 		if d.Applications, err = r.queryApplications(ctx, q, false, `AND a.job_id = ? ORDER BY a.id`, id); err != nil {
 			return err
 		}
+		if d.Duplicates, err = r.queryJobs(ctx, q, `AND j.id <> ? AND (j.url_key = (SELECT url_key FROM jobs WHERE owner_id = ? AND id = ?)
+			OR (j.company_id = ? AND j.title_key = (SELECT title_key FROM jobs WHERE owner_id = ? AND id = ?))) ORDER BY j.id`,
+			id, r.owner, id, d.Job.CompanyID, r.owner, id); err != nil {
+			return err
+		}
 		d.Events, err = r.events(ctx, q, "vaga", id)
 		return err
 	})
 	return
+}
+
+// DeleteJob apaga a vaga de vez, com o histórico dela. É ação do usuário (BR-020):
+// não existe ferramenta MCP para isso. Vaga com candidatura não pode ser apagada.
+func (r *Repo) DeleteJob(ctx context.Context, id string) error {
+	return r.tx(ctx, func(q querier) error {
+		if _, e := r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		var n int
+		if e := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE owner_id = ? AND job_id = ?`, r.owner, id).Scan(&n); e != nil {
+			return e
+		}
+		if n > 0 {
+			return fmt.Errorf("%w: a vaga tem %d candidatura(s); arquive-as em vez de apagar a vaga", ErrTransition, n)
+		}
+		if _, e := q.ExecContext(ctx, `DELETE FROM status_events WHERE owner_id = ? AND entity_type = 'vaga' AND entity_id = ?`, r.owner, id); e != nil {
+			return e
+		}
+		_, e := q.ExecContext(ctx, `DELETE FROM jobs WHERE owner_id = ? AND id = ?`, r.owner, id)
+		return e
+	})
 }
 
 func validJobStatus(s string) bool {

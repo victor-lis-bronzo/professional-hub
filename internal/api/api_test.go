@@ -107,3 +107,72 @@ func TestErrosEIsolamento(t *testing.T) {
 		t.Errorf("sem token: %d", resp.StatusCode)
 	}
 }
+
+func TestRevisaoDeVagas(t *testing.T) {
+	ts, st := srv(t, "dono")
+	r := st.ForOwner("dono")
+	a, _ := r.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo",
+		ResearchLinks: []store.LinkInput{{Label: "Glassdoor", URL: "https://glassdoor.com.br/exemplo"}}})
+	b, _ := r.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"})
+	id := a.Job.ID
+
+	_, list := do(t, ts, "GET", "/api/jobs?status=para_revisar", "")
+	if len(list["jobs"].([]any)) != 2 {
+		t.Fatalf("lista: %v", list)
+	}
+	_, det := do(t, ts, "GET", "/api/jobs/"+id, "")
+	if len(det["duplicates"].([]any)) != 1 || det["duplicates"].([]any)[0].(map[string]any)["id"] != b.Job.ID {
+		t.Errorf("duplicata não sinalizada: %v", det["duplicates"])
+	}
+	if len(det["company"].(map[string]any)["links"].([]any)) != 1 {
+		t.Error("detalhe sem a pesquisa da empresa")
+	}
+
+	// fila de descartes sugeridos pelo agente: confirmar e recusar
+	r.SuggestDiscard(t.Context(), id, "exige presença no escritório")
+	r.SuggestDiscard(t.Context(), b.Job.ID, "salário baixo")
+	_, q := do(t, ts, "GET", "/api/jobs?suggested_discard=1", "")
+	if len(q["jobs"].([]any)) != 2 {
+		t.Fatalf("fila: %v", q)
+	}
+	if code, j := do(t, ts, "POST", "/api/jobs/"+id+"/discard/confirm", ""); code != 200 || j["status"] != "descartada" {
+		t.Errorf("confirmar: %d %v", code, j)
+	}
+	if code, j := do(t, ts, "POST", "/api/jobs/"+b.Job.ID+"/discard/reject", ""); code != 200 || j["status"] != "para_revisar" {
+		t.Errorf("recusar: %d %v", code, j)
+	}
+	_, q = do(t, ts, "GET", "/api/jobs?suggested_discard=1", "")
+	if len(q["jobs"].([]any)) != 0 {
+		t.Error("fila deveria esvaziar")
+	}
+
+	// aprovar, descartar com motivo, restaurar
+	if code, j := do(t, ts, "POST", "/api/jobs/"+b.Job.ID+"/approve", ""); code != 200 || j["status"] != "aprovada" {
+		t.Errorf("aprovar: %d %v", code, j)
+	}
+	if code, j := do(t, ts, "POST", "/api/jobs/"+b.Job.ID+"/discard", `{"reason":"não gostei"}`); code != 200 || j["discard_reason"] != "não gostei" {
+		t.Errorf("descartar: %d %v", code, j)
+	}
+	if code, _ := do(t, ts, "POST", "/api/jobs/"+b.Job.ID+"/approve", ""); code != 422 {
+		t.Errorf("transição inválida: %d", code)
+	}
+	if code, _ := do(t, ts, "POST", "/api/jobs/"+b.Job.ID+"/restore", ""); code != 200 {
+		t.Errorf("restaurar: %d", code)
+	}
+
+	// apagar: some de vez; vaga com candidatura não
+	if code, _ := do(t, ts, "DELETE", "/api/jobs/"+b.Job.ID, ""); code != 204 {
+		t.Errorf("apagar: %d", code)
+	}
+	if code, _ := do(t, ts, "GET", "/api/jobs/"+b.Job.ID, ""); code != 404 {
+		t.Errorf("depois de apagar: %d", code)
+	}
+	r.CreateApplication(t.Context(), store.ApplicationInput{JobID: id, CVData: json.RawMessage(`{"name":"A","email":"a@b.co","experience":[{"role":"x"}]}`), TemplateVersion: "v1", CompilerVersion: "c"})
+	if code, out := do(t, ts, "DELETE", "/api/jobs/"+id, ""); code != 422 || !strings.Contains(out["error"].(string), "candidatura") {
+		t.Errorf("apagar com candidatura: %d %v", code, out)
+	}
+	// outro dono não alcança
+	if code, _ := do(t, ts, "DELETE", "/api/jobs/nao-existe", ""); code != 404 {
+		t.Errorf("inexistente: %d", code)
+	}
+}

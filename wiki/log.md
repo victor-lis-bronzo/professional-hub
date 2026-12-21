@@ -120,3 +120,6 @@ type: log
 
 ## [2026-12-21] implement | Critério de busca editável (#14)
 - Task [[criterios-de-busca]] concluída: API, histórico e primeira tela do front-end React. #20 segue aberta só pelo teste em analisadores reais de currículo.
+
+## [2026-12-21] implement | UI de revisão de vagas (#16)
+- Task [[ui-revisao-de-vagas]] concluída (apagar sem MFA recente, ver pendência na task). Cobre REQ-001 e BR-011.
