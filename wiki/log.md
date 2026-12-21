@@ -145,3 +145,6 @@ type: log
 ## [2026-12-21] test | Segundo analisador de currículo (#20 concluída)
 - [[cv-typst-ats]]: OpenResume (código aberto, harness local) leu tudo no PDF em inglês e nada das seções no PDF em português (limite do parser, só inglês). Dois analisadores testados; task concluída.
 
+## [2026-12-21] test | Clientes MCP (#26)
+- [[servir-template-cv-mcp]]: Claude Code instalado, mas com login expirado e aprovação manual pendente; Codex e Gemini CLI ausentes. Critério dos três clientes segue aberto.
+
