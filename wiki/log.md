@@ -130,3 +130,6 @@ type: log
 ## [2026-12-21] implement | Auditoria (#24, parcial)
 - [[auditoria-e-logs]] em andamento: log de MCP, mudanças da UI e falhas de login, retenção e alerta no log do processo. Falta a autenticação real (#18) e o alerta externo.
 
+## [2026-12-21] implement | Contenção de dano (#25, parcial)
+- [[limitar-estrago-invasao]] em andamento: rate limit por credencial com alerta e interruptor de emergência. Faltam MFA, lixeira e a parte de AWS.
+

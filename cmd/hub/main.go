@@ -55,12 +55,14 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
-			APIToken: cfg.APIToken,
-			OwnerID:  cfg.OwnerID,
-			MCP:      mcpserver.New(version, st, aud),
-			API:      api.New(st, files),
-			Static:   static,
-			Audit:    aud,
+			APIToken:     cfg.APIToken,
+			OwnerID:      cfg.OwnerID,
+			MCP:          mcpserver.New(version, st, aud),
+			API:          api.New(st, files),
+			Static:       static,
+			Audit:        aud,
+			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
+			LockdownFile: cfg.LockdownFile,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

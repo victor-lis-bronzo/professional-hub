@@ -3,8 +3,11 @@ package httpserver
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func handler(token string) http.Handler {
@@ -53,5 +56,45 @@ func TestHealthzEhPublicoESpaTemFallback(t *testing.T) {
 	}
 	if w := do(h, "/rota/do/cliente", ""); w.Code != 200 || w.Body.String() != "<html>spa</html>" {
 		t.Errorf("fallback da SPA falhou: %d %q", w.Code, w.Body.String())
+	}
+}
+
+func TestLimiteELockdown(t *testing.T) {
+	lock := filepath.Join(t.TempDir(), "LOCKDOWN")
+	lim := NewLimiter(3, time.Minute)
+	ts := httptest.NewServer(New(Options{APIToken: "t", OwnerID: "o", Limiter: lim, LockdownFile: lock,
+		API:    http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, map[string]bool{"ok": true}) }),
+		Static: fstest.MapFS{"index.html": {Data: []byte("x")}}}))
+	defer ts.Close()
+	get := func() *http.Response {
+		req, _ := http.NewRequest("GET", ts.URL+"/api/x", nil)
+		req.Header.Set("Authorization", "Bearer t")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	for i := 0; i < 3; i++ {
+		if c := get().StatusCode; c != 200 {
+			t.Fatalf("chamada %d: %d", i+1, c)
+		}
+	}
+	if r := get(); r.StatusCode != 429 || r.Header.Get("Retry-After") == "" {
+		t.Errorf("acima do limite: %d %v", r.StatusCode, r.Header)
+	}
+	// janela nova libera; o interruptor recusa tudo até o arquivo sumir
+	lim.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
+	if c := get().StatusCode; c != 200 {
+		t.Errorf("nova janela: %d", c)
+	}
+	os.WriteFile(lock, nil, 0o600)
+	if c := get().StatusCode; c != 503 {
+		t.Errorf("com interruptor: %d", c)
+	}
+	os.Remove(lock)
+	if c := get().StatusCode; c != 200 {
+		t.Errorf("depois de remover o interruptor: %d", c)
 	}
 }

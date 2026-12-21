@@ -19,6 +19,10 @@ type Options struct {
 	API      http.Handler // rotas de /api/ já sem o prefixo (pode ser nil)
 	Static   fs.FS        // SPA construída (raiz com index.html)
 	Audit    Auditor      // auditoria (pode ser nil)
+	Limiter  *Limiter     // limite de chamadas da credencial (pode ser nil)
+	// LockdownFile: se este arquivo existir, toda chamada autenticada é recusada
+	// (interruptor que "revoga" todos os acessos de uma vez). Vazio desliga.
+	LockdownFile string
 }
 
 // Auditor recebe os eventos de auditoria do HTTP.
@@ -34,11 +38,11 @@ func New(o Options) http.Handler {
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	if o.API != nil {
-		mux.Handle("/api/", requireToken(o.APIToken, o.OwnerID, o.Audit, auditChanges(o.Audit, http.StripPrefix("/api", o.API))))
+		mux.Handle("/api/", requireToken(o.APIToken, o.OwnerID, o.Audit, guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, http.StripPrefix("/api", o.API)))))
 	}
 	if o.MCP != nil {
-		mux.Handle("/mcp", requireToken(o.APIToken, o.OwnerID, o.Audit, o.MCP))
-		mux.Handle("/mcp/", requireToken(o.APIToken, o.OwnerID, o.Audit, o.MCP))
+		mux.Handle("/mcp", requireToken(o.APIToken, o.OwnerID, o.Audit, guard(o.LockdownFile, o.Limiter, o.MCP)))
+		mux.Handle("/mcp/", requireToken(o.APIToken, o.OwnerID, o.Audit, guard(o.LockdownFile, o.Limiter, o.MCP)))
 	}
 	mux.Handle("/", spa(o.Static))
 	return mux

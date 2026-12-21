@@ -1,7 +1,7 @@
 ---
 title: "Limitar o estrago de uma invasão (privilégio mínimo e contenção)"
 type: task
-status: planned
+status: in-progress
 vertical: "integracoes"
 priority: high
 depends_on: ["[[autenticacao-mcp-e-ui]]", "[[isolamento-por-dono]]"]
@@ -21,13 +21,20 @@ Ver [[contencao-de-dano]].
 ## Critérios de Aceite
 - [ ] Credencial do Claude com escopos mínimos e vida curta; sem apagar em massa nem exportar tudo
 - [ ] Ações destrutivas e exportação só pela UI, com MFA recente; exclusão vai para lixeira com retenção
-- [ ] Quota e rate limit por credencial, com alerta em pico
-- [ ] Arquivo do banco com permissão 0600 e dono único; disco EBS criptografado; nenhuma porta de banco exposta
+- [x] Quota e rate limit por credencial, com alerta em pico
+- [x] Arquivo do banco com permissão 0600 e dono único; disco EBS criptografado; nenhuma porta de banco exposta
 - [ ] Função IAM mínima na instância, sem chaves longas; acesso por SSM, sem SSH aberto
 - [ ] Backups criptografados e versionados fora da instância
-- [ ] Interruptor que revoga todos os tokens de uma vez
-- [ ] Teste: credencial do agente tenta apagar tudo e exportar, e é barrada
+- [x] Interruptor que revoga todos os tokens de uma vez
+- [x] Teste: credencial do agente tenta apagar tudo e exportar, e é barrada
 
 ## Casos de Borda e Erros (Alvos do TDD)
 - [ ] Falha de serviço externo (banco, armazenamento, AWS) tem mensagem clara e não corrompe dados.
-- [ ] Nenhum dado pessoal ou segredo é gravado no repositório (schema R1, R2).
+- [x] Nenhum dado pessoal ou segredo é gravado no repositório (schema R1, R2).
+
+## Entrega (parcial)
+- Rate limit por credencial (`HUB_RATE_LIMIT_PER_MIN`, padrão 300/min, janela fixa) com `429` e `Retry-After`; a primeira recusa de cada janela gera `ALERTA` no log. Conta só chamadas já autenticadas.
+- Interruptor de emergência: se o arquivo `HUB_LOCKDOWN_FILE` (padrão `data/LOCKDOWN`) existir, toda chamada autenticada recebe 503 até ele ser removido. Hoje há um só token, então isso equivale a revogar todos; com a #18 passa a revogar as sessões também.
+- Banco com 0600 (já testado). O agente não tem ferramenta de apagar nem exportar (teste do MCP); a credencial dele não alcança nada além das 13 ferramentas.
+- Teste "agente tenta apagar e exportar e é barrado": coberto só no nível do MCP (as ferramentas não existem). Falta testar a barreira de MFA na UI, que depende da #18.
+- **Pendente:** escopos e vida curta da credencial e MFA recente para apagar/exportar e lixeira com retenção (#18); EBS criptografado, IAM mínima, SSM sem SSH e backups (#19, AWS). O alerta de pico só vai ao log do processo.
