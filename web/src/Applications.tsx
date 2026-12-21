@@ -43,40 +43,50 @@ export default function ApplicationsPage() {
   }
 
   const a = detail?.application
+  const labels: Record<string, string> = { pendente: 'Pendentes', enviada: 'Enviadas', entrevista: 'Entrevista', oferta: 'Oferta', reprovada: 'Reprovadas', arquivada: 'Arquivadas' }
+  const tone = (s: string) => s === 'enviada' || s === 'oferta' ? 'ok' : s === 'reprovada' ? 'bad' : s === 'pendente' ? 'warn' : s === 'entrevista' ? 'acc' : ''
   return (
     <section>
-      <h2>Candidaturas</h2>
-      <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {tabs.map((t) => <button key={t} onClick={() => { setTab(t); setDetail(null); setPdf(null) }} style={{ fontWeight: tab === t ? 700 : 400 }}>{t}</button>)}
-      </nav>
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-      <ul>
-        {items.map((i) => (
-          <li key={i.id}><button onClick={() => open(i.id)}>{i.job_title}</button> — {i.company_name} · {i.status}
-            {i.sent_at && <> · enviada em {new Date(i.sent_at).toLocaleDateString('pt-BR')}</>}</li>
-        ))}
-        {items.length === 0 && <li>Nenhuma candidatura aqui.</li>}
-      </ul>
+      <h1>Candidaturas</h1>
+      <p className="lead">Acompanhe cada envio. O currículo fica congelado no momento do envio.</p>
+      <div className="tabs" role="group" aria-label="Situação">
+        {tabs.map((t) => <button key={t} onClick={() => { setTab(t); setDetail(null); setPdf(null) }} aria-pressed={tab === t}>{labels[t]}</button>)}
+      </div>
+      {error && <div role="alert" className="alert err">{error}</div>}
+      <div className="split">
+        <div className="card">
+          {items.map((i) => (
+            <button key={i.id} className="row" onClick={() => open(i.id)} aria-current={a?.id === i.id}>
+              <b>{i.job_title}<span className={'tag ' + tone(i.status)}>{i.status}</span></b>
+              <span>{i.company_name}{i.sent_at ? ` · enviada em ${new Date(i.sent_at).toLocaleDateString('pt-BR')}` : ''}</span>
+            </button>
+          ))}
+          {items.length === 0 && <div className="empty">Nenhuma candidatura aqui.</div>}
+        </div>
 
-      {a && detail && (
-        <article style={{ border: '1px solid #ccc', padding: 12 }}>
-          <h3>{a.job_title} — {a.company_name}</h3>
-          <p>Situação: <b>{a.status}</b> · template {a.cv_template_version} · compilador {a.cv_compiler_version}
-            {a.cv_hash && <> · hash do currículo <code>{a.cv_hash.slice(0, 12)}…</code> (congelado)</>}</p>
-          <p>
-            {next[a.status].map((s) => <span key={s}><button onClick={() => change(a.id, s)}>Marcar como {s}</button>{' '}</span>)}
-          </p>
-          <h4>Currículo</h4>
-          <button disabled={busy} onClick={() => makePdf(a)}>{busy ? 'Compilando…' : 'Pré-visualizar PDF'}</button>
-          {pdf && (<>
-            {' '}<a href={pdf.url} download={pdf.name}>Baixar PDF</a>
-            <iframe title="Pré-visualização do currículo" src={pdf.url} style={{ width: '100%', height: 520, marginTop: 8 }} />
-          </>)}
-          <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => open(a.id)} />
-          <h4>Histórico</h4>
-          <ul>{detail.events.map((e) => <li key={e.id}>{new Date(e.at).toLocaleString('pt-BR')} — {e.from ? `${e.from} → ` : ''}{e.to} ({e.actor}){e.note ? ` — ${e.note}` : ''}</li>)}</ul>
-        </article>
-      )}
+        {a && detail ? (
+          <article className="card detail">
+            <h2>{a.job_title}</h2>
+            <div className="sub">{a.company_name} · situação <b>{a.status}</b><br />
+              template {a.cv_template_version} · compilador {a.cv_compiler_version}
+              {a.cv_hash && <> · currículo congelado <code>{a.cv_hash.slice(0, 12)}…</code></>}</div>
+            {next[a.status].length > 0 && (
+              <div className="acts">
+                {next[a.status].map((s) => <button key={s} className={'btn' + (s === 'reprovada' ? ' danger' : '')} onClick={() => change(a.id, s)}>Marcar como {s}</button>)}
+              </div>
+            )}
+            <h4>Currículo</h4>
+            <div className="acts" style={{ marginTop: 0 }}>
+              <button className="btn primary" disabled={busy} onClick={() => makePdf(a)}>{busy ? 'Compilando…' : 'Pré-visualizar PDF'}</button>
+              {pdf && <a className="btn" href={pdf.url} download={pdf.name}>Baixar PDF</a>}
+            </div>
+            {pdf && <iframe className="pdf" title="Pré-visualização do currículo" src={pdf.url} />}
+            <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => open(a.id)} />
+            <h4>Histórico</h4>
+            <ul className="tl">{detail.events.map((e) => <li key={e.id}><b>{e.from ? `${e.from} → ` : ''}{e.to}</b> <small>{new Date(e.at).toLocaleString('pt-BR')} · {e.actor}{e.note ? ` — ${e.note}` : ''}</small></li>)}</ul>
+          </article>
+        ) : <div className="card placeholder">Escolha uma candidatura na lista.</div>}
+      </div>
     </section>
   )
 }

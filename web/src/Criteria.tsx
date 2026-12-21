@@ -37,42 +37,49 @@ export default function CriteriaPage() {
 
   return (
     <section>
-      <h2>Critério de busca</h2>
-      <p>Os agentes leem o critério <b>ativo</b>. Só um fica ativo por vez.</p>
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-      <ul>
-        {items.map((c) => (
-          <li key={c.id}>
-            <b>{c.name}</b> {c.active && <span>(ativo)</span>} — {c.description}{' '}
-            <button onClick={() => edit(c)}>Editar</button>{' '}
-            {!c.active && <button onClick={() => run(call('POST', `/criteria/${c.id}/activate`))}>Ativar</button>}
-          </li>
-        ))}
-        {items.length === 0 && <li>Nenhum critério ainda.</li>}
-      </ul>
-
-      <h3>{editing ? 'Editar critério' : 'Novo critério'}</h3>
-      <form onSubmit={(e) => { e.preventDefault(); save(false) }} style={{ display: 'grid', gap: 8, maxWidth: 480 }}>
-        <label>Nome <input value={form.name} onChange={set('name')} required /></label>
-        <label>Descrição (o que o agente deve buscar) <textarea value={form.description} onChange={set('description')} required /></label>
-        <label>Contrato <select value={form.contrato} onChange={set('contrato')}><option>CLT</option><option>PJ</option><option value="">Qualquer</option></select></label>
-        <label><input type="checkbox" checked={form.remoto} onChange={set('remoto')} /> Home office</label>
-        <label>Nível <select value={form.nivel} onChange={set('nivel')}><option value="junior">Júnior</option><option value="pleno">Pleno</option><option value="senior">Sênior</option><option value="">Qualquer</option></select></label>
-        <label>Stack (separada por vírgula) <input value={form.stack} onChange={set('stack')} /></label>
-        <label>Outros <input value={form.outros} onChange={set('outros')} /></label>
-        <div>
-          <button type="submit">Salvar</button>{' '}
-          <button type="button" onClick={() => save(true)}>Salvar e ativar</button>{' '}
-          {editing && <button type="button" onClick={() => { setEditing(null); setForm(empty); setHistory([]) }}>Cancelar</button>}
+      <h1>Critério de busca</h1>
+      <p className="lead">Os agentes leem o critério <b>ativo</b>. Só um fica ativo por vez.</p>
+      {error && <div role="alert" className="alert err">{error}</div>}
+      <div className="split">
+        <div className="stack">
+          <div className="card">
+            {items.map((c) => (
+              <div key={c.id} className="row" style={{ cursor: 'default' }}>
+                <b>{c.name}{c.active && <span className="tag ok">ativo</span>}</b>
+                <span>{c.description}</span>
+                <div className="acts" style={{ margin: '8px 0 0' }}>
+                  <button className="btn sm" onClick={() => edit(c)}>Editar</button>
+                  {!c.active && <button className="btn sm" onClick={() => run(call('POST', `/criteria/${c.id}/activate`))}>Ativar</button>}
+                </div>
+              </div>
+            ))}
+            {items.length === 0 && <div className="empty">Nenhum critério ainda.</div>}
+          </div>
+          {history.length > 0 && (
+            <div className="card detail">
+              <h3>Histórico de mudanças</h3>
+              <ul className="tl" style={{ marginTop: 14 }}>{history.map((h) => <li key={h.id}><b>{h.action}</b> <small>{new Date(h.at).toLocaleString('pt-BR')} — {h.description}</small></li>)}</ul>
+            </div>
+          )}
         </div>
-      </form>
-
-      {history.length > 0 && (
-        <>
-          <h3>Histórico</h3>
-          <ul>{history.map((h) => <li key={h.id}>{new Date(h.at).toLocaleString('pt-BR')} — {h.action}: {h.description}</li>)}</ul>
-        </>
-      )}
+        <div className="card detail">
+          <h3 style={{ marginBottom: 14 }}>{editing ? 'Editar critério' : 'Novo critério'}</h3>
+          <form onSubmit={(e) => { e.preventDefault(); save(false) }} className="form">
+            <label className="f">Nome <input value={form.name} onChange={set('name')} required /></label>
+            <label className="f">Descrição (o que o agente deve buscar) <textarea value={form.description} onChange={set('description')} required /></label>
+            <label className="f">Contrato <select value={form.contrato} onChange={set('contrato')}><option>CLT</option><option>PJ</option><option value="">Qualquer</option></select></label>
+            <label className="f check"><input type="checkbox" checked={form.remoto} onChange={set('remoto')} /> Home office</label>
+            <label className="f">Nível <select value={form.nivel} onChange={set('nivel')}><option value="junior">Júnior</option><option value="pleno">Pleno</option><option value="senior">Sênior</option><option value="">Qualquer</option></select></label>
+            <label className="f">Stack (separada por vírgula) <input value={form.stack} onChange={set('stack')} /></label>
+            <label className="f">Outros <input value={form.outros} onChange={set('outros')} /></label>
+            <div className="acts" style={{ margin: 0 }}>
+              <button type="submit" className="btn">Salvar</button>
+              <button type="button" className="btn primary" onClick={() => save(true)}>Salvar e ativar</button>
+              {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setForm(empty); setHistory([]) }}>Cancelar</button>}
+            </div>
+          </form>
+        </div>
+      </div>
     </section>
   )
 }

@@ -34,60 +34,70 @@ export default function JobsPage() {
     if (confirm('Apagar a vaga de vez? Isso não pode ser desfeito.')) act(id, '', 'DELETE')
   }
 
+  const statusTag = (j: Job) => j.discard_suggested_reason ? <span className="tag bad">descarte sugerido</span>
+    : j.status === 'aprovada' ? <span className="tag ok">aprovada</span>
+    : j.status === 'candidatada' ? <span className="tag acc">candidatada</span>
+    : j.status === 'descartada' ? <span className="tag">descartada</span> : null
+
   return (
     <section>
-      <h2>Vagas</h2>
-      <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <h1>Vagas</h1>
+      <p className="lead">Triagem das vagas que o agente trouxe. Você decide; o agente só sugere.</p>
+      <div className="tabs" role="group" aria-label="Situação">
         {tabs.map((t) => (
-          <button key={t.key} onClick={() => { setTab(t.key); setDetail(null) }} aria-pressed={tab === t.key}
-            style={{ fontWeight: tab === t.key ? 700 : 400 }}>{t.label}</button>
+          <button key={t.key} onClick={() => { setTab(t.key); setDetail(null) }} aria-pressed={tab === t.key}>{t.label}</button>
         ))}
-      </nav>
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-      <ul>
-        {jobs.map((j) => (
-          <li key={j.id}>
-            <button onClick={() => open(j.id)}>{j.title}</button> — {j.company_name}
-            {j.discard_suggested_reason && <> <b>(descarte sugerido: {j.discard_suggested_reason})</b></>}
-          </li>
-        ))}
-        {jobs.length === 0 && <li>Nenhuma vaga aqui.</li>}
-      </ul>
+      </div>
+      {error && <div role="alert" className="alert err">{error}</div>}
+      <div className="split">
+        <div className="card">
+          {jobs.map((j) => (
+            <button key={j.id} className="row" onClick={() => open(j.id)} aria-current={detail?.job.id === j.id}>
+              <b>{j.title}{statusTag(j)}</b>
+              <span>{j.company_name}{j.discard_suggested_reason ? ` · ${j.discard_suggested_reason}` : ''}</span>
+            </button>
+          ))}
+          {jobs.length === 0 && <div className="empty">Nenhuma vaga aqui.</div>}
+        </div>
 
-      {detail && (
-        <article style={{ border: '1px solid #ccc', padding: 12 }}>
-          <h3>{detail.job.title} — {detail.company.name}</h3>
-          <p><a href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.url}</a> · situação: {detail.job.status} · origem: {detail.job.origin}</p>
-          {detail.job.description && <p>{detail.job.description}</p>}
-          {detail.duplicates && detail.duplicates.length > 0 && (
-            <p role="alert" style={{ background: '#fff3cd', padding: 8 }}>
-              ⚠ Possível repetição: {detail.duplicates.map((d) => `"${d.title}" (${d.status})`).join(', ')}. A vaga foi registrada mesmo assim.
-            </p>
-          )}
-          {detail.job.discard_suggested_reason && (
-            <div role="alert" style={{ background: '#fde2e2', padding: 8 }}>
-              O agente sugeriu descartar: <b>{detail.job.discard_suggested_reason}</b>{' '}
-              <button onClick={() => act(detail.job.id, '/discard/confirm')}>Confirmar descarte</button>{' '}
-              <button onClick={() => act(detail.job.id, '/discard/reject')}>Recusar</button>
+        {detail ? (
+          <article className="card detail">
+            <h2>{detail.job.title}</h2>
+            <div className="sub">{detail.company.name} · <a href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.url}</a><br />
+              situação: {detail.job.status} · origem: {detail.job.origin}</div>
+            {detail.job.description && <p>{detail.job.description}</p>}
+            {detail.duplicates && detail.duplicates.length > 0 && (
+              <div role="alert" className="alert">
+                <b>Possível repetição:</b> {detail.duplicates.map((d) => `"${d.title}" (${d.status})`).join(', ')}. A vaga foi registrada mesmo assim.
+              </div>
+            )}
+            {detail.job.discard_suggested_reason && (
+              <div role="alert" className="alert bad">
+                O agente sugeriu descartar: <b>{detail.job.discard_suggested_reason}</b>
+                <div className="acts">
+                  <button className="btn sm danger" onClick={() => act(detail.job.id, '/discard/confirm')}>Confirmar descarte</button>
+                  <button className="btn sm" onClick={() => act(detail.job.id, '/discard/reject')}>Recusar</button>
+                </div>
+              </div>
+            )}
+            <h4>Pesquisa da empresa</h4>
+            {detail.company.notes && <p>{detail.company.notes}</p>}
+            <ul className="link-list">
+              {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a> <small>({l.purpose}, origem: {l.origin ?? '—'})</small></li>)}
+              {!detail.company.notes && !(detail.company.links ?? []).length && <li><small>Sem pesquisa registrada.</small></li>}
+            </ul>
+            <Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => open(detail.job.id)} />
+            <div className="acts">
+              {detail.job.status === 'para_revisar' && <button className="btn primary" onClick={() => act(detail.job.id, '/approve')}>Aprovar</button>}
+              {(detail.job.status === 'para_revisar' || detail.job.status === 'aprovada') && <button className="btn danger" onClick={() => discard(detail.job.id)}>Descartar</button>}
+              {detail.job.status === 'descartada' && <button className="btn" onClick={() => act(detail.job.id, '/restore')}>Voltar para revisar</button>}
+              <button className="btn danger" onClick={() => remove(detail.job.id)}>Apagar</button>
             </div>
-          )}
-          <h4>Pesquisa da empresa</h4>
-          {detail.company.notes && <p>{detail.company.notes}</p>}
-          <ul>
-            {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a> <small>({l.purpose}, origem: {l.origin ?? '—'})</small></li>)}
-            {!detail.company.notes && !(detail.company.links ?? []).length && <li>Sem pesquisa registrada.</li>}
-          </ul>
-          <Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => open(detail.job.id)} />
-          <p>
-            {detail.job.status === 'para_revisar' && <><button onClick={() => act(detail.job.id, '/approve')}>Aprovar</button>{' '}</>}
-            {(detail.job.status === 'para_revisar' || detail.job.status === 'aprovada') && <><button onClick={() => discard(detail.job.id)}>Descartar</button>{' '}</>}
-            {detail.job.status === 'descartada' && <><button onClick={() => act(detail.job.id, '/restore')}>Voltar para revisar</button>{' '}</>}
-            <button onClick={() => remove(detail.job.id)}>Apagar</button>
-          </p>
-          <h4>Histórico</h4>
-          <ul>{detail.events.map((e) => <li key={e.id}>{new Date(e.at).toLocaleString('pt-BR')} — {e.kind}: {e.from ? `${e.from} → ` : ''}{e.to} ({e.actor}){e.note ? ` — ${e.note}` : ''}</li>)}</ul>
-        </article>
-      )}
+            <h4>Histórico</h4>
+            <ul className="tl">{detail.events.map((e) => <li key={e.id}><b>{e.from ? `${e.from} → ` : ''}{e.to}</b> <small>{new Date(e.at).toLocaleString('pt-BR')} · {e.kind} · {e.actor}{e.note ? ` — ${e.note}` : ''}</small></li>)}</ul>
+          </article>
+        ) : <div className="card placeholder">Escolha uma vaga na lista.</div>}
+      </div>
     </section>
   )
 }

@@ -9,19 +9,30 @@ export default function TrashPage() {
   const [error, setError] = useState('')
   const load = () => call<{ items: Item[] }>('GET', '/trash').then((r) => setItems(r.items ?? [])).catch((e: Error) => setError(e.message))
   useEffect(() => { load() }, [])
+  const kinds: Record<string, string> = { job: 'Vaga', attachment: 'Arquivo' }
   return (
     <section>
-      <h2>Lixeira</h2>
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-      <ul>
-        {items.map((i) => (
-          <li key={i.id}>
-            {i.kind}: {i.label} (apagado em {new Date(i.deleted_at).toLocaleString('pt-BR')}){' '}
-            <button onClick={() => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))}>Restaurar</button>
-          </li>
-        ))}
-        {items.length === 0 && <li>A lixeira está vazia.</li>}
-      </ul>
+      <h1>Lixeira</h1>
+      <p className="lead">O que foi apagado pode voltar até o fim da retenção (30 dias por padrão).</p>
+      {error && <div role="alert" className="alert err">{error}</div>}
+      <div className="card">
+        {items.length > 0 && (
+          <table>
+            <thead><tr><th>Item</th><th>Tipo</th><th>Apagado em</th><th /></tr></thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id}>
+                  <td><b>{i.label}</b></td>
+                  <td><span className="tag">{kinds[i.kind] ?? i.kind}</span></td>
+                  <td>{new Date(i.deleted_at).toLocaleString('pt-BR')}</td>
+                  <td><button className="btn sm" onClick={() => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))}>Restaurar</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {items.length === 0 && <div className="empty">A lixeira está vazia.</div>}
+      </div>
     </section>
   )
 }

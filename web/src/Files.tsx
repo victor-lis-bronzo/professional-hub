@@ -11,23 +11,25 @@ export function Files({ base, files, onChange }: { base: string; files: FileItem
   return (
     <div>
       <h4>Arquivos</h4>
-      <ul>
+      <ul className="link-list">
         {files.map((f) => (
           <li key={f.id}>
-            <button onClick={() => run(downloadFile(f))}>{f.label || f.filename}</button> ({f.filename}, {(f.size_bytes / 1024).toFixed(1)} KB, origem: {f.origin})
-            {' '}<button onClick={() => confirm('Apagar este arquivo? Não dá para desfazer.') && run(call('DELETE', `/attachments/${f.id}`))}>Apagar</button>
+            <button className="link" onClick={() => run(downloadFile(f))}>{f.label || f.filename}</button> <small>({f.filename}, {(f.size_bytes / 1024).toFixed(1)} KB, origem: {f.origin})</small>
+            {' '}<button className="btn sm danger" onClick={() => confirm('Apagar este arquivo? Ele vai para a lixeira.') && run(call('DELETE', `/attachments/${f.id}`))}>Apagar</button>
           </li>
         ))}
-        {files.length === 0 && <li>Nenhum arquivo.</li>}
+        {files.length === 0 && <li><small>Nenhum arquivo.</small></li>}
       </ul>
-      <label>Descrição <input value={label} onChange={(e) => setLabel(e.target.value)} /></label>{' '}
-      <input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" onChange={(e) => {
-        const f = e.target.files?.[0]
-        e.target.value = ''
-        if (f) run(upload(`${base}/files`, f, label).then(() => setLabel('')))
-      }} />
-      <small> até 10 MB: pdf, png, jpg, txt, md</small>
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
+      <div className="inline" style={{ marginTop: 10 }}>
+        <label className="f">Descrição <input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" style={{ flex: 'none', width: 'auto' }} onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) run(upload(`${base}/files`, f, label).then(() => setLabel('')))
+        }} />
+      </div>
+      <small>Até 10 MB: pdf, png, jpg, txt, md</small>
+      {error && <div role="alert" className="alert err">{error}</div>}
     </div>
   )
 }
