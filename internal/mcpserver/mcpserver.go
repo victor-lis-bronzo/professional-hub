@@ -40,9 +40,36 @@ type Server struct {
 
 // New cria o servidor MCP e devolve o handler HTTP (transporte streamable).
 // O dono dos dados vem do contexto autenticado de cada chamada (auth.Owner).
-func New(version string, s *store.Store) http.Handler {
+func New(version string, s *store.Store, aud ToolAuditor) http.Handler {
 	m := NewMCP(version, s)
+	if aud != nil {
+		m.AddReceivingMiddleware(auditTools(aud))
+	}
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return m }, nil)
+}
+
+// ToolAuditor recebe o nome de cada ferramenta chamada e se ela falhou.
+type ToolAuditor interface {
+	Tool(ctx context.Context, name string, failed bool)
+}
+
+// auditTools audita só as chamadas de ferramenta, sem argumentos nem resultado.
+func auditTools(aud ToolAuditor) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if method == "tools/call" {
+				if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+					failed := err != nil
+					if r, ok := res.(*mcp.CallToolResult); ok && r != nil && r.IsError {
+						failed = true
+					}
+					aud.Tool(ctx, p.Name, failed)
+				}
+			}
+			return res, err
+		}
+	}
 }
 
 // NewMCP cria o *mcp.Server com todas as ferramentas (também usado nos testes,

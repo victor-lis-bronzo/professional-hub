@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/api"
+	"github.com/victor-lis-bronzo/professional-hub/internal/auditlog"
 	"github.com/victor-lis-bronzo/professional-hub/internal/blob"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
@@ -50,20 +51,23 @@ func run() error {
 		return err
 	}
 	st := store.New(database)
+	aud := auditlog.New(st)
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
 			APIToken: cfg.APIToken,
 			OwnerID:  cfg.OwnerID,
-			MCP:      mcpserver.New(version, st),
+			MCP:      mcpserver.New(version, st, aud),
 			API:      api.New(st, files),
 			Static:   static,
+			Audit:    aud,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go aud.Purge(ctx, time.Duration(cfg.AuditRetentionDays)*24*time.Hour)
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -89,7 +89,7 @@ updated: 2026-12-21
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: in-progress · issue: #26
 - [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: completed · issue: #22
 - [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: planned · issue: #23
-- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: planned · issue: #24
+- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
 - [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: planned · issue: #25
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: completed · issue: #19
 

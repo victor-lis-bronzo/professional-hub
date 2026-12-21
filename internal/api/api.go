@@ -36,6 +36,7 @@ func New(s *store.Store, files Blobs) http.Handler {
 	mux.HandleFunc("GET /applications/{id}", a.repo(a.getApplication))
 	mux.HandleFunc("POST /applications/{id}/status", a.repo(a.setApplicationStatus))
 	mux.HandleFunc("GET /cv-template", a.cvTemplate)
+	mux.HandleFunc("GET /audit", a.repo(a.listAudit))
 	mux.HandleFunc("GET /companies", a.repo(a.listCompanies))
 	mux.HandleFunc("GET /companies/{id}", a.repo(a.getCompany))
 	mux.HandleFunc("POST /companies/{id}/links", a.repo(a.addLink))
@@ -251,4 +252,14 @@ func (a *API) cvTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]string{
 		"version": cvtemplate.Version, "compiler": cvtemplate.Compiler, "source": cvtemplate.V1})
+}
+
+// listAudit mostra as últimas entradas da auditoria do dono (só leitura).
+func (a *API) listAudit(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	es, err := repo.ListAudit(r.Context(), 100)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"entries": es})
 }

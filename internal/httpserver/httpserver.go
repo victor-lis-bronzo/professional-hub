@@ -18,6 +18,13 @@ type Options struct {
 	MCP      http.Handler // handler do MCP (pode ser nil)
 	API      http.Handler // rotas de /api/ já sem o prefixo (pode ser nil)
 	Static   fs.FS        // SPA construída (raiz com index.html)
+	Audit    Auditor      // auditoria (pode ser nil)
+}
+
+// Auditor recebe os eventos de auditoria do HTTP.
+type Auditor interface {
+	LoginFailed(r *http.Request)
+	Request(r *http.Request, status int)
 }
 
 // New devolve o handler raiz.
@@ -27,11 +34,11 @@ func New(o Options) http.Handler {
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	if o.API != nil {
-		mux.Handle("/api/", RequireToken(o.APIToken, o.OwnerID, http.StripPrefix("/api", o.API)))
+		mux.Handle("/api/", requireToken(o.APIToken, o.OwnerID, o.Audit, auditChanges(o.Audit, http.StripPrefix("/api", o.API))))
 	}
 	if o.MCP != nil {
-		mux.Handle("/mcp", RequireToken(o.APIToken, o.OwnerID, o.MCP))
-		mux.Handle("/mcp/", RequireToken(o.APIToken, o.OwnerID, o.MCP))
+		mux.Handle("/mcp", requireToken(o.APIToken, o.OwnerID, o.Audit, o.MCP))
+		mux.Handle("/mcp/", requireToken(o.APIToken, o.OwnerID, o.Audit, o.MCP))
 	}
 	mux.Handle("/", spa(o.Static))
 	return mux
@@ -41,6 +48,10 @@ func New(o Options) http.Handler {
 // coloca o dono dos dados no contexto. Se nenhum token foi configurado, recusa
 // tudo (falha fechada). A autenticação definitiva (Cognito, MFA) vem na task #18.
 func RequireToken(token, ownerID string, next http.Handler) http.Handler {
+	return requireToken(token, ownerID, nil, next)
+}
+
+func requireToken(token, ownerID string, aud Auditor, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token == "" {
 			WriteError(w, http.StatusServiceUnavailable, "acesso desativado: HUB_API_TOKEN não configurado")
@@ -48,6 +59,9 @@ func RequireToken(token, ownerID string, next http.Handler) http.Handler {
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if got == r.Header.Get("Authorization") || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+			if aud != nil {
+				aud.LoginFailed(r)
+			}
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			WriteError(w, http.StatusUnauthorized, "credencial ausente ou inválida")
 			return
@@ -55,6 +69,29 @@ func RequireToken(token, ownerID string, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(auth.WithOwner(r.Context(), ownerID)))
 	})
 }
+
+// auditChanges registra as chamadas da UI que alteram dados (POST, PUT, DELETE).
+func auditChanges(aud Auditor, next http.Handler) http.Handler {
+	if aud == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			next.ServeHTTP(w, r)
+			return
+		}
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(sw, r)
+		aud.Request(r, sw.status)
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) { w.status = code; w.ResponseWriter.WriteHeader(code) }
 
 // WriteJSON escreve v como JSON.
 func WriteJSON(w http.ResponseWriter, status int, v any) {

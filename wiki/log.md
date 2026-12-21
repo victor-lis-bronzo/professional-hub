@@ -127,3 +127,6 @@ type: log
 ## [2026-12-21] implement | UI de acompanhamento (#17) e anexos e links (#15)
 - [[ui-acompanhamento-candidaturas]] e [[anexos-e-links]] concluídas: PDF compilado no navegador, armazenamento local de arquivos com limite e tipos permitidos, origem dos anexos. WASM do typst.ts medido em 28 MB. #20 segue aberta só pelo teste em analisadores reais; #26 ainda precisa do teste nos clientes Claude, Codex e Gemini CLI.
 
+## [2026-12-21] implement | Auditoria (#24, parcial)
+- [[auditoria-e-logs]] em andamento: log de MCP, mudanças da UI e falhas de login, retenção e alerta no log do processo. Falta a autenticação real (#18) e o alerta externo.
+

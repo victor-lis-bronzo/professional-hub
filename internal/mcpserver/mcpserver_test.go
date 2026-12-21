@@ -42,7 +42,7 @@ func setup(t *testing.T) *env {
 	t.Cleanup(func() { d.Close() })
 	st := store.New(d)
 	h := httpserver.New(httpserver.Options{
-		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st),
+		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st, nil),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	})
 	ts := httptest.NewServer(h)
@@ -294,7 +294,7 @@ func TestErroInternoEhMascarado(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	st := store.New(d)
 	d.Close() // banco indisponível
-	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
+	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st, nil), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
 	ts := httptest.NewServer(h)
 	defer ts.Close()
 	sess, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "1"}, nil).Connect(ctx,
