@@ -130,6 +130,7 @@ type registrarVagaIn struct {
 	Title          string            `json:"title" jsonschema:"título da vaga"`
 	URL            string            `json:"url" jsonschema:"endereço (link) da vaga"`
 	Description    string            `json:"description,omitempty" jsonschema:"resumo ou texto da vaga"`
+	Location       string            `json:"location,omitempty" jsonschema:"local como o anúncio informa (cidade/UF, \"Remoto\"...); mesmo que a vaga seja remota, informe o local que o anúncio cita"`
 	CompanyName    string            `json:"company_name,omitempty" jsonschema:"nome da empresa; obrigatório quando o link é de um site de vagas (LinkedIn, Indeed...)"`
 	CompanyWebsite string            `json:"company_website,omitempty" jsonschema:"site da empresa"`
 	ResearchLinks  []store.LinkInput `json:"research_links,omitempty" jsonschema:"links de pesquisa sobre a empresa (ex.: avaliações de funcionários)"`
@@ -259,7 +260,7 @@ func (s *Server) register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_vaga", Annotations: write("Registrar vaga"),
 		Description: "Registra uma vaga (começa \"para revisar\"; o usuário decide). Cria a empresa se preciso. Repetição não bloqueia: vem em warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in registrarVagaIn) (any, error) {
-			return r.CreateJob(ctx, store.JobInput{Title: in.Title, URL: in.URL, Description: in.Description,
+			return r.CreateJob(ctx, store.JobInput{Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location,
 				Origin: store.OriginAgent, CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite, ResearchLinks: in.ResearchLinks})
 		}))
 

@@ -49,7 +49,7 @@ export type Criteria = { id: string; name: string; description: string; params?:
 export type Change = { id: string; action: string; name: string; description: string; at: string }
 
 export type Job = {
-  id: string; company_id: string; company_name: string; title: string; url: string; description?: string
+  id: string; company_id: string; company_name: string; title: string; url: string; description?: string; location?: string
   origin: string; status: string; discard_suggested_reason?: string; discard_reason?: string; created_at: string
 }
 export type Link = { id: string; label: string; url: string; purpose: string; origin?: string }

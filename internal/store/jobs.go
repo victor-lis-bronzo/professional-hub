@@ -33,6 +33,7 @@ type Job struct {
 	Title                  string `json:"title"`
 	URL                    string `json:"url"`
 	Description            string `json:"description,omitempty"`
+	Location               string `json:"location,omitempty"`
 	Origin                 string `json:"origin"`
 	Status                 string `json:"status"`
 	DiscardSuggestedReason string `json:"discard_suggested_reason,omitempty"`
@@ -42,7 +43,7 @@ type Job struct {
 	UpdatedAt              string `json:"updated_at"`
 }
 
-const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.origin, j.status,
+const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.origin, j.status,
 	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at`
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
@@ -50,7 +51,7 @@ type rowScanner interface{ Scan(dest ...any) error }
 
 func scanJob(s rowScanner) (Job, error) {
 	var j Job
-	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Origin, &j.Status,
+	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.Origin, &j.Status,
 		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
 }
@@ -86,6 +87,7 @@ type JobInput struct {
 	Title          string
 	URL            string
 	Description    string
+	Location       string // local do anúncio (cidade/UF, "Remoto"...); opcional
 	Origin         string // padrão: agente
 	CompanyID      string
 	CompanyName    string
@@ -191,9 +193,9 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	now := r.ts()
 	id := r.newID()
 	if _, err = q.ExecContext(ctx, `INSERT INTO jobs
-		(id, owner_id, company_id, title, title_key, url, url_key, publish_address, description, origin, status, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, r.owner, company.ID, title, titleKey, norm.Text(in.URL), urlKey, publish, in.Description, origin, status, now, now); err != nil {
+		(id, owner_id, company_id, title, title_key, url, url_key, publish_address, description, location, origin, status, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		id, r.owner, company.ID, title, titleKey, norm.Text(in.URL), urlKey, publish, in.Description, norm.Text(in.Location), origin, status, now, now); err != nil {
 		return JobResult{}, err
 	}
 	if err = r.addEvent(ctx, q, "vaga", id, "situacao", "", status, actor, ""); err != nil {

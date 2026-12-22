@@ -171,3 +171,6 @@ type: log
 - [[br-005-empresa-igual-por-nome-site-links]]: no primeiro uso real, a vaga de uma empresa foi ligada a outra só porque os dois anúncios estavam em guiadeti.com.br. Agora agregadores brasileiros conhecidos contam como site de vagas, o site da empresa só é deduzido do anúncio quando o nome também é, e domínio compartilhado com nome diferente mantém as empresas separadas e avisa. `registrar_vaga` passa a devolver `company`, `research_links` e `warnings` (lista, nunca ausente).
 - Login local: `HUB_MOCK_ALLOW_WEAK=1` permite senha curta, só com `HUB_ADDR` em endereço local.
 
+## [2026-12-21] fix | Local da vaga e remoção de link de pesquisa da empresa
+- Pedido do usuário após o primeiro ciclo real (busca → aprovação → candidatura). Vaga ganha o campo `location` (migração 0008; `registrar_vaga` aceita `location`; a tela mostra "local"). A tela de vagas ganha o botão "Remover" nos links de pesquisa da empresa (usa `DELETE /attachments/{id}`, vai para a lixeira).
+

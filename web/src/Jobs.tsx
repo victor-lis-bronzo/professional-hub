@@ -26,6 +26,8 @@ export default function JobsPage() {
   const act = (id: string, path: string, method = 'POST', body?: unknown) =>
     call(method, `/jobs/${id}${path}`, body).then(() => { setDetail(null); setError(''); load() }).catch((e: Error) => setError(e.message))
 
+  const run = (p: Promise<unknown>) => p.then(() => { setError(''); if (detail) open(detail.job.id) }).catch((e: Error) => setError(e.message))
+
   function discard(id: string) {
     const reason = prompt('Motivo do descarte (opcional):')
     if (reason !== null) act(id, '/discard', 'POST', { reason })
@@ -64,7 +66,7 @@ export default function JobsPage() {
           <article className="card detail">
             <h2>{detail.job.title}</h2>
             <div className="sub">{detail.company.name} · <a href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.url}</a><br />
-              situação: {detail.job.status} · origem: {detail.job.origin}</div>
+              situação: {detail.job.status} · origem: {detail.job.origin}{detail.job.location ? ` · local: ${detail.job.location}` : ''}</div>
             {detail.job.description && <p>{detail.job.description}</p>}
             {detail.duplicates && detail.duplicates.length > 0 && (
               <div role="alert" className="alert">
@@ -83,7 +85,7 @@ export default function JobsPage() {
             <h4>Pesquisa da empresa</h4>
             {detail.company.notes && <p>{detail.company.notes}</p>}
             <ul className="link-list">
-              {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a> <small>({l.purpose}, origem: {l.origin ?? '—'})</small></li>)}
+              {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a> <small>({l.purpose}, origem: {l.origin ?? '—'})</small>{' '}<button className="btn sm danger" aria-label={`Remover o link ${l.label}`} onClick={() => confirm('Remover este link da empresa? Ele vai para a lixeira.') && run(call('DELETE', `/attachments/${l.id}`))}>Remover</button></li>)}
               {!detail.company.notes && !(detail.company.links ?? []).length && <li><small>Sem pesquisa registrada.</small></li>}
             </ul>
             <Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => open(detail.job.id)} />

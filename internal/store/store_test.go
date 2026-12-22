@@ -633,3 +633,30 @@ func TestRegistrarVagaDevolveEmpresaELinks(t *testing.T) {
 		t.Error("warnings deve ser lista vazia, não ausente")
 	}
 }
+
+func TestVagaGuardaOLocalDoAnuncio(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	res := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/9", CompanyName: "Exemplo", Location: "  Palhoça, SC "})
+	if res.Job.Location != "Palhoça, SC" {
+		t.Errorf("local = %q", res.Job.Location)
+	}
+	got, err := r.GetJob(context.Background(), res.Job.ID)
+	if err != nil || got.Job.Location != "Palhoça, SC" {
+		t.Errorf("ao reler: %v %q", err, got.Job.Location)
+	}
+}
+
+func TestRemoverLinkDePesquisaDaEmpresa(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	res := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/9", CompanyName: "Exemplo",
+		ResearchLinks: []LinkInput{{Label: "Errado", URL: "https://reviews.outra.test/x"}}})
+	if err := r.DeleteAttachment(context.Background(), res.ResearchLinks[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	c, err := r.GetCompany(context.Background(), res.Company.ID)
+	if err != nil || len(c.Links) != 0 {
+		t.Errorf("link deveria sair da empresa: %v %+v", err, c.Links)
+	}
+}
