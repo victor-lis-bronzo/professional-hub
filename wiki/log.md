@@ -161,3 +161,6 @@ type: log
 ## [2026-12-21] test | MCP no Antigravity CLI (#26)
 - [[servir-template-cv-mcp]]: 10 de 10 passos passaram (nota 9,0). Gemini CLI saiu do critério (o usuário usa o Antigravity CLI). Script unificado `scripts/testar-mcp.sh`. Falta o Codex.
 
+## [2026-12-21] decision | Codex fora do critério de clientes do MCP (#26)
+- [[servir-template-cv-mcp]]: por decisão do usuário, o critério de clientes passa a ser Claude Code e Antigravity CLI, ambos testados. Sobra em aberto só o critério da checagem de PDF na pré-visualização (decisão pendente).
+

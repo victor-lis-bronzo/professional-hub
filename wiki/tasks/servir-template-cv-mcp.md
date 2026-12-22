@@ -26,7 +26,7 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 - [x] Interface web compila o PDF no navegador (typst.ts em versão fixa, fontes embutidas) a partir do JSON e do template da candidatura; pré-visualização e download
 - [x] Servidor não compila nem guarda PDF
 - [x] Candidatura guarda a versão do template e do compilador; ao marcar `enviada`, congela a versão e grava o hash do JSON
-- [ ] Funciona em Claude, Codex e Antigravity CLI (antes: Gemini CLI, que deixou de existir)
+- [x] Funciona em Claude Code e Antigravity CLI (o Gemini CLI deixou de existir e o Codex ficou fora por decisão do usuário em 2026-12-21)
 
 ## Casos de Borda e Erros (Alvos do TDD)
 - [x] Falha de serviço externo (banco, armazenamento, AWS) tem mensagem clara e não corrompe dados.
@@ -39,7 +39,7 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 ## Pendente
 - [ ] Ferramenta de pré-visualização devolve avisos e **o resultado da checagem do PDF**: os avisos existem (`validar_curriculo`), mas a checagem de PDF não roda no servidor (decisão: sem compilação no servidor); ela roda nos testes do template ([[cv-typst-ats]]). Rever o critério com o usuário.
 - [ ] Interface web compila o PDF no navegador (typst.ts fixado, fontes embutidas), com pré-visualização e download: depende da UI ([[ui-acompanhamento-candidaturas]]). A compatibilidade do template com o typst.ts 0.7.0 já foi verificada em Node ([[cv-typst-ats]]).
-- [ ] Funciona em Claude, Codex e Antigravity CLI: **Claude Code e Antigravity CLI testados e aprovados** (2026-12-21, ver abaixo); falta o Codex. O Gemini CLI saiu do critério: o usuário informou que ele não existe mais e usa o Antigravity CLI (`agy`).
+- [x] Funciona em Claude Code e Antigravity CLI: **testados e aprovados** (2026-12-21, ver abaixo). Critério reduzido por decisão do usuário: o Gemini CLI não existe mais (ele usa o Antigravity CLI, `agy`) e o Codex ficou de fora.
 
 ## Atualização (2026-12-21)
 - Compilação no navegador pronta e verificada em navegador real (task [[ui-acompanhamento-candidaturas]]); critério marcado.
@@ -64,4 +64,4 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 - Rodado por mim, com o aval do usuário, usando `scripts/testar-mcp.sh agy` (o antigo `testar-mcp-claude.sh` virou um atalho para `testar-mcp.sh claude`). O `agy` 1.6.1 veio do instalador oficial (`antigravity.google/cli/install.sh`, checagem de SHA-512 do manifesto); o passo de configuração do shell do instalador foi omitido, e o binário ficou em `~/.local/bin/agy`.
 - O `agy -p` roda com `--sandbox` e uma regra de permissão só da sessão (`--settings` com `mcp(hub-teste/*)`); o servidor de teste é adicionado com `agy mcp add` e removido ao terminar. Sem a regra, o modo `-p` nega as ferramentas de escrita do MCP, porque não consegue perguntar.
 - Resultado: 10 de 10 passos PASSOU, nota 9,0/10. Mesmo fluxo do teste no Claude Code. Observações do agente: o `id` compartilhado e a falta de exemplo de `degree`/`field` (já corrigidos no código antes deste teste, mas o `bin/hub` usado estava desatualizado e foi recompilado depois); campos misturam português e inglês; a regra "nunca envie vagas fora do critério" não é validada pelo servidor (é contratual, por decisão: o critério é semiestruturado).
-- **Pendente:** Codex.
+- **Codex:** fora do escopo, por decisão do usuário.
