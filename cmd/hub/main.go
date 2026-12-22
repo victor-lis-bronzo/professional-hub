@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -64,7 +65,15 @@ func run() error {
 	aud := auditlog.New(st)
 	var idp identity.Provider
 	var loginHandler http.Handler
-	if m, err := identity.NewMock(cfg.MockUser, cfg.MockPassword, cfg.MockTOTPSecret, cfg.OwnerID); err != nil {
+	newIdp := identity.NewMock
+	if os.Getenv("HUB_MOCK_ALLOW_WEAK") == "1" {
+		if !isLoopbackAddr(cfg.Addr) {
+			return fmt.Errorf("HUB_MOCK_ALLOW_WEAK=1 só é aceito com HUB_ADDR em 127.0.0.1, localhost ou [::1] (atual: %s)", cfg.Addr)
+		}
+		log.Printf("aviso: senha curta permitida (HUB_MOCK_ALLOW_WEAK=1); use só em máquina local")
+		newIdp = identity.NewMockLocalDev
+	}
+	if m, err := newIdp(cfg.MockUser, cfg.MockPassword, cfg.MockTOTPSecret, cfg.OwnerID); err != nil {
 		log.Printf("aviso: login da interface desativado (%v); só tokens de API do MCP funcionam", err)
 	} else {
 		idp = m
@@ -164,4 +173,17 @@ func purgeTrash(ctx context.Context, st *store.Store, files *blob.FS, retention 
 			run()
 		}
 	}
+}
+
+// isLoopbackAddr diz se o endereço de escuta só aceita conexões da própria máquina.
+func isLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

@@ -101,9 +101,18 @@ type LinkInput struct {
 
 // JobResult é o resultado de um cadastro de vaga.
 type JobResult struct {
-	Job            Job       `json:"job"`
-	CompanyCreated bool      `json:"company_created"`
-	Warnings       []Warning `json:"warnings,omitempty"`
+	Job            Job        `json:"job"`
+	Company        CompanyRef `json:"company"`
+	CompanyCreated bool       `json:"company_created"`
+	ResearchLinks  []Link     `json:"research_links"`
+	Warnings       []Warning  `json:"warnings"`
+}
+
+// CompanyRef resume a empresa a que a vaga foi ligada, para o agente conferir.
+type CompanyRef struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Website string `json:"website,omitempty"`
 }
 
 // CreateJob cadastra uma vaga. Repetição nunca bloqueia: devolve avisos (BR-006).
@@ -142,11 +151,13 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	} else {
 		name, site := norm.Text(in.CompanyName), norm.Text(in.CompanyWebsite)
 		dName, dSite := norm.CompanyFromURL(in.URL)
+		// O domínio do anúncio só vira "site da empresa" quando o agente não disse qual é a empresa:
+		// com o nome informado, o domínio pode ser de um agregador que divulga vagas de várias empresas.
 		if norm.IsEmpty(name) {
 			name = dName
-		}
-		if site == "" {
-			site = dSite
+			if site == "" {
+				site = dSite
+			}
 		}
 		if norm.IsEmpty(name) {
 			return JobResult{}, ErrCompanyRequired
@@ -188,6 +199,7 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	if err = r.addEvent(ctx, q, "vaga", id, "situacao", "", status, actor, ""); err != nil {
 		return JobResult{}, err
 	}
+	saved := []Link{}
 	for _, l := range in.ResearchLinks {
 		k, e := norm.URLKey(l.URL)
 		if e != nil {
@@ -201,9 +213,16 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 		if err = r.insertLink(ctx, q, company.ID, label, l.URL, "pesquisa", k, actor, &out); err != nil {
 			return JobResult{}, err
 		}
+		if out.ID != "" {
+			saved = append(saved, out)
+		}
 	}
 	job, err := r.getJob(ctx, q, id)
-	return JobResult{Job: job, CompanyCreated: created, Warnings: warns}, err
+	if warns == nil {
+		warns = []Warning{}
+	}
+	return JobResult{Job: job, Company: CompanyRef{ID: company.ID, Name: company.Name, Website: company.Website},
+		CompanyCreated: created, ResearchLinks: saved, Warnings: warns}, err
 }
 
 // JobMatch é uma vaga que já existe e parece a consultada (BR-009).

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
@@ -180,8 +181,11 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 	}
 
 	var same *companyRow
-	var doubts []companyRow
+	var doubts, sharedOnly []companyRow
 	bestRank := 0
+	// Endereço "dominio/empresa" (dentro de um sistema de recrutamento) é só dela. Já um domínio
+	// simples pode ser de um agregador que divulga vagas de várias empresas: só junta se o nome combina.
+	strongAddr := strings.Contains(publishAddr, "/")
 	for i := range existing {
 		e := &existing[i]
 		siteSame := inDomain != "" && e.domain == inDomain
@@ -190,7 +194,7 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 		nameExact := inKey != "" && e.nameKey == inKey
 		nameSimilar := !nameExact && norm.Similarity(inKey, e.nameKey) >= norm.NameSimilarityThreshold
 		switch {
-		case siteSame || linkShared:
+		case siteSame, linkShared && (strongAddr || (!sitesDiffer && (nameExact || nameSimilar))):
 			if bestRank < 3 {
 				same, bestRank = e, 3
 			}
@@ -198,6 +202,8 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 			if bestRank < 2 {
 				same, bestRank = e, 2
 			}
+		case linkShared:
+			sharedOnly = append(sharedOnly, *e)
 		case nameExact || nameSimilar:
 			doubts = append(doubts, *e)
 		}
@@ -226,6 +232,13 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 		warns = append(warns, Warning{
 			Code:      "empresa_parecida",
 			Message:   fmt.Sprintf("a empresa %q tem nome parecido com %q, mas o site não confirma que é a mesma; foram mantidas separadas", name, d.Name),
+			RelatedID: d.ID,
+		})
+	}
+	for _, d := range sharedOnly {
+		warns = append(warns, Warning{
+			Code:      "empresa_mesmo_endereco",
+			Message:   fmt.Sprintf("a empresa %q divulga no mesmo endereço (%s) que %q, mas os nomes são diferentes; foram mantidas separadas (pode ser um site que divulga vagas de várias empresas)", name, publishAddr, d.Name),
 			RelatedID: d.ID,
 		})
 	}

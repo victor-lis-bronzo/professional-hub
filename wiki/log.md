@@ -167,3 +167,7 @@ type: log
 ## [2026-12-21] done | Concluída a #26 (template e validação do CV pelo MCP)
 - [[servir-template-cv-mcp]]: critério da checagem de PDF reescrito com o aval do usuário (avisos no `validar_curriculo`; a checagem de PDF fica nos testes do template) e task marcada como concluída. Clientes testados: Claude Code e Antigravity CLI.
 
+## [2026-12-21] fix | Empresa não é mais ligada pelo domínio de agregador (BR-005)
+- [[br-005-empresa-igual-por-nome-site-links]]: no primeiro uso real, a vaga de uma empresa foi ligada a outra só porque os dois anúncios estavam em guiadeti.com.br. Agora agregadores brasileiros conhecidos contam como site de vagas, o site da empresa só é deduzido do anúncio quando o nome também é, e domínio compartilhado com nome diferente mantém as empresas separadas e avisa. `registrar_vaga` passa a devolver `company`, `research_links` e `warnings` (lista, nunca ausente).
+- Login local: `HUB_MOCK_ALLOW_WEAK=1` permite senha curta, só com `HUB_ADDR` em endereço local.
+

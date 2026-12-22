@@ -184,11 +184,15 @@ var jobBoards = map[string]bool{
 	"glassdoor.com.br": true, "vagas.com.br": true, "infojobs.com.br": true, "catho.com.br": true,
 	"jooble.org": true, "trabalhabrasil.com.br": true, "remotar.com.br": true, "workana.com": true,
 	"google.com": true, "ziprecruiter.com": true, "weworkremotely.com": true, "remoteok.com": true,
+	// agregadores e divulgadores de vagas brasileiros: o endereço é do site, não da empresa
+	"guiadeti.com.br": true, "empregos.com.br": true, "devvagas.com.br": true, "programathor.com.br": true,
+	"geekhunter.com.br": true, "trampos.co": true, "bne.com.br": true, "solides.jobs": true,
+	"jobatus.com.br": true, "emprego.pt": true, "talent.com": true, "jobrapido.com": true, "br.indeed.com": true,
 }
 
 // Sistemas de recrutamento que hospedam a página da empresa: o nome dela vem
 // do subdomínio ou do primeiro trecho do caminho.
-var atsBySubdomain = map[string]bool{"gupy.io": true, "breezy.hr": true, "recruitee.com": true, "bamboohr.com": true, "myworkdayjobs.com": true}
+var atsBySubdomain = map[string]bool{"gupy.io": true, "breezy.hr": true, "recruitee.com": true, "bamboohr.com": true, "myworkdayjobs.com": true, "inhire.app": true, "pandape.infojobs.com.br": true}
 var atsByPath = map[string]bool{"greenhouse.io": true, "lever.co": true, "workable.com": true, "ashbyhq.com": true, "smartrecruiters.com": true}
 
 // IsJobBoard diz se o endereço é de um site de vagas genérico.

@@ -35,10 +35,20 @@ type Mock struct {
 
 // NewMock valida a configuração: todos os campos são obrigatórios.
 func NewMock(user, password, totpSecret, owner string) (*Mock, error) {
+	return newMock(user, password, totpSecret, owner, false)
+}
+
+// NewMockLocalDev é como NewMock, mas aceita senha curta. Só para desenvolvimento
+// em máquina local: quem chama garante que o servidor escuta apenas em loopback.
+func NewMockLocalDev(user, password, totpSecret, owner string) (*Mock, error) {
+	return newMock(user, password, totpSecret, owner, true)
+}
+
+func newMock(user, password, totpSecret, owner string, allowShort bool) (*Mock, error) {
 	if user == "" || password == "" || totpSecret == "" {
 		return nil, errors.New("login simulado incompleto: defina HUB_MOCK_USER, HUB_MOCK_PASSWORD e HUB_MOCK_TOTP_SECRET")
 	}
-	if len(password) < 12 {
+	if !allowShort && len(password) < 12 {
 		return nil, errors.New("HUB_MOCK_PASSWORD deve ter ao menos 12 caracteres")
 	}
 	if _, err := decodeSecret(totpSecret); err != nil {

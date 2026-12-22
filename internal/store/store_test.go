@@ -119,7 +119,7 @@ func TestEmpresaMesmaPorSiteELinksDeDivulgacao(t *testing.T) {
 	}
 	// mesmo site, nome muito diferente
 	c := mustJob(t, r, JobInput{Title: "Dev", URL: "https://x.com.br/v/1", CompanyName: "Xis Tecnologia", CompanyWebsite: "https://xis.com.br"})
-	e := mustJob(t, r, JobInput{Title: "Dev 2", URL: "https://careers.xis.com.br/v/2", CompanyName: "Outra Razão Social"})
+	e := mustJob(t, r, JobInput{Title: "Dev 2", URL: "https://careers.xis.com.br/v/2", CompanyName: "Outra Razão Social", CompanyWebsite: "https://www.xis.com.br"})
 	if c.Job.CompanyID != e.Job.CompanyID {
 		t.Error("mesmo site deveria ligar à mesma empresa")
 	}
@@ -583,5 +583,53 @@ func TestLixeiraRestauraEApagaDeVezDepoisDaRetencao(t *testing.T) {
 	}
 	if _, err := r.GetJob(ctx, res.Job.ID); err != nil {
 		t.Errorf("a purga levou a vaga restaurada: %v", err)
+	}
+}
+
+// Defeito visto no uso real: vagas de empresas diferentes divulgadas no mesmo
+// agregador (o domínio do anúncio não é o da empresa) não podem virar uma empresa só.
+func TestAgregadorConhecidoNaoJuntaEmpresasDiferentes(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	a := mustJob(t, r, JobInput{Title: "Java Jr", URL: "https://guiadeti.com.br/vagas-emprego/java-junior/", CompanyName: "Farol Dados"})
+	b := mustJob(t, r, JobInput{Title: "Java Jr", URL: "https://guiadeti.com.br/vagas-emprego/outra/", CompanyName: "Nimbus Fictícia"})
+	if a.Job.CompanyID == b.Job.CompanyID || !b.CompanyCreated || count(t, d, "companies") != 2 {
+		t.Errorf("empresas diferentes no mesmo agregador foram juntadas: %s e %s", a.Job.CompanyID, b.Job.CompanyID)
+	}
+}
+
+// Salvaguarda geral: um domínio simples compartilhado só junta empresas se o nome combina;
+// com nomes diferentes mantém separadas e avisa (agregador que ainda não conhecemos).
+func TestEnderecoCompartilhadoComNomeDiferenteSoAvisa(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	a := mustJob(t, r, JobInput{Title: "Dev", URL: "https://vagas.agregador-novo.test/a/1", CompanyName: "Alfa Sistemas"})
+	b := mustJob(t, r, JobInput{Title: "Dev", URL: "https://vagas.agregador-novo.test/b/2", CompanyName: "Beta Logística"})
+	if a.Job.CompanyID == b.Job.CompanyID || count(t, d, "companies") != 2 {
+		t.Fatalf("deveriam ser duas empresas, ids %s e %s", a.Job.CompanyID, b.Job.CompanyID)
+	}
+	if !hasWarning(b.Warnings, "empresa_mesmo_endereco") {
+		t.Errorf("faltou o aviso de endereço compartilhado: %v", b.Warnings)
+	}
+	// o mesmo nome no mesmo endereço continua sendo a mesma empresa
+	c := mustJob(t, r, JobInput{Title: "QA", URL: "https://vagas.agregador-novo.test/a/3", CompanyName: "Alfa Sistemas"})
+	if c.Job.CompanyID != a.Job.CompanyID || c.CompanyCreated {
+		t.Error("mesmo nome e mesmo endereço deveria reaproveitar a empresa")
+	}
+}
+
+func TestRegistrarVagaDevolveEmpresaELinks(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	res := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/1", CompanyName: "Exemplo",
+		ResearchLinks: []LinkInput{{Label: "Avaliações", URL: "https://reviews.exemplo.test/x"}}})
+	if res.Company.ID != res.Job.CompanyID || res.Company.Name != "Exemplo" {
+		t.Errorf("empresa na resposta: %+v", res.Company)
+	}
+	if len(res.ResearchLinks) != 1 || res.ResearchLinks[0].Label != "Avaliações" {
+		t.Errorf("links na resposta: %+v", res.ResearchLinks)
+	}
+	if res.Warnings == nil {
+		t.Error("warnings deve ser lista vazia, não ausente")
 	}
 }

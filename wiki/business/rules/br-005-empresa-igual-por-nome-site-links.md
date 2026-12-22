@@ -41,3 +41,8 @@ Evita espalhar a pesquisa sobre a mesma empresa em vários lugares.
 - **Dado** que os nomes são parecidos mas os sites são diferentes
 - **Quando** o hub compara
 - **Então** o hub avisa da dúvida em vez de juntar as duas.
+
+### Exemplo 3 — agregador de vagas (corrigido após uso real)
+- **Dado** que a vaga da empresa A e a da empresa B foram divulgadas no mesmo site de vagas (um agregador, como o Guia de TI)
+- **Quando** o hub compara os endereços de divulgação
+- **Então** o domínio do anúncio **não** junta as duas: com o nome informado, o domínio não vira "site da empresa"; um domínio compartilhado só junta se os nomes combinam, senão mantém separadas e avisa (`empresa_mesmo_endereco`). Endereço dentro de sistema de recrutamento (ex.: `gupy.io/acme`) continua valendo como endereço só da empresa.
