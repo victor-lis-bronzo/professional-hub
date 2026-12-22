@@ -236,6 +236,12 @@ func TestAnotacoesEContextoPelaUIEPeloMCPComEscopos(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// o nome do PDF vem pronto para anexar em portais (nome - vaga - empresa)
+	if code, d := e.req(t, ses, "GET", "/api/applications/"+app.ID, ""); code != 200 ||
+		d["application"].(map[string]any)["cv_filename"] != "Ana Silva - Analista - Exemplo.pdf" {
+		t.Errorf("cv_filename: %d %v", code, d["application"])
+	}
+
 	// UI: criar, editar, contexto, apagar
 	code, n := e.req(t, ses, "POST", "/api/applications/"+app.ID+"/notes", `{"kind":"entrevista","title":"RH","body":"Foi bem","happened_at":"2026-12-20"}`)
 	if code != 201 || n["origin"] != "usuario" {

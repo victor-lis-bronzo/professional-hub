@@ -177,3 +177,5 @@ type: log
 ## [2026-12-21] feature | Edição de vaga (tela, API e MCP)
 - Pedido do usuário. `PATCH /api/jobs/{id}` e botão "Editar vaga" na tela (título, endereço, local, descrição; situação e empresa não mudam; endereço repetido salva e avisa). Nova ferramenta MCP `editar_vaga` (escopo `vagas:escrever`) para o agente corrigir ou completar vagas já registradas.
 
+## [2026-12-21] feature | Candidatura pronta para enviar (#29)
+- [[candidatura-pronta-para-enviar]]: nome do PDF `<Nome> - <Vaga> - <Empresa>.pdf` e visualizador sem barra; currículo em 1 página com compactação automática (`_fit`) e aviso se não couber; "Arquivos" renomeado para "Anexos (opcional)" com ajuda; botão "Copiar contexto para me candidatar" e MCP `contexto_candidatura`; anotações do processo seletivo por candidatura (migração 0009, API, linha do tempo, MCP `registrar_anotacao_candidatura`, lixeira, isolamento por dono). Atualizados [[integracoes-e-mcp]], [[modelo-de-dominio]] e [[acompanhamento-de-candidaturas]]; `CONTRACT.md` ganhou a regra de 1 página.

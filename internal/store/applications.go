@@ -29,6 +29,7 @@ type Application struct {
 	CVData          json.RawMessage `json:"cv_data,omitempty"`
 	TemplateVersion string          `json:"cv_template_version"`
 	CompilerVersion string          `json:"cv_compiler_version"`
+	CVFileName      string          `json:"cv_filename"` // nome do PDF: "<Nome> - <Vaga> - <Empresa>.pdf"
 	CVHash          string          `json:"cv_hash,omitempty"`
 	SentAt          string          `json:"sent_at,omitempty"`
 	Notes           string          `json:"notes,omitempty"`
@@ -56,6 +57,7 @@ func (r *Repo) queryApplications(ctx context.Context, q querier, withCV bool, wh
 			&a.CompilerVersion, &a.CVHash, &a.SentAt, &a.Notes, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
+		a.CVFileName = cv.FileNameFromData(json.RawMessage(data), a.JobTitle, a.CompanyName)
 		if withCV {
 			a.CVData = json.RawMessage(data)
 		}

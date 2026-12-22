@@ -25,7 +25,7 @@ O hub expõe um MCP que qualquer Claude (desktop, celular, remoto, terminal) usa
 Acesso protegido por autenticação ([[autenticacao-mcp-e-ui]]), pois o hub fica online 24/7. Ver [[2026-12-21-claude-como-cerebro-hub-como-mcp]].
 
 ## Estado real (2026-12-21)
-Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `registrar_vaga`, `consultar_vagas`, `consultar_vaga`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa`, `registrar_candidatura`, `marcar_candidatura_enviada`, `consultar_candidaturas`, `consultar_candidatura`, `obter_template_cv`, `validar_curriculo`. **Ainda não existe** a autenticação definitiva ([[autenticacao-mcp-e-ui]]); hoje o acesso usa um token de API do `.env`.
+Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `registrar_vaga`, `consultar_vagas`, `consultar_vaga`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa`, `registrar_candidatura`, `marcar_candidatura_enviada`, `consultar_candidaturas`, `consultar_candidatura`, `obter_template_cv`, `validar_curriculo`, `editar_vaga`, `contexto_candidatura` (somente leitura) e `registrar_anotacao_candidatura` ([[candidatura-pronta-para-enviar]]). **Ainda não existe** a autenticação definitiva ([[autenticacao-mcp-e-ui]]); hoje o acesso usa um token de API do `.env`.
 
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub não chama o Gmail nem modelos de linguagem.

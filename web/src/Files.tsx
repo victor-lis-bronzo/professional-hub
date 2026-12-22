@@ -10,18 +10,23 @@ export function Files({ base, files, onChange }: { base: string; files: FileItem
   const run = (p: Promise<unknown>) => p.then(() => { setError(''); onChange() }).catch((e: Error) => setError(e.message))
   return (
     <div>
-      <h4>Arquivos</h4>
+      <h4>Anexos (opcional)</h4>
+      <p className="help">
+        Guarde aqui arquivos seus ligados a esta candidatura: print do anúncio, carta de apresentação, e-mail enviado,
+        resultado de teste. O hub não envia nada, o agente não precisa deles e o PDF do currículo <b>não</b> fica aqui:
+        ele é gerado sob demanda, em &ldquo;Currículo&rdquo;.
+      </p>
       <ul className="link-list">
         {files.map((f) => (
           <li key={f.id}>
             <button className="link" onClick={() => run(downloadFile(f))}>{f.label || f.filename}</button> <small>({f.filename}, {(f.size_bytes / 1024).toFixed(1)} KB, origem: {f.origin})</small>
-            {' '}<button className="btn sm danger" onClick={() => confirm('Apagar este arquivo? Ele vai para a lixeira.') && run(call('DELETE', `/attachments/${f.id}`))}>Apagar</button>
+            {' '}<button className="btn sm danger" onClick={() => confirm('Apagar este anexo? Ele vai para a lixeira.') && run(call('DELETE', `/attachments/${f.id}`))}>Apagar</button>
           </li>
         ))}
-        {files.length === 0 && <li><small>Nenhum arquivo.</small></li>}
+        {files.length === 0 && <li><small>Nenhum anexo.</small></li>}
       </ul>
       <div className="inline" style={{ marginTop: 10 }}>
-        <label className="f">Descrição <input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+        <label className="f">Descrição do anexo <input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         <input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" style={{ flex: 'none', width: 'auto' }} onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''

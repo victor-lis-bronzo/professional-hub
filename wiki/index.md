@@ -6,7 +6,7 @@ updated: 2026-12-21
 
 # Índice
 
-> Última atualização: 2026-12-21 · 69 páginas · 10 fontes
+> Última atualização: 2026-12-21 · 70 páginas · 10 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -84,6 +84,7 @@ updated: 2026-12-21
 - [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: completed · issue: #15
 - [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: completed · issue: #16
 - [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: completed · issue: #17
+- [[candidatura-pronta-para-enviar]] — Nome do arquivo, currículo em 1 página, anexos claros, contexto copiável e anotações do processo · vertical: vagas · status: completed · issue: #29
 - [[cv-typst-ats]] — Construir template de CV em Typst perfeito para ATS e adaptável a campos vazios · vertical: vagas · status: completed · issue: #20
 - [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: completed · issue: #26
