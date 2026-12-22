@@ -660,3 +660,32 @@ func TestRemoverLinkDePesquisaDaEmpresa(t *testing.T) {
 		t.Errorf("link deveria sair da empresa: %v %+v", err, c.Links)
 	}
 }
+
+func TestEditarVaga(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	a := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/1", CompanyName: "Exemplo", Description: "antiga"})
+	mustJob(t, r, JobInput{Title: "Outra", URL: "https://careers.exemplo.test/2", CompanyName: "Exemplo"})
+	loc, title := "Palhoça, SC", "Dev Java Jr"
+	res, err := r.UpdateJob(ctx, a.Job.ID, JobEdit{Title: &title, Location: &loc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Job.Title != title || res.Job.Location != loc || res.Job.Description != "antiga" || res.Job.Status != JobToReview {
+		t.Errorf("edição: %+v", res.Job)
+	}
+	// endereço repetido: salva e avisa
+	dup := "https://careers.exemplo.test/2?utm_source=x"
+	res, err = r.UpdateJob(ctx, a.Job.ID, JobEdit{URL: &dup})
+	if err != nil || !hasWarning(res.Warnings, "vaga_repetida") {
+		t.Errorf("deveria salvar e avisar: %v %v", err, res.Warnings)
+	}
+	empty := "  "
+	if _, err = r.UpdateJob(ctx, a.Job.ID, JobEdit{Title: &empty}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("título vazio deveria ser inválido: %v", err)
+	}
+	// outro dono não edita
+	if _, err = s.ForOwner("u2").UpdateJob(ctx, a.Job.ID, JobEdit{Title: &title}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("isolamento: %v", err)
+	}
+}

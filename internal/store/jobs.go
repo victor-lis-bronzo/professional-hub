@@ -496,3 +496,62 @@ func (r *Repo) RejectDiscard(ctx context.Context, id string) (j Job, err error) 
 	})
 	return
 }
+
+// JobEdit são os campos que o usuário pode corrigir numa vaga já registrada.
+// Ponteiro nulo = não mexe no campo.
+type JobEdit struct {
+	Title       *string `json:"title"`
+	URL         *string `json:"url"`
+	Description *string `json:"description"`
+	Location    *string `json:"location"`
+}
+
+// UpdateJob corrige título, endereço, descrição e local de uma vaga. A situação e a
+// empresa não mudam aqui. Repetição não bloqueia: o endereço novo só avisa (BR-006).
+func (r *Repo) UpdateJob(ctx context.Context, id string, in JobEdit) (res JobResult, err error) {
+	err = r.tx(ctx, func(q querier) error {
+		j, e := r.getJob(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		title, rawURL, desc, loc := j.Title, j.URL, j.Description, j.Location
+		if in.Title != nil {
+			if title = norm.Text(*in.Title); norm.IsEmpty(title) {
+				return invalid("título da vaga vazio")
+			}
+		}
+		if in.URL != nil {
+			rawURL = norm.Text(*in.URL)
+		}
+		if in.Description != nil {
+			desc = *in.Description
+		}
+		if in.Location != nil {
+			loc = norm.Text(*in.Location)
+		}
+		urlKey, e := norm.URLKey(rawURL)
+		if e != nil {
+			return invalid("endereço da vaga: %v", e)
+		}
+		var warns []Warning
+		dups, e := r.queryJobs(ctx, q, `AND j.id <> ? AND j.url_key = ? ORDER BY j.id`, id, urlKey)
+		if e != nil {
+			return e
+		}
+		for _, d := range dups {
+			warns = append(warns, Warning{Code: "vaga_repetida",
+				Message: fmt.Sprintf("o hub já tem uma vaga com este endereço (%q, %s); a edição foi salva mesmo assim", d.Title, d.Status), RelatedID: d.ID})
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE jobs SET title = ?, title_key = ?, url = ?, url_key = ?, publish_address = ?, description = ?, location = ?, updated_at = ?
+			WHERE owner_id = ? AND id = ?`, title, norm.TitleKey(title), rawURL, urlKey, norm.PublishAddress(rawURL), desc, loc, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+		job, e := r.getJob(ctx, q, id)
+		if warns == nil {
+			warns = []Warning{}
+		}
+		res = JobResult{Job: job, Company: CompanyRef{ID: job.CompanyID, Name: job.CompanyName}, Warnings: warns}
+		return e
+	})
+	return
+}

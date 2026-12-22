@@ -15,6 +15,7 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([])
   const [detail, setDetail] = useState<JobDetail | null>(null)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState(false)
 
   const load = useCallback(() => {
     const q = tab === 'sugeridos' ? '?suggested_discard=1' : `?status=${tab}`
@@ -22,11 +23,21 @@ export default function JobsPage() {
   }, [tab])
   useEffect(load, [load])
 
-  const open = (id: string) => call<JobDetail>('GET', `/jobs/${id}`).then(setDetail).catch((e: Error) => setError(e.message))
+  const open = (id: string) => call<JobDetail>('GET', `/jobs/${id}`).then((d) => { setEditing(false); setDetail(d) }).catch((e: Error) => setError(e.message))
   const act = (id: string, path: string, method = 'POST', body?: unknown) =>
     call(method, `/jobs/${id}${path}`, body).then(() => { setDetail(null); setError(''); load() }).catch((e: Error) => setError(e.message))
 
   const run = (p: Promise<unknown>) => p.then(() => { setError(''); if (detail) open(detail.job.id) }).catch((e: Error) => setError(e.message))
+
+  function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!detail) return
+    const f = new FormData(e.currentTarget)
+    const body = { title: String(f.get('title')), url: String(f.get('url')), location: String(f.get('location')), description: String(f.get('description')) }
+    call('PATCH', `/jobs/${detail.job.id}`, body)
+      .then(() => { setEditing(false); setError(''); open(detail.job.id); load() })
+      .catch((err: Error) => setError(err.message))
+  }
 
   function discard(id: string) {
     const reason = prompt('Motivo do descarte (opcional):')
@@ -64,10 +75,24 @@ export default function JobsPage() {
 
         {detail ? (
           <article className="card detail">
+            {editing ? (
+              <form className="form" onSubmit={save}>
+                <label>Título<input name="title" defaultValue={detail.job.title} required /></label>
+                <label>Endereço da vaga<input name="url" defaultValue={detail.job.url} required /></label>
+                <label>Local<input name="location" defaultValue={detail.job.location ?? ''} placeholder="Cidade/UF ou Remoto" /></label>
+                <label>Descrição<textarea name="description" rows={8} defaultValue={detail.job.description ?? ''} /></label>
+                <div className="acts">
+                  <button className="btn primary" type="submit">Salvar</button>
+                  <button className="btn" type="button" onClick={() => setEditing(false)}>Cancelar</button>
+                </div>
+              </form>
+            ) : (<>
             <h2>{detail.job.title}</h2>
             <div className="sub">{detail.company.name} · <a href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.url}</a><br />
               situação: {detail.job.status} · origem: {detail.job.origin}{detail.job.location ? ` · local: ${detail.job.location}` : ''}</div>
             {detail.job.description && <p>{detail.job.description}</p>}
+            <div className="acts"><button className="btn sm" onClick={() => setEditing(true)}>Editar vaga</button></div>
+            </>)}
             {detail.duplicates && detail.duplicates.length > 0 && (
               <div role="alert" className="alert">
                 <b>Possível repetição:</b> {detail.duplicates.map((d) => `"${d.title}" (${d.status})`).join(', ')}. A vaga foi registrada mesmo assim.

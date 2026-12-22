@@ -5,6 +5,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -27,6 +28,7 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
+	mux.HandleFunc("PATCH /jobs/{id}", a.repo(a.updateJob))
 	mux.HandleFunc("POST /jobs/{id}/approve", a.repo(a.jobAction(store.JobApproved)))
 	mux.HandleFunc("POST /jobs/{id}/discard", a.repo(a.jobAction(store.JobDiscarded)))
 	mux.HandleFunc("POST /jobs/{id}/restore", a.repo(a.jobAction(store.JobToReview)))
@@ -186,6 +188,20 @@ func (a *API) jobAction(to string) func(http.ResponseWriter, *http.Request, *sto
 		}
 		httpserver.WriteJSON(w, http.StatusOK, j)
 	}
+}
+
+func (a *API) updateJob(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var in store.JobEdit
+	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&in); err != nil {
+		fail(w, fmt.Errorf("%w: corpo inválido", store.ErrInvalid))
+		return
+	}
+	res, err := repo.UpdateJob(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, res)
 }
 
 func (a *API) confirmDiscard(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
