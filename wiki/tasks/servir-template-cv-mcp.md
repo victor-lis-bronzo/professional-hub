@@ -1,7 +1,7 @@
 ---
 title: "Servir template e validar dados do CV pelo MCP; PDF compilado no navegador"
 type: task
-status: done
+status: completed
 vertical: "integracoes"
 priority: high
 depends_on: ["[[cv-typst-ats]]", "[[servidor-mcp-hub]]"]
