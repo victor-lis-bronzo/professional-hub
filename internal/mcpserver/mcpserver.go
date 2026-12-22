@@ -23,10 +23,10 @@ import (
 const Instructions = `Professional Hub guarda as vagas, empresas e candidaturas do usuário. Você é o agente; as decisões são do usuário.
 
 Fluxo de curadoria:
-1. Chame ler_criterio_ativo e só considere vagas que cumprem esse critério (nunca envie vagas fora dele). Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
+1. Chame ler_criterio_ativo: ele devolve os critérios em uso (pode haver mais de um). Considere todos juntos e só envie vagas que cumprem o conjunto (nunca vagas fora dele). Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
 2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe. Se achar correspondências, não registre de novo: use o id (job_id) da vaga existente.
 3. Envie com registrar_vaga, incluindo a empresa e links de pesquisa (ex.: avaliações). A vaga chega "para revisar"; o usuário aprova ou descarta no hub.
-3a. Depois de registrar, dê SEMPRE as duas notas da vaga com avaliar_vaga (0 a 10, cada uma com justificativa): quem avalia é você; o usuário só confere e pode dar a "minha nota" dele, que é separada e você não mexe nela. Compatibilidade: estime o quanto a vaga bate com o critério ativo e com o perfil do usuário, lendo o dossiê dele (nível, stack, local, contrato, lacunas honestas). Qualidade: o quanto a empresa parece boa de trabalhar, SÓ com base em evidência que você realmente viu (avaliações de funcionários no Glassdoor ou similar, a página da vaga, o site da empresa); cite as fontes e o que viu (ex.: "Glassdoor 3,9/5, 112 avaliações"). Sem evidência, não dê nota de qualidade: nunca invente número.
+3a. Depois de registrar, dê SEMPRE as duas notas da vaga com avaliar_vaga (0 a 10, cada uma com justificativa): quem avalia é você; o usuário só confere e pode dar a "minha nota" dele, que é separada e você não mexe nela. Compatibilidade: estime o quanto a vaga bate com os critérios em uso e com o perfil do usuário, lendo o dossiê dele (nível, stack, local, contrato, lacunas honestas). Qualidade: o quanto a empresa parece boa de trabalhar, SÓ com base em evidência que você realmente viu (avaliações de funcionários no Glassdoor ou similar, a página da vaga, o site da empresa); cite as fontes e o que viu (ex.: "Glassdoor 3,9/5, 112 avaliações"). Sem evidência, não dê nota de qualidade: nunca invente número.
 3b. Para corrigir ou completar uma vaga já registrada (título, link, local, descrição), use editar_vaga: só os campos enviados mudam; a situação da vaga e a empresa não mudam.
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
 
@@ -282,10 +282,13 @@ func write(title string) *mcp.ToolAnnotations {
 
 func (s *Server) register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "ler_criterio_ativo", Annotations: ro("Critério de busca ativo"),
-		Description: "Devolve o critério de busca ativo (um por vez). Só envie ao hub vagas que cumprem este critério."},
+		Description: "Devolve os critérios de busca em uso (o usuário pode ter mais de um ligado; os ocultos não vêm). Considere todos juntos: só envie ao hub vagas que cumprem o conjunto. Um critério pode descrever o perfil de empresa que o usuário quer (porte, benefícios), além de nível, stack e contrato."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
-			c, err := r.ActiveCriteria(ctx)
-			return c, err
+			cs, err := r.ActiveCriteria(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"criterios": cs}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "checar_vaga", Annotations: ro("Checar se a vaga já existe"),

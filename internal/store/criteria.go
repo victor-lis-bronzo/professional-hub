@@ -10,7 +10,8 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
 
-// Criteria é um critério de busca; só um fica ativo por vez (BR-008).
+// Criteria é um critério de busca. Vários podem estar "em uso" (active) ao mesmo tempo;
+// o usuário liga ou oculta cada um (BR-022).
 type Criteria struct {
 	ID          string          `json:"id"`
 	Name        string          `json:"name"`
@@ -44,10 +45,34 @@ func (r *Repo) getCriteria(ctx context.Context, q querier, where string, args ..
 	return c, err
 }
 
-// ActiveCriteria devolve o critério de busca ativo (o que o agente lê).
-func (r *Repo) ActiveCriteria(ctx context.Context) (c Criteria, err error) {
-	err = r.read(ctx, func(q querier) (e error) { c, e = r.getCriteria(ctx, q, `AND active = 1`); return })
-	if errors.Is(err, ErrNotFound) {
+// ActiveCriteria devolve os critérios de busca em uso (o que o agente lê), do mais antigo
+// ao mais novo. Sem nenhum em uso, devolve ErrNotFound.
+func (r *Repo) ActiveCriteria(ctx context.Context) (out []Criteria, err error) {
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT id FROM search_criteria WHERE owner_id = ? AND active = 1 ORDER BY id`, r.owner)
+		if e != nil {
+			return e
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			if e := rows.Scan(&id); e != nil {
+				rows.Close()
+				return e
+			}
+			ids = append(ids, id)
+		}
+		rows.Close()
+		for _, id := range ids {
+			c, e := r.getCriteria(ctx, q, `AND id = ?`, id)
+			if e != nil {
+				return e
+			}
+			out = append(out, c)
+		}
+		return nil
+	})
+	if err == nil && len(out) == 0 {
 		err = fmt.Errorf("%w: não há critério de busca ativo; o usuário precisa defini-lo no hub", ErrNotFound)
 	}
 	return
@@ -79,8 +104,8 @@ func (r *Repo) ListCriteria(ctx context.Context) (out []Criteria, err error) {
 	return
 }
 
-// SaveCriteria cria ou edita um critério; com Activate, ele vira o ativo e o
-// anterior é desativado na mesma transação.
+// SaveCriteria cria ou edita um critério; com Activate, ele passa a ficar em uso
+// (os outros critérios em uso continuam como estão).
 func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, err error) {
 	name, desc := norm.Text(in.Name), norm.Text(in.Description)
 	if norm.IsEmpty(name) || norm.IsEmpty(desc) {
@@ -129,19 +154,24 @@ func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, 
 }
 
 func (r *Repo) activate(ctx context.Context, q querier, id string) error {
-	if _, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 0 WHERE owner_id = ? AND active = 1`, r.owner); err != nil {
+	return r.setActive(ctx, q, id, true)
+}
+
+func (r *Repo) setActive(ctx context.Context, q querier, id string, on bool) error {
+	v, action := 0, "ocultado"
+	if on {
+		v, action = 1, "ativado"
+	}
+	if _, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = ?, updated_at = ? WHERE owner_id = ? AND id = ?`, v, r.ts(), r.owner, id); err != nil {
 		return err
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE search_criteria SET active = 1, updated_at = ? WHERE owner_id = ? AND id = ?`, r.ts(), r.owner, id); err != nil {
-		return err
-	}
-	return r.criteriaHistory(ctx, q, id, "ativado")
+	return r.criteriaHistory(ctx, q, id, action)
 }
 
 // CriteriaChange é um registro do histórico de alterações do critério.
 type CriteriaChange struct {
 	ID          string          `json:"id"`
-	Action      string          `json:"action"` // criado | editado | ativado
+	Action      string          `json:"action"` // criado | editado | ativado | ocultado
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	Params      json.RawMessage `json:"params"`
@@ -181,12 +211,21 @@ func (r *Repo) CriteriaHistory(ctx context.Context, id string) (out []CriteriaCh
 	return
 }
 
-// ActivateCriteria torna um critério o ativo (e desativa o anterior).
+// ActivateCriteria põe um critério em uso, sem mexer nos outros.
 func (r *Repo) ActivateCriteria(ctx context.Context, id string) error {
+	return r.toggleCriteria(ctx, id, true)
+}
+
+// DeactivateCriteria oculta um critério: ele continua guardado, mas os agentes não o leem.
+func (r *Repo) DeactivateCriteria(ctx context.Context, id string) error {
+	return r.toggleCriteria(ctx, id, false)
+}
+
+func (r *Repo) toggleCriteria(ctx context.Context, id string, on bool) error {
 	return r.tx(ctx, func(q querier) error {
 		if _, err := r.getCriteria(ctx, q, `AND id = ?`, id); err != nil {
 			return err
 		}
-		return r.activate(ctx, q, id)
+		return r.setActive(ctx, q, id, on)
 	})
 }

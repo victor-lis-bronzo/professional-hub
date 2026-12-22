@@ -55,10 +55,10 @@ func TestCriterioCadastroEdicaoAtivacaoEHistorico(t *testing.T) {
 		t.Fatalf("editar: %d", code)
 	}
 	act, err := st.ForOwner("dono").ActiveCriteria(t.Context())
-	if err != nil || !strings.Contains(act.Description, "pleno") {
+	if err != nil || len(act) != 1 || !strings.Contains(act[0].Description, "pleno") {
 		t.Errorf("critério ativo = %+v %v", act, err)
 	}
-	// segundo critério ativado desativa o primeiro
+	// ativar o segundo NÃO desativa o primeiro: vários ficam em uso
 	_, c2 := do(t, ts, "POST", "/api/criteria", `{"name":"Fase 2","description":"PJ"}`)
 	if code, _ = do(t, ts, "POST", "/api/criteria/"+c2["id"].(string)+"/activate", ``); code != 200 {
 		t.Fatalf("ativar: %d", code)
@@ -70,15 +70,22 @@ func TestCriterioCadastroEdicaoAtivacaoEHistorico(t *testing.T) {
 			active++
 		}
 	}
-	if active != 1 {
-		t.Errorf("ativos = %d", active)
+	if active != 2 {
+		t.Errorf("em uso = %d", active)
+	}
+	// ocultar um critério o tira da leitura dos agentes
+	if code, out := do(t, ts, "POST", "/api/criteria/"+id+"/deactivate", ``); code != 200 || out["active"] != false {
+		t.Errorf("ocultar: %d %v", code, out)
+	}
+	if act, _ := st.ForOwner("dono").ActiveCriteria(t.Context()); len(act) != 1 {
+		t.Errorf("em uso depois de ocultar = %d", len(act))
 	}
 	_, h := do(t, ts, "GET", "/api/criteria/"+id+"/history", "")
 	var actions []string
 	for _, e := range h["history"].([]any) {
 		actions = append(actions, e.(map[string]any)["action"].(string))
 	}
-	if strings.Join(actions, ",") != "editado,ativado,criado" && strings.Join(actions, ",") != "editado,criado,ativado" {
+	if strings.Join(actions, ",") != "ocultado,editado,ativado,criado" && strings.Join(actions, ",") != "ocultado,editado,criado,ativado" {
 		t.Errorf("histórico = %v", actions)
 	}
 }

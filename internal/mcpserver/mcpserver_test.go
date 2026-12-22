@@ -145,9 +145,17 @@ func TestCriterioAtivo(t *testing.T) {
 	}
 	r := e.st.ForOwner("dono-1")
 	r.SaveCriteria(ctx, store.CriteriaInput{Name: "Fase 1", Description: "CLT, remoto, júnior", Activate: true})
+	r.SaveCriteria(ctx, store.CriteriaInput{Name: "Empresa", Description: "grande e internacional", Activate: true})
+	hidden, _ := r.SaveCriteria(ctx, store.CriteriaInput{Name: "Oculto", Description: "PJ, pleno"})
 	out := e.mustCall(t, "ler_criterio_ativo", nil)
-	if str(out, "name") != "Fase 1" || !strings.Contains(str(out, "description"), "CLT") {
-		t.Errorf("critério = %v", out)
+	cs, _ := out["criterios"].([]any)
+	if len(cs) != 2 || str(cs[0].(map[string]any), "name") != "Fase 1" || !strings.Contains(str(cs[0].(map[string]any), "description"), "CLT") {
+		t.Errorf("critérios = %v", out)
+	}
+	for _, c := range cs {
+		if str(c.(map[string]any), "id") == hidden.ID {
+			t.Error("critério oculto não pode vir para o agente")
+		}
 	}
 }
 

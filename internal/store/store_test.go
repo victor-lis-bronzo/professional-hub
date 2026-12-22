@@ -424,28 +424,49 @@ func TestIsolamentoPorDono(t *testing.T) {
 	}
 }
 
-// BR-008: só um critério ativo por vez, garantido pelo banco.
-func TestUmCriterioAtivoPorVez(t *testing.T) {
-	s, d := newStore(t)
+// BR-022: vários critérios podem estar em uso; o usuário liga e oculta cada um.
+func TestVariosCriteriosEmUsoLigadosEOcultos(t *testing.T) {
+	s, _ := newStore(t)
 	r := s.ForOwner("u1")
 	if _, err := r.ActiveCriteria(ctx); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("sem critério: %v", err)
 	}
-	a, _ := r.SaveCriteria(ctx, CriteriaInput{Name: "Fase 1", Description: "CLT, remoto, júnior", Activate: true})
-	b, _ := r.SaveCriteria(ctx, CriteriaInput{Name: "Fase 2", Description: "CLT, remoto, pleno"})
+	a, _ := r.SaveCriteria(ctx, CriteriaInput{Name: "Vaga", Description: "CLT, remoto, júnior", Activate: true})
+	b, _ := r.SaveCriteria(ctx, CriteriaInput{Name: "Empresa", Description: "grande e internacional"})
 	act, _ := r.ActiveCriteria(ctx)
-	if act.ID != a.ID {
-		t.Fatal("ativo deveria ser o primeiro")
+	if len(act) != 1 || act[0].ID != a.ID {
+		t.Fatalf("só o primeiro deveria estar em uso: %+v", act)
 	}
 	if err := r.ActivateCriteria(ctx, b.ID); err != nil {
 		t.Fatal(err)
 	}
 	act, _ = r.ActiveCriteria(ctx)
-	if act.ID != b.ID || count(t, d, "search_criteria WHERE active = 1") != 1 {
-		t.Error("ao ativar o segundo, o primeiro deveria ser desativado")
+	if len(act) != 2 {
+		t.Fatalf("os dois deveriam estar em uso: %+v", act)
 	}
-	if _, err := d.Exec(`UPDATE search_criteria SET active = 1 WHERE id = ?`, a.ID); err == nil {
-		t.Error("o banco aceitou dois critérios ativos")
+	if err := r.DeactivateCriteria(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	act, _ = r.ActiveCriteria(ctx)
+	if len(act) != 1 || act[0].ID != b.ID {
+		t.Errorf("ocultar o primeiro deveria deixar só o segundo: %+v", act)
+	}
+	all, _ := r.ListCriteria(ctx)
+	if len(all) != 2 {
+		t.Errorf("ocultar não apaga: %d critérios", len(all))
+	}
+	h, _ := r.CriteriaHistory(ctx, a.ID)
+	if len(h) == 0 || h[0].Action != "ocultado" {
+		t.Errorf("histórico deveria registrar o ocultar: %+v", h)
+	}
+	if err := r.DeactivateCriteria(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ActiveCriteria(ctx); !errors.Is(err, ErrNotFound) {
+		t.Errorf("tudo oculto = sem critério: %v", err)
+	}
+	if err := s.ForOwner("u2").DeactivateCriteria(ctx, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("isolamento: %v", err)
 	}
 	if _, err := r.SaveCriteria(ctx, CriteriaInput{Name: "x", Description: " "}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("critério vazio: %v", err)

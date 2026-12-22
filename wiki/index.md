@@ -28,7 +28,7 @@ updated: 2026-12-21
 - [[br-005-empresa-igual-por-nome-site-links]] — Duas empresas devem ser tratadas como a mesma quando o nome é parecido, o site é o mesmo ou os endereços de divulgação coincidem · BR-005 · status: active
 - [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar · BR-006 · status: active
 - [[br-007-agente-so-envia-vagas-que-cumprem-criterio]] — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo · BR-007 · status: active
-- [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez · BR-008 · status: active
+- [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez · BR-008 · status: deprecated (substituída pela BR-022)
 - [[br-009-agente-confere-se-vaga-ja-existe]] — O agente deve conferir se a vaga já existe no hub antes de enviá-la · BR-009 · status: active
 - [[br-010-agente-marca-candidatura-enviada]] — O agente pode marcar uma candidatura como enviada quando o usuário disser que a enviou · BR-010 · status: active
 - [[br-011-descarte-sugerido-exige-motivo-e-confirmacao]] — O agente que sugere o descarte de uma vaga deve informar o motivo, e o descarte só vale depois da confirmação do usuário · BR-011 · status: active
@@ -42,6 +42,7 @@ updated: 2026-12-21
 - [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo · BR-019 · status: draft
 - [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada · BR-020 · status: active
 - [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou · BR-021 · status: active
+- [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos · BR-022 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active

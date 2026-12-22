@@ -183,3 +183,7 @@ type: log
 ## [2026-12-21] feature | Notas da vaga, edição de candidatura e instrução de ATS (#32)
 - [[notas-da-vaga-e-edicao-de-candidatura]]: `editar_candidatura` (tela, API e MCP), notas de compatibilidade e qualidade da vaga (`avaliar_vaga`, migração 0010) e instrução de teste de ATS nas instruções do servidor MCP. A API passou a responder 422/409 para currículo inválido/congelado (antes 500).
 
+## [2026-12-21] decision | Critérios separados com liga e desliga (BR-022 substitui BR-008)
+- Pedido do usuário (`raw/2026-12-21-criterios-em-uso.md`): o perfil de empresa (grande, consolidada, internacional, com benefícios, sem startup imatura nem PJ) vira um critério separado, e cada critério pode ser ligado ou ocultado. [[br-008-um-criterio-ativo-por-vez]] fica `deprecated`; vale [[br-022-criterios-em-uso-ligados-ou-ocultos]]. A pergunta em aberto sobre "um perfil por fase" foi respondida e saiu do catálogo.
+- Código: migração 0012 (remove o índice único e aceita a ação "ocultado" no histórico), `DeactivateCriteria`, rota `deactivate`, `ler_criterio_ativo` com lista, interruptor na tela. A edição que eu tinha feito no critério original foi desfeita e o perfil de empresa virou o critério "Perfil de empresa: grande, consolidada e internacional".
+

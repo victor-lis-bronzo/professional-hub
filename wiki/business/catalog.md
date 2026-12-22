@@ -52,7 +52,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-005 | [[br-005-empresa-igual-por-nome-site-links]] — Duas empresas devem ser tratadas como a mesma quando o nome é parecido, o site é o mesmo ou os endereços de divulgação coincidem. | inference | active |
 | BR-006 | [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar. | constraint | active |
 | BR-007 | [[br-007-agente-so-envia-vagas-que-cumprem-criterio]] — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo. | constraint | active |
-| BR-008 | [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez. | constraint | active |
+| BR-008 | [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez. | constraint | deprecated (substituída pela BR-022) |
 | BR-009 | [[br-009-agente-confere-se-vaga-ja-existe]] — O agente deve conferir se a vaga já existe no hub antes de enviá-la. | constraint | active |
 | BR-010 | [[br-010-agente-marca-candidatura-enviada]] — O agente pode marcar uma candidatura como enviada quando o usuário disser que a enviou. | enablement | active |
 | BR-011 | [[br-011-descarte-sugerido-exige-motivo-e-confirmacao]] — O agente que sugere o descarte de uma vaga deve informar o motivo, e o descarte só vale depois da confirmação do usuário. | constraint | active |
@@ -66,20 +66,20 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-019 | [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo. | constraint | draft |
 | BR-020 | [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada. | constraint | active |
 | BR-021 | [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou. | constraint | active |
+| BR-022 | [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
 |---|---|---|---|---|
 | REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006 | active |
 | REQ-002 | [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado | must | BR-001, BR-003, BR-010, BR-013 | active |
-| REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-008 | active |
+| REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022 | active |
 | REQ-004 | [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas | should | BR-002, BR-005 | active |
 | REQ-005 | [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub | must | BR-001, BR-004, BR-005, BR-006 | active |
 | REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-019 | active |
 | REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021 | active |
 
 ## Perguntas em aberto
-- [ ] "Um perfil por fase" significa um critério de busca ativo por vez? — dono: usuário ([[br-008-um-criterio-ativo-por-vez]])
 - [ ] Reenviar o mesmo currículo cria uma nova versão ou mantém a anterior? — dono: usuário
 - [ ] Quão parecido deve ser o nome de duas empresas para o hub considerá-las a mesma? — dono: usuário
 - [ ] Confirmar que o currículo enviado nunca muda sem pedido do usuário ([[br-019-curriculo-enviado-nao-muda]]) — dono: usuário

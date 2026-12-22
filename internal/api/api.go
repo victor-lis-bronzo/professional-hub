@@ -25,7 +25,8 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("GET /criteria", a.repo(a.listCriteria))
 	mux.HandleFunc("POST /criteria", a.repo(a.saveCriteria))
 	mux.HandleFunc("PUT /criteria/{id}", a.repo(a.saveCriteria))
-	mux.HandleFunc("POST /criteria/{id}/activate", a.repo(a.activateCriteria))
+	mux.HandleFunc("POST /criteria/{id}/activate", a.repo(a.setCriteriaActive(true)))
+	mux.HandleFunc("POST /criteria/{id}/deactivate", a.repo(a.setCriteriaActive(false)))
 	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
@@ -148,17 +149,33 @@ func (a *API) saveCriteria(w http.ResponseWriter, r *http.Request, repo *store.R
 	httpserver.WriteJSON(w, status, c)
 }
 
-func (a *API) activateCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	if err := repo.ActivateCriteria(r.Context(), r.PathValue("id")); err != nil {
-		fail(w, err)
-		return
+// setCriteriaActive liga ou oculta um critério (vários podem ficar em uso ao mesmo tempo).
+func (a *API) setCriteriaActive(on bool) func(http.ResponseWriter, *http.Request, *store.Repo) {
+	return func(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+		id := r.PathValue("id")
+		var err error
+		if on {
+			err = repo.ActivateCriteria(r.Context(), id)
+		} else {
+			err = repo.DeactivateCriteria(r.Context(), id)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		all, err := repo.ListCriteria(r.Context())
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		for _, c := range all {
+			if c.ID == id {
+				httpserver.WriteJSON(w, http.StatusOK, c)
+				return
+			}
+		}
+		fail(w, store.ErrNotFound)
 	}
-	c, err := repo.ActiveCriteria(r.Context())
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, c)
 }
 
 func (a *API) criteriaHistory(w http.ResponseWriter, r *http.Request, repo *store.Repo) {

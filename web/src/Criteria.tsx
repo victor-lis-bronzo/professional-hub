@@ -38,18 +38,22 @@ export default function CriteriaPage() {
   return (
     <section>
       <h1>Critério de busca</h1>
-      <p className="lead">Os agentes leem o critério <b>ativo</b>. Só um fica ativo por vez.</p>
+      <p className="lead">Os agentes leem todos os critérios <b>em uso</b> e consideram os dois juntos. Desligue "Usar na busca" para ocultar um critério sem apagá-lo.</p>
       {error && <div role="alert" className="alert err">{error}</div>}
       <div className="split">
         <div className="stack">
           <div className="card">
             {items.map((c) => (
               <div key={c.id} className="row" style={{ cursor: 'default' }}>
-                <b>{c.name}{c.active && <span className="tag ok">ativo</span>}</b>
-                <span>{c.description}</span>
+                <b>{c.name}<span className={'tag ' + (c.active ? 'ok' : '')}>{c.active ? 'em uso' : 'oculto'}</span></b>
+                <span style={{ opacity: c.active ? 1 : 0.6 }}>{c.description}</span>
                 <div className="acts" style={{ margin: '8px 0 0' }}>
                   <button className="btn sm" onClick={() => edit(c)}>Editar</button>
-                  {!c.active && <button className="btn sm" onClick={() => run(call('POST', `/criteria/${c.id}/activate`))}>Ativar</button>}
+                  <label className="switch">
+                    <input type="checkbox" role="switch" checked={c.active} aria-label={`Usar "${c.name}" na busca`}
+                      onChange={(e) => run(call('POST', `/criteria/${c.id}/${e.target.checked ? 'activate' : 'deactivate'}`))} />
+                    {' '}Usar na busca
+                  </label>
                 </div>
               </div>
             ))}
@@ -74,7 +78,7 @@ export default function CriteriaPage() {
             <label className="f">Outros <input value={form.outros} onChange={set('outros')} /></label>
             <div className="acts" style={{ margin: 0 }}>
               <button type="submit" className="btn">Salvar</button>
-              <button type="button" className="btn primary" onClick={() => save(true)}>Salvar e ativar</button>
+              <button type="button" className="btn primary" onClick={() => save(true)}>Salvar e usar na busca</button>
               {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setForm(empty); setHistory([]) }}>Cancelar</button>}
             </div>
           </form>
