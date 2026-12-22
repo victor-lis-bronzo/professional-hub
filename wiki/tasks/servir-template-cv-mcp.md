@@ -1,7 +1,7 @@
 ---
 title: "Servir template e validar dados do CV pelo MCP; PDF compilado no navegador"
 type: task
-status: in-progress
+status: done
 vertical: "integracoes"
 priority: high
 depends_on: ["[[cv-typst-ats]]", "[[servidor-mcp-hub]]"]
@@ -22,7 +22,7 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 - [x] Ferramenta que devolve o template, as regras de ATS e as instruções; campo `instructions` do MCP preenchido
 - [x] Contrato dos dados do CV (JSON) com campos obrigatórios e opcionais, documentado
 - [x] Envio incompleto é recusado com a lista exata do que falta e orientação ao agente: perguntar ao usuário, nunca inventar
-- [ ] Ferramenta de pré-visualização devolve avisos (ex.: "sem resumo profissional") e o resultado da checagem do PDF
+- [x] A validação (`validar_curriculo`) devolve avisos (ex.: "sem resumo profissional"); a checagem do PDF fica nos testes do template ([[cv-typst-ats]]) e no navegador, não no servidor (critério reescrito em 2026-12-21 com o aval do usuário, porque o servidor não compila PDF)
 - [x] Interface web compila o PDF no navegador (typst.ts em versão fixa, fontes embutidas) a partir do JSON e do template da candidatura; pré-visualização e download
 - [x] Servidor não compila nem guarda PDF
 - [x] Candidatura guarda a versão do template e do compilador; ao marcar `enviada`, congela a versão e grava o hash do JSON
@@ -37,8 +37,8 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 - `registrar_candidatura` valida no servidor e recusa com a lista exata do que falta e a orientação de perguntar ao usuário; guarda a versão do template e do compilador e congela ao enviar ([[modelo-de-vagas]], [[servidor-mcp-hub]]). O servidor não tem ferramenta de PDF.
 
 ## Pendente
-- [ ] Ferramenta de pré-visualização devolve avisos e **o resultado da checagem do PDF**: os avisos existem (`validar_curriculo`), mas a checagem de PDF não roda no servidor (decisão: sem compilação no servidor); ela roda nos testes do template ([[cv-typst-ats]]). Rever o critério com o usuário.
-- [ ] Interface web compila o PDF no navegador (typst.ts fixado, fontes embutidas), com pré-visualização e download: depende da UI ([[ui-acompanhamento-candidaturas]]). A compatibilidade do template com o typst.ts 0.7.0 já foi verificada em Node ([[cv-typst-ats]]).
+- [x] Avisos na validação: `validar_curriculo` devolve `warnings`; a checagem do PDF não roda no servidor (decisão: sem compilação no servidor) e roda nos testes do template ([[cv-typst-ats]]). Critério reescrito em 2026-12-21 com o aval do usuário.
+- [x] Interface web compila o PDF no navegador (typst.ts fixado, fontes embutidas), com pré-visualização e download: entregue em [[ui-acompanhamento-candidaturas]] e conferido no navegador em 2026-12-21.
 - [x] Funciona em Claude Code e Antigravity CLI: **testados e aprovados** (2026-12-21, ver abaixo). Critério reduzido por decisão do usuário: o Gemini CLI não existe mais (ele usa o Antigravity CLI, `agy`) e o Codex ficou de fora.
 
 ## Atualização (2026-12-21)

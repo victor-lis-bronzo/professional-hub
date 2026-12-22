@@ -164,3 +164,6 @@ type: log
 ## [2026-12-21] decision | Codex fora do critério de clientes do MCP (#26)
 - [[servir-template-cv-mcp]]: por decisão do usuário, o critério de clientes passa a ser Claude Code e Antigravity CLI, ambos testados. Sobra em aberto só o critério da checagem de PDF na pré-visualização (decisão pendente).
 
+## [2026-12-21] done | Concluída a #26 (template e validação do CV pelo MCP)
+- [[servir-template-cv-mcp]]: critério da checagem de PDF reescrito com o aval do usuário (avisos no `validar_curriculo`; a checagem de PDF fica nos testes do template) e task marcada como concluída. Clientes testados: Claude Code e Antigravity CLI.
+
