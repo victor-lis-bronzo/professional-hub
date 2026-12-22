@@ -31,3 +31,7 @@ rótulo; seção sem conteúdo some com o título (BR-016). Datas são texto liv
 - Coluna única, fonte padrão, texto real (sem imagens, tabelas ou ícones).
 - Seções com nomes convencionais: Resumo Profissional, Experiência Profissional, Formação Acadêmica, Habilidades, Certificações, Idiomas.
 - Use só fatos do dossiê do usuário e respeite as regras de publicação dele (BR-017).
+
+## Exemplo de formação e datas
+- `degree` é o grau ou curso ("Bacharelado", "Técnico em Informática") e `field` é a área ("Sistemas de Informação"); o template mostra os dois juntos ("Bacharelado – Sistemas de Informação").
+- `start` e `end` são texto livre ("jan/2022", "2021"). Para o cargo atual use `"current": true` em vez de `end`.

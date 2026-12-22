@@ -154,3 +154,6 @@ type: log
 
 ## [2026-12-21] ui | Redesenho da interface
 - Layout de barra lateral com lista e detalhe e paleta quente editorial (creme, marrom, terracota), escolhidos pelo usuário entre cinco propostas. Só o visual mudou; a lógica das telas é a mesma. Código em `web/src/styles.css` e nas telas de `web/src`.
+
+## [2026-12-21] test | MCP no Claude Code real (#26)
+- [[servir-template-cv-mcp]]: o usuário rodou `scripts/testar-mcp-claude.sh`; 9 passos passaram e 1 foi parcial (nota 8,5). Ajustadas as descrições de `id` e o contrato do currículo. Faltam Codex e Gemini CLI.

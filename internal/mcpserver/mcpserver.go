@@ -141,8 +141,12 @@ type listarVagasIn struct {
 	Limit     int    `json:"limit,omitempty" jsonschema:"máximo de vagas (padrão 100)"`
 }
 
-type idIn struct {
-	ID string `json:"id" jsonschema:"id da candidatura (ou da vaga, em consultar_vaga), como devolvido pelas outras ferramentas"`
+type vagaIDIn struct {
+	ID string `json:"id" jsonschema:"id da vaga (job_id), como devolvido por registrar_vaga, checar_vaga e consultar_vagas"`
+}
+
+type candidaturaIDIn struct {
+	ID string `json:"id" jsonschema:"id da candidatura, como devolvido por registrar_candidatura e consultar_candidaturas (não é o id da vaga)"`
 }
 
 type sugerirDescarteIn struct {
@@ -268,7 +272,7 @@ func (s *Server) register(m *mcp.Server) {
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_vaga", Annotations: ro("Detalhes da vaga"),
 		Description: "Devolve a vaga com a empresa (links de pesquisa e anotações), candidaturas e histórico de situações."},
-		handle(s, func(ctx context.Context, r *store.Repo, in idIn) (any, error) { return r.GetJob(ctx, in.ID) }))
+		handle(s, func(ctx context.Context, r *store.Repo, in vagaIDIn) (any, error) { return r.GetJob(ctx, in.ID) }))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "sugerir_descarte_vaga", Annotations: write("Sugerir descarte de vaga"),
 		Description: "Sugere descartar a vaga, com motivo. A vaga só é descartada quando o usuário confirmar no hub."},
@@ -347,7 +351,7 @@ func (s *Server) register(m *mcp.Server) {
 
 	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),
 		Description: "Marca a candidatura como enviada quando o usuário disser que a enviou. Congela o currículo. Repetir é inofensivo."},
-		handle(s, func(ctx context.Context, r *store.Repo, in idIn) (any, error) {
+		handle(s, func(ctx context.Context, r *store.Repo, in candidaturaIDIn) (any, error) {
 			return r.MarkSent(ctx, in.ID, store.ActorAgent)
 		}))
 
@@ -360,7 +364,9 @@ func (s *Server) register(m *mcp.Server) {
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidatura", Annotations: ro("Detalhes da candidatura"),
 		Description: "Devolve a candidatura com os dados do currículo e o histórico de situações."},
-		handle(s, func(ctx context.Context, r *store.Repo, in idIn) (any, error) { return r.GetApplication(ctx, in.ID) }))
+		handle(s, func(ctx context.Context, r *store.Repo, in candidaturaIDIn) (any, error) {
+			return r.GetApplication(ctx, in.ID)
+		}))
 }
 
 func nonNil[T any](v []T) []T {

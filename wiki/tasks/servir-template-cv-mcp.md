@@ -39,7 +39,7 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 ## Pendente
 - [ ] Ferramenta de pré-visualização devolve avisos e **o resultado da checagem do PDF**: os avisos existem (`validar_curriculo`), mas a checagem de PDF não roda no servidor (decisão: sem compilação no servidor); ela roda nos testes do template ([[cv-typst-ats]]). Rever o critério com o usuário.
 - [ ] Interface web compila o PDF no navegador (typst.ts fixado, fontes embutidas), com pré-visualização e download: depende da UI ([[ui-acompanhamento-candidaturas]]). A compatibilidade do template com o typst.ts 0.7.0 já foi verificada em Node ([[cv-typst-ats]]).
-- [ ] Funciona em Claude, Codex e Gemini CLI: só o transporte HTTP streamable foi testado, com o cliente do SDK; falta testar nos três clientes.
+- [ ] Funciona em Claude, Codex e Gemini CLI: **Claude Code testado e aprovado** (2026-12-21, ver abaixo); faltam Codex e Gemini CLI.
 
 ## Atualização (2026-12-21)
 - Compilação no navegador pronta e verificada em navegador real (task [[ui-acompanhamento-candidaturas]]); critério marcado.
@@ -53,3 +53,9 @@ O hub entrega template, regras e instruções; o agente envia só JSON; o PDF na
 
 ## Script para o teste no Claude Code (2026-12-21)
 - `scripts/testar-mcp-claude.sh` sobe um hub descartável com dados fictícios, liga o MCP no Claude Code (`--mcp-config` e `--strict-mcp-config`, sem tocar na configuração do usuário) e manda o agente percorrer o fluxo inteiro, salvando um relatório em `~/Downloads`. Com `--interativo` abre o Claude Code já com o MCP ligado. Validado até a chamada do `claude` com um `claude` de mentira; **o teste com o Claude Code de verdade ainda não foi rodado**, então o critério dos três clientes segue aberto.
+
+## Teste no Claude Code de verdade (2026-12-21, rodado pelo usuário)
+- Rodado pelo usuário com `scripts/testar-mcp-claude.sh` (`claude -p`, MCP ligado por `--mcp-config`, sem Bash, arquivos nem web, hub descartável com dados fictícios). O relatório do agente ficou em `~/Downloads/teste-mcp-claude-20261221-2126.md` (fora do repositório).
+- Resultado: 9 passos PASSOU e 1 PARCIAL, nota 8,5/10 para "um agente usa este MCP sem ajuda humana". Fluxo completo: critério, checar e registrar vaga, repetição avisada, sugestão de descarte, template, validação (incompleto recusado, completo aceito), candidatura, envio idempotente com `sent_at` e `cv_hash`, histórico, sem ferramentas de apagar ou exportar. Nenhuma falha de ferramenta.
+- Achados e o que foi feito: (1) a descrição de `id` era compartilhada entre vaga e candidatura: agora são duas (`vagaIDIn`, `candidaturaIDIn`); (2) o contrato do currículo não dava exemplo de `degree` e `field` nem das datas: exemplo adicionado em `templates/cv/v1/CONTRACT.md`. **Não feito:** `consultar_vagas` não marca qual vaga é duplicada (só `consultar_vaga` mostra `duplicates`); a repetição continua sendo aceita com aviso, por regra.
+- **Pendente:** Codex e Gemini CLI. O critério dos três clientes só fecha quando os dois forem testados.
