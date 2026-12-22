@@ -242,6 +242,12 @@ func TestAnotacoesEContextoPelaUIEPeloMCPComEscopos(t *testing.T) {
 		t.Errorf("cv_filename: %d %v", code, d["application"])
 	}
 
+	// o detalhe traz a vaga e a empresa para a tela ligar a candidatura a elas
+	if _, d := e.req(t, ses, "GET", "/api/applications/"+app.ID, ""); d["job"].(map[string]any)["url"] != "https://careers.exemplo.com.br/vaga/1" ||
+		d["job"].(map[string]any)["id"] != app.JobID || d["company"].(map[string]any)["name"] != "Exemplo" {
+		t.Errorf("detalhe sem vaga/empresa: %v", d)
+	}
+
 	// UI: criar, editar, contexto, apagar
 	code, n := e.req(t, ses, "POST", "/api/applications/"+app.ID+"/notes", `{"kind":"entrevista","title":"RH","body":"Foi bem","happened_at":"2026-12-20"}`)
 	if code != 201 || n["origin"] != "usuario" {

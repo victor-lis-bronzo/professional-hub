@@ -11,7 +11,7 @@ const tabs = [
   { key: 'candidatada', label: 'Candidatadas' },
 ]
 
-export default function JobsPage() {
+export default function JobsPage({ focusId }: { focusId?: string }) {
   const [tab, setTab] = useState('para_revisar')
   const [jobs, setJobs] = useState<Job[]>([])
   const [detail, setDetail] = useState<JobDetail | null>(null)
@@ -23,6 +23,11 @@ export default function JobsPage() {
     call<{ jobs: Job[] }>('GET', '/jobs' + q).then((d) => { setJobs(d.jobs); setError('') }).catch((e: Error) => setError(e.message))
   }, [tab])
   useEffect(load, [load])
+  // link direto (#/vagas/ID): abre a vaga e vai para a aba da situação dela
+  useEffect(() => {
+    if (!focusId) return
+    call<JobDetail>('GET', `/jobs/${focusId}`).then((d) => { setTab(d.job.status); setEditing(false); setDetail(d) }).catch((e: Error) => setError(e.message))
+  }, [focusId])
 
   const open = (id: string) => call<JobDetail>('GET', `/jobs/${id}`).then((d) => { setEditing(false); setDetail(d) }).catch((e: Error) => setError(e.message))
   const act = (id: string, path: string, method = 'POST', body?: unknown) =>
@@ -92,6 +97,7 @@ export default function JobsPage() {
             <div className="sub">{detail.company.name} · <a href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.url}</a><br />
               situação: {detail.job.status} · origem: {detail.job.origin}{detail.job.location ? ` · local: ${detail.job.location}` : ''}</div>
             {detail.job.description && <p>{detail.job.description}</p>}
+            {(detail.applications ?? []).length > 0 && <div className="sub">Candidaturas desta vaga: {detail.applications!.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</div>}
             <div className="acts"><button className="btn sm" onClick={() => setEditing(true)}>Editar vaga</button></div>
             </>)}
             {detail.duplicates && detail.duplicates.length > 0 && (

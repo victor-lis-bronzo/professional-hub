@@ -70,7 +70,7 @@ export type Application = {
 export type Annotation = {
   id: string; application_id: string; kind: string; title?: string; body?: string; happened_at: string; origin: string; created_at: string; updated_at: string
 }
-export type ApplicationDetail = { application: Application; files?: FileItem[]; events: JobDetail['events']; annotations: Annotation[] }
+export type ApplicationDetail = { application: Application; job: Job; company: JobDetail['company']; files?: FileItem[]; events: JobDetail['events']; annotations: Annotation[] }
 
 export async function upload(path: string, file: File, label: string): Promise<FileItem> {
   const form = new FormData()

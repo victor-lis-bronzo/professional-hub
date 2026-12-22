@@ -15,6 +15,8 @@ const menu: { key: Page; label: string }[] = [
   { key: 'tokens', label: 'Acesso do MCP' },
 ]
 
+const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', criterio: 'criteria', lixeira: 'trash', acesso: 'tokens' }
+
 export default function App() {
   const [status, setStatus] = useState('verificando')
   const [user, setUser] = useState('')
@@ -22,7 +24,16 @@ export default function App() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(!!getToken())
-  const [page, setPage] = useState<Page>('jobs')
+  // Página e item vêm do endereço (#/vagas/ID, #/candidaturas/ID): dá para ligar uma tela à outra com hyperlinks.
+  const [hash, setHash] = useState(window.location.hash)
+  useEffect(() => {
+    const on = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const [, seg, focusId] = hash.match(/^#\/([a-z]+)(?:\/([\w-]+))?/) ?? []
+  const page: Page = route[seg] ?? 'jobs'
+  const setPage = (p: Page) => { window.location.hash = '/' + Object.entries(route).find(([, v]) => v === p)![0] }
 
   useEffect(() => {
     const out = () => setSaved(false)
@@ -76,7 +87,7 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
-        {page === 'jobs' ? <JobsPage /> : page === 'applications' ? <ApplicationsPage /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : <CriteriaPage />}
+        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : <CriteriaPage />}
       </main>
     </div>
   )
