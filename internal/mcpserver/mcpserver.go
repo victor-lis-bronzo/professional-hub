@@ -32,6 +32,7 @@ Candidatura:
 - O hub não guarda o dossiê nem as regras de publicação do usuário: peça-os a ele (ou use os que ele já deu na conversa). Monte o currículo só com fatos do dossiê e respeite as regras. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
 - Ordem: obter_template_cv (contrato dos dados e regras de ATS; o campo template_source você pode ignorar), monte o JSON, validar_curriculo (recebe os campos do currículo na raiz) e então registrar_candidatura (os mesmos campos dentro de "curriculo").
 - registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente". Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo.
+- Quando o usuário for se candidatar ou pedir ajuda com o processo seletivo, chame contexto_candidatura (application_id ou job_id): vem tudo em um texto. Use só fatos do dossiê e nunca envie nada. Quando ele contar como foi uma etapa (entrevista, teste, retorno), registre com registrar_anotacao_candidatura; as anotações aparecem também em consultar_candidatura.
 - Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
 - Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
 - Se o hub devolver erro, leia a mensagem: ela diz o que falta.`
@@ -62,6 +63,7 @@ var toolScopes = map[string]string{
 	"consultar_candidaturas":     auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
+	"contexto_candidatura": auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
 }
 
 // requireScope recusa a chamada de ferramenta que o token não cobre.
@@ -157,6 +159,19 @@ type vagaIDIn struct {
 
 type candidaturaIDIn struct {
 	ID string `json:"id" jsonschema:"id da candidatura, como devolvido por registrar_candidatura e consultar_candidaturas (não é o id da vaga)"`
+}
+
+type contextoIn struct {
+	ApplicationID string `json:"application_id,omitempty" jsonschema:"id da candidatura (use este ou job_id)"`
+	JobID         string `json:"job_id,omitempty" jsonschema:"id da vaga: usa a candidatura mais recente dela ou, se não houver, só os dados da vaga"`
+}
+
+type anotacaoIn struct {
+	ApplicationID string `json:"application_id" jsonschema:"id da candidatura (não é o id da vaga)"`
+	Kind          string `json:"kind" jsonschema:"entrevista, teste, pergunta, retorno ou nota"`
+	Title         string `json:"title,omitempty" jsonschema:"título curto (ex.: Entrevista técnica com o time)"`
+	Body          string `json:"body,omitempty" jsonschema:"o que aconteceu, em texto livre ou Markdown; registre só o que o usuário contou"`
+	HappenedAt    string `json:"happened_at,omitempty" jsonschema:"quando ocorreu: AAAA-MM-DD ou AAAA-MM-DDTHH:MM (padrão: agora)"`
 }
 
 type sugerirDescarteIn struct {
@@ -379,9 +394,28 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidatura", Annotations: ro("Detalhes da candidatura"),
-		Description: "Devolve a candidatura com os dados do currículo e o histórico de situações."},
+		Description: "Devolve a candidatura com os dados do currículo, o histórico de situações e as anotações do processo seletivo (annotations)."},
 		handle(s, func(ctx context.Context, r *store.Repo, in candidaturaIDIn) (any, error) {
 			return r.GetApplication(ctx, in.ID)
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
+		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +
+			"Informe application_id ou job_id. Somente leitura: não envia nada nem muda a situação."},
+		handle(s, func(ctx context.Context, r *store.Repo, in contextoIn) (any, error) {
+			text, err := r.ApplicationContext(ctx, in.ApplicationID, in.JobID)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"text": text}, nil
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "registrar_anotacao_candidatura", Annotations: write("Registrar anotação do processo seletivo"),
+		Description: "Registra como foi uma etapa do processo seletivo (entrevista, teste, pergunta, retorno ou nota) em uma candidatura. " +
+			"Registre só o que o usuário contou, sem inventar. Não muda a situação da candidatura. Editar e apagar anotações é só pela interface."},
+		handle(s, func(ctx context.Context, r *store.Repo, in anotacaoIn) (any, error) {
+			return r.AddNote(ctx, store.NoteInput{ApplicationID: in.ApplicationID, Kind: in.Kind, Title: in.Title, Body: in.Body,
+				HappenedAt: in.HappenedAt, Origin: store.ActorAgent})
 		}))
 }
 

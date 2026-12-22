@@ -193,6 +193,8 @@ type ApplicationDetail struct {
 	Application Application  `json:"application"`
 	Files       []Attachment `json:"files,omitempty"`
 	Events      []Event      `json:"events"`
+	// Annotations são as anotações do processo seletivo (entrevistas, testes, retornos).
+	Annotations []ApplicationNote `json:"annotations"`
 }
 
 // GetApplication devolve a candidatura com o histórico de situações.
@@ -204,8 +206,16 @@ func (r *Repo) GetApplication(ctx context.Context, id string) (d ApplicationDeta
 		if d.Files, err = r.attachments(ctx, q, "application_id", id, "arquivo"); err != nil {
 			return err
 		}
-		d.Events, err = r.events(ctx, q, "candidatura", id)
-		return err
+		if d.Events, err = r.events(ctx, q, "candidatura", id); err != nil {
+			return err
+		}
+		if d.Annotations, err = r.notes(ctx, q, id); err != nil {
+			return err
+		}
+		if d.Annotations == nil {
+			d.Annotations = []ApplicationNote{}
+		}
+		return nil
 	})
 	return
 }

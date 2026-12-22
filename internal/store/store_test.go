@@ -689,3 +689,170 @@ func TestEditarVaga(t *testing.T) {
 		t.Errorf("isolamento: %v", err)
 	}
 }
+
+func mustApp(t *testing.T, r *Repo, url, title string) Application {
+	t.Helper()
+	res, err := r.CreateApplication(ctx, appInput(url, title))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Application
+}
+
+func TestAnotacoesDaCandidatura(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("dono")
+	app := mustApp(t, r, "https://careers.exemplo.com.br/vaga/1", "Analista")
+
+	if _, err := r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: "reuniao", Title: "x"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("tipo desconhecido: %v", err)
+	}
+	if _, err := r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteGeneral, Title: " ", Body: "N/A"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("anotação vazia: %v", err)
+	}
+	if _, err := r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteGeneral, Body: "x", HappenedAt: "ontem"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("data inválida: %v", err)
+	}
+	if _, err := r.AddNote(ctx, NoteInput{ApplicationID: "nao-existe", Kind: NoteGeneral, Body: "x"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("candidatura inexistente: %v", err)
+	}
+
+	n2, err := r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteTest, Title: "Teste técnico", Body: "Prazo de 3 dias", HappenedAt: "2026-12-22", Origin: ActorAgent})
+	if err != nil || n2.Origin != ActorAgent || n2.HappenedAt != "2026-12-22" {
+		t.Fatalf("agente: %+v %v", n2, err)
+	}
+	n1, err := r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteInterview, Title: "Entrevista de RH", HappenedAt: "2026-12-20T14:30:00-03:00"})
+	if err != nil || n1.Origin != ActorUser || n1.HappenedAt != "2026-12-20T17:30:00.000Z" {
+		t.Fatalf("usuário: %+v %v", n1, err)
+	}
+
+	d, err := r.GetApplication(ctx, app.ID)
+	if err != nil || len(d.Annotations) != 2 || d.Annotations[0].ID != n1.ID || d.Annotations[1].ID != n2.ID {
+		t.Fatalf("ordem por data do acontecimento: %+v %v", d.Annotations, err)
+	}
+
+	title := "Entrevista de RH (feita)"
+	up, err := r.UpdateNote(ctx, n1.ID, NoteEdit{Title: &title})
+	if err != nil || up.Title != title || up.Kind != NoteInterview {
+		t.Fatalf("editar: %+v %v", up, err)
+	}
+	bad, empty := "reuniao", ""
+	if _, err := r.UpdateNote(ctx, n1.ID, NoteEdit{Kind: &bad}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("editar tipo: %v", err)
+	}
+	if _, err := r.UpdateNote(ctx, n1.ID, NoteEdit{Title: &empty}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("editar deixando vazia: %v", err)
+	}
+
+	// anotar vale também depois de enviada, e não mexe no currículo congelado
+	if _, err := r.MarkSent(ctx, app.ID, ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteReturn, Body: "Retorno positivo"}); err != nil {
+		t.Errorf("anotar em candidatura enviada: %v", err)
+	}
+}
+
+func TestAnotacoesIsoladasPorDonoELixeira(t *testing.T) {
+	s, _ := newStore(t)
+	a, b := s.ForOwner("dono-a"), s.ForOwner("dono-b")
+	app := mustApp(t, a, "https://careers.exemplo.com.br/vaga/1", "Analista")
+	n, err := a.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteInterview, Title: "RH", Body: "segredo do dono A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteGeneral, Body: "x"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono anotou: %v", err)
+	}
+	body := "invadido"
+	if _, err := b.UpdateNote(ctx, n.ID, NoteEdit{Body: &body}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono editou: %v", err)
+	}
+	if err := b.DeleteNote(ctx, n.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono apagou: %v", err)
+	}
+	if _, err := b.GetApplication(ctx, app.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono leu a candidatura: %v", err)
+	}
+	if _, err := b.ApplicationContext(ctx, app.ID, ""); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono leu o contexto: %v", err)
+	}
+	if _, err := b.ApplicationContext(ctx, "", app.JobID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono leu o contexto pela vaga: %v", err)
+	}
+
+	// lixeira: some da candidatura e do contexto, volta ao restaurar, só some de vez na retenção
+	if err := a.DeleteNote(ctx, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := a.GetApplication(ctx, app.ID); len(d.Annotations) != 0 {
+		t.Error("anotação apagada continua na candidatura")
+	}
+	if text, _ := a.ApplicationContext(ctx, app.ID, ""); strings.Contains(text, "segredo do dono A") {
+		t.Error("anotação apagada continua no contexto")
+	}
+	tr, _ := a.ListTrash(ctx)
+	if len(tr) != 1 || tr[0].Kind != "anotacao" || tr[0].Label != "RH" {
+		t.Fatalf("lixeira: %+v", tr)
+	}
+	if o, _ := b.ListTrash(ctx); len(o) != 0 {
+		t.Error("lixeira vazou para outro dono")
+	}
+	if err := b.RestoreFromTrash(ctx, "anotacao", n.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono restaurou: %v", err)
+	}
+	if err := a.RestoreFromTrash(ctx, "anotacao", n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := a.GetApplication(ctx, app.ID); len(d.Annotations) != 1 {
+		t.Error("restaurar não trouxe a anotação")
+	}
+	a.DeleteNote(ctx, n.ID)
+	if _, err := s.PurgeTrash(ctx, time.Now().Add(24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if tr, _ := a.ListTrash(ctx); len(tr) != 0 {
+		t.Errorf("depois da retenção a anotação continua na lixeira: %+v", tr)
+	}
+}
+
+func TestContextoDaCandidatura(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("dono")
+	if _, err := r.ApplicationContext(ctx, "", ""); !errors.Is(err, ErrInvalid) {
+		t.Errorf("sem id: %v", err)
+	}
+	if _, err := r.ApplicationContext(ctx, "a", "b"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("os dois ids: %v", err)
+	}
+	// vaga aprovada ainda sem candidatura
+	job := mustJob(t, r, JobInput{Title: "Dev Java", URL: "https://careers.exemplo.com.br/vaga/7", Origin: OriginAgent, CompanyName: "Exemplo",
+		Description: "Java e Spring", Location: "Curitiba, PR",
+		ResearchLinks: []LinkInput{{Label: "Glassdoor", URL: "https://www.glassdoor.com.br/exemplo"}}}).Job
+	text, err := r.ApplicationContext(ctx, "", job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{ContextInstruction, "`" + job.ID + "`", "Dev Java", "Exemplo", "Curitiba, PR", "https://careers.exemplo.com.br/vaga/7",
+		"Java e Spring", "Glassdoor: https://www.glassdoor.com.br/exemplo", "ainda não há candidatura", "ainda não há currículo"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("contexto da vaga sem %q:\n%s", want, text)
+		}
+	}
+
+	// com candidatura: currículo, situação e anotações
+	app := mustApp(t, r, job.URL, "Dev Java")
+	r.AddNote(ctx, NoteInput{ApplicationID: app.ID, Kind: NoteInterview, Title: "Entrevista de RH", Body: "Perguntaram sobre pretensão salarial", HappenedAt: "2026-12-20"})
+	for _, text := range func() []string {
+		a, _ := r.ApplicationContext(ctx, app.ID, "")
+		b, _ := r.ApplicationContext(ctx, "", job.ID) // pela vaga usa a candidatura mais recente
+		return []string{a, b}
+	}() {
+		for _, want := range []string{"`" + app.ID + "`", "Situação da candidatura: pendente", "ana@example.com", "```json",
+			"2026-12-20 — Entrevista de RH (entrevista, usuario)", "Perguntaram sobre pretensão salarial"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("contexto da candidatura sem %q:\n%s", want, text)
+			}
+		}
+	}
+}

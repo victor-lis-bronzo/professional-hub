@@ -8,7 +8,7 @@ import (
 
 // TrashItem é algo apagado pela UI que ainda pode ser restaurado.
 type TrashItem struct {
-	Kind      string `json:"kind"` // vaga | anexo
+	Kind      string `json:"kind"` // vaga | anexo | anotacao
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	DeletedAt string `json:"deleted_at"`
@@ -23,6 +23,9 @@ func (r *Repo) ListTrash(ctx context.Context) (out []TrashItem, err error) {
 				WHERE j.owner_id = ?1 AND j.deleted_at IS NOT NULL
 			UNION ALL
 			SELECT 'anexo', id, CASE WHEN label <> '' THEN label ELSE filename END, deleted_at FROM attachments
+				WHERE owner_id = ?1 AND deleted_at IS NOT NULL
+			UNION ALL
+			SELECT 'anotacao', id, CASE WHEN title <> '' THEN title ELSE kind END, deleted_at FROM application_notes
 				WHERE owner_id = ?1 AND deleted_at IS NOT NULL
 			ORDER BY 4 DESC`, r.owner)
 		if e != nil {
@@ -41,9 +44,9 @@ func (r *Repo) ListTrash(ctx context.Context) (out []TrashItem, err error) {
 	return
 }
 
-// RestoreFromTrash tira a vaga ou o anexo da lixeira.
+// RestoreFromTrash tira a vaga, o anexo ou a anotação da lixeira.
 func (r *Repo) RestoreFromTrash(ctx context.Context, kind, id string) error {
-	table := map[string]string{"vaga": "jobs", "anexo": "attachments"}[kind]
+	table := map[string]string{"vaga": "jobs", "anexo": "attachments", "anotacao": "application_notes"}[kind]
 	if table == "" {
 		return invalid("tipo de item desconhecido: %q", kind)
 	}
@@ -79,6 +82,7 @@ func (s *Store) PurgeTrash(ctx context.Context, before time.Time) (keys []string
 		rows.Close()
 		for _, stmt := range []string{
 			`DELETE FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < ?1`,
+			`DELETE FROM application_notes WHERE deleted_at IS NOT NULL AND deleted_at < ?1`,
 			`DELETE FROM status_events WHERE entity_type = 'vaga' AND entity_id IN (SELECT id FROM jobs WHERE deleted_at IS NOT NULL AND deleted_at < ?1)`,
 			`DELETE FROM jobs WHERE deleted_at IS NOT NULL AND deleted_at < ?1`,
 		} {

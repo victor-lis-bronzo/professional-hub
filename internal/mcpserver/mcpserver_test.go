@@ -131,8 +131,8 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,editar_vaga,ler_criterio_ativo," +
-		"marcar_candidatura_enviada,obter_template_cv,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga,validar_curriculo"
+	want := "checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,editar_vaga,ler_criterio_ativo," +
+		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga,validar_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -378,5 +378,45 @@ func TestCandidaturaPorEnderecoComVagaDuplicadaAvisaDaAmbiguidade(t *testing.T) 
 	}
 	if !found {
 		t.Errorf("sem aviso de vaga ambígua: %v", out["warnings"])
+	}
+}
+
+func TestContextoEAnotacoesDaCandidatura(t *testing.T) {
+	e := setup(t)
+	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": curriculo()})
+	appID := str(out, "application", "id")
+	jobID := str(out, "application", "job_id")
+
+	if _, msg := e.call(t, "registrar_anotacao_candidatura", map[string]any{"application_id": appID, "kind": "reuniao", "title": "x"}); !strings.Contains(msg, "tipo de anotação") {
+		t.Errorf("tipo inválido: %q", msg)
+	}
+	n := e.mustCall(t, "registrar_anotacao_candidatura", map[string]any{"application_id": appID, "kind": "entrevista",
+		"title": "Entrevista técnica", "body": "Pediram um exemplo de fila", "happened_at": "2026-12-22"})
+	if str(n, "origin") != "agente" || str(n, "kind") != "entrevista" {
+		t.Fatalf("anotação: %v", n)
+	}
+	det := e.mustCall(t, "consultar_candidatura", map[string]any{"id": appID})
+	if an, _ := det["annotations"].([]any); len(an) != 1 {
+		t.Errorf("consultar_candidatura sem anotações: %v", det)
+	}
+	for _, args := range []map[string]any{{"application_id": appID}, {"job_id": jobID}} {
+		c := e.mustCall(t, "contexto_candidatura", args)
+		text := str(c, "text")
+		for _, want := range []string{"Vou me candidatar nesta vaga", appID, "Entrevista técnica", "Pediram um exemplo de fila", "Ana Silva"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("contexto %v sem %q", args, want)
+			}
+		}
+	}
+	// somente leitura: nada mudou
+	if det := e.mustCall(t, "consultar_candidatura", map[string]any{"id": appID}); str(det, "application", "status") != "pendente" {
+		t.Error("contexto_candidatura mudou a situação")
+	}
+	if _, msg := e.call(t, "contexto_candidatura", map[string]any{}); !strings.Contains(msg, "application_id ou job_id") {
+		t.Errorf("sem id: %q", msg)
+	}
+	if _, msg := e.call(t, "contexto_candidatura", map[string]any{"application_id": "nao-existe"}); !strings.Contains(msg, "não encontrado") {
+		t.Errorf("inexistente: %q", msg)
 	}
 }

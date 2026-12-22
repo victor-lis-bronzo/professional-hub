@@ -218,3 +218,75 @@ func TestAcaoDestrutivaPedeMFARecente(t *testing.T) {
 }
 
 func toJSON(v any) string { b, _ := json.Marshal(v); return string(bytes.TrimSpace(b)) }
+
+func TestAnotacoesEContextoPelaUIEPeloMCPComEscopos(t *testing.T) {
+	e := authSetup(t)
+	ses := e.login(t)
+	r := e.st.ForOwner("dono")
+	res, err := r.CreateApplication(context.Background(), store.ApplicationInput{JobURL: "https://careers.exemplo.com.br/vaga/1", JobTitle: "Analista",
+		CVData: json.RawMessage(`{"name":"Ana Silva","email":"ana@example.com","experience":[{"role":"Analista"}]}`), TemplateVersion: "v1", CompilerVersion: "c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := res.Application
+	// outro dono com candidatura própria: nada dele aparece nem pode ser tocado
+	other, err := e.st.ForOwner("outro").CreateApplication(context.Background(), store.ApplicationInput{JobURL: "https://careers.exemplo.com.br/vaga/9", JobTitle: "Segredo",
+		CVData: json.RawMessage(`{"name":"Outra Pessoa","email":"o@example.com","experience":[{"role":"X"}]}`), TemplateVersion: "v1", CompilerVersion: "c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// UI: criar, editar, contexto, apagar
+	code, n := e.req(t, ses, "POST", "/api/applications/"+app.ID+"/notes", `{"kind":"entrevista","title":"RH","body":"Foi bem","happened_at":"2026-12-20"}`)
+	if code != 201 || n["origin"] != "usuario" {
+		t.Fatalf("criar anotação: %d %v", code, n)
+	}
+	nid := n["id"].(string)
+	if code, _ := e.req(t, ses, "POST", "/api/applications/"+app.ID+"/notes", `{"kind":"reuniao","title":"x"}`); code != 422 {
+		t.Errorf("tipo inválido: %d", code)
+	}
+	if code, _ := e.req(t, ses, "POST", "/api/applications/"+other.Application.ID+"/notes", `{"kind":"nota","body":"x"}`); code != 404 {
+		t.Errorf("anotar em candidatura de outro dono: %d", code)
+	}
+	if code, up := e.req(t, ses, "PATCH", "/api/notes/"+nid, `{"body":"Foi muito bem"}`); code != 200 || up["body"] != "Foi muito bem" {
+		t.Errorf("editar: %d %v", code, up)
+	}
+	code, ctxOut := e.req(t, ses, "GET", "/api/applications/"+app.ID+"/context", "")
+	if text, _ := ctxOut["text"].(string); code != 200 || !strings.Contains(text, "Foi muito bem") || !strings.Contains(text, "Ana Silva") {
+		t.Errorf("contexto: %d %v", code, ctxOut)
+	}
+	if code, out := e.req(t, ses, "GET", "/api/jobs/"+res.Application.JobID+"/context", ""); code != 200 || !strings.Contains(toJSON(out), "Vou me candidatar") {
+		t.Errorf("contexto pela vaga: %d", code)
+	}
+	if code, _ := e.req(t, ses, "GET", "/api/applications/"+other.Application.ID+"/context", ""); code != 404 {
+		t.Errorf("contexto de outro dono: %d", code)
+	}
+	if code, _ := e.req(t, ses, "GET", "/api/jobs/"+other.Application.JobID+"/context", ""); code != 404 {
+		t.Errorf("contexto da vaga de outro dono: %d", code)
+	}
+
+	// MCP: token só de leitura de candidaturas lê o contexto, mas não anota
+	_, tk := e.req(t, ses, "POST", "/api/tokens", `{"name":"leitor","scopes":["candidaturas:ler"],"days":1}`)
+	secret := tk["secret"].(string)
+	if denied, err := e.mcpCall(t, secret, "contexto_candidatura", map[string]any{"application_id": app.ID}); err != nil || denied {
+		t.Errorf("contexto_candidatura com candidaturas:ler: denied=%v err=%v", denied, err)
+	}
+	if denied, err := e.mcpCall(t, secret, "registrar_anotacao_candidatura", map[string]any{"application_id": app.ID, "kind": "nota", "body": "x"}); err != nil || !denied {
+		t.Errorf("registrar_anotacao_candidatura deveria ser negada: denied=%v err=%v", denied, err)
+	}
+	// token de vagas não lê candidaturas
+	_, tk2 := e.req(t, ses, "POST", "/api/tokens", `{"name":"vagas","scopes":["vagas:ler"],"days":1}`)
+	if denied, err := e.mcpCall(t, tk2["secret"].(string), "contexto_candidatura", map[string]any{"application_id": app.ID}); err != nil || !denied {
+		t.Errorf("contexto_candidatura sem escopo deveria ser negada: denied=%v err=%v", denied, err)
+	}
+
+	if code, _ := e.req(t, ses, "DELETE", "/api/notes/"+nid, ""); code != 204 {
+		t.Errorf("apagar: %d", code)
+	}
+	if code, tr := e.req(t, ses, "GET", "/api/trash", ""); code != 200 || !strings.Contains(toJSON(tr), `"anotacao"`) {
+		t.Errorf("lixeira: %d %v", code, tr)
+	}
+	if code, _ := e.req(t, ses, "POST", "/api/trash/anotacao/"+nid+"/restore", ""); code != 204 && code != 200 {
+		t.Errorf("restaurar: %d", code)
+	}
+}
