@@ -30,12 +30,21 @@
 #let name = field(data, "name")
 #set document(title: if name != none { name + " – " + (if lang == "en" { "Resume" } else { "Currículo" }) } else { "Currículo" },
   author: if name != none { name } else { () })
-#set page(paper: "a4", margin: (x: 1.8cm, y: 1.6cm))
-#set text(font: "Libertinus Serif", size: 10.5pt, lang: lang)
-#set par(justify: false, leading: 0.55em, spacing: 0.7em)
-#set list(indent: 0.6em, body-indent: 0.5em, spacing: 0.45em)
-#show heading.where(level: 1): it => block(above: 1.1em, below: 0.55em, {
-  text(weight: "bold", size: 11.5pt, it.body)
+// Passo de compactação `_fit` (0 a 3), escolhido pelo navegador para o currículo
+// caber em 1 página (regra de 1 página do CONTRACT.md). Não faz parte dos dados do
+// agente: o navegador o injeta só na hora de compilar. 0 é o visual padrão.
+#let fit = { let f = get(data, "_fit"); if type(f) == int and f >= 0 { calc.min(f, 3) } else { 0 } }
+#let fit-size = (10.5pt, 10pt, 9.5pt, 9.5pt).at(fit)
+#let fit-mx = (1.8cm, 1.6cm, 1.5cm, 1.4cm).at(fit)
+#let fit-my = (1.6cm, 1.4cm, 1.2cm, 1.0cm).at(fit)
+#let fit-gap = (1.0, 0.85, 0.7, 0.55).at(fit) // escala dos espaçamentos
+
+#set page(paper: "a4", margin: (x: fit-mx, y: fit-my))
+#set text(font: "Libertinus Serif", size: fit-size, lang: lang)
+#set par(justify: false, leading: 0.55em * fit-gap, spacing: 0.7em * fit-gap)
+#set list(indent: 0.6em, body-indent: 0.5em, spacing: 0.45em * fit-gap)
+#show heading.where(level: 1): it => block(above: 1.1em * fit-gap, below: 0.55em * fit-gap, {
+  text(weight: "bold", size: fit-size + 1pt, it.body)
   v(-0.45em)
   line(length: 100%, stroke: 0.5pt)
 })
@@ -51,8 +60,9 @@
   let e = if get(d, "current") == true { titles.present } else { field(d, "end") }
   if s != none and e != none { s + " – " + e } else if s != none { s } else { e }
 }
-// Linha com texto à esquerda e período à direita; some o período se vazio.
-#let row(left, right) = if right != none { [#left #h(1fr) #right] } else { left }
+// Linha com texto à esquerda e período à direita; some o período se vazio. O período
+// nunca quebra de linha (box): se não couber ao lado, o cargo quebra antes dele.
+#let row(left, right) = if right != none { [#left #h(1fr) #box(right)] } else { left }
 
 // ---------- cabeçalho ----------
 #let link-text(u) = u.replace(regex("^https?://(www\.)?"), "").trim("/", at: end)
@@ -81,7 +91,7 @@
   section(titles.experience, {
     for e in experience {
       let head = join((field(e, "role"), field(e, "company"), field(e, "location")), ", ")
-      block(breakable: false, above: 0.8em, below: 0.3em, row(strong(head), period(e)))
+      block(breakable: false, above: 0.8em * fit-gap, below: 0.3em * fit-gap, row(strong(head), period(e)))
       let bullets = strs(get(e, "bullets"))
       if bullets.len() > 0 { list(..bullets) }
     }
@@ -96,7 +106,7 @@
       // Instituição na primeira linha, curso na segunda: o analisador separa melhor.
       let degree = join((field(e, "degree"), field(e, "field")), " – ")
       let head = join((field(e, "institution"), field(e, "location")), ", ")
-      block(breakable: false, above: 0.8em, below: 0.3em, {
+      block(breakable: false, above: 0.8em * fit-gap, below: 0.3em * fit-gap, {
         if head != none { row(strong(head), period(e)) } else if period(e) != none { align(right, period(e)) }
         if degree != none { if head != none { linebreak() }; degree }
       })
