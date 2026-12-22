@@ -25,6 +25,7 @@ Fluxo de curadoria:
 1. Chame ler_criterio_ativo e só considere vagas que cumprem esse critério (nunca envie vagas fora dele). Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
 2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe. Se achar correspondências, não registre de novo: use o id (job_id) da vaga existente.
 3. Envie com registrar_vaga, incluindo a empresa e links de pesquisa (ex.: avaliações). A vaga chega "para revisar"; o usuário aprova ou descarta no hub.
+3b. Para corrigir ou completar uma vaga já registrada (título, link, local, descrição), use editar_vaga: só os campos enviados mudam; a situação da vaga e a empresa não mudam.
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
 
 Candidatura:
@@ -56,7 +57,7 @@ func New(version string, s *store.Store, aud ToolAuditor) http.Handler {
 var toolScopes = map[string]string{
 	"ler_criterio_ativo": auth.ScopeVagasRead, "checar_vaga": auth.ScopeVagasRead,
 	"consultar_vagas": auth.ScopeVagasRead, "consultar_vaga": auth.ScopeVagasRead,
-	"registrar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
+	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
 	"registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"consultar_candidaturas":     auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
@@ -134,6 +135,14 @@ type registrarVagaIn struct {
 	CompanyName    string            `json:"company_name,omitempty" jsonschema:"nome da empresa; obrigatório quando o link é de um site de vagas (LinkedIn, Indeed...)"`
 	CompanyWebsite string            `json:"company_website,omitempty" jsonschema:"site da empresa"`
 	ResearchLinks  []store.LinkInput `json:"research_links,omitempty" jsonschema:"links de pesquisa sobre a empresa (ex.: avaliações de funcionários)"`
+}
+
+type editarVagaIn struct {
+	ID          string  `json:"id" jsonschema:"id da vaga (job_id)"`
+	Title       *string `json:"title,omitempty" jsonschema:"novo título (só se for corrigir)"`
+	URL         *string `json:"url,omitempty" jsonschema:"novo endereço da vaga"`
+	Description *string `json:"description,omitempty" jsonschema:"nova descrição (substitui a atual)"`
+	Location    *string `json:"location,omitempty" jsonschema:"local como o anúncio informa (cidade/UF, \"Remoto\"...)"`
 }
 
 type listarVagasIn struct {
@@ -274,6 +283,12 @@ func (s *Server) register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_vaga", Annotations: ro("Detalhes da vaga"),
 		Description: "Devolve a vaga com a empresa (links de pesquisa e anotações), candidaturas e histórico de situações."},
 		handle(s, func(ctx context.Context, r *store.Repo, in vagaIDIn) (any, error) { return r.GetJob(ctx, in.ID) }))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "editar_vaga", Annotations: write("Editar vaga"),
+		Description: "Corrige ou completa uma vaga já registrada: título, endereço, descrição e local. Só os campos enviados mudam. Não muda a situação nem a empresa. Se o novo endereço repetir o de outra vaga, salva e devolve aviso em warnings."},
+		handle(s, func(ctx context.Context, r *store.Repo, in editarVagaIn) (any, error) {
+			return r.UpdateJob(ctx, in.ID, store.JobEdit{Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location})
+		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "sugerir_descarte_vaga", Annotations: write("Sugerir descarte de vaga"),
 		Description: "Sugere descartar a vaga, com motivo. A vaga só é descartada quando o usuário confirmar no hub."},

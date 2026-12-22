@@ -131,7 +131,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,ler_criterio_ativo," +
+	want := "checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,editar_vaga,ler_criterio_ativo," +
 		"marcar_candidatura_enviada,obter_template_cv,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga,validar_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
@@ -176,6 +176,10 @@ func TestFluxoDeCuradoria(t *testing.T) {
 		t.Errorf("duplicada: %v", out)
 	}
 
+	ed := e.mustCall(t, "editar_vaga", map[string]any{"id": id, "location": "Palhoça, SC"})
+	if str(ed, "job", "location") != "Palhoça, SC" || str(ed, "job", "status") != "para_revisar" {
+		t.Errorf("editar_vaga: %v", ed)
+	}
 	if _, msg := e.call(t, "sugerir_descarte_vaga", map[string]any{"id": id, "motivo": " "}); !strings.Contains(msg, "motivo") {
 		t.Errorf("sem motivo: %q", msg)
 	}

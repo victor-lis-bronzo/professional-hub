@@ -174,3 +174,6 @@ type: log
 ## [2026-12-21] fix | Local da vaga e remoção de link de pesquisa da empresa
 - Pedido do usuário após o primeiro ciclo real (busca → aprovação → candidatura). Vaga ganha o campo `location` (migração 0008; `registrar_vaga` aceita `location`; a tela mostra "local"). A tela de vagas ganha o botão "Remover" nos links de pesquisa da empresa (usa `DELETE /attachments/{id}`, vai para a lixeira).
 
+## [2026-12-21] feature | Edição de vaga (tela, API e MCP)
+- Pedido do usuário. `PATCH /api/jobs/{id}` e botão "Editar vaga" na tela (título, endereço, local, descrição; situação e empresa não mudam; endereço repetido salva e avisa). Nova ferramenta MCP `editar_vaga` (escopo `vagas:escrever`) para o agente corrigir ou completar vagas já registradas.
+
