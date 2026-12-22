@@ -31,6 +31,9 @@ type Mock struct {
 	Username, Password string
 	TOTPSecret         string // base32
 	Owner              string
+	// FixedCode, se não vazio, é aceito além do TOTP. Só para desenvolvimento local
+	// (ver NewMockLocalDev).
+	FixedCode string
 }
 
 // NewMock valida a configuração: todos os campos são obrigatórios.
@@ -76,7 +79,7 @@ func (m *Mock) VerifyMFA(owner, code string, now time.Time) bool {
 	if err != nil {
 		return false
 	}
-	ok := false
+	ok := m.FixedCode != "" && eq(code, m.FixedCode)
 	for _, skew := range []int{-1, 0, 1} { // tolera 30 s de diferença de relógio
 		if eq(code, TOTP(key, now.Add(time.Duration(skew)*30*time.Second))) {
 			ok = true

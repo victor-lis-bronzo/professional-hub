@@ -51,3 +51,21 @@ func TestMockLogin(t *testing.T) {
 		t.Error("segredo inválido aceito")
 	}
 }
+
+func TestCodigoFixoSoQuandoConfigurado(t *testing.T) {
+	m, err := NewMockLocalDev("u", "x", "JBSWY3DPEHPK3PXP", "o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if m.VerifyMFA("o", "111111", now) {
+		t.Error("sem FixedCode, 111111 não pode passar")
+	}
+	m.FixedCode = "111111"
+	if !m.VerifyMFA("o", "111111", now) {
+		t.Error("com FixedCode, 111111 deveria passar")
+	}
+	if m.VerifyMFA("o", "222222", now) {
+		t.Error("outro código não pode passar")
+	}
+}

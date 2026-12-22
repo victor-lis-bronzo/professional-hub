@@ -76,6 +76,13 @@ func run() error {
 	if m, err := newIdp(cfg.MockUser, cfg.MockPassword, cfg.MockTOTPSecret, cfg.OwnerID); err != nil {
 		log.Printf("aviso: login da interface desativado (%v); só tokens de API do MCP funcionam", err)
 	} else {
+		if fixed := os.Getenv("HUB_MOCK_FIXED_CODE"); fixed != "" {
+			if os.Getenv("HUB_MOCK_ALLOW_WEAK") != "1" {
+				return errors.New("HUB_MOCK_FIXED_CODE exige HUB_MOCK_ALLOW_WEAK=1 (e HUB_ADDR em endereço local)")
+			}
+			m.FixedCode = fixed
+			log.Printf("aviso: código de MFA fixo ativo (HUB_MOCK_FIXED_CODE); use só em máquina local")
+		}
 		idp = m
 		loginHandler = api.NewLogin(st, m, aud.LoginFailed)
 	}
