@@ -834,7 +834,7 @@ func TestContextoDaCandidatura(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{ContextInstruction, "`" + job.ID + "`", "Dev Java", "Exemplo", "Curitiba, PR", "https://careers.exemplo.com.br/vaga/7",
-		"Java e Spring", "Glassdoor: https://www.glassdoor.com.br/exemplo", "ainda não há candidatura", "ainda não há currículo"} {
+		"Java e Spring", "Glassdoor: https://www.glassdoor.com.br/exemplo", "ainda não há candidatura", "ainda não há currículo", "Contrato (CLT/PJ): não informado"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("contexto da vaga sem %q:\n%s", want, text)
 		}
@@ -853,6 +853,21 @@ func TestContextoDaCandidatura(t *testing.T) {
 			if !strings.Contains(text, want) {
 				t.Errorf("contexto da candidatura sem %q:\n%s", want, text)
 			}
+		}
+	}
+}
+
+func TestContextoSemLocalDizNaoInformado(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	job := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/5", CompanyName: "Exemplo"}).Job
+	txt, err := r.ApplicationContext(ctx, "", job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Local e modelo (remoto/híbrido/presencial): não informado no hub", "Contrato (CLT/PJ): não informado no hub", "Se ainda não houver, avalie a vaga contra o meu dossiê"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("faltou %q no contexto:\n%s", want, txt)
 		}
 	}
 }
