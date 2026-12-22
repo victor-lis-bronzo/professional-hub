@@ -98,3 +98,92 @@ type: log
 - [[regras-de-publicacao]] generalizada: os detalhes sensíveis ficam só no dossiê privado (schema R1). O texto anterior continua no histórico do git (commit 2476098); o repositório é privado.
 - Links quebrados do log para páginas removidas viraram texto simples. Lint: 69 páginas, 0 erros, 0 avisos.
 - Backup do SQLite: diário e leve, sem processo residente; o usuário aceita o risco (ver [[2026-12-21-sqlite-no-inicio]] e [[deploy-24x7]]).
+
+## [2026-12-21] implement | Scaffold do hub entregue (#1)
+- Task [[scaffold-projeto]] concluída: módulo Go com API, MCP e SPA React no mesmo binário; SQLite em WAL com migrações; build ARM64; RSS em repouso ~14 MiB.
+- Atualizados: [[2026-12-21-go-e-spa-react]] e [[2026-12-21-sqlite-no-inicio]] (estado real), índice.
+
+## [2026-12-21] implement | Template de CV em Typst (#20, parcial)
+- Task [[cv-typst-ats]] em andamento: template v1, fixtures, testes com `pdftotext` e `pypdf`, equivalência CLI × typst.ts, comparativo com LaTeX (em [[2026-12-21-cv-em-typst]]).
+- Pendente: validação em analisadores reais de currículo (ação do usuário).
+
+## [2026-12-21] implement | Modelo de vagas entregue (#8)
+- Task [[modelo-de-vagas]] concluída: esquema com isolamento por dono no banco, camada de dados única, regras BR-001 a BR-006, BR-008, BR-010 a BR-013 testadas, congelamento do CV ao enviar.
+- Atualizada [[modelo-de-dominio]] (estado real). Suposições a confirmar listadas na task.
+
+## [2026-12-21] implement | Servidor MCP entregue (#13)
+- Task [[servidor-mcp-hub]] concluída: 11 ferramentas, dono pela credencial, currículo validado, avisos de repetição, sem apagar nem exportar (BR-020). Atualizada [[integracoes-e-mcp]].
+- Corrigido no caminho: arquivo do banco passou a ser criado com permissão 0600.
+
+## [2026-12-21] implement | Isolamento por dono (#22) e template pelo MCP (#26, parcial)
+- [[isolamento-por-dono]] concluída (guarda de camada, isolamento no banco e na API). [[servir-template-cv-mcp]] em andamento: ferramentas `obter_template_cv` e `validar_curriculo` prontas; faltam a compilação no navegador (UI) e o teste nos três clientes.
+
+## [2026-12-21] implement | Critério de busca editável (#14)
+- Task [[criterios-de-busca]] concluída: API, histórico e primeira tela do front-end React. #20 segue aberta só pelo teste em analisadores reais de currículo.
+
+## [2026-12-21] implement | UI de revisão de vagas (#16)
+- Task [[ui-revisao-de-vagas]] concluída (apagar sem MFA recente, ver pendência na task). Cobre REQ-001 e BR-011.
+
+## [2026-12-21] implement | UI de acompanhamento (#17) e anexos e links (#15)
+- [[ui-acompanhamento-candidaturas]] e [[anexos-e-links]] concluídas: PDF compilado no navegador, armazenamento local de arquivos com limite e tipos permitidos, origem dos anexos. WASM do typst.ts medido em 28 MB. #20 segue aberta só pelo teste em analisadores reais; #26 ainda precisa do teste nos clientes Claude, Codex e Gemini CLI.
+
+## [2026-12-21] implement | Auditoria (#24, parcial)
+- [[auditoria-e-logs]] em andamento: log de MCP, mudanças da UI e falhas de login, retenção e alerta no log do processo. Falta a autenticação real (#18) e o alerta externo.
+
+## [2026-12-21] implement | Contenção de dano (#25, parcial)
+- [[limitar-estrago-invasao]] em andamento: rate limit por credencial com alerta e interruptor de emergência. Faltam MFA, lixeira e a parte de AWS.
+
+## [2026-12-21] implement | Autenticação do MCP e da UI (#18, parcial)
+- [[autenticacao-mcp-e-ui]] em andamento: login simulado com senha e TOTP, tokens de API com escopo, validade, hash e revogação, MFA recente para ações destrutivas, interruptor de revogação total. Falta o Cognito real e a passkey. Atualizadas [[limitar-estrago-invasao]] e [[auditoria-e-logs]].
+
+## [2026-12-21] implement | Lixeira com retenção (#25)
+- [[limitar-estrago-invasao]]: apagar vai para a lixeira e some de vez depois de 30 dias. Restam os itens de AWS.
+
+## [2026-12-21] test | Primeiro analisador de currículo real (#20)
+- [[cv-typst-ats]]: Affinda (Docker local) leu o PDF fictício com qualidade 0,95; achados no GitHub quebrado em duas linhas, formação duplicada e conquistas vazias. Falta o segundo analisador.
+
+## [2026-12-21] test | Segundo analisador de currículo (#20 concluída)
+- [[cv-typst-ats]]: OpenResume (código aberto, harness local) leu tudo no PDF em inglês e nada das seções no PDF em português (limite do parser, só inglês). Dois analisadores testados; task concluída.
+
+## [2026-12-21] test | Clientes MCP (#26)
+- [[servir-template-cv-mcp]]: Claude Code instalado, mas com login expirado e aprovação manual pendente; Codex e Gemini CLI ausentes. Critério dos três clientes segue aberto.
+
+## [2026-12-21] test | Subagente Claude no MCP (#26)
+- [[servir-template-cv-mcp]]: fluxo completo exercitado por um agente independente; corrigidos aviso de vaga ambígua, instruções, ferramenta desconhecida e descrições de parâmetros. Os três clientes reais seguem sem teste.
+
+
+## [2026-12-21] ui | Redesenho da interface
+- Layout de barra lateral com lista e detalhe e paleta quente editorial (creme, marrom, terracota), escolhidos pelo usuário entre cinco propostas. Só o visual mudou; a lógica das telas é a mesma. Código em `web/src/styles.css` e nas telas de `web/src`.
+
+## [2026-12-21] test | MCP no Claude Code real (#26)
+- [[servir-template-cv-mcp]]: o usuário rodou `scripts/testar-mcp-claude.sh`; 9 passos passaram e 1 foi parcial (nota 8,5). Ajustadas as descrições de `id` e o contrato do currículo. Faltam Codex e Gemini CLI.
+
+## [2026-12-21] test | MCP no Antigravity CLI (#26)
+- [[servir-template-cv-mcp]]: 10 de 10 passos passaram (nota 9,0). Gemini CLI saiu do critério (o usuário usa o Antigravity CLI). Script unificado `scripts/testar-mcp.sh`. Falta o Codex.
+
+## [2026-12-21] decision | Codex fora do critério de clientes do MCP (#26)
+- [[servir-template-cv-mcp]]: por decisão do usuário, o critério de clientes passa a ser Claude Code e Antigravity CLI, ambos testados. Sobra em aberto só o critério da checagem de PDF na pré-visualização (decisão pendente).
+
+## [2026-12-21] done | Concluída a #26 (template e validação do CV pelo MCP)
+- [[servir-template-cv-mcp]]: critério da checagem de PDF reescrito com o aval do usuário (avisos no `validar_curriculo`; a checagem de PDF fica nos testes do template) e task marcada como concluída. Clientes testados: Claude Code e Antigravity CLI.
+
+## [2026-12-21] fix | Empresa não é mais ligada pelo domínio de agregador (BR-005)
+- [[br-005-empresa-igual-por-nome-site-links]]: no primeiro uso real, a vaga de uma empresa foi ligada a outra só porque os dois anúncios estavam em guiadeti.com.br. Agora agregadores brasileiros conhecidos contam como site de vagas, o site da empresa só é deduzido do anúncio quando o nome também é, e domínio compartilhado com nome diferente mantém as empresas separadas e avisa. `registrar_vaga` passa a devolver `company`, `research_links` e `warnings` (lista, nunca ausente).
+- Login local: `HUB_MOCK_ALLOW_WEAK=1` permite senha curta, só com `HUB_ADDR` em endereço local.
+
+## [2026-12-21] fix | Local da vaga e remoção de link de pesquisa da empresa
+- Pedido do usuário após o primeiro ciclo real (busca → aprovação → candidatura). Vaga ganha o campo `location` (migração 0008; `registrar_vaga` aceita `location`; a tela mostra "local"). A tela de vagas ganha o botão "Remover" nos links de pesquisa da empresa (usa `DELETE /attachments/{id}`, vai para a lixeira).
+
+## [2026-12-21] feature | Edição de vaga (tela, API e MCP)
+- Pedido do usuário. `PATCH /api/jobs/{id}` e botão "Editar vaga" na tela (título, endereço, local, descrição; situação e empresa não mudam; endereço repetido salva e avisa). Nova ferramenta MCP `editar_vaga` (escopo `vagas:escrever`) para o agente corrigir ou completar vagas já registradas.
+
+## [2026-12-21] feature | Candidatura pronta para enviar (#29)
+- [[candidatura-pronta-para-enviar]]: nome do PDF `<Nome> - <Vaga> - <Empresa>.pdf` e visualizador sem barra; currículo em 1 página com compactação automática (`_fit`) e aviso se não couber; "Arquivos" renomeado para "Anexos (opcional)" com ajuda; botão "Copiar contexto para me candidatar" e MCP `contexto_candidatura`; anotações do processo seletivo por candidatura (migração 0009, API, linha do tempo, MCP `registrar_anotacao_candidatura`, lixeira, isolamento por dono). Atualizados [[integracoes-e-mcp]], [[modelo-de-dominio]] e [[acompanhamento-de-candidaturas]]; `CONTRACT.md` ganhou a regra de 1 página.
+
+## [2026-12-21] feature | Notas da vaga, edição de candidatura e instrução de ATS (#32)
+- [[notas-da-vaga-e-edicao-de-candidatura]]: `editar_candidatura` (tela, API e MCP), notas de compatibilidade e qualidade da vaga (`avaliar_vaga`, migração 0010) e instrução de teste de ATS nas instruções do servidor MCP. A API passou a responder 422/409 para currículo inválido/congelado (antes 500).
+
+## [2026-12-21] decision | Critérios separados com liga e desliga (BR-022 substitui BR-008)
+- Pedido do usuário (`raw/2026-12-21-criterios-em-uso.md`): o perfil de empresa (grande, consolidada, internacional, com benefícios, sem startup imatura nem PJ) vira um critério separado, e cada critério pode ser ligado ou ocultado. [[br-008-um-criterio-ativo-por-vez]] fica `deprecated`; vale [[br-022-criterios-em-uso-ligados-ou-ocultos]]. A pergunta em aberto sobre "um perfil por fase" foi respondida e saiu do catálogo.
+- Código: migração 0012 (remove o índice único e aceita a ação "ocultado" no histórico), `DeactivateCriteria`, rota `deactivate`, `ler_criterio_ativo` com lista, interruptor na tela. A edição que eu tinha feito no critério original foi desfeita e o perfil de empresa virou o critério "Perfil de empresa: grande, consolidada e internacional".
+

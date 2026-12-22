@@ -33,5 +33,8 @@ O hub roda 24/7 na menor máquina possível ([[2026-12-21-hospedar-em-ec2]]). O 
 ## Consequências
 - ✅ Cabe com folga na t4g.micro; deploy é copiar um binário. ⚠️ O usuário aprende Go no projeto. ⚠️ O SDK de MCP em Go é jovem e muda; fixar a versão.
 
+## Estado real (2026-12-21)
+Scaffold entregue ([[scaffold-projeto]]): SDK `github.com/modelcontextprotocol/go-sdk` v1.9.1 fixado, SPA embutida com `embed`, ~14 MiB de RSS em repouso.
+
 ## Origem
 - Conversa de 2026-12-21.

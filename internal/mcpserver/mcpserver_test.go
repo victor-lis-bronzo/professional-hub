@@ -1,0 +1,448 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sort"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+)
+
+var ctx = context.Background()
+
+type bearer struct{ token string }
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+type env struct {
+	st      *store.Store
+	session *mcp.ClientSession
+	url     string
+}
+
+func setup(t *testing.T) *env {
+	t.Helper()
+	d, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	st := store.New(d)
+	h := httpserver.New(httpserver.Options{
+		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st, nil),
+		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
+	})
+	ts := httptest.NewServer(h)
+	t.Cleanup(ts.Close)
+	client := mcp.NewClient(&mcp.Implementation{Name: "teste", Version: "1"}, nil)
+	sess, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+		Endpoint: ts.URL + "/mcp", HTTPClient: &http.Client{Transport: bearer{"segredo"}}, DisableStandaloneSSE: true,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sess.Close() })
+	return &env{st: st, session: sess, url: ts.URL}
+}
+
+// call chama a ferramenta e devolve o JSON estruturado (ou o texto do erro).
+func (e *env) call(t *testing.T, name string, args map[string]any) (out map[string]any, errText string) {
+	t.Helper()
+	res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("%s: erro de protocolo: %v", name, err)
+	}
+	if res.IsError {
+		var sb strings.Builder
+		for _, c := range res.Content {
+			if tc, ok := c.(*mcp.TextContent); ok {
+				sb.WriteString(tc.Text)
+			}
+		}
+		return nil, sb.String()
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	json.Unmarshal(b, &out)
+	return out, ""
+}
+
+func (e *env) mustCall(t *testing.T, name string, args map[string]any) map[string]any {
+	t.Helper()
+	out, errText := e.call(t, name, args)
+	if errText != "" {
+		t.Fatalf("%s falhou: %s", name, errText)
+	}
+	return out
+}
+
+func str(m map[string]any, path ...string) string {
+	var cur any = m
+	for _, p := range path {
+		mm, _ := cur.(map[string]any)
+		cur = mm[p]
+	}
+	s, _ := cur.(string)
+	return s
+}
+
+func warningCodes(out map[string]any, key string) (codes []string) {
+	ws, _ := out[key].([]any)
+	for _, w := range ws {
+		codes = append(codes, w.(map[string]any)["code"].(string))
+	}
+	return
+}
+
+func TestSemCredencialRecusa(t *testing.T) {
+	e := setup(t)
+	resp, err := http.Post(e.url+"/mcp", "application/json", strings.NewReader(`{}`))
+	if err != nil || resp.StatusCode != 401 {
+		t.Errorf("sem token: %v %v", resp, err)
+	}
+}
+
+// BR-020: o agente não tem como apagar em definitivo nem exportar tudo.
+func TestFerramentasDisponiveis(t *testing.T) {
+	e := setup(t)
+	res, err := e.session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+		for _, bad := range []string{"apagar", "excluir", "deletar", "exportar", "delete", "export", "remover"} {
+			if strings.Contains(tool.Name, bad) {
+				t.Errorf("ferramenta %q viola a BR-020", tool.Name)
+			}
+		}
+	}
+	sort.Strings(names)
+	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,editar_candidatura,editar_vaga,ler_criterio_ativo," +
+		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga,validar_curriculo"
+	if strings.Join(names, ",") != want {
+		t.Errorf("ferramentas = %v", names)
+	}
+}
+
+func TestCriterioAtivo(t *testing.T) {
+	e := setup(t)
+	if _, msg := e.call(t, "ler_criterio_ativo", nil); !strings.Contains(msg, "não há critério") {
+		t.Errorf("sem critério: %q", msg)
+	}
+	r := e.st.ForOwner("dono-1")
+	r.SaveCriteria(ctx, store.CriteriaInput{Name: "Fase 1", Description: "CLT, remoto, júnior", Activate: true})
+	r.SaveCriteria(ctx, store.CriteriaInput{Name: "Empresa", Description: "grande e internacional", Activate: true})
+	hidden, _ := r.SaveCriteria(ctx, store.CriteriaInput{Name: "Oculto", Description: "PJ, pleno"})
+	out := e.mustCall(t, "ler_criterio_ativo", nil)
+	cs, _ := out["criterios"].([]any)
+	if len(cs) != 2 || str(cs[0].(map[string]any), "name") != "Fase 1" || !strings.Contains(str(cs[0].(map[string]any), "description"), "CLT") {
+		t.Errorf("critérios = %v", out)
+	}
+	for _, c := range cs {
+		if str(c.(map[string]any), "id") == hidden.ID {
+			t.Error("critério oculto não pode vir para o agente")
+		}
+	}
+}
+
+// Fluxo 1 — curadoria: checar, registrar, repetir (aviso), sugerir descarte.
+func TestFluxoDeCuradoria(t *testing.T) {
+	e := setup(t)
+	vaga := map[string]any{"title": "Analista Júnior", "url": "https://careers.exemplo.com/vaga/1",
+		"company_name": "Empresa Exemplo Ltda", "description": "CLT, remoto",
+		"research_links": []any{map[string]any{"label": "Glassdoor", "url": "https://www.glassdoor.com.br/exemplo"}}}
+
+	out := e.mustCall(t, "checar_vaga", map[string]any{"url": vaga["url"]})
+	if out["exists"] != false {
+		t.Fatalf("checar antes: %v", out)
+	}
+	out = e.mustCall(t, "registrar_vaga", vaga)
+	id := str(out, "job", "id")
+	if str(out, "job", "status") != "para_revisar" || out["company_created"] != true || str(out, "job", "origin") != "agente" {
+		t.Fatalf("registrar: %v", out)
+	}
+	if out = e.mustCall(t, "checar_vaga", map[string]any{"url": "https://www.careers.exemplo.com/vaga/1/?utm_source=x"}); out["exists"] != true {
+		t.Errorf("checar depois: %v", out)
+	}
+	// envio duplicado: aceito e sinalizado
+	out = e.mustCall(t, "registrar_vaga", vaga)
+	if codes := warningCodes(out, "warnings"); len(codes) != 1 || codes[0] != "vaga_repetida" || str(out, "job", "id") == id {
+		t.Errorf("duplicada: %v", out)
+	}
+
+	ed := e.mustCall(t, "editar_vaga", map[string]any{"id": id, "location": "Palhoça, SC"})
+	if str(ed, "job", "location") != "Palhoça, SC" || str(ed, "job", "status") != "para_revisar" {
+		t.Errorf("editar_vaga: %v", ed)
+	}
+	av := e.mustCall(t, "avaliar_vaga", map[string]any{"id": id, "compat_score": 8, "compat_note": "casa com o critério e a stack",
+		"quality_score": 6, "quality_note": "Glassdoor 3,5/5 (40 avaliações)"})
+	if str(av, "job", "compat_origin") != "agente" || av["job"].(map[string]any)["quality_score"].(float64) != 6 {
+		t.Errorf("avaliar_vaga: %v", av)
+	}
+	if _, msg := e.call(t, "avaliar_vaga", map[string]any{"id": id, "quality_score": 5}); !strings.Contains(msg, "justificativa") {
+		t.Errorf("nota sem justificativa: %q", msg)
+	}
+	if _, msg := e.call(t, "sugerir_descarte_vaga", map[string]any{"id": id, "motivo": " "}); !strings.Contains(msg, "motivo") {
+		t.Errorf("sem motivo: %q", msg)
+	}
+	out = e.mustCall(t, "sugerir_descarte_vaga", map[string]any{"id": id, "motivo": "exige presença no escritório"})
+	if str(out, "status") != "para_revisar" || str(out, "discard_suggested_reason") == "" {
+		t.Errorf("sugestão não pode descartar sozinha: %v", out)
+	}
+
+	lista := e.mustCall(t, "consultar_vagas", map[string]any{"status": "para_revisar"})
+	if jobs := lista["jobs"].([]any); len(jobs) != 2 {
+		t.Errorf("vagas = %d", len(jobs))
+	}
+	det := e.mustCall(t, "consultar_vaga", map[string]any{"id": id})
+	links := det["company"].(map[string]any)["links"].([]any)
+	if len(links) != 1 || len(det["events"].([]any)) != 2 {
+		t.Errorf("detalhe: %v", det)
+	}
+	out = e.mustCall(t, "registrar_pesquisa_empresa", map[string]any{"company_id": str(det, "company", "id"), "notes": "boa cultura",
+		"links": []any{map[string]any{"url": "https://exemplo.com/sobre"}}})
+	if str(out, "notes") != "boa cultura" || len(out["links"].([]any)) != 2 {
+		t.Errorf("pesquisa: %v", out)
+	}
+}
+
+func curriculo() map[string]any {
+	return map[string]any{"name": "Ana Silva", "email": "ana@example.com",
+		"experience": []any{map[string]any{"role": "Analista", "company": "Empresa X", "bullets": []any{"Fez Y"}}}}
+}
+
+// Fluxo 2 — candidatura direta: BR-004, BR-013, BR-014, BR-015, BR-010.
+func TestFluxoDeCandidaturaDireta(t *testing.T) {
+	e := setup(t)
+	// currículo incompleto: erro que manda perguntar ao usuário, sem deixar restos
+	_, msg := e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": map[string]any{"name": "Ana"}})
+	if !strings.Contains(msg, "faltam") || !strings.Contains(msg, "e-mail") || !strings.Contains(msg, "não invente") {
+		t.Fatalf("incompleto: %q", msg)
+	}
+	if jobs := e.mustCall(t, "consultar_vagas", nil)["jobs"].([]any); len(jobs) != 0 {
+		t.Fatal("currículo inválido deixou vaga para trás")
+	}
+
+	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": curriculo()})
+	app := out["application"].(map[string]any)
+	if str(app, "status") != "pendente" || out["job_created"] != true || out["company_created"] != true ||
+		str(app, "company_name") != "Exemplo" || str(app, "cv_template_version") != "v1" {
+		t.Fatalf("registrar: %v", out)
+	}
+	if w, _ := out["cv_warnings"].([]any); len(w) == 0 {
+		t.Error("esperava avisos do currículo (sem resumo etc.)")
+	}
+	id := str(app, "id")
+
+	// segunda candidatura à mesma vaga: aceita, com aviso (BR-003/006)
+	out2 := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42", "curriculo": curriculo()})
+	if codes := warningCodes(out2, "warnings"); len(codes) != 1 || codes[0] != "candidatura_repetida" || out2["job_created"] != false {
+		t.Errorf("repetida: %v", out2)
+	}
+
+	// pendente: o currículo pode ser trocado; depois de enviada, não
+	cv2 := curriculo()
+	cv2["summary"] = "Resumo novo"
+	edited := e.mustCall(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2})
+	if str(edited, "application", "cv_data", "summary") != "Resumo novo" || str(edited, "application", "status") != "pendente" {
+		t.Errorf("editar_candidatura: %v", edited)
+	}
+	sent := e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": id})
+	if _, msg := e.call(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2}); !strings.Contains(msg, "congelado") {
+		t.Errorf("enviada deveria recusar: %q", msg)
+	}
+	if str(sent, "status") != "enviada" || len(str(sent, "cv_hash")) != 64 || str(sent, "sent_at") == "" {
+		t.Errorf("enviada: %v", sent)
+	}
+	again := e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": id})
+	if str(again, "sent_at") != str(sent, "sent_at") {
+		t.Error("reenviar mudou a data")
+	}
+	det := e.mustCall(t, "consultar_candidatura", map[string]any{"id": id})
+	if evs := det["events"].([]any); len(evs) != 2 || str(det, "application", "cv_data", "name") != "Ana Silva" {
+		t.Errorf("detalhe: %v", det)
+	}
+	lista := e.mustCall(t, "consultar_candidaturas", map[string]any{"status": "enviada"})
+	if len(lista["applications"].([]any)) != 1 {
+		t.Errorf("lista: %v", lista)
+	}
+	// vaga de site genérico exige a empresa
+	_, msg = e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://www.linkedin.com/jobs/view/9", "job_title": "Dev", "curriculo": curriculo()})
+	if !strings.Contains(msg, "informe o nome da empresa") {
+		t.Errorf("linkedin: %q", msg)
+	}
+}
+
+func TestErrosDeNegocioTemMensagemClara(t *testing.T) {
+	e := setup(t)
+	for name, args := range map[string]map[string]any{
+		"consultar_vaga":             {"id": "nao-existe"},
+		"marcar_candidatura_enviada": {"id": "nao-existe"},
+		"registrar_vaga":             {"title": "Dev", "url": "isto não é um link"},
+		"consultar_vagas":            {"status": "inventada"},
+	} {
+		if _, msg := e.call(t, name, args); msg == "" || strings.Contains(strings.ToLower(msg), "sql") {
+			t.Errorf("%s: mensagem %q", name, msg)
+		}
+	}
+}
+
+// Falha de banco: mensagem clara, sem vazar detalhes internos.
+func TestFalhaDeBancoNaoVazaDetalhes(t *testing.T) {
+	d, _ := db.Open(":memory:")
+	st := store.New(d)
+	m := NewMCP("t", st)
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, _ := m.Connect(ctx, stt, nil)
+	defer ss.Close()
+	cs, _ := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "1"}, nil).Connect(ctx, ct, nil)
+	defer cs.Close()
+	// sem credencial no contexto: recusa
+	res, _ := cs.CallTool(ctx, &mcp.CallToolParams{Name: "consultar_vagas"})
+	if res == nil || !res.IsError {
+		t.Error("chamada sem dono autenticado deveria falhar")
+	}
+}
+
+func TestErroInternoEhMascarado(t *testing.T) {
+	d, _ := db.Open(":memory:")
+	st := store.New(d)
+	d.Close() // banco indisponível
+	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st, nil), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	sess, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "1"}, nil).Connect(ctx,
+		&mcp.StreamableClientTransport{Endpoint: ts.URL + "/mcp", HTTPClient: &http.Client{Transport: bearer{"t"}}, DisableStandaloneSSE: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	res, err := sess.CallTool(ctx, &mcp.CallToolParams{Name: "consultar_vagas"})
+	if err != nil || !res.IsError {
+		t.Fatalf("res=%v err=%v", res, err)
+	}
+	text := res.Content[0].(*mcp.TextContent).Text
+	if !strings.Contains(text, "nada foi alterado") || strings.Contains(strings.ToLower(text), "sql") {
+		t.Errorf("mensagem = %q", text)
+	}
+}
+
+func TestTemplateEValidacaoDoCurriculo(t *testing.T) {
+	e := setup(t)
+	out := e.mustCall(t, "obter_template_cv", nil)
+	if str(out, "template_version") != "v1" || !strings.Contains(str(out, "template_source"), "data.json") ||
+		!strings.Contains(str(out, "data_contract"), "Nunca invente") || !strings.Contains(str(out, "compiler"), "typst.ts") {
+		t.Errorf("template: %v", out)
+	}
+	// incompleto: valid=false, lista exata do que falta, sem registrar nada
+	v := e.mustCall(t, "validar_curriculo", map[string]any{"name": "Ana"})
+	missing, _ := v["missing"].([]any)
+	if v["valid"] != false || len(missing) != 2 || !strings.Contains(str(v, "message"), "Pergunte ao usuário") {
+		t.Errorf("incompleto: %v", v)
+	}
+	v = e.mustCall(t, "validar_curriculo", curriculo())
+	warns, _ := v["warnings"].([]any)
+	if v["valid"] != true || len(warns) == 0 {
+		t.Errorf("válido: %v", v)
+	}
+	if v = e.mustCall(t, "validar_curriculo", map[string]any{"name": "Ana", "email": "sem-arroba", "education": []any{map[string]any{"degree": "X"}}}); v["valid"] != false {
+		t.Errorf("e-mail inválido: %v", v)
+	}
+	if jobs := e.mustCall(t, "consultar_vagas", nil)["jobs"].([]any); len(jobs) != 0 {
+		t.Error("validar não pode registrar nada")
+	}
+}
+
+func TestFerramentaInexistenteNaoVirouErroDePermissao(t *testing.T) {
+	e := setup(t)
+	res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: "apagar_tudo", Arguments: map[string]any{}})
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	} else {
+		for _, c := range res.Content {
+			if tc, ok := c.(*mcp.TextContent); ok {
+				msg += tc.Text
+			}
+		}
+	}
+	if strings.Contains(msg, "permissão") || strings.Contains(msg, "escopo necessário") || !strings.Contains(msg, "apagar_tudo") {
+		t.Errorf("mensagem enganosa para ferramenta inexistente: %q", msg)
+	}
+}
+
+func TestCandidaturaPorEnderecoComVagaDuplicadaAvisaDaAmbiguidade(t *testing.T) {
+	e := setup(t)
+	vaga := map[string]any{"url": "https://careers.acme-exemplo.test/vaga/1", "title": "Dev Go", "company_name": "Acme Exemplo"}
+	e.mustCall(t, "registrar_vaga", vaga)
+	e.mustCall(t, "registrar_vaga", vaga) // repetição aceita, com aviso
+	out := e.mustCall(t, "registrar_candidatura", map[string]any{
+		"job_url":   "https://careers.acme-exemplo.test/vaga/1",
+		"curriculo": map[string]any{"name": "Maria Exemplo", "email": "m@example.com", "experience": []any{map[string]any{"role": "Dev"}}},
+	})
+	found := false
+	for _, w := range out["warnings"].([]any) {
+		if w.(map[string]any)["code"] == "vaga_ambigua" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("sem aviso de vaga ambígua: %v", out["warnings"])
+	}
+}
+
+func TestContextoEAnotacoesDaCandidatura(t *testing.T) {
+	e := setup(t)
+	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": curriculo()})
+	appID := str(out, "application", "id")
+	jobID := str(out, "application", "job_id")
+
+	if _, msg := e.call(t, "registrar_anotacao_candidatura", map[string]any{"application_id": appID, "kind": "reuniao", "title": "x"}); !strings.Contains(msg, "tipo de anotação") {
+		t.Errorf("tipo inválido: %q", msg)
+	}
+	n := e.mustCall(t, "registrar_anotacao_candidatura", map[string]any{"application_id": appID, "kind": "entrevista",
+		"title": "Entrevista técnica", "body": "Pediram um exemplo de fila", "happened_at": "2026-12-22"})
+	if str(n, "origin") != "agente" || str(n, "kind") != "entrevista" {
+		t.Fatalf("anotação: %v", n)
+	}
+	det := e.mustCall(t, "consultar_candidatura", map[string]any{"id": appID})
+	if an, _ := det["annotations"].([]any); len(an) != 1 {
+		t.Errorf("consultar_candidatura sem anotações: %v", det)
+	}
+	for _, args := range []map[string]any{{"application_id": appID}, {"job_id": jobID}} {
+		c := e.mustCall(t, "contexto_candidatura", args)
+		text := str(c, "text")
+		for _, want := range []string{"Vou me candidatar nesta vaga", appID, "Entrevista técnica", "Pediram um exemplo de fila", "Ana Silva"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("contexto %v sem %q", args, want)
+			}
+		}
+	}
+	// somente leitura: nada mudou
+	if det := e.mustCall(t, "consultar_candidatura", map[string]any{"id": appID}); str(det, "application", "status") != "pendente" {
+		t.Error("contexto_candidatura mudou a situação")
+	}
+	if _, msg := e.call(t, "contexto_candidatura", map[string]any{}); !strings.Contains(msg, "application_id ou job_id") {
+		t.Errorf("sem id: %q", msg)
+	}
+	if _, msg := e.call(t, "contexto_candidatura", map[string]any{"application_id": "nao-existe"}); !strings.Contains(msg, "não encontrado") {
+		t.Errorf("inexistente: %q", msg)
+	}
+}

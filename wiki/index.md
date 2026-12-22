@@ -6,7 +6,7 @@ updated: 2026-12-21
 
 # Índice
 
-> Última atualização: 2026-12-21 · 69 páginas · 10 fontes
+> Última atualização: 2026-12-21 · 70 páginas · 10 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -28,7 +28,7 @@ updated: 2026-12-21
 - [[br-005-empresa-igual-por-nome-site-links]] — Duas empresas devem ser tratadas como a mesma quando o nome é parecido, o site é o mesmo ou os endereços de divulgação coincidem · BR-005 · status: active
 - [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar · BR-006 · status: active
 - [[br-007-agente-so-envia-vagas-que-cumprem-criterio]] — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo · BR-007 · status: active
-- [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez · BR-008 · status: active
+- [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez · BR-008 · status: deprecated (substituída pela BR-022)
 - [[br-009-agente-confere-se-vaga-ja-existe]] — O agente deve conferir se a vaga já existe no hub antes de enviá-la · BR-009 · status: active
 - [[br-010-agente-marca-candidatura-enviada]] — O agente pode marcar uma candidatura como enviada quando o usuário disser que a enviou · BR-010 · status: active
 - [[br-011-descarte-sugerido-exige-motivo-e-confirmacao]] — O agente que sugere o descarte de uma vaga deve informar o motivo, e o descarte só vale depois da confirmação do usuário · BR-011 · status: active
@@ -42,6 +42,7 @@ updated: 2026-12-21
 - [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo · BR-019 · status: draft
 - [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada · BR-020 · status: active
 - [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou · BR-021 · status: active
+- [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos · BR-022 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -76,22 +77,24 @@ updated: 2026-12-21
 ## Sínteses
 
 ## Tasks de Implementação
-- [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: planned · issue: #1
-- [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: planned · issue: #8
-- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: planned · issue: #18
-- [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: planned · issue: #13
-- [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: planned · issue: #14
-- [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: planned · issue: #15
-- [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: planned · issue: #16
-- [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: planned · issue: #17
-- [[cv-typst-ats]] — Construir template de CV em Typst perfeito para ATS e adaptável a campos vazios · vertical: vagas · status: planned · issue: #20
+- [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
+- [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: completed · issue: #8
+- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: in-progress · issue: #18
+- [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: completed · issue: #13
+- [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: completed · issue: #14
+- [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: completed · issue: #15
+- [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: completed · issue: #16
+- [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: completed · issue: #17
+- [[candidatura-pronta-para-enviar]] — Nome do arquivo, currículo em 1 página, anexos claros, contexto copiável e anotações do processo · vertical: vagas · status: completed · issue: #29
+- [[notas-da-vaga-e-edicao-de-candidatura]] — Editar candidatura pendente, notas de compatibilidade e qualidade na vaga e instrução de ATS no MCP · vertical: vagas · status: completed · issue: #32
+- [[cv-typst-ats]] — Construir template de CV em Typst perfeito para ATS e adaptável a campos vazios · vertical: vagas · status: completed · issue: #20
 - [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
-- [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: planned · issue: #26
-- [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: planned · issue: #22
+- [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: completed · issue: #26
+- [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: completed · issue: #22
 - [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: planned · issue: #23
-- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: planned · issue: #24
-- [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: planned · issue: #25
-- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19
+- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
+- [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: in-progress · issue: #25
+- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: completed · issue: #19
 
 ## Fontes
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).
@@ -106,7 +109,7 @@ updated: 2026-12-21
 - raw/2026-12-21-pivot-claude-como-cerebro.md — mudança de rumo: Claude como agente, hub como plataforma MCP 24/7.
 
 ## Lacunas
-- Medir a memória real do hub na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
+- Memória em repouso medida em dev: ~14 MiB RSS (task [[scaffold-projeto]]). Falta medir sob carga e na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
 - Backup diário leve do SQLite (usuário aceita o risco); avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
 - SDK de MCP em Go ainda instável: fixar a versão e validar o comportamento com Claude, Codex e Gemini.
 - Perguntas abertas de domínio: ver [[modelo-de-dominio]].

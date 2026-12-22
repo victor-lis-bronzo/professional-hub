@@ -40,7 +40,7 @@ flowchart LR
 | # | Passo | Quem | Regras |
 |---|---|---|---|
 | 1 | Marcar como enviada | [[agente-de-ia]] ou [[usuario]] | [[br-010-agente-marca-candidatura-enviada]] |
-| 2 | Registrar cada resposta da empresa, com data | [[usuario]] | — |
+| 2 | Registrar cada resposta da empresa, com data, e como foi cada etapa (anotações do processo, por [[usuario]] ou [[agente-de-ia]]) | [[usuario]] ou [[agente-de-ia]] | — |
 | 3 | Nova candidatura à mesma vaga, se a empresa permitir | [[usuario]] | [[br-003-vaga-aceita-varias-candidaturas]] |
 | 4 | Candidatura nova nasce pendente | hub | [[br-013-candidatura-nova-comeca-pendente]] |
 

@@ -1,0 +1,103 @@
+package norm
+
+import "testing"
+
+func TestNameKey(t *testing.T) {
+	cases := map[string]string{
+		"Empresa Exemplo Ltda":       "empresa exemplo",
+		"Empresa Exemplo":            "empresa exemplo",
+		"EMPRESA  EXEMPLO S.A.":      "empresa exemplo",
+		"Empresa Exemplo S/A":        "empresa exemplo",
+		"Açaí Café Ltda.":            "acai cafe",
+		"Exemplo Inc":                "exemplo",
+		"Ltda":                       "ltda", // só sufixo: mantém
+		"Acme Tecnologia e Serviços": "acme tecnologia e servicos",
+	}
+	for in, want := range cases {
+		if got := NameKey(in); got != want {
+			t.Errorf("NameKey(%q) = %q, quer %q", in, got, want)
+		}
+	}
+}
+
+func TestSimilarity(t *testing.T) {
+	if s := Similarity("empresa exemplo", "empresa exemplo"); s != 1 {
+		t.Errorf("iguais = %v", s)
+	}
+	if s := Similarity("empresa exemplo", "empresa exemplos"); s < NameSimilarityThreshold {
+		t.Errorf("um caractere de diferença = %v, quer >= limiar", s)
+	}
+	if s := Similarity("empresa exemplo", "banco outro"); s >= NameSimilarityThreshold {
+		t.Errorf("nomes diferentes = %v", s)
+	}
+}
+
+func TestURLKey(t *testing.T) {
+	same := [][2]string{
+		{"https://www.exemplo.com/vagas/123/", "exemplo.com/vagas/123"},
+		{"http://exemplo.com/vagas/123?utm_source=x&gclid=1#topo", "https://exemplo.com/vagas/123"},
+		{"https://exemplo.com/v?b=2&a=1", "exemplo.com/v?a=1&b=2"},
+	}
+	for _, c := range same {
+		a, err1 := URLKey(c[0])
+		b, err2 := URLKey(c[1])
+		if err1 != nil || err2 != nil || a != b {
+			t.Errorf("%q e %q deveriam coincidir: %q %q %v %v", c[0], c[1], a, b, err1, err2)
+		}
+	}
+	a, _ := URLKey("https://exemplo.com/vagas/1")
+	b, _ := URLKey("https://exemplo.com/vagas/2")
+	if a == b {
+		t.Error("vagas diferentes com a mesma chave")
+	}
+	for _, bad := range []string{"", "   ", "ftp://x.com/a", "javascript:alert(1)", "semdominio"} {
+		if _, err := URLKey(bad); err == nil {
+			t.Errorf("URLKey(%q) deveria falhar", bad)
+		}
+	}
+}
+
+func TestDomain(t *testing.T) {
+	cases := map[string]string{
+		"https://careers.exemplo.com.br/vaga": "exemplo.com.br",
+		"https://www.exemplo.com/x":           "exemplo.com",
+		"exemplo.com":                         "exemplo.com",
+		"https://vagas.sub.exemplo.co.uk/a":   "exemplo.co.uk",
+	}
+	for in, want := range cases {
+		if got := Domain(in); got != want {
+			t.Errorf("Domain(%q) = %q, quer %q", in, got, want)
+		}
+	}
+}
+
+func TestCompanyFromURL(t *testing.T) {
+	cases := []struct{ url, name, site, publish string }{
+		{"https://careers.exemplo.com.br/vaga/1", "Exemplo", "https://exemplo.com.br", "exemplo.com.br"},
+		{"https://acme-corp.gupy.io/jobs/99", "Acme Corp", "", "gupy.io/acme-corp"},
+		{"https://boards.greenhouse.io/acme/jobs/1", "Acme", "", "greenhouse.io/acme"},
+		{"https://jobs.lever.co/acme-labs/abc", "Acme Labs", "", "lever.co/acme-labs"},
+		{"https://www.linkedin.com/jobs/view/123", "", "", ""},
+		{"https://br.indeed.com/viewjob?jk=1", "", "", ""},
+	}
+	for _, c := range cases {
+		n, s := CompanyFromURL(c.url)
+		if n != c.name || s != c.site {
+			t.Errorf("CompanyFromURL(%q) = %q, %q; quer %q, %q", c.url, n, s, c.name, c.site)
+		}
+		if p := PublishAddress(c.url); p != c.publish {
+			t.Errorf("PublishAddress(%q) = %q, quer %q", c.url, p, c.publish)
+		}
+	}
+}
+
+func TestIsEmpty(t *testing.T) {
+	for _, s := range []string{"", "  ", "N/A", "n/a", "-", "null"} {
+		if !IsEmpty(s) {
+			t.Errorf("%q deveria ser vazio", s)
+		}
+	}
+	if IsEmpty("Go") {
+		t.Error("Go não é vazio")
+	}
+}

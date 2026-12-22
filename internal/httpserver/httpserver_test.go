@@ -1,0 +1,124 @@
+package httpserver
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"testing/fstest"
+	"time"
+)
+
+func handler(token string) http.Handler {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	return New(Options{
+		APIToken: token, OwnerID: "o1", MCP: ok, API: ok,
+		Static: fstest.MapFS{"index.html": {Data: []byte("<html>spa</html>")}},
+	})
+}
+
+func do(h http.Handler, path, auth string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("GET", path, nil)
+	if auth != "" {
+		r.Header.Set("Authorization", auth)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func TestRotasProtegidasExigemToken(t *testing.T) {
+	h := handler("segredo")
+	for _, p := range []string{"/mcp", "/api/vagas"} {
+		if c := do(h, p, "").Code; c != 401 {
+			t.Errorf("%s sem token = %d, quer 401", p, c)
+		}
+		if c := do(h, p, "Bearer errado").Code; c != 401 {
+			t.Errorf("%s token errado = %d, quer 401", p, c)
+		}
+		if c := do(h, p, "Bearer segredo").Code; c != 200 {
+			t.Errorf("%s token certo = %d, quer 200", p, c)
+		}
+	}
+}
+
+func TestSemTokenConfiguradoFalhaFechada(t *testing.T) {
+	if c := do(handler(""), "/mcp", "Bearer ").Code; c != 503 {
+		t.Errorf("sem HUB_API_TOKEN = %d, quer 503", c)
+	}
+}
+
+func TestHealthzEhPublicoESpaTemFallback(t *testing.T) {
+	h := handler("x")
+	if c := do(h, "/healthz", "").Code; c != 200 {
+		t.Errorf("healthz = %d", c)
+	}
+	if w := do(h, "/rota/do/cliente", ""); w.Code != 200 || w.Body.String() != "<html>spa</html>" {
+		t.Errorf("fallback da SPA falhou: %d %q", w.Code, w.Body.String())
+	}
+}
+
+func TestLimiteELockdown(t *testing.T) {
+	lock := filepath.Join(t.TempDir(), "LOCKDOWN")
+	lim := NewLimiter(3, time.Minute)
+	ts := httptest.NewServer(New(Options{APIToken: "t", OwnerID: "o", Limiter: lim, LockdownFile: lock,
+		API:    http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, map[string]bool{"ok": true}) }),
+		Static: fstest.MapFS{"index.html": {Data: []byte("x")}}}))
+	defer ts.Close()
+	get := func() *http.Response {
+		req, _ := http.NewRequest("GET", ts.URL+"/api/x", nil)
+		req.Header.Set("Authorization", "Bearer t")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	for i := 0; i < 3; i++ {
+		if c := get().StatusCode; c != 200 {
+			t.Fatalf("chamada %d: %d", i+1, c)
+		}
+	}
+	if r := get(); r.StatusCode != 429 || r.Header.Get("Retry-After") == "" {
+		t.Errorf("acima do limite: %d %v", r.StatusCode, r.Header)
+	}
+	// janela nova libera; o interruptor recusa tudo até o arquivo sumir
+	lim.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
+	if c := get().StatusCode; c != 200 {
+		t.Errorf("nova janela: %d", c)
+	}
+	os.WriteFile(lock, nil, 0o600)
+	if c := get().StatusCode; c != 503 {
+		t.Errorf("com interruptor: %d", c)
+	}
+	os.Remove(lock)
+	if c := get().StatusCode; c != 200 {
+		t.Errorf("depois de remover o interruptor: %d", c)
+	}
+}
+
+func TestHTTPSObrigatorio(t *testing.T) {
+	h := New(Options{APIToken: "t", OwnerID: "o", RequireHTTPS: true, API: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) }),
+		Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
+	get := func(path, proto string) int {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Authorization", "Bearer t")
+		if proto != "" {
+			r.Header.Set("X-Forwarded-Proto", proto)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := get("/api/x", ""); c != 400 {
+		t.Errorf("http puro: %d", c)
+	}
+	if c := get("/api/x", "https"); c != 200 {
+		t.Errorf("via proxy https: %d", c)
+	}
+	if c := get("/healthz", ""); c != 200 {
+		t.Errorf("healthz deve ficar livre: %d", c)
+	}
+}
