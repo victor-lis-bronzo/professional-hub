@@ -179,3 +179,7 @@ type: log
 
 ## [2026-12-21] feature | Candidatura pronta para enviar (#29)
 - [[candidatura-pronta-para-enviar]]: nome do PDF `<Nome> - <Vaga> - <Empresa>.pdf` e visualizador sem barra; currículo em 1 página com compactação automática (`_fit`) e aviso se não couber; "Arquivos" renomeado para "Anexos (opcional)" com ajuda; botão "Copiar contexto para me candidatar" e MCP `contexto_candidatura`; anotações do processo seletivo por candidatura (migração 0009, API, linha do tempo, MCP `registrar_anotacao_candidatura`, lixeira, isolamento por dono). Atualizados [[integracoes-e-mcp]], [[modelo-de-dominio]] e [[acompanhamento-de-candidaturas]]; `CONTRACT.md` ganhou a regra de 1 página.
+
+## [2026-12-21] feature | Notas da vaga, edição de candidatura e instrução de ATS (#32)
+- [[notas-da-vaga-e-edicao-de-candidatura]]: `editar_candidatura` (tela, API e MCP), notas de compatibilidade e qualidade da vaga (`avaliar_vaga`, migração 0010) e instrução de teste de ATS nas instruções do servidor MCP. A API passou a responder 422/409 para currículo inválido/congelado (antes 500).
+

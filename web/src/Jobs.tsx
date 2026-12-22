@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { call, type Job, type JobDetail } from './api'
+import { Ratings, ratingTags } from './Ratings'
 
 const tabs = [
   { key: 'para_revisar', label: 'Para revisar' },
@@ -72,7 +73,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
         <div className="card">
           {jobs.map((j) => (
             <button key={j.id} className="row" onClick={() => open(j.id)} aria-current={detail?.job.id === j.id}>
-              <b>{j.title}{statusTag(j)}</b>
+              <b>{j.title}{statusTag(j)}{ratingTags(j)}</b>
               <span>{j.company_name}{j.discard_suggested_reason ? ` · ${j.discard_suggested_reason}` : ''}</span>
             </button>
           ))}
@@ -114,6 +115,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 </div>
               </div>
             )}
+            <Ratings job={detail.job} onChange={() => open(detail.job.id).then(load)} />
             <h4>Pesquisa da empresa</h4>
             {detail.company.notes && <p>{detail.company.notes}</p>}
             <ul className="link-list">

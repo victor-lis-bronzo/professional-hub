@@ -85,6 +85,7 @@ updated: 2026-12-21
 - [[ui-revisao-de-vagas]] — UI de revisão de vagas (aprovar, descartar, confirmar descarte) · vertical: vagas · status: completed · issue: #16
 - [[ui-acompanhamento-candidaturas]] — UI de acompanhamento de candidaturas com histórico de status · vertical: vagas · status: completed · issue: #17
 - [[candidatura-pronta-para-enviar]] — Nome do arquivo, currículo em 1 página, anexos claros, contexto copiável e anotações do processo · vertical: vagas · status: completed · issue: #29
+- [[notas-da-vaga-e-edicao-de-candidatura]] — Editar candidatura pendente, notas de compatibilidade e qualidade na vaga e instrução de ATS no MCP · vertical: vagas · status: completed · issue: #32
 - [[cv-typst-ats]] — Construir template de CV em Typst perfeito para ATS e adaptável a campos vazios · vertical: vagas · status: completed · issue: #20
 - [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: completed · issue: #26

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { Process } from './Process'
+import { ratingTags } from './Ratings'
 import { call, type Application, type ApplicationDetail } from './api'
 
 const tabs = ['pendente', 'enviada', 'entrevista', 'oferta', 'reprovada', 'arquivada']
@@ -18,6 +19,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [error, setError] = useState('')
   const [pdf, setPdf] = useState<{ url: string; name: string; pages: number; fit: number } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [editingCV, setEditingCV] = useState(false)
+  const [cvWarnings, setCvWarnings] = useState<string[]>([])
 
   const load = useCallback(() => {
     call<{ applications: Application[] }>('GET', `/applications?status=${tab}`)
@@ -31,11 +34,19 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   }, [focusId])
 
   function open(id: string) {
-    setPdf(null)
+    setPdf(null); setEditingCV(false); setCvWarnings([])
     call<ApplicationDetail>('GET', `/applications/${id}`).then(setDetail).catch((e: Error) => setError(e.message))
   }
   // recarrega o detalhe sem fechar o PDF já compilado
   const refresh = (id: string) => call<ApplicationDetail>('GET', `/applications/${id}`).then(setDetail).catch((e: Error) => setError(e.message))
+  function saveCV(e: React.FormEvent<HTMLFormElement>, id: string) {
+    e.preventDefault()
+    let parsed: unknown
+    try { parsed = JSON.parse(String(new FormData(e.currentTarget).get('cv'))) } catch { setError('O currículo não é um JSON válido. Confira vírgulas e aspas.'); return }
+    call<{ cv_warnings?: string[] }>('PATCH', `/applications/${id}`, { curriculo: parsed })
+      .then((r) => { setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? []); setPdf(null); open(id) })
+      .catch((err: Error) => setError(err.message))
+  }
   function change(id: string, status: string) {
     const note = status === 'reprovada' || status === 'oferta' ? prompt('Observação (opcional):') ?? '' : ''
     call('POST', `/applications/${id}/status`, { status, note })
@@ -92,9 +103,28 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
               <li>Empresa: {detail.company.website
                 ? <a href={detail.company.website} target="_blank" rel="noreferrer noopener">{a.company_name}</a> : <b>{a.company_name}</b>}
                 {detail.company.website && <small> (site da empresa)</small>}</li>
+              {(detail.job.compat_score != null || detail.job.quality_score != null) && <li>Notas da vaga: {ratingTags(detail.job)} <small>(detalhes na vaga)</small></li>}
               {(detail.company.links ?? []).map((l) => <li key={l.id}>Pesquisa: <a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a></li>)}
             </ul>
             <h4>Currículo</h4>
+            {a.status === 'pendente' && !editingCV && (
+              <div className="acts" style={{ marginTop: 0 }}>
+                <button className="btn sm" onClick={() => setEditingCV(true)}>Editar currículo</button>
+              </div>
+            )}
+            {editingCV && (
+              <form className="form" onSubmit={(e) => saveCV(e, a.id)}>
+                <label>Dados do currículo (JSON)
+                  <textarea name="cv" rows={18} spellCheck={false} defaultValue={JSON.stringify(a.cv_data, null, 2)} style={{ fontFamily: 'monospace' }} />
+                </label>
+                <p className="help">Só candidaturas pendentes podem ser editadas. Depois de marcar como enviada, o currículo fica congelado. Use só fatos do seu dossiê.</p>
+                <div className="acts">
+                  <button className="btn primary" type="submit">Salvar currículo</button>
+                  <button className="btn" type="button" onClick={() => setEditingCV(false)}>Cancelar</button>
+                </div>
+              </form>
+            )}
+            {cvWarnings.length > 0 && <div role="alert" className="alert">Avisos do currículo: {cvWarnings.join('; ')}</div>}
             <div className="acts" style={{ marginTop: 0 }}>
               <button className="btn primary" disabled={busy} onClick={() => makePdf(a)}>{busy ? 'Compilando…' : 'Pré-visualizar PDF'}</button>
               {pdf && <a className="btn primary" href={pdf.url} download={pdf.name} title={pdf.name}>Baixar PDF</a>}

@@ -131,7 +131,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,editar_vaga,ler_criterio_ativo," +
+	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,editar_candidatura,editar_vaga,ler_criterio_ativo," +
 		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,sugerir_descarte_vaga,validar_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
@@ -179,6 +179,14 @@ func TestFluxoDeCuradoria(t *testing.T) {
 	ed := e.mustCall(t, "editar_vaga", map[string]any{"id": id, "location": "Palhoça, SC"})
 	if str(ed, "job", "location") != "Palhoça, SC" || str(ed, "job", "status") != "para_revisar" {
 		t.Errorf("editar_vaga: %v", ed)
+	}
+	av := e.mustCall(t, "avaliar_vaga", map[string]any{"id": id, "compat_score": 8, "compat_note": "casa com o critério e a stack",
+		"quality_score": 6, "quality_note": "Glassdoor 3,5/5 (40 avaliações)"})
+	if str(av, "job", "compat_origin") != "agente" || av["job"].(map[string]any)["quality_score"].(float64) != 6 {
+		t.Errorf("avaliar_vaga: %v", av)
+	}
+	if _, msg := e.call(t, "avaliar_vaga", map[string]any{"id": id, "quality_score": 5}); !strings.Contains(msg, "justificativa") {
+		t.Errorf("nota sem justificativa: %q", msg)
 	}
 	if _, msg := e.call(t, "sugerir_descarte_vaga", map[string]any{"id": id, "motivo": " "}); !strings.Contains(msg, "motivo") {
 		t.Errorf("sem motivo: %q", msg)
@@ -240,7 +248,17 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 		t.Errorf("repetida: %v", out2)
 	}
 
+	// pendente: o currículo pode ser trocado; depois de enviada, não
+	cv2 := curriculo()
+	cv2["summary"] = "Resumo novo"
+	edited := e.mustCall(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2})
+	if str(edited, "application", "cv_data", "summary") != "Resumo novo" || str(edited, "application", "status") != "pendente" {
+		t.Errorf("editar_candidatura: %v", edited)
+	}
 	sent := e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": id})
+	if _, msg := e.call(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2}); !strings.Contains(msg, "congelado") {
+		t.Errorf("enviada deveria recusar: %q", msg)
+	}
 	if str(sent, "status") != "enviada" || len(str(sent, "cv_hash")) != 64 || str(sent, "sent_at") == "" {
 		t.Errorf("enviada: %v", sent)
 	}
