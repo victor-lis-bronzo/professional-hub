@@ -317,3 +317,44 @@ func TestAnexosELinks(t *testing.T) {
 		t.Errorf("depois de apagar: %d", code)
 	}
 }
+
+func TestNotasDaVagaEEdicaoDoCurriculoPelaAPI(t *testing.T) {
+	ts, st := srv(t, "dono")
+	r := st.ForOwner("dono")
+	cvj := json.RawMessage(`{"name":"A","email":"a@b.co","experience":[{"role":"x"}]}`)
+	res, err := r.CreateApplication(t.Context(), store.ApplicationInput{JobURL: "https://careers.exemplo.com/v/9", JobTitle: "Dev", CVData: cvj, TemplateVersion: "v1", CompilerVersion: "c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID, appID := res.Application.JobID, res.Application.ID
+
+	// notas: exigem justificativa e vão de 0 a 10
+	if code, _ := do(t, ts, "PUT", "/api/jobs/"+jobID+"/ratings/compatibilidade", `{"score":8,"note":""}`); code != 422 {
+		t.Errorf("sem justificativa: %d", code)
+	}
+	if code, _ := do(t, ts, "PUT", "/api/jobs/"+jobID+"/ratings/compatibilidade", `{"score":11,"note":"x"}`); code != 422 {
+		t.Errorf("fora da faixa: %d", code)
+	}
+	code, out := do(t, ts, "PUT", "/api/jobs/"+jobID+"/ratings/qualidade", `{"score":7,"note":"Glassdoor 3,9/5"}`)
+	if code != 200 || out["quality_score"].(float64) != 7 || out["quality_origin"] != "usuario" {
+		t.Errorf("gravar nota: %d %v", code, out)
+	}
+	if code, out = do(t, ts, "DELETE", "/api/jobs/"+jobID+"/ratings/qualidade", ""); code != 200 || out["quality_score"] != nil {
+		t.Errorf("apagar nota: %d %v", code, out)
+	}
+
+	// currículo: troca enquanto pendente, congela depois do envio
+	newCV := `{"curriculo":{"name":"A","email":"a@b.co","summary":"Resumo novo","experience":[{"role":"x"}]}}`
+	if code, out = do(t, ts, "PATCH", "/api/applications/"+appID, newCV); code != 200 {
+		t.Fatalf("editar currículo: %d %v", code, out)
+	}
+	if code, out = do(t, ts, "PATCH", "/api/applications/"+appID, `{"curriculo":{"name":"A"}}`); code != 422 {
+		t.Errorf("currículo inválido: %d %v", code, out)
+	}
+	if code, _ = do(t, ts, "POST", "/api/applications/"+appID+"/status", `{"status":"enviada"}`); code != 200 {
+		t.Fatalf("enviar: %d", code)
+	}
+	if code, out = do(t, ts, "PATCH", "/api/applications/"+appID, newCV); code != 409 && code != 422 {
+		t.Errorf("enviada deveria recusar: %d %v", code, out)
+	}
+}

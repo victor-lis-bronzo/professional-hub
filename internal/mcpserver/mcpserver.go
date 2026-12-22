@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -25,6 +26,7 @@ Fluxo de curadoria:
 1. Chame ler_criterio_ativo e só considere vagas que cumprem esse critério (nunca envie vagas fora dele). Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
 2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe. Se achar correspondências, não registre de novo: use o id (job_id) da vaga existente.
 3. Envie com registrar_vaga, incluindo a empresa e links de pesquisa (ex.: avaliações). A vaga chega "para revisar"; o usuário aprova ou descarta no hub.
+3a. Depois de registrar, dê as notas da vaga com avaliar_vaga (0 a 10, cada uma com justificativa). Compatibilidade: o quanto a vaga bate com o critério ativo e com o perfil do usuário (dossiê). Qualidade: o quanto a empresa parece boa de trabalhar, SÓ com base em evidência que você realmente viu (avaliações de funcionários no Glassdoor ou similar, a página da vaga, o site da empresa); cite as fontes e o que viu (ex.: "Glassdoor 3,9/5, 112 avaliações"). Sem evidência, não dê nota de qualidade: nunca invente número.
 3b. Para corrigir ou completar uma vaga já registrada (título, link, local, descrição), use editar_vaga: só os campos enviados mudam; a situação da vaga e a empresa não mudam.
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
 
@@ -35,6 +37,8 @@ Candidatura:
 - Quando o usuário for se candidatar ou pedir ajuda com o processo seletivo, chame contexto_candidatura (application_id ou job_id): vem tudo em um texto. Use só fatos do dossiê e nunca envie nada. Quando ele contar como foi uma etapa (entrevista, teste, retorno), registre com registrar_anotacao_candidatura; as anotações aparecem também em consultar_candidatura.
 - Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
 - Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
+- Enquanto a candidatura está "pendente" dá para ajustar o currículo com editar_candidatura (envie o currículo completo de novo; ele substitui o anterior). Depois de enviada, o currículo está congelado.
+- Quando o usuário entregar o arquivo do currículo (o PDF baixado do hub ou outro), faça você mesmo, antes de ele enviar, um teste de ATS. É uma instrução, não uma regra: o hub não roda esse teste e nenhuma ferramenta o executa. Confira: (1) extraia o texto do PDF (por exemplo pdftotext -layout) e veja se a ordem de leitura está certa e nada saiu truncado ou embaralhado; (2) uma página, texto selecionável (não imagem), sem tabelas ou colunas que quebrem a leitura; (3) nome, e-mail, telefone e links legíveis no texto extraído; (4) títulos de seção padrão (Experiência, Formação, Habilidades...); (5) as palavras-chave da vaga presentes onde forem verdadeiras, comparando com a descrição da vaga (nunca acrescente o que o dossiê não sustenta); (6) datas e cargos consistentes. Diga item a item o que passou e o que merece atenção, e sugira as correções (com editar_candidatura se ainda estiver pendente).
 - Se o hub devolver erro, leia a mensagem: ela diz o que falta.`
 
 // Server reúne as ferramentas MCP sobre a camada de dados.
@@ -58,11 +62,11 @@ func New(version string, s *store.Store, aud ToolAuditor) http.Handler {
 var toolScopes = map[string]string{
 	"ler_criterio_ativo": auth.ScopeVagasRead, "checar_vaga": auth.ScopeVagasRead,
 	"consultar_vagas": auth.ScopeVagasRead, "consultar_vaga": auth.ScopeVagasRead,
-	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
+	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
 	"registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"consultar_candidaturas":     auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
-	"registrar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
+	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
 	"contexto_candidatura": auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
 }
 
@@ -145,6 +149,19 @@ type editarVagaIn struct {
 	URL         *string `json:"url,omitempty" jsonschema:"novo endereço da vaga"`
 	Description *string `json:"description,omitempty" jsonschema:"nova descrição (substitui a atual)"`
 	Location    *string `json:"location,omitempty" jsonschema:"local como o anúncio informa (cidade/UF, \"Remoto\"...)"`
+}
+
+type avaliarVagaIn struct {
+	ID           string `json:"id" jsonschema:"id da vaga (job_id)"`
+	CompatScore  *int   `json:"compat_score,omitempty" jsonschema:"nota de compatibilidade de 0 a 10: o quanto a vaga bate com o critério ativo e o perfil do usuário"`
+	CompatNote   string `json:"compat_note,omitempty" jsonschema:"justificativa da nota de compatibilidade (obrigatória com a nota)"`
+	QualityScore *int   `json:"quality_score,omitempty" jsonschema:"nota de qualidade da empresa de 0 a 10, só com evidência vista (avaliações de funcionários, página da vaga, site)"`
+	QualityNote  string `json:"quality_note,omitempty" jsonschema:"justificativa da nota de qualidade: cite as fontes e o que viu nelas (obrigatória com a nota)"`
+}
+
+type editarCandidaturaIn struct {
+	ID        string    `json:"id" jsonschema:"id da candidatura (não é o id da vaga)"`
+	Curriculo Curriculo `json:"curriculo" jsonschema:"currículo COMPLETO, que substitui o atual; só com fatos do dossiê"`
 }
 
 type listarVagasIn struct {
@@ -305,6 +322,27 @@ func (s *Server) register(m *mcp.Server) {
 			return r.UpdateJob(ctx, in.ID, store.JobEdit{Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location})
 		}))
 
+	mcp.AddTool(m, &mcp.Tool{Name: "avaliar_vaga", Annotations: write("Avaliar vaga"),
+		Description: "Dá notas de 0 a 10 a uma vaga: compatibilidade (bate com o critério e o perfil do usuário) e qualidade (como a empresa parece ser, só com evidência vista: avaliações de funcionários, página da vaga, site). Cada nota exige justificativa; na de qualidade cite as fontes. Sem evidência, não dê a nota de qualidade. Envie só as notas que quer gravar."},
+		handle(s, func(ctx context.Context, r *store.Repo, in avaliarVagaIn) (any, error) {
+			if in.CompatScore == nil && in.QualityScore == nil {
+				return nil, fmt.Errorf("%w: envie compat_score e/ou quality_score (0 a 10) com a justificativa", store.ErrInvalid)
+			}
+			var j store.Job
+			var err error
+			if in.CompatScore != nil {
+				if j, err = r.RateJob(ctx, in.ID, store.RatingCompat, in.CompatScore, in.CompatNote, store.ActorAgent); err != nil {
+					return nil, err
+				}
+			}
+			if in.QualityScore != nil {
+				if j, err = r.RateJob(ctx, in.ID, store.RatingQuality, in.QualityScore, in.QualityNote, store.ActorAgent); err != nil {
+					return nil, err
+				}
+			}
+			return map[string]any{"job": j}, nil
+		}))
+
 	mcp.AddTool(m, &mcp.Tool{Name: "sugerir_descarte_vaga", Annotations: write("Sugerir descarte de vaga"),
 		Description: "Sugere descartar a vaga, com motivo. A vaga só é descartada quando o usuário confirmar no hub."},
 		handle(s, func(ctx context.Context, r *store.Repo, in sugerirDescarteIn) (any, error) {
@@ -378,6 +416,16 @@ func (s *Server) register(m *mcp.Server) {
 				CVData: data, TemplateVersion: cvtemplate.Version, CompilerVersion: cvtemplate.Compiler,
 				Actor: store.ActorAgent, Notes: in.Notes,
 			})
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "editar_candidatura", Annotations: write("Editar currículo da candidatura"),
+		Description: "Troca o currículo de uma candidatura ainda \"pendente\" (envie o currículo completo, que substitui o atual). Depois de enviada, o currículo está congelado e a chamada é recusada. Devolve cv_warnings."},
+		handle(s, func(ctx context.Context, r *store.Repo, in editarCandidaturaIn) (any, error) {
+			data, err := json.Marshal(in.Curriculo)
+			if err != nil {
+				return nil, err
+			}
+			return r.UpdateCV(ctx, in.ID, data, cvtemplate.Version, cvtemplate.Compiler)
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),

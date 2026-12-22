@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -29,6 +30,8 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
 	mux.HandleFunc("PATCH /jobs/{id}", a.repo(a.updateJob))
+	mux.HandleFunc("PUT /jobs/{id}/ratings/{kind}", a.repo(a.rateJob))
+	mux.HandleFunc("DELETE /jobs/{id}/ratings/{kind}", a.repo(a.clearRating))
 	mux.HandleFunc("POST /jobs/{id}/approve", a.repo(a.jobAction(store.JobApproved)))
 	mux.HandleFunc("POST /jobs/{id}/discard", a.repo(a.jobAction(store.JobDiscarded)))
 	mux.HandleFunc("POST /jobs/{id}/restore", a.repo(a.jobAction(store.JobToReview)))
@@ -37,6 +40,7 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("DELETE /jobs/{id}", a.repo(needMFA(a.deleteJob)))
 	mux.HandleFunc("GET /applications", a.repo(a.listApplications))
 	mux.HandleFunc("GET /applications/{id}", a.repo(a.getApplication))
+	mux.HandleFunc("PATCH /applications/{id}", a.repo(a.updateApplicationCV))
 	mux.HandleFunc("POST /applications/{id}/status", a.repo(a.setApplicationStatus))
 	mux.HandleFunc("GET /applications/{id}/context", a.repo(a.applicationContext))
 	mux.HandleFunc("GET /jobs/{id}/context", a.repo(a.jobContext))
@@ -85,12 +89,23 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		httpserver.WriteError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition):
+	case errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition), errors.Is(err, store.ErrCompanyRequired):
+		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+	case errors.Is(err, store.ErrFrozen):
+		httpserver.WriteError(w, http.StatusConflict, err.Error())
+	case isCVError(err):
 		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
 	default:
 		log.Printf("api: erro interno: %v", err)
 		httpserver.WriteError(w, http.StatusInternalServerError, "erro interno ao acessar o banco; nada foi alterado, tente novamente")
 	}
+}
+
+// isCVError diz se o erro é de currículo malformado ou incompleto (a mensagem explica o que corrigir).
+func isCVError(err error) bool {
+	var inv *cv.InvalidError
+	var miss *cv.MissingError
+	return errors.As(err, &inv) || errors.As(err, &miss)
 }
 
 func (a *API) listCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
@@ -202,6 +217,50 @@ func (a *API) updateJob(w http.ResponseWriter, r *http.Request, repo *store.Repo
 		return
 	}
 	res, err := repo.UpdateJob(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, res)
+}
+
+func (a *API) rateJob(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Score *int   `json:"score"`
+		Note  string `json:"note"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil || b.Score == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe score (0 a 10) e note (justificativa)")
+		return
+	}
+	j, err := repo.RateJob(r.Context(), r.PathValue("id"), r.PathValue("kind"), b.Score, b.Note, store.ActorUser)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+func (a *API) clearRating(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	j, err := repo.RateJob(r.Context(), r.PathValue("id"), r.PathValue("kind"), nil, "", store.ActorUser)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+// updateApplicationCV troca os dados do currículo de uma candidatura ainda pendente.
+// Depois de enviada o currículo está congelado (409).
+func (a *API) updateApplicationCV(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		CV json.RawMessage `json:"curriculo"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&b); err != nil || len(b.CV) == 0 {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe curriculo (objeto JSON com os dados do currículo)")
+		return
+	}
+	res, err := repo.UpdateCV(r.Context(), r.PathValue("id"), b.CV, cvtemplate.Version, cvtemplate.Compiler)
 	if err != nil {
 		fail(w, err)
 		return

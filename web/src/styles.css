@@ -138,3 +138,8 @@ tr:last-child td { border-bottom: 0; }
 .help { color: var(--muted); font-size: 13px; margin: 4px 0 10px; max-width: 70ch; }
 .note-body { white-space: pre-wrap; margin-top: 4px; }
 .pdf-warn { margin-top: 10px; }
+
+.rating { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: var(--card); }
+.rating h5 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.rating .score { font-family: Georgia, serif; font-size: 20px; color: var(--accent); }
+.rating .note { margin: 4px 0; white-space: pre-wrap; }
