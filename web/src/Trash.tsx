@@ -9,7 +9,7 @@ export default function TrashPage() {
   const [error, setError] = useState('')
   const load = () => call<{ items: Item[] }>('GET', '/trash').then((r) => setItems(r.items ?? [])).catch((e: Error) => setError(e.message))
   useEffect(() => { load() }, [])
-  const kinds: Record<string, string> = { job: 'Vaga', attachment: 'Arquivo' }
+  const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', anotacao: 'Anotação' }
   return (
     <section>
       <h1>Lixeira</h1>

@@ -1,10 +1,12 @@
 package cvtemplate
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -21,12 +23,27 @@ func need(t *testing.T, bin string) {
 
 // compile gera o PDF de uma fixture usando só as fontes embutidas do Typst.
 func compile(t *testing.T, fixture string, extra ...string) string {
+	return compileFit(t, fixture, 0, extra...)
+}
+
+// compileFit compila com o passo de compactação `_fit`, como o navegador faz.
+func compileFit(t *testing.T, fixture string, fit int, extra ...string) string {
 	t.Helper()
 	need(t, "typst")
 	dir := t.TempDir()
 	data, err := os.ReadFile(filepath.Join("v1", "fixtures", fixture+".json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if fit > 0 {
+		var m map[string]any
+		if err := json.Unmarshal(data, &m); err != nil {
+			t.Fatal(err)
+		}
+		m["_fit"] = fit
+		if data, err = json.Marshal(m); err != nil {
+			t.Fatal(err)
+		}
 	}
 	os.WriteFile(filepath.Join(dir, "data.json"), data, 0o600)
 	os.WriteFile(filepath.Join(dir, "cv.typ"), []byte(V1), 0o600)
@@ -178,7 +195,7 @@ func TestPatologico(t *testing.T) {
 }
 
 func TestPDFTemTagsEPassaUA1(t *testing.T) {
-	for _, f := range []string{"completo", "minimo", "patologico"} {
+	for _, f := range []string{"completo", "minimo", "patologico", "denso"} {
 		pdf := compile(t, f)
 		b, _ := os.ReadFile(pdf)
 		if !strings.Contains(string(b), "StructTreeRoot") {
@@ -207,5 +224,77 @@ func TestSegundoExtratorConcorda(t *testing.T) {
 		if strings.Join(a, " ") != strings.Join(c, " ") {
 			t.Errorf("%s: pdftotext e pypdf divergem\npdftotext: %v\npypdf:     %v", f, a, c)
 		}
+	}
+}
+
+func pages(t *testing.T, pdf string) int {
+	t.Helper()
+	need(t, "pdfinfo")
+	b, err := exec.Command("pdfinfo", pdf).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`Pages:\s+(\d+)`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("pdfinfo sem número de páginas")
+	}
+	n, _ := strconv.Atoi(string(m[1]))
+	return n
+}
+
+// fitPages repete o que o navegador faz: do passo 0 ao 3, o primeiro que cabe em
+// 1 página. Devolve o passo e as páginas do último tentado.
+func fitPages(t *testing.T, fixture string) (step, n int) {
+	for step = 0; step <= 3; step++ {
+		if n = pages(t, compileFit(t, fixture, step)); n == 1 {
+			return
+		}
+	}
+	return 3, n
+}
+
+func TestCurriculoEmUmaPagina(t *testing.T) {
+	for _, f := range []string{"completo", "minimo"} {
+		if step, n := fitPages(t, f); n != 1 || step != 0 {
+			t.Errorf("%s: passo %d, %d páginas; esperava 1 página sem compactar", f, step, n)
+		}
+	}
+}
+
+func TestCompactacaoAutomaticaFazCaber(t *testing.T) {
+	if n := pages(t, compileFit(t, "denso", 0)); n < 2 {
+		t.Fatalf("denso no passo 0 tem %d página(s); a fixture precisa estourar sem compactar", n)
+	}
+	step, n := fitPages(t, "denso")
+	if n != 1 || step == 0 {
+		t.Errorf("denso: passo %d com %d páginas; esperava caber em 1 página só compactando", step, n)
+	}
+	// conteúdo intacto depois de compactar
+	text := pdftotext(t, compileFit(t, "denso", step))
+	assertClean(t, text)
+	assertOrder(t, text, "Valentina Densa Exemplo", "Resumo Profissional", "Experiência Profissional", "mar/2025 – Presente", "Formação Acadêmica", "Idiomas")
+}
+
+func TestPatologicoNaoCabeNoPiso(t *testing.T) {
+	step, n := fitPages(t, "patologico")
+	if step != 3 || n < 2 {
+		t.Errorf("patologico: passo %d, %d páginas; esperava passar de 1 página mesmo no piso (a interface avisa)", step, n)
+	}
+}
+
+// O período do cargo nunca quebra de linha; o cargo longo quebra antes dele.
+func TestPeriodoDoCargoNaoQuebra(t *testing.T) {
+	text := pdftotext(t, compile(t, "denso"))
+	ok := false
+	for _, l := range lines(text) {
+		if strings.Contains(l, "mar/2025 – Presente") {
+			ok = true
+		}
+	}
+	if !ok {
+		t.Errorf("período do cargo longo não ficou inteiro em uma linha:\n%s", text)
+	}
+	if strings.Contains(text, "mar/2025 –\n") || strings.Contains(text, "mar/2025\n") {
+		t.Error("período quebrado entre linhas")
 	}
 }

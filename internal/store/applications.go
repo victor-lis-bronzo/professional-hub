@@ -29,6 +29,7 @@ type Application struct {
 	CVData          json.RawMessage `json:"cv_data,omitempty"`
 	TemplateVersion string          `json:"cv_template_version"`
 	CompilerVersion string          `json:"cv_compiler_version"`
+	CVFileName      string          `json:"cv_filename"` // nome do PDF: "<Nome> - <Vaga> - <Empresa>.pdf"
 	CVHash          string          `json:"cv_hash,omitempty"`
 	SentAt          string          `json:"sent_at,omitempty"`
 	Notes           string          `json:"notes,omitempty"`
@@ -56,6 +57,7 @@ func (r *Repo) queryApplications(ctx context.Context, q querier, withCV bool, wh
 			&a.CompilerVersion, &a.CVHash, &a.SentAt, &a.Notes, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
+		a.CVFileName = cv.FileNameFromData(json.RawMessage(data), a.JobTitle, a.CompanyName)
 		if withCV {
 			a.CVData = json.RawMessage(data)
 		}
@@ -193,6 +195,8 @@ type ApplicationDetail struct {
 	Application Application  `json:"application"`
 	Files       []Attachment `json:"files,omitempty"`
 	Events      []Event      `json:"events"`
+	// Annotations são as anotações do processo seletivo (entrevistas, testes, retornos).
+	Annotations []ApplicationNote `json:"annotations"`
 }
 
 // GetApplication devolve a candidatura com o histórico de situações.
@@ -204,8 +208,16 @@ func (r *Repo) GetApplication(ctx context.Context, id string) (d ApplicationDeta
 		if d.Files, err = r.attachments(ctx, q, "application_id", id, "arquivo"); err != nil {
 			return err
 		}
-		d.Events, err = r.events(ctx, q, "candidatura", id)
-		return err
+		if d.Events, err = r.events(ctx, q, "candidatura", id); err != nil {
+			return err
+		}
+		if d.Annotations, err = r.notes(ctx, q, id); err != nil {
+			return err
+		}
+		if d.Annotations == nil {
+			d.Annotations = []ApplicationNote{}
+		}
+		return nil
 	})
 	return
 }

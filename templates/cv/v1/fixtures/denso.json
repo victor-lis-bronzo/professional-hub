@@ -1,0 +1,123 @@
+{
+ "lang": "pt",
+ "name": "Valentina Densa Exemplo",
+ "email": "valentina.densa@example.com",
+ "phone": "+55 11 90000-1111",
+ "location": "Curitiba, PR",
+ "links": [
+  {
+   "label": "LinkedIn",
+   "url": "https://www.linkedin.com/in/valentina-densa"
+  },
+  {
+   "label": "GitHub",
+   "url": "github.com/valentinadensa"
+  }
+ ],
+ "summary": "Desenvolvedora de software com experiência em APIs, integrações e dados, atuando de ponta a ponta em equipes pequenas, com foco em qualidade, observabilidade e entrega contínua para clientes de diferentes setores.",
+ "experience": [
+  {
+   "role": "Desenvolvedora Back-end Pleno de Plataforma de Pagamentos e Integrações",
+   "company": "Empresa Fictícia de Segurança Ltda",
+   "location": "Remoto",
+   "start": "mar/2025",
+   "current": true,
+   "bullets": [
+    "Entregou melhorias contínuas na plataforma A0, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma A1, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma A2, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma A3, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma A4, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe."
+   ]
+  },
+  {
+   "role": "Desenvolvedora Back-end",
+   "company": "Empresa Exemplo Dois",
+   "start": "jan/2023",
+   "end": "fev/2025",
+   "bullets": [
+    "Entregou melhorias contínuas na plataforma B0, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma B1, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma B2, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma B3, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma B4, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe."
+   ]
+  },
+  {
+   "role": "Desenvolvedora Júnior",
+   "company": "Empresa Exemplo Três",
+   "start": "jan/2021",
+   "end": "dez/2022",
+   "bullets": [
+    "Entregou melhorias contínuas na plataforma C0, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma C1, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma C2, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma C3, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma C4, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe."
+   ]
+  },
+  {
+   "role": "Estagiária",
+   "company": "Startup Exemplo",
+   "start": "mar/2020",
+   "end": "dez/2020",
+   "bullets": [
+    "Entregou melhorias contínuas na plataforma D0, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe.",
+    "Entregou melhorias contínuas na plataforma D1, reduzindo o tempo de resposta e os custos de operação com monitoramento, testes automatizados e revisão de código em equipe."
+   ]
+  }
+ ],
+ "education": [
+  {
+   "degree": "Tecnólogo",
+   "field": "Análise e Desenvolvimento de Sistemas",
+   "institution": "Universidade Exemplo",
+   "start": "2018",
+   "end": "2021"
+  }
+ ],
+ "skills": [
+  {
+   "category": "Linguagens",
+   "items": [
+    "Java",
+    "Go",
+    "SQL",
+    "TypeScript",
+    "Python"
+   ]
+  },
+  {
+   "category": "Plataformas",
+   "items": [
+    "Docker",
+    "AWS",
+    "Linux",
+    "Git",
+    "PostgreSQL"
+   ]
+  }
+ ],
+ "certifications": [
+  {
+   "name": "Certificação Fictícia de Nuvem",
+   "issuer": "Entidade Exemplo",
+   "date": "2024"
+  },
+  {
+   "name": "Certificação Fictícia de Java",
+   "issuer": "Entidade Exemplo",
+   "date": "2023"
+  }
+ ],
+ "languages": [
+  {
+   "name": "Português",
+   "level": "Nativo"
+  },
+  {
+   "name": "Inglês",
+   "level": "Avançado"
+  }
+ ]
+}

@@ -64,10 +64,13 @@ export type JobDetail = {
 
 export type Application = {
   id: string; job_id: string; job_title: string; company_name: string; status: string
-  cv_data?: unknown; cv_template_version: string; cv_compiler_version: string; cv_hash?: string; sent_at?: string
+  cv_data?: unknown; cv_filename: string; cv_template_version: string; cv_compiler_version: string; cv_hash?: string; sent_at?: string
   created_at: string; updated_at: string
 }
-export type ApplicationDetail = { application: Application; files?: FileItem[]; events: JobDetail['events'] }
+export type Annotation = {
+  id: string; application_id: string; kind: string; title?: string; body?: string; happened_at: string; origin: string; created_at: string; updated_at: string
+}
+export type ApplicationDetail = { application: Application; files?: FileItem[]; events: JobDetail['events']; annotations: Annotation[] }
 
 export async function upload(path: string, file: File, label: string): Promise<FileItem> {
   const form = new FormData()

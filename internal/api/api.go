@@ -38,6 +38,11 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("GET /applications", a.repo(a.listApplications))
 	mux.HandleFunc("GET /applications/{id}", a.repo(a.getApplication))
 	mux.HandleFunc("POST /applications/{id}/status", a.repo(a.setApplicationStatus))
+	mux.HandleFunc("GET /applications/{id}/context", a.repo(a.applicationContext))
+	mux.HandleFunc("GET /jobs/{id}/context", a.repo(a.jobContext))
+	mux.HandleFunc("POST /applications/{id}/notes", a.repo(a.addNote))
+	mux.HandleFunc("PATCH /notes/{id}", a.repo(a.updateNote))
+	mux.HandleFunc("DELETE /notes/{id}", a.repo(needMFA(a.deleteNote)))
 	mux.HandleFunc("GET /cv-template", a.cvTemplate)
 	mux.HandleFunc("POST /auth/reauth", a.repo(a.reauth))
 	mux.HandleFunc("POST /auth/logout", a.repo(a.logout))
@@ -288,4 +293,66 @@ func (a *API) listAudit(w http.ResponseWriter, r *http.Request, repo *store.Repo
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"entries": es})
+}
+
+// applicationContext devolve o texto Markdown "contexto para me candidatar".
+func (a *API) applicationContext(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	text, err := repo.ApplicationContext(r.Context(), r.PathValue("id"), "")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]string{"text": text})
+}
+
+// jobContext é o mesmo contexto a partir de uma vaga (aprovada, ainda sem candidatura).
+func (a *API) jobContext(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	text, err := repo.ApplicationContext(r.Context(), "", r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]string{"text": text})
+}
+
+func (a *API) addNote(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Kind       string `json:"kind"`
+		Title      string `json:"title"`
+		Body       string `json:"body"`
+		HappenedAt string `json:"happened_at"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 128<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	n, err := repo.AddNote(r.Context(), store.NoteInput{ApplicationID: r.PathValue("id"), Kind: b.Kind, Title: b.Title,
+		Body: b.Body, HappenedAt: b.HappenedAt, Origin: store.ActorUser})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusCreated, n)
+}
+
+func (a *API) updateNote(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var in store.NoteEdit
+	if err := json.NewDecoder(io.LimitReader(r.Body, 128<<10)).Decode(&in); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	n, err := repo.UpdateNote(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, n)
+}
+
+func (a *API) deleteNote(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	if err := repo.DeleteNote(r.Context(), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

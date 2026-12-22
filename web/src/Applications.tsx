@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { CopyContext } from './CopyContext'
 import { Files } from './Files'
+import { Process } from './Process'
 import { call, type Application, type ApplicationDetail } from './api'
 
 const tabs = ['pendente', 'enviada', 'entrevista', 'oferta', 'reprovada', 'arquivada']
@@ -14,7 +16,7 @@ export default function ApplicationsPage() {
   const [items, setItems] = useState<Application[]>([])
   const [detail, setDetail] = useState<ApplicationDetail | null>(null)
   const [error, setError] = useState('')
-  const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null)
+  const [pdf, setPdf] = useState<{ url: string; name: string; pages: number; fit: number } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
@@ -27,6 +29,8 @@ export default function ApplicationsPage() {
     setPdf(null)
     call<ApplicationDetail>('GET', `/applications/${id}`).then(setDetail).catch((e: Error) => setError(e.message))
   }
+  // recarrega o detalhe sem fechar o PDF já compilado
+  const refresh = (id: string) => call<ApplicationDetail>('GET', `/applications/${id}`).then(setDetail).catch((e: Error) => setError(e.message))
   function change(id: string, status: string) {
     const note = status === 'reprovada' || status === 'oferta' ? prompt('Observação (opcional):') ?? '' : ''
     call('POST', `/applications/${id}/status`, { status, note })
@@ -38,7 +42,9 @@ export default function ApplicationsPage() {
       const tpl = await call<{ source: string }>('GET', `/cv-template?version=${encodeURIComponent(a.cv_template_version)}`)
       const { compileCV } = await import('./pdf')
       const out = await compileCV(tpl.source, a.cv_data)
-      setPdf({ url: URL.createObjectURL(new Blob([out as BlobPart], { type: 'application/pdf' })), name: `curriculo-${a.company_name}-${a.job_title}.pdf`.replace(/[^\w.-]+/g, '_') })
+      if (pdf) URL.revokeObjectURL(pdf.url)
+      // nome pronto para anexar em portais: "<Nome> - <Vaga> - <Empresa>.pdf" (montado e higienizado no servidor)
+      setPdf({ url: URL.createObjectURL(new Blob([out.pdf as BlobPart], { type: 'application/pdf' })), name: a.cv_filename, pages: out.pages, fit: out.fit })
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
 
@@ -78,12 +84,19 @@ export default function ApplicationsPage() {
             <h4>Currículo</h4>
             <div className="acts" style={{ marginTop: 0 }}>
               <button className="btn primary" disabled={busy} onClick={() => makePdf(a)}>{busy ? 'Compilando…' : 'Pré-visualizar PDF'}</button>
-              {pdf && <a className="btn" href={pdf.url} download={pdf.name}>Baixar PDF</a>}
+              {pdf && <a className="btn primary" href={pdf.url} download={pdf.name} title={pdf.name}>Baixar PDF</a>}
             </div>
-            {pdf && <iframe className="pdf" title="Pré-visualização do currículo" src={pdf.url} />}
+            {pdf && pdf.pages > 1 && (
+              <div role="alert" className="alert pdf-warn">
+                O currículo tem {pdf.pages} páginas mesmo com a compactação máxima. Reduza o conteúdo (peça ao agente para enxugar experiências e realizações) antes de enviar.
+              </div>
+            )}
+            {pdf && <iframe className="pdf" title="Pré-visualização do currículo" src={pdf.url + '#toolbar=0'} />}
+            {pdf && <p className="help">Para salvar, use o botão &ldquo;Baixar PDF&rdquo;: o arquivo sai com o nome pronto para enviar, <b>{pdf.name}</b>.</p>}
+            <h4>Candidatar-se com ajuda do Claude</h4>
+            <CopyContext path={`/applications/${a.id}`} />
             <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => open(a.id)} />
-            <h4>Histórico</h4>
-            <ul className="tl">{detail.events.map((e) => <li key={e.id}><b>{e.from ? `${e.from} → ` : ''}{e.to}</b> <small>{new Date(e.at).toLocaleString('pt-BR')} · {e.actor}{e.note ? ` — ${e.note}` : ''}</small></li>)}</ul>
+            <Process appId={a.id} detail={detail} onChange={() => refresh(a.id)} />
           </article>
         ) : <div className="card placeholder">Escolha uma candidatura na lista.</div>}
       </div>

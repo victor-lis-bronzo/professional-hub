@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { call, type Job, type JobDetail } from './api'
 
@@ -120,6 +121,10 @@ export default function JobsPage() {
               {detail.job.status === 'descartada' && <button className="btn" onClick={() => act(detail.job.id, '/restore')}>Voltar para revisar</button>}
               <button className="btn danger" onClick={() => remove(detail.job.id)}>Apagar</button>
             </div>
+            {(detail.job.status === 'aprovada' || detail.job.status === 'candidatada') && (<>
+              <h4>Candidatar-se com ajuda do Claude</h4>
+              <CopyContext path={`/jobs/${detail.job.id}`} />
+            </>)}
             <h4>Histórico</h4>
             <ul className="tl">{detail.events.map((e) => <li key={e.id}><b>{e.from ? `${e.from} → ` : ''}{e.to}</b> <small>{new Date(e.at).toLocaleString('pt-BR')} · {e.kind} · {e.actor}{e.note ? ` — ${e.note}` : ''}</small></li>)}</ul>
           </article>

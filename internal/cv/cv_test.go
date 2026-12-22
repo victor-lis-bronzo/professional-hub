@@ -85,3 +85,30 @@ func TestNormalizacaoRemoveVaziosEEhCanonica(t *testing.T) {
 		t.Errorf("forma canônica difere:\n%s\n%s", r.Data, r2.Data)
 	}
 }
+
+func TestNomeDoArquivoDoCurriculo(t *testing.T) {
+	cases := []struct{ name, title, company, want string }{
+		{"Maria Exemplo Silva", "Desenvolvedor Java Júnior", "Farol Dados", "Maria Exemplo Silva - Desenvolvedor Java Júnior - Farol Dados.pdf"},
+		{"  Ana   Silva ", "Dev: Back/Front <Pleno>", `Acme "S/A" | Brasil?`, "Ana Silva - Dev Back Front Pleno - Acme S A Brasil.pdf"},
+		{"José", "Analista de Sistemas*", "Itaú", "José - Analista de Sistemas - Itaú.pdf"},
+		{"Ana", "", "Acme", "Ana - Acme.pdf"},
+		{"", "", "", "Currículo.pdf"},
+		{"Ana", "..", "Acme.", "Ana - Acme.pdf"},
+		{"Ana\tSilva\n", "Dev\x00", "X", "Ana Silva - Dev - X.pdf"},
+	}
+	for _, c := range cases {
+		if got := FileName(c.name, c.title, c.company); got != c.want {
+			t.Errorf("FileName(%q,%q,%q) = %q, quer %q", c.name, c.title, c.company, got, c.want)
+		}
+	}
+	long := FileName("Ana Silva", strings.Repeat("Desenvolvedor ", 20), "Acme")
+	if n := len([]rune(strings.TrimSuffix(long, ".pdf"))); n > MaxFileNameRunes || !strings.HasSuffix(long, ".pdf") || strings.Contains(long, "  ") {
+		t.Errorf("nome longo: %d runas, %q", n, long)
+	}
+	if got := FileNameFromData([]byte(`{"name":"Maria Exemplo"}`), "Dev", "Acme"); got != "Maria Exemplo - Dev - Acme.pdf" {
+		t.Errorf("FileNameFromData = %q", got)
+	}
+	if got := FileNameFromData([]byte(`não é json`), "Dev", "Acme"); got != "Dev - Acme.pdf" {
+		t.Errorf("sem nome = %q", got)
+	}
+}
