@@ -12,9 +12,11 @@ export function Files({ base, files, onChange }: { base: string; files: FileItem
     <div>
       <h4>Anexos (opcional)</h4>
       <p className="help">
-        Guarde aqui arquivos seus ligados a esta candidatura: print do anúncio, carta de apresentação, e-mail enviado,
-        resultado de teste. O hub não envia nada, o agente não precisa deles e o PDF do currículo <b>não</b> fica aqui:
-        ele é gerado sob demanda, em &ldquo;Currículo&rdquo;.
+        {base.startsWith('/companies')
+          ? 'Guarde aqui arquivos seus ligados a esta empresa: prints, anotações, material de pesquisa. '
+          : 'Guarde aqui arquivos seus ligados a esta candidatura: print do anúncio, carta de apresentação, e-mail enviado, resultado de teste. '}
+        O hub não envia nada, o agente não precisa deles e o PDF do currículo <b>não</b> fica aqui: ele é gerado sob demanda,
+        na candidatura, em &ldquo;Currículo&rdquo;.
       </p>
       <ul className="link-list">
         {files.map((f) => (

@@ -193,6 +193,8 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 // ApplicationDetail é a candidatura com o histórico.
 type ApplicationDetail struct {
 	Application Application  `json:"application"`
+	Job         Job          `json:"job"`     // a vaga (endereço do anúncio, local, descrição)
+	Company     Company      `json:"company"` // a empresa (site e links de pesquisa)
 	Files       []Attachment `json:"files,omitempty"`
 	Events      []Event      `json:"events"`
 	// Annotations são as anotações do processo seletivo (entrevistas, testes, retornos).
@@ -203,6 +205,12 @@ type ApplicationDetail struct {
 func (r *Repo) GetApplication(ctx context.Context, id string) (d ApplicationDetail, err error) {
 	err = r.read(ctx, func(q querier) error {
 		if d.Application, err = r.getApplication(ctx, q, id); err != nil {
+			return err
+		}
+		if d.Job, err = r.getJob(ctx, q, d.Application.JobID); err != nil {
+			return err
+		}
+		if d.Company, err = r.getCompany(ctx, q, d.Job.CompanyID); err != nil {
 			return err
 		}
 		if d.Files, err = r.attachments(ctx, q, "application_id", id, "arquivo"); err != nil {

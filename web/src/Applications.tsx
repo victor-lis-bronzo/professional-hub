@@ -11,7 +11,7 @@ const next: Record<string, string[]> = {
   entrevista: ['oferta', 'reprovada', 'arquivada'], oferta: ['reprovada', 'arquivada'], reprovada: ['arquivada'], arquivada: [],
 }
 
-export default function ApplicationsPage() {
+export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [tab, setTab] = useState('pendente')
   const [items, setItems] = useState<Application[]>([])
   const [detail, setDetail] = useState<ApplicationDetail | null>(null)
@@ -24,6 +24,11 @@ export default function ApplicationsPage() {
       .then((d) => { setItems(d.applications); setError('') }).catch((e: Error) => setError(e.message))
   }, [tab])
   useEffect(load, [load])
+  // link direto (#/candidaturas/ID): abre a candidatura e vai para a aba da situação dela
+  useEffect(() => {
+    if (!focusId) return
+    call<ApplicationDetail>('GET', `/applications/${focusId}`).then((d) => { setPdf(null); setTab(d.application.status); setDetail(d) }).catch((e: Error) => setError(e.message))
+  }, [focusId])
 
   function open(id: string) {
     setPdf(null)
@@ -81,6 +86,14 @@ export default function ApplicationsPage() {
                 {next[a.status].map((s) => <button key={s} className={'btn' + (s === 'reprovada' ? ' danger' : '')} onClick={() => change(a.id, s)}>Marcar como {s}</button>)}
               </div>
             )}
+            <h4>Vaga e empresa</h4>
+            <ul className="link-list">
+              <li>Vaga: <a href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.title}</a> <small>(abre o anúncio{detail.job.location ? ` · ${detail.job.location}` : ''})</small> · <a href={`#/vagas/${a.job_id}`}>ver no hub</a></li>
+              <li>Empresa: {detail.company.website
+                ? <a href={detail.company.website} target="_blank" rel="noreferrer noopener">{a.company_name}</a> : <b>{a.company_name}</b>}
+                {detail.company.website && <small> (site da empresa)</small>}</li>
+              {(detail.company.links ?? []).map((l) => <li key={l.id}>Pesquisa: <a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a></li>)}
+            </ul>
             <h4>Currículo</h4>
             <div className="acts" style={{ marginTop: 0 }}>
               <button className="btn primary" disabled={busy} onClick={() => makePdf(a)}>{busy ? 'Compilando…' : 'Pré-visualizar PDF'}</button>
