@@ -52,6 +52,7 @@ export type Job = {
   id: string; company_id: string; company_name: string; title: string; url: string; description?: string; location?: string
   compat_score?: number; compat_note?: string; compat_origin?: string
   quality_score?: number; quality_note?: string; quality_origin?: string
+  my_score?: number; my_note?: string
   origin: string; status: string; discard_suggested_reason?: string; discard_reason?: string; created_at: string
 }
 export type Link = { id: string; label: string; url: string; purpose: string; origin?: string }

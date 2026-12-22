@@ -30,6 +30,8 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
 	mux.HandleFunc("PATCH /jobs/{id}", a.repo(a.updateJob))
+	mux.HandleFunc("PUT /jobs/{id}/my-rating", a.repo(a.rateMine))
+	mux.HandleFunc("DELETE /jobs/{id}/my-rating", a.repo(a.clearMine))
 	mux.HandleFunc("PUT /jobs/{id}/ratings/{kind}", a.repo(a.rateJob))
 	mux.HandleFunc("DELETE /jobs/{id}/ratings/{kind}", a.repo(a.clearRating))
 	mux.HandleFunc("POST /jobs/{id}/approve", a.repo(a.jobAction(store.JobApproved)))
@@ -234,6 +236,32 @@ func (a *API) rateJob(w http.ResponseWriter, r *http.Request, repo *store.Repo) 
 		return
 	}
 	j, err := repo.RateJob(r.Context(), r.PathValue("id"), r.PathValue("kind"), b.Score, b.Note, store.ActorUser)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+func (a *API) rateMine(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Score *int   `json:"score"`
+		Note  string `json:"note"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil || b.Score == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe score (0 a 10); note é opcional")
+		return
+	}
+	j, err := repo.RateMine(r.Context(), r.PathValue("id"), b.Score, b.Note)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+func (a *API) clearMine(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	j, err := repo.RateMine(r.Context(), r.PathValue("id"), nil, "")
 	if err != nil {
 		fail(w, err)
 		return

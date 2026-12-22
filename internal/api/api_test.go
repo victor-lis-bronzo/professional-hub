@@ -342,6 +342,12 @@ func TestNotasDaVagaEEdicaoDoCurriculoPelaAPI(t *testing.T) {
 	if code, out = do(t, ts, "DELETE", "/api/jobs/"+jobID+"/ratings/qualidade", ""); code != 200 || out["quality_score"] != nil {
 		t.Errorf("apagar nota: %d %v", code, out)
 	}
+	if code, out = do(t, ts, "PUT", "/api/jobs/"+jobID+"/my-rating", `{"score":9}`); code != 200 || out["my_score"].(float64) != 9 {
+		t.Errorf("minha nota: %d %v", code, out)
+	}
+	if code, out = do(t, ts, "DELETE", "/api/jobs/"+jobID+"/my-rating", ""); code != 200 || out["my_score"] != nil {
+		t.Errorf("apagar minha nota: %d %v", code, out)
+	}
 
 	// currículo: troca enquanto pendente, congela depois do envio
 	newCV := `{"curriculo":{"name":"A","email":"a@b.co","summary":"Resumo novo","experience":[{"role":"x"}]}}`

@@ -91,6 +91,9 @@ func renderContext(job Job, company Company, app *Application, events []Event, n
 	if job.QualityScore != nil {
 		line("- Nota de qualidade da empresa: %d/10 (%s): %s", *job.QualityScore, job.QualityOrigin, job.QualityNote)
 	}
+	if job.MyScore != nil {
+		line("- Minha nota (do usuário): %d/10 %s", *job.MyScore, job.MyNote)
+	}
 	line("- Link: %s", job.URL)
 	line("- Situação da vaga: %s", job.Status)
 	if app != nil {
