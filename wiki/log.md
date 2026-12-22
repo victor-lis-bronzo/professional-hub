@@ -157,3 +157,7 @@ type: log
 
 ## [2026-12-21] test | MCP no Claude Code real (#26)
 - [[servir-template-cv-mcp]]: o usuário rodou `scripts/testar-mcp-claude.sh`; 9 passos passaram e 1 foi parcial (nota 8,5). Ajustadas as descrições de `id` e o contrato do currículo. Faltam Codex e Gemini CLI.
+
+## [2026-12-21] test | MCP no Antigravity CLI (#26)
+- [[servir-template-cv-mcp]]: 10 de 10 passos passaram (nota 9,0). Gemini CLI saiu do critério (o usuário usa o Antigravity CLI). Script unificado `scripts/testar-mcp.sh`. Falta o Codex.
+
