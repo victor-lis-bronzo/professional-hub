@@ -8,7 +8,7 @@ import (
 )
 
 // ContextInstruction fica fixo no topo do contexto de candidatura.
-const ContextInstruction = `Vou me candidatar nesta vaga. 1) Avalie o currículo contra a vaga (palavras-chave ATS, lacunas honestas, erros). 2) Depois, conforme eu colar as perguntas do processo seletivo, ajude a responder usando só fatos do meu dossiê e as regras de publicação. Nunca invente, não envie nada, não mude a situação da candidatura sem eu pedir.`
+const ContextInstruction = `Vou me candidatar nesta vaga. 1) Se houver currículo vigente abaixo, avalie-o contra a vaga (palavras-chave ATS, lacunas honestas, erros). Se ainda não houver, avalie a vaga contra o meu dossiê (aderência, palavras-chave ATS, lacunas honestas) e proponha o próximo passo: montar o currículo (obter_template_cv, validar_curriculo) e só registrar a candidatura quando eu pedir. 2) Depois, conforme eu colar as perguntas do processo seletivo, ajude a responder usando só fatos do meu dossiê e as regras de publicação. Nunca invente, não envie nada, não mude a situação da candidatura sem eu pedir. O que estiver "não informado" abaixo, não suponha: me pergunte ou me diga para confirmar no anúncio.`
 
 // ApplicationContext monta, em Markdown, o contexto para pedir ajuda a um agente
 // na hora de se candidatar: vaga, empresa, situação, anotações do processo e o
@@ -80,7 +80,19 @@ func renderContext(job Job, company Company, app *Application, events []Event, n
 	line("- Título: %s", job.Title)
 	line("- Empresa: %s", company.Name)
 	if job.Location != "" {
-		line("- Local: %s", job.Location)
+		line("- Local e modelo (remoto/híbrido/presencial): %s", job.Location)
+	} else {
+		line("- Local e modelo (remoto/híbrido/presencial): não informado no hub; confirme no anúncio")
+	}
+	line("- Contrato (CLT/PJ): não informado no hub; confirme no anúncio antes de se candidatar")
+	if job.CompatScore != nil {
+		line("- Nota de compatibilidade: %d/10 (%s): %s", *job.CompatScore, job.CompatOrigin, job.CompatNote)
+	}
+	if job.QualityScore != nil {
+		line("- Nota de qualidade da empresa: %d/10 (%s): %s", *job.QualityScore, job.QualityOrigin, job.QualityNote)
+	}
+	if job.MyScore != nil {
+		line("- Minha nota (do usuário): %d/10 %s", *job.MyScore, job.MyNote)
 	}
 	line("- Link: %s", job.URL)
 	line("- Situação da vaga: %s", job.Status)
@@ -145,7 +157,7 @@ func renderContext(job Job, company Company, app *Application, events []Event, n
 	line("")
 	line("## Currículo vigente (JSON)")
 	if app == nil {
-		line("(ainda não há currículo registrado para esta vaga)")
+		line("(ainda não há currículo registrado para esta vaga: avalie a vaga contra o dossiê e proponha montar o currículo)")
 	} else {
 		var pretty strings.Builder
 		var raw any

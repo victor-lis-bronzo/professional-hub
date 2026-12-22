@@ -834,7 +834,7 @@ func TestContextoDaCandidatura(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{ContextInstruction, "`" + job.ID + "`", "Dev Java", "Exemplo", "Curitiba, PR", "https://careers.exemplo.com.br/vaga/7",
-		"Java e Spring", "Glassdoor: https://www.glassdoor.com.br/exemplo", "ainda não há candidatura", "ainda não há currículo"} {
+		"Java e Spring", "Glassdoor: https://www.glassdoor.com.br/exemplo", "ainda não há candidatura", "ainda não há currículo", "Contrato (CLT/PJ): não informado"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("contexto da vaga sem %q:\n%s", want, text)
 		}
@@ -854,5 +854,84 @@ func TestContextoDaCandidatura(t *testing.T) {
 				t.Errorf("contexto da candidatura sem %q:\n%s", want, text)
 			}
 		}
+	}
+}
+
+func TestContextoSemLocalDizNaoInformado(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	job := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/5", CompanyName: "Exemplo"}).Job
+	txt, err := r.ApplicationContext(ctx, "", job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Local e modelo (remoto/híbrido/presencial): não informado no hub", "Contrato (CLT/PJ): não informado no hub", "Se ainda não houver, avalie a vaga contra o meu dossiê"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("faltou %q no contexto:\n%s", want, txt)
+		}
+	}
+}
+
+func TestNotasDaVaga(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/3", CompanyName: "Exemplo"}).Job
+	if j.CompatScore != nil || j.QualityScore != nil {
+		t.Fatal("vaga nova não tem nota")
+	}
+	eight := 8
+	got, err := r.RateJob(ctx, j.ID, RatingCompat, &eight, "casa com TypeScript e Node do dossiê", ActorAgent)
+	if err != nil || got.CompatScore == nil || *got.CompatScore != 8 || got.CompatOrigin != ActorAgent || got.QualityScore != nil {
+		t.Fatalf("compat: %v %+v", err, got)
+	}
+	seven := 7
+	got, err = r.RateJob(ctx, j.ID, RatingQuality, &seven, "Glassdoor 3,9/5 (112 avaliações) e Gupy sem queixas", ActorUser)
+	if err != nil || *got.QualityScore != 7 || got.QualityOrigin != ActorUser || *got.CompatScore != 8 {
+		t.Fatalf("quality: %v %+v", err, got)
+	}
+	// sem justificativa, fora da faixa e tipo errado são recusados
+	if _, err = r.RateJob(ctx, j.ID, RatingQuality, &seven, "  ", ActorAgent); !errors.Is(err, ErrInvalid) {
+		t.Errorf("sem justificativa: %v", err)
+	}
+	eleven := 11
+	if _, err = r.RateJob(ctx, j.ID, RatingCompat, &eleven, "x", ActorAgent); !errors.Is(err, ErrInvalid) {
+		t.Errorf("fora da faixa: %v", err)
+	}
+	if _, err = r.RateJob(ctx, j.ID, "beleza", &seven, "x", ActorAgent); !errors.Is(err, ErrInvalid) {
+		t.Errorf("tipo errado: %v", err)
+	}
+	// nota nula apaga
+	got, err = r.RateJob(ctx, j.ID, RatingCompat, nil, "", ActorUser)
+	if err != nil || got.CompatScore != nil || got.CompatNote != "" || *got.QualityScore != 7 {
+		t.Errorf("apagar: %v %+v", err, got)
+	}
+	// isolamento
+	if _, err = s.ForOwner("u2").RateJob(ctx, j.ID, RatingCompat, &seven, "x", ActorAgent); !errors.Is(err, ErrNotFound) {
+		t.Errorf("isolamento: %v", err)
+	}
+}
+
+func TestMinhaNotaEhSeparadaDasNotasDoAgente(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.test/4", CompanyName: "Exemplo"}).Job
+	nine, eight := 9, 8
+	if _, err := r.RateJob(ctx, j.ID, RatingCompat, &eight, "casa com a stack", ActorAgent); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.RateMine(ctx, j.ID, &nine, "")
+	if err != nil || got.MyScore == nil || *got.MyScore != 9 || got.MyNote != "" || *got.CompatScore != 8 || got.CompatOrigin != ActorAgent {
+		t.Fatalf("minha nota: %v %+v", err, got)
+	}
+	eleven := 11
+	if _, err = r.RateMine(ctx, j.ID, &eleven, ""); !errors.Is(err, ErrInvalid) {
+		t.Errorf("fora da faixa: %v", err)
+	}
+	got, err = r.RateMine(ctx, j.ID, nil, "")
+	if err != nil || got.MyScore != nil || *got.CompatScore != 8 {
+		t.Errorf("apagar minha nota: %v %+v", err, got)
+	}
+	if _, err = s.ForOwner("u2").RateMine(ctx, j.ID, &nine, ""); !errors.Is(err, ErrNotFound) {
+		t.Errorf("isolamento: %v", err)
 	}
 }

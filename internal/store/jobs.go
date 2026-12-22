@@ -34,6 +34,14 @@ type Job struct {
 	URL                    string `json:"url"`
 	Description            string `json:"description,omitempty"`
 	Location               string `json:"location,omitempty"`
+	CompatScore            *int   `json:"compat_score,omitempty"`
+	CompatNote             string `json:"compat_note,omitempty"`
+	CompatOrigin           string `json:"compat_origin,omitempty"`
+	QualityScore           *int   `json:"quality_score,omitempty"`
+	QualityNote            string `json:"quality_note,omitempty"`
+	QualityOrigin          string `json:"quality_origin,omitempty"`
+	MyScore                *int   `json:"my_score,omitempty"`
+	MyNote                 string `json:"my_note,omitempty"`
 	Origin                 string `json:"origin"`
 	Status                 string `json:"status"`
 	DiscardSuggestedReason string `json:"discard_suggested_reason,omitempty"`
@@ -43,7 +51,8 @@ type Job struct {
 	UpdatedAt              string `json:"updated_at"`
 }
 
-const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.origin, j.status,
+const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
+	j.quality_score, j.quality_note, j.quality_origin, j.my_score, j.my_note, j.origin, j.status,
 	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at`
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
@@ -51,7 +60,8 @@ type rowScanner interface{ Scan(dest ...any) error }
 
 func scanJob(s rowScanner) (Job, error) {
 	var j Job
-	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.Origin, &j.Status,
+	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.CompatScore, &j.CompatNote, &j.CompatOrigin,
+		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.MyScore, &j.MyNote, &j.Origin, &j.Status,
 		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
 }
@@ -551,6 +561,78 @@ func (r *Repo) UpdateJob(ctx context.Context, id string, in JobEdit) (res JobRes
 			warns = []Warning{}
 		}
 		res = JobResult{Job: job, Company: CompanyRef{ID: job.CompanyID, Name: job.CompanyName}, Warnings: warns}
+		return e
+	})
+	return
+}
+
+// Tipos de nota da vaga.
+const (
+	RatingCompat  = "compatibilidade"
+	RatingQuality = "qualidade"
+)
+
+// RateJob grava (ou, com score nulo, apaga) uma das notas da vaga. A nota vai de 0 a 10
+// e exige justificativa: sem ela o número não diz de onde veio. Quem dá a nota fica
+// registrado (agente ou usuário).
+func (r *Repo) RateJob(ctx context.Context, id, kind string, score *int, note, actor string) (j Job, err error) {
+	var col string
+	switch kind {
+	case RatingCompat:
+		col = "compat"
+	case RatingQuality:
+		col = "quality"
+	default:
+		return Job{}, invalid("tipo de nota %q desconhecido (use %q ou %q)", kind, RatingCompat, RatingQuality)
+	}
+	note = strings.TrimSpace(norm.Text(note))
+	if score != nil {
+		if *score < 0 || *score > 10 {
+			return Job{}, invalid("a nota vai de 0 a 10 (recebi %d)", *score)
+		}
+		if note == "" {
+			return Job{}, invalid("a nota de %s precisa de justificativa: diga em que se baseou (para qualidade, cite as fontes e o que viu nelas)", kind)
+		}
+	} else {
+		note, actor = "", ""
+	}
+	err = r.tx(ctx, func(q querier) error {
+		if _, e := r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		if _, e := q.ExecContext(ctx, `UPDATE jobs SET `+col+`_score = ?, `+col+`_note = ?, `+col+`_origin = ?, updated_at = ?
+			WHERE owner_id = ? AND id = ?`, score, note, actor, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+		var e error
+		j, e = r.getJob(ctx, q, id)
+		return e
+	})
+	return
+}
+
+// RateMine grava (ou, com score nulo, apaga) a nota própria do usuário sobre a vaga.
+// É separada das notas do agente; a justificativa é opcional. Só a interface chama isto:
+// o agente não tem ferramenta para mexer nela.
+func (r *Repo) RateMine(ctx context.Context, id string, score *int, note string) (j Job, err error) {
+	note = strings.TrimSpace(norm.Text(note))
+	if score != nil {
+		if *score < 0 || *score > 10 {
+			return Job{}, invalid("a nota vai de 0 a 10 (recebi %d)", *score)
+		}
+	} else {
+		note = ""
+	}
+	err = r.tx(ctx, func(q querier) error {
+		if _, e := r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		if _, e := q.ExecContext(ctx, `UPDATE jobs SET my_score = ?, my_note = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			score, note, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+		var e error
+		j, e = r.getJob(ctx, q, id)
 		return e
 	})
 	return
