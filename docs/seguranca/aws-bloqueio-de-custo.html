@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como o bloqueio de custo funciona</title>
+<style>
+:root{--bg:#fff;--surface:#f6f5f1;--text:#1f1f1d;--text2:#5f5e5a;--line:#b4b2a9;--accent:#2f6fb5;--amberF:#faeeda;--amberS:#ba7517;--greenF:#eaf3de;--greenS:#3b6d11;--redF:#fbe7e7;--redS:#a32d2d;--violetF:#efe8fa;--violetS:#6b46c1}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--surface:#262624;--text:#e8e6dc;--text2:#b4b2a9;--line:#5f5e5a;--accent:#6aa7e8;--amberF:#633806;--amberS:#ef9f27;--greenF:#27500a;--greenS:#97c459;--redF:#5a1f1f;--redS:#f09595;--violetF:#3d2775;--violetS:#b69cf0}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px 40px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+main{max-width:780px;margin:0 auto}
+h1{font-size:21px;margin:0 0 4px}
+.sub{color:var(--text2);margin:0 0 14px}
+.wrap{overflow-x:auto}
+svg{width:100%;min-width:560px;height:auto;display:block}
+text{fill:var(--text);font-size:13px}
+.s{font-size:11px;fill:var(--text2)}
+.h{font-weight:700}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.on>.box{fill:var(--amberF);stroke:var(--amberS);stroke-width:2.5}
+.pol{fill:var(--violetF);stroke:var(--violetS);stroke-width:1.5}
+.inner{fill:none;stroke:var(--violetS);stroke-dasharray:5 3}
+.arrow{stroke:var(--line);stroke-width:2;fill:none;marker-end:url(#m)}
+.arrow.on{stroke:var(--amberS);stroke-width:3.5}
+#block{transition:transform .7s}
+.on>.pol{stroke:var(--amberS);stroke-width:3}
+.ok>.box{fill:var(--greenF);stroke:var(--greenS)}
+.no>.box{fill:var(--redF);stroke:var(--redS);stroke-width:2.5}
+.msg{min-height:5em;background:var(--surface);border-radius:8px;padding:10px 14px}
+button{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 16px;font:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text2);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+footer{margin-top:24px;font-size:12px;color:var(--text2)}
+</style>
+</head>
+<body>
+<main>
+<h1>Como o bloqueio de custo funciona</h1>
+<p class="sub">A <b>policy</b> é a regra. A <b>role</b> é o crachá que o AWS Budgets usa para colar essa regra no seu <b>usuário</b>.</p>
+<div class="wrap">
+<svg viewBox="0 0 720 420" role="img">
+<title>Orçamento dispara a ação, o Budgets usa a role e anexa o bloqueio ao usuário admin</title>
+<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ba7517"/></marker></defs>
+
+<g id="budget"><rect class="box" x="10" y="20" width="200" height="90" rx="10"/>
+<text class="h" x="22" y="42">1. Orçamento</text><text class="s" x="22" y="59">conta inteira, meta US$ 10</text>
+<rect x="22" y="70" width="176" height="12" rx="6" fill="none" stroke="#888780"/><rect id="bar" x="22" y="70" width="40" height="12" rx="6" fill="#ba7517"/>
+<text id="spent" x="22" y="100">gasto: US$ 3</text></g>
+
+<g id="action"><rect class="box" x="260" y="20" width="200" height="90" rx="10"/>
+<text class="h" x="272" y="42">2. Budget Action</text><text class="s" x="272" y="62">o gatilho:</text><text x="272" y="82">"passou de 100%?</text><text x="272" y="100">aplique o bloqueio"</text></g>
+
+<g id="service"><rect class="box" x="510" y="20" width="200" height="90" rx="10"/>
+<text class="h" x="522" y="42">3. AWS Budgets</text><text class="s" x="522" y="62">o serviço que executa</text><text id="badge" x="522" y="92">sem crachá</text></g>
+
+<path id="a1" class="arrow" d="M212 65H256"/>
+<path id="a2" class="arrow" d="M462 65H506"/>
+<path id="a3" class="arrow" d="M610 112V156"/>
+<path id="a4" class="arrow" d="M488 205H450"/>
+
+<g id="role"><rect class="box" x="490" y="160" width="220" height="115" rx="10"/>
+<text class="h" x="502" y="180">4. ROLE (crachá)</text><text class="s" x="502" y="196">professional-hub-budgets-action</text>
+<rect class="inner" x="502" y="206" width="196" height="58" rx="6"/>
+<text class="s" x="510" y="222">policy interna:</text><text x="510" y="239">anexar-somente-bloqueio</text><text class="s" x="510" y="256">só põe e tira o bloqueio</text></g>
+
+<g id="user"><rect class="box" x="10" y="150" width="220" height="155" rx="10"/>
+<text class="h" x="22" y="172">USER admin</text><text class="s" x="22" y="189">você, no dia a dia</text>
+<rect class="pol" x="22" y="198" width="196" height="30" rx="6"/><text x="30" y="218">AdministratorAccess (tudo)</text>
+<text class="s" x="22" y="246">espaço para o bloqueio</text></g>
+
+<g id="block"><rect class="pol" x="250" y="170" width="196" height="66" rx="8"/>
+<text class="h" x="260" y="189">POLICY bloqueio-custo</text><text x="260" y="208">NÃO pode criar</text><text class="s" x="260" y="226">servidor, banco, load balancer...</text></g>
+
+<g id="old"><rect class="box" x="10" y="340" width="220" height="62" rx="10"/>
+<text class="h" x="22" y="363">Servidor já ligado</text><text id="oldt" class="s" x="22" y="384">rodando</text></g>
+<g id="new"><rect class="box" x="260" y="340" width="220" height="62" rx="10"/>
+<text class="h" x="272" y="363">Criar servidor novo</text><text id="newt" class="s" x="272" y="384">permitido</text></g>
+<path class="arrow" d="M120 308V336"/><path class="arrow" d="M200 308L290 336"/>
+</svg>
+</div>
+<div class="legend">
+<span><i style="background:var(--amberF);border:1px solid var(--amberS)"></i>acontecendo agora</span>
+<span><i style="background:var(--violetF);border:1px solid var(--violetS)"></i>policy (regra)</span>
+<span><i style="background:var(--greenF);border:1px solid var(--greenS)"></i>funciona</span>
+<span><i style="background:var(--redF);border:1px solid var(--redS)"></i>negado</span>
+</div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<div class="row">
+<button id="prev">← Anterior</button><button id="next" class="primary">Próximo →</button><span id="count"></span>
+</div>
+<footer>← → também passam os passos. Simplificado: o AWS Budgets atualiza o gasto com horas de atraso; a lista de recursos bloqueados não cobre todos os serviços; a role também tem uma "trust policy" que diz que só o Budgets pode usá-la.</footer>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const F = [
+ {v:3, m:"<b>Dia normal.</b> O bloqueio existe, mas está <b>solto</b> na conta: não vale para ninguém. Você pode criar o que quiser."},
+ {v:10.2, on:["budget"], m:"<b>O gasto passa de US$ 10.</b> O orçamento olha a conta inteira, não só o projeto."},
+ {v:10.2, on:["action","a1"], m:"<b>A Budget Action dispara.</b> Ela só diz <i>quando</i> agir e <i>o que</i> fazer."},
+ {v:10.2, on:["service","role","a2","a3"], badge:1, m:"<b>O AWS Budgets veste a role.</b> Sozinho ele não pode mexer nas suas permissões. Com o crachá, pode fazer uma única coisa."},
+ {v:10.2, on:["block","a4","user"], badge:1, att:1, m:"<b>A role cola o bloqueio no usuário admin.</b> A policy sai de solta e passa a valer."},
+ {v:10.2, att:1, tried:1, m:"<b>Você tenta criar um servidor: negado.</b> Um \"não pode\" sempre vence um \"pode tudo\". Mas o servidor <b>já ligado continua rodando</b> e gastando."},
+ {v:10.2, on:["block","role"], badge:1, m:"<b>Reverse.</b> A mesma role tira o bloqueio, e você volta a poder criar."}
+];
+let i = 0;
+function render(){
+  const f = F[i], on = f.on || [];
+  ["budget","action","service","role","user","block","a1","a2","a3","a4"].forEach((id)=>$(id).classList.toggle("on", on.includes(id)));
+  $("bar").setAttribute("width", Math.min(176, 176*f.v/10));
+  $("spent").textContent = "gasto: US$ " + (f.v > 10 ? "10,20 (estourou)" : "3");
+  $("badge").textContent = f.badge ? "usando o crachá (role)" : "sem crachá";
+  $("block").style.transform = f.att ? "translate(-228px,66px)" : "translate(0,0)";
+  $("new").setAttribute("class", f.tried ? "no" : (f.att ? "" : "ok"));
+  $("old").setAttribute("class", "ok");
+  $("newt").textContent = f.att ? "NEGADO ✗" : "permitido ✓";
+  $("oldt").textContent = f.att ? "continua rodando e gastando" : "rodando ✓";
+  $("msg").innerHTML = f.m;
+  $("count").textContent = "Passo " + (i+1) + " / " + F.length;
+  $("prev").disabled = i === 0;
+  $("next").disabled = i === F.length-1;
+}
+const go = (d)=>{ i = Math.max(0, Math.min(F.length-1, i+d)); render(); };
+$("prev").onclick = ()=>go(-1);
+$("next").onclick = ()=>go(1);
+document.addEventListener("keydown",(e)=>{ if(e.key==="ArrowRight") go(1); if(e.key==="ArrowLeft") go(-1); });
+render();
+</script>
+</body>
+</html>

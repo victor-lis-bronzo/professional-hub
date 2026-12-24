@@ -190,3 +190,14 @@ type: log
 
 ## [2026-12-25] feature | Login da interface pelo Cognito; login simulado removido (#18)
 - [[autenticacao-mcp-e-ui]]: fluxo OpenID Connect com PKCE, acesso restrito a um e-mail (`HUB_COGNITO_ALLOWED_EMAIL`) e confirmação de ação destrutiva por novo login. Saíram `HUB_MOCK_*`, `hub mfa-secret` e `POST /api/auth/reauth`; entrou `hub criteria` (usado pelo `scripts/testar-mcp.sh`). Falta o teste no navegador.
+## [2026-12-24] update | Controles de custo aplicados na AWS (#23, parcial)
+- [[guardrails-de-custo-aws]]: corrigido o plano da conta (Free, não pago); registrados orçamento, alertas e Budget Action. Documento público em `docs/seguranca/aws.md` e versão interativa ao lado.
+
+## [2026-12-24] implement | Controles de custo (#23, quase concluída)
+- [[controles-de-custo-aws]]: detecção de anomalia configurada; revisão mensal e emergência em `docs/seguranca/emergencia.md`. Falta decidir o alarme de cobrança.
+
+## [2026-12-24] test | Orçamento ainda conta os créditos (#23)
+- [[controles-de-custo-aws]]: falta excluir Credit e Refund; a lista de valores não carrega sem dados de custo. Repetir em 24 a 48 h.
+
+## [2026-12-24] fix | Índice: status das tasks #19 e #23
+- [[deploy-24x7]] aparecia como `completed` e está `planned`; [[controles-de-custo-aws]] está `in-progress`.
