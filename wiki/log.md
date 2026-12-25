@@ -234,3 +234,6 @@ type: log
 ## [2026-12-25] update | README de portfólio e repositório público
 - README refeito com banner (`docs/banner.png`, fonte em `docs/design/banner.html`), telas fictícias, arquitetura e medição: 18 MiB de RSS em repouso e pico de 33 MiB sob carga, em notebook limitado a 2 CPUs. Falta medir na t4g.micro.
 - Projeto migrado para um repositório novo, com o histórico, as issues e os PRs. `raw/` ficou só no arquivo privado.
+
+## [2026-12-25] update | Regra contra vazamentos no CLAUDE.md
+- O `CLAUDE.md` passa a dizer o que nunca pode ser publicado e o que conferir antes de cada commit, issue ou PR.
