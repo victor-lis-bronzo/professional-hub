@@ -230,3 +230,7 @@ type: log
 ## [2026-12-25] decision | Interface no desenho Balcão (opção A)
 - Criados: raw/2026-12-25-escolha-do-design-balcao.md, [[2026-12-25-design-balcao]] e `docs/design.md`, com as telas de referência em `docs/design/`. Capturas de `docs/ui` refeitas com dados inventados.
 - Atualizados: [[ui-celular-navegacao]], [[ui-celular-lista-e-detalhe]], [[ui-revisao-de-vagas]], [[ui-acompanhamento-candidaturas]]. Nenhuma regra de negócio, rota da API ou tabela mudou. Falta conferir no aparelho o ícone, a tela de abertura e o PDF.
+
+## [2026-12-25] update | README de portfólio e repositório público
+- README refeito com banner (`docs/banner.png`, fonte em `docs/design/banner.html`), telas fictícias, arquitetura e medição: 18 MiB de RSS em repouso e pico de 33 MiB sob carga, em notebook limitado a 2 CPUs. Falta medir na t4g.micro.
+- Projeto migrado para um repositório novo, com o histórico, as issues e os PRs. `raw/` ficou só no arquivo privado.

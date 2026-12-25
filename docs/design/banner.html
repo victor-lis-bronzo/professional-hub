@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Fonte do banner (docs/banner.png, 1280x640 em 2x). Precisa de `npm ci` em web/ para as fontes.
+     chrome-headless-shell --allow-file-access-from-files --hide-scrollbars --force-device-scale-factor=2 \
+       --window-size=1280,640 --screenshot=docs/banner.png docs/design/banner.html -->
+<html lang="pt-BR"><meta charset="utf-8"><title>Banner</title>
+<style>
+@font-face{font-family:Literata;src:url(../../web/node_modules/@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2);font-weight:200 900}
+@font-face{font-family:Figtree;src:url(../../web/node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2);font-weight:300 900}
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:640px;overflow:hidden;position:relative;background:#2a1b14;color:#fbf9f6;font-family:Figtree}
+.text{position:absolute;left:72px;top:0;bottom:0;width:440px;display:flex;flex-direction:column;justify-content:center}
+.text img{width:84px;height:84px;margin:0 0 20px -14px}
+h1{font:600 70px/1.02 Literata;letter-spacing:-1.5px}
+p{font-size:25px;line-height:1.4;color:#ecd9c0;margin-top:24px}
+.shot{position:absolute;background:#fbf9f6;overflow:hidden;box-shadow:0 30px 70px #0009}
+.shot img{display:block;width:100%}
+.desk{left:566px;top:76px;width:960px;border-radius:14px}
+.phone{left:1026px;top:178px;width:204px;border-radius:26px;border:6px solid #150c08}
+</style>
+<div class="text"><img src="icone.svg" alt=""><h1>Professional Hub</h1><p>O agente procura as vagas.<br>Eu decido. O hub roda em<br>uma EC2 de 1 GiB.</p></div>
+<div class="shot desk"><img src="../ui/02-decidir.png" alt=""></div>
+<div class="shot phone"><img src="../ui/14-celular-candidaturas.png" alt=""></div>
+</html>

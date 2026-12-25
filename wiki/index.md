@@ -103,6 +103,8 @@ updated: 2026-12-25
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 
 ## Fontes
+> A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
+
 - raw/2026-12-25-escolha-do-design-balcao.md — escolha da opção A entre cinco desenhos de interface.
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).
 - raw/2026-12-12-pedido-inicial.md — pedido inicial do usuário (ditado).
@@ -116,7 +118,7 @@ updated: 2026-12-25
 - raw/2026-12-21-pivot-claude-como-cerebro.md — mudança de rumo: Claude como agente, hub como plataforma MCP 24/7.
 
 ## Lacunas
-- Memória em repouso medida em dev: ~14 MiB RSS (task [[scaffold-projeto]]). Falta medir sob carga e na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
+- Memória medida em dev: 18 MiB RSS em repouso e pico de 33 MiB sob carga (2026-12-25). Falta medir na t4g.micro.
 - Backup diário leve do SQLite (usuário aceita o risco); avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
 - SDK de MCP em Go ainda instável: fixar a versão e validar o comportamento com Claude, Codex e Gemini.
 - Perguntas abertas de domínio: ver [[modelo-de-dominio]].
