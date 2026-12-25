@@ -30,6 +30,9 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [cvWarnings, setCvWarnings] = useState<string[]>([])
   // Número da compilação em curso: trocar de candidatura ou editar o currículo descarta o resultado anterior.
   const compilation = useRef(0)
+  // Candidatura aberta agora: respostas que chegam atrasadas de outra são descartadas.
+  const openId = useRef(focusId)
+  openId.current = focusId
 
   const load = useCallback(() => {
     call<{ applications: Application[] }>('GET', `/applications?status=${tab}`)
@@ -52,13 +55,21 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   useListScroll('candidaturas', focusId, loaded)
 
   // recarrega o detalhe sem fechar o PDF já compilado
-  const refresh = (id: string) => call<ApplicationDetail>('GET', `/applications/${id}`).then(setDetail).catch((e: Error) => setError(e.message))
+  const refresh = (id: string) => call<ApplicationDetail>('GET', `/applications/${id}`)
+    .then((d) => { if (openId.current === id) setDetail(d) })
+    .catch((e: Error) => { if (openId.current === id) setError(e.message) })
   function saveCV(e: React.FormEvent<HTMLFormElement>, id: string) {
     e.preventDefault()
     let parsed: unknown
     try { parsed = JSON.parse(String(new FormData(e.currentTarget).get('cv'))) } catch { setError('O currículo não é um JSON válido. Confira vírgulas e aspas.'); return }
     call<{ cv_warnings?: string[] }>('PATCH', `/applications/${id}`, { curriculo: parsed })
-      .then((r) => { setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? []); compilation.current++; setStage(null); setPdf(null); refresh(id) })
+      .then(async (r) => {
+        // o formulário só fecha com o currículo novo na tela, para o PDF não sair do antigo
+        await refresh(id)
+        if (openId.current !== id) return
+        compilation.current++
+        setStage(null); setPdf(null); setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? [])
+      })
       .catch((err: Error) => setError(err.message))
   }
   function change(id: string, status: string) {
