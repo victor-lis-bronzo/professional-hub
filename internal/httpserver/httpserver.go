@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/ratelimit"
 	"io"
 	"io/fs"
 	"mime"
@@ -20,17 +21,17 @@ import (
 
 // Options define o que o servidor expõe.
 type Options struct {
-	APIToken     string       // exigido em /api/* e /mcp (schema R5); vazio = recusa tudo
-	OwnerID      string       // dono dos dados a que o token dá acesso (schema R6)
-	MCP          http.Handler // handler do MCP (pode ser nil)
-	API          http.Handler // rotas de /api/ já sem o prefixo (pode ser nil)
-	Static       fs.FS        // SPA construída (raiz com index.html)
-	Audit        Auditor      // auditoria (pode ser nil)
-	Resolve      Resolver     // credenciais do banco; nil usa APIToken/OwnerID (dev e testes)
-	Login        http.Handler // rotas públicas do login (pode ser nil)
-	LoginLimiter *Limiter     // limite do login, que não tem credencial ainda
-	RequireHTTPS bool         // recusa chamadas que não chegaram por HTTPS (atrás do proxy)
-	Limiter      *Limiter     // limite de chamadas da credencial (pode ser nil)
+	APIToken     string           // exigido em /api/* e /mcp (schema R5); vazio = recusa tudo
+	OwnerID      string           // dono dos dados a que o token dá acesso (schema R6)
+	MCP          http.Handler     // handler do MCP (pode ser nil)
+	API          http.Handler     // rotas de /api/ já sem o prefixo (pode ser nil)
+	Static       fs.FS            // SPA construída (raiz com index.html)
+	Audit        Auditor          // auditoria (pode ser nil)
+	Resolve      Resolver         // credenciais do banco; nil usa APIToken/OwnerID (dev e testes)
+	Login        http.Handler     // rotas públicas do login (pode ser nil)
+	LoginLimiter *ratelimit.Keyed // limite do login por endereço, que não tem credencial ainda
+	RequireHTTPS bool             // recusa chamadas que não chegaram por HTTPS (atrás do proxy)
+	Limiter      *Limiter         // limite de chamadas da credencial (pode ser nil)
 	// LockdownFile: se este arquivo existir, toda chamada autenticada é recusada
 	// (interruptor que "revoga" todos os acessos de uma vez). Vazio desliga.
 	LockdownFile string
@@ -53,7 +54,7 @@ func New(o Options) http.Handler {
 		resolve, configured = StaticResolver(o.APIToken, o.OwnerID), o.APIToken != ""
 	}
 	if o.Login != nil {
-		login := guard(o.LockdownFile, o.LoginLimiter, o.Login)
+		login := guard(o.LockdownFile, nil, perAddress(o.LoginLimiter, o.Login))
 		mux.Handle("/auth/", login)
 		mux.Handle("POST /api/auth/session", login)
 	}

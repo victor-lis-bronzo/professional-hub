@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/ratelimit"
 )
 
 // Limiter é uma janela fixa por credencial: no máximo `max` chamadas por `window`.
@@ -60,6 +62,22 @@ func guard(lockdownFile string, lim *Limiter, next http.Handler) http.Handler {
 				WriteError(w, http.StatusTooManyRequests, "muitas chamadas; aguarde e tente de novo")
 				return
 			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// perAddress limita as rotas sem credencial por endereço, para que um robô não
+// consiga bloquear o login dos outros.
+func perAddress(lim *ratelimit.Keyed, next http.Handler) http.Handler {
+	if lim == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ok, wait := lim.Allow(ratelimit.ClientAddr(r)); !ok {
+			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+			WriteError(w, http.StatusTooManyRequests, "muitas chamadas; aguarde e tente de novo")
+			return
 		}
 		next.ServeHTTP(w, r)
 	})

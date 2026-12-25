@@ -1,7 +1,7 @@
 ---
 title: "Publicar o hub em EC2 rodando 24/7"
 type: task
-status: planned
+status: in-progress
 vertical: "base"
 priority: medium
 depends_on: ["[[scaffold-projeto]]", "[[autenticacao-mcp-e-ui]]", "[[controles-de-custo-aws]]"]
@@ -31,3 +31,7 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 ## Casos de Borda e Erros (Alvos do TDD)
 - [ ] Falha de serviço externo (banco, armazenamento) tem mensagem clara e não corrompe dados.
 - [ ] Nenhum dado pessoal ou segredo é gravado no repositório (schema R1, R2).
+
+## Preparação (2026-12-25)
+- Instância, grupo de segurança e IP fixo criados pelo usuário. Arquivos e roteiro em `deploy/`; instalação ainda não executada.
+- Limite de login passou a ser por endereço; falhas sem credencial têm teto de registros na auditoria.

@@ -98,7 +98,7 @@ updated: 2026-12-25
 - [[ui-celular-lista-e-detalhe]] — Lista e detalhe em telas separadas no celular · vertical: base · status: completed · issue: #38
 - [[ui-celular-toques-e-textos]] — Toques, cartões, formulários e textos longos · vertical: base · status: completed · issue: #39
 - [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: in-progress · issue: #40
-- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19
+- [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19
 
 ## Fontes
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).

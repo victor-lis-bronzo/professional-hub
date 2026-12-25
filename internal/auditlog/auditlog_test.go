@@ -136,3 +136,18 @@ func TestRetencaoApagaSoOQueVenceu(t *testing.T) {
 		t.Errorf("n=%d err=%v es=%+v", n, err, es)
 	}
 }
+
+func TestEnxurradaSemCredencialNaoEncheAAuditoria(t *testing.T) {
+	_, st, aud := setup(t)
+	log.SetOutput(&bytes.Buffer{})
+	defer log.SetOutput(nil)
+	for i := 0; i < 500; i++ {
+		r := httptest.NewRequest("GET", "/api/criteria", nil)
+		r.RemoteAddr = "192.0.2.9:5000"
+		aud.LoginFailed(r)
+	}
+	n, err := st.AuditLoginFailure(context.Background(), "x", time.Now().Add(-time.Hour))
+	if err != nil || n != failuresPerAddress+1 {
+		t.Errorf("registros = %d, err = %v", n, err)
+	}
+}

@@ -1,0 +1,13 @@
+# O Caddy obtém e renova o certificado sozinho (portas 80 e 443 abertas e DNS apontado).
+{
+	# sem HTTP/3: a porta UDP 443 está fechada
+	servers {
+		protocols h1 h2
+	}
+}
+
+hub.victorlisbronzo.dev {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8080
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/ratelimit"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -50,7 +51,7 @@ func authSetup(t *testing.T) *authEnv {
 	idp := fakeIdP{&url.URL{Scheme: "http", Host: ts.Listener.Addr().String(), Path: "/auth/callback"}}
 	ts.Config.Handler = httpserver.New(httpserver.Options{
 		Resolve: st.ResolveToken, MCP: mcpserver.New("t", st, nil), API: New(st, nil),
-		Login: NewLogin(st, idp, "dono", nil), LoginLimiter: httpserver.NewLimiter(100, time.Minute),
+		Login: NewLogin(st, idp, "dono", nil), LoginLimiter: ratelimit.New(100, 0, time.Minute),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	})
 	ts.Start()
