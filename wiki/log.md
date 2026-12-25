@@ -214,3 +214,6 @@ type: log
 
 ## [2026-12-25] implement | Deploy preparado e login contra enxurrada (#19, #24, #25)
 - [[deploy-24x7]]: `deploy/` com instalação, Caddy e Cognito; limite por endereço e teto na auditoria.
+
+## [2026-12-25] fix | Deploy em pacote único (#19)
+- O repositório é privado: o servidor não baixa nada dele; `make bundle` gera o pacote enviado por endereço temporário do S3.

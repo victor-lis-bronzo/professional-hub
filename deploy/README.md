@@ -21,26 +21,22 @@ Bucket privado e criptografado para os backups; função da instância com
 o endereço de retorno `https://hub.victorlisbronzo.dev/auth/callback` (**confira**:
 sem ele o login é recusado).
 
-## 1. No computador: gerar e enviar o binário
+## 1. No computador: gerar e enviar o pacote
 
 Na `main` atualizada:
 
 ```bash
-git pull --ff-only && make build-arm64
+git pull --ff-only && make bundle
+```
+
+Anote o SHA-256 que aparece no fim.
+
+```bash
+aws s3 cp bin/hub-deploy.tar.gz s3://NOME-DO-BUCKET/deploy/hub-deploy.tar.gz --profile PERFIL
 ```
 
 ```bash
-sha256sum bin/hub-linux-arm64 && git rev-parse HEAD
-```
-
-Anote os dois valores: o SHA-256 e o commit.
-
-```bash
-aws s3 cp bin/hub-linux-arm64 s3://NOME-DO-BUCKET/deploy/hub --profile PERFIL
-```
-
-```bash
-aws s3 presign s3://NOME-DO-BUCKET/deploy/hub --expires-in 900 --region us-east-1 --profile PERFIL
+aws s3 presign s3://NOME-DO-BUCKET/deploy/hub-deploy.tar.gz --expires-in 900 --region us-east-1 --profile PERFIL
 ```
 
 O último comando imprime um endereço temporário. A instância continua sem permissão de ler o bucket.
@@ -48,14 +44,20 @@ Ele dá acesso ao arquivo por 15 minutos: não o publique.
 
 ## 2. No servidor (Session Manager): instalar
 
-A sessão abre numa pasta sem permissão de escrita; comece por `/tmp`. Troque `COMMIT`:
+A sessão abre numa pasta sem permissão de escrita; comece por `/tmp`.
 
 ```bash
-cd /tmp && curl -fsSLO https://raw.githubusercontent.com/victor-lis-bronzo/professional-hub/COMMIT/deploy/install.sh
+cd /tmp && curl -fsS 'ENDERECO_TEMPORARIO' -o hub-deploy.tar.gz
 ```
 
 ```bash
-sudo bash install.sh 'ENDERECO_TEMPORARIO' NOME-DO-BUCKET SHA256 COMMIT
+echo 'SHA256  hub-deploy.tar.gz' | sha256sum -c && mkdir -p pacote && tar -xzf hub-deploy.tar.gz -C pacote
+```
+
+Só continue se aparecer `OK`.
+
+```bash
+sudo bash pacote/install.sh NOME-DO-BUCKET
 ```
 
 O swap de 1 GiB (critério da #19) é criado à mão, uma vez, antes disto.
@@ -105,7 +107,7 @@ temporário, como no passo 1. No servidor: pare o hub, extraia em uma pasta vazi
 - [ ] Rodar o backup à mão (`sudo systemctl start hub-backup`) e **restaurar** uma vez,
       com o usuário administrador (a instância não lê o bucket).
 - [ ] Reiniciar a instância e ver o hub voltar.
-- [ ] Apagar `deploy/hub` do bucket.
+- [ ] Apagar `deploy/hub-deploy.tar.gz` do bucket.
 - [ ] Medir memória (`free -m`).
 
 ## Limites conhecidos
