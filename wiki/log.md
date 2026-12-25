@@ -223,3 +223,6 @@ type: log
 
 ## [2026-12-25] feature | Instalar o hub como app no celular
 - `manifest.json` e ícones; abre sem a barra do navegador. Sem service worker: não há uso offline nem cache de dados pessoais. Falta conferir no aparelho.
+
+## [2026-12-25] feature | Cabeçalhos de segurança do site (#25)
+- [[contencao-de-dano]], [[limitar-estrago-invasao]]: política de conteúdo e bloqueio de clickjacking em toda resposta. `'unsafe-eval'` fica liberado só porque o compilador do currículo (typst.ts) precisa dele.

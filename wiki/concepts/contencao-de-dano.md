@@ -27,5 +27,8 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 ## Rede (criada em 2026-12-25)
 Grupo de segurança com entrada só em 80 e 443, saída liberada e sem SSH; o hub escuta em `127.0.0.1`, atrás do Caddy. Detalhes em `docs/seguranca/rede.md`.
 
+## Navegador (2026-12-25)
+Toda resposta leva Content-Security-Policy e cabeçalhos contra clickjacking. Exceção aceita: `'unsafe-eval'`, exigido pelo compilador do currículo. Tabela em `docs/seguranca/rede.md`.
+
 ## Contradições e incertezas
 > Ações destrutivas só pela UI significam que o Claude não consegue apagar vaga sozinho; ele só sugere o descarte, o que já combina com a regra R4.
