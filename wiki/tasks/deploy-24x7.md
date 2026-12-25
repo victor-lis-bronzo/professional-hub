@@ -35,3 +35,6 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 ## Preparação (2026-12-25)
 - Instância, grupo de segurança e IP fixo criados pelo usuário. Arquivos e roteiro em `deploy/`; instalação ainda não executada.
 - Limite de login passou a ser por endereço; falhas sem credencial têm teto de registros na auditoria.
+
+## Primeira instalação (2026-12-25)
+- Hub no ar em `https://hub.victorlisbronzo.dev` (`/healthz` 200). Fluxo em `docs/deploy.md`. Faltam: login no endereço público, backup e restauração, reinício da instância.
