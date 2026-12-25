@@ -1,0 +1,10 @@
+[Unit]
+Description=Roda o backup do Professional Hub todo dia
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

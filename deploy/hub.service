@@ -1,0 +1,33 @@
+[Unit]
+Description=Professional Hub (API, MCP e interface)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hub
+Group=hub
+# Segredos ficam só neste arquivo, fora do git, root:root 0600.
+EnvironmentFile=/etc/hub/hub.env
+ExecStart=/usr/local/bin/hub
+WorkingDirectory=/var/lib/hub
+StateDirectory=hub
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=5
+
+# Contenção: o processo só escreve em /var/lib/hub.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

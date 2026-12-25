@@ -1,0 +1,19 @@
+[Unit]
+Description=Backup diário do Professional Hub para o S3
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=hub
+Group=hub
+EnvironmentFile=/etc/hub/hub.env
+EnvironmentFile=/etc/hub/backup.env
+ExecStart=/usr/local/bin/hub-backup
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# O SQLite precisa escrever os arquivos -wal/-shm ao ler o banco.
+ReadWritePaths=/var/lib/hub

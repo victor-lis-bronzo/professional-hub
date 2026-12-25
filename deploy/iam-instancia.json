@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EnviarBackups",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+      "Resource": "arn:aws:s3:::NOME-DO-BUCKET/backups/*"
+    },
+    {
+      "Sid": "PublicarAlertas",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:us-east-1:ID-DA-CONTA:professional-hub-alertas"
+    }
+  ]
+}
