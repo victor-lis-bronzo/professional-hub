@@ -28,3 +28,6 @@ Em telas estreitas o detalhe abria abaixo da lista, e tocar num item parecia nã
 - Até 1000px: barra fixa com a ação principal (Aprovar e Descartar; Abrir anúncio; o próximo passo da candidatura). Apagar fica no fim da página; as outras situações, no topo do detalhe.
 - Mudança de comportamento, em qualquer largura: enviar, entrevistar e arquivar pedem confirmação (não têm volta), e cancelar a observação de oferta ou reprovação agora cancela a mudança (antes ela acontecia assim mesmo).
 - "Voltar do Android" conferido pelo histórico do navegador, com emulação; falta sentir o gesto no aparelho.
+
+## Atualização (2026-12-25)
+Continuam em telas separadas. As abas por situação deram lugar a grupos com contagem, e decidir uma vaga abre a próxima da fila. Ver [[2026-12-25-design-balcao]] e `docs/design.md`.

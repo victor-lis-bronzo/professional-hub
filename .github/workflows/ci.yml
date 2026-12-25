@@ -34,3 +34,5 @@ jobs:
         run: make bundle
       - name: Lint da interface
         run: cd web && npm run lint
+      - name: Decisão repetida no Chrome
+        run: cd web && npm run check

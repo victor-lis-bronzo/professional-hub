@@ -10,7 +10,7 @@ github_issue: 17
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: ["[[pipeline-de-vagas]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # Criar UI de acompanhamento de candidaturas com histórico de status
@@ -32,3 +32,6 @@ Acompanhar candidaturas é a dor original do projeto. Ver [[pipeline-de-vagas]].
 - Tela `Applications.tsx`: lista por situação, detalhe com histórico datado, transições (BR-010) e hash congelado após o envio (BR-013).
 - Pré-visualização e download do PDF compilados **no navegador** (typst.ts 0.7.0, Typst 0.14.2), verificados em navegador real: texto igual ao da CLI, PDF com tags e fontes embutidas. O WASM tem 28 MB (a decisão estimava ~13 MB); o binário passou a ~51 MB.
 - Arquivos da candidatura vêm de [[anexos-e-links]] (mesma ressalva: UI não clicada em navegador).
+
+## Atualização (2026-12-25)
+As abas deram lugar a grupos: com você, com a empresa e encerradas. As situações e transições não mudaram. Ver [[2026-12-25-design-balcao]] e `docs/design.md`.

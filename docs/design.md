@@ -1,0 +1,92 @@
+# Design: Balcão
+
+A interface do hub segue a **opção A, Balcão**, escolhida em 2026-12-25 entre cinco desenhos (Balcão, Torra, Dossiê, Espresso e Xícara). A decisão está em [`wiki/decisions/2026-12-25-design-balcao.md`](../wiki/decisions/2026-12-25-design-balcao.md).
+
+O hub abre como um balcão com pedidos à espera: um número, uma fila e a vaga da vez já aberta. Você decide e a próxima aparece.
+
+Todas as imagens desta página usam dados inventados.
+
+## Telas de referência
+
+| Tela | Referência | Implementado |
+|---|---|---|
+| Identidade | [a0](design/a0-identidade.png) | |
+| Decidir, computador | [a1](design/a1-decidir.png) | [02](ui/02-decidir.png) |
+| Candidaturas, computador | [a2](design/a2-candidaturas.png) | [05](ui/05-candidaturas.png) |
+| Fila, celular | [a3](design/a3-celular-lista.png) | [12](ui/12-celular-decidir.png) |
+| Vaga, celular | [a4](design/a4-celular-vaga.png) | [13](ui/13-celular-vaga.png) |
+| Abertura do app | [a5](design/a5-abertura.png) | gerada pelo Android a partir do manifesto |
+
+![Decidir no computador](ui/02-decidir.png)
+
+As demais capturas estão em [`docs/ui`](ui).
+
+## Paleta
+
+As cores são variáveis em `web/src/styles.css`.
+
+| Nome | Cor | Uso |
+|---|---|---|
+| Espresso | `#2a1b14` | texto, menu, topo no celular, botão neutro cheio |
+| Porcelana | `#fbf9f6` | fundo de leitura |
+| Papel | `#f3ede4` | fila e barras |
+| Creme | `#ecd9c0` | item ativo do menu |
+| Caramelo queimado | `#8a4518` | nota alta (8 ou mais), links, ações leves |
+| Folha | `#28563f` | só para o passo que avança: Aprovar, Marcar como enviada, Recebi uma oferta |
+
+Apoio: texto secundário `#66564b`, linha `#e2d8cb`, contorno de botão `#b9a897`.
+
+**Vermelho (`#a3201d`) só para apagar ou derrubar acesso.** Descartar é rotina e tem volta, por isso é neutro. Todo texto tem contraste de pelo menos 4,5:1 (3:1 a partir de 24 px).
+
+## Tipografia
+
+| Fonte | Uso | Tamanhos |
+|---|---|---|
+| Literata | títulos e notas | 38 px título (31 no celular), 22 px seção (20), 64 px número |
+| Figtree | listas, botões e textos | 18 px leitura no computador, 16 px base, 14 px apoio, 13 px mínimo |
+
+As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hub, só nos alfabetos latinos (`web/src/fonts.css`). Usam a licença SIL Open Font License 1.1; os textos estão em `web/public/licencas/` e seguem junto com o site.
+
+## Espaço e forma
+
+- Computador: menu de 106 px, fila de 360 px (400 em Candidaturas e Critérios) e leitura no restante. Cada coluna rola sozinha.
+- Até 1000 px, fila ou detalhe, um de cada vez, com margem de 20 px. Até 760 px, o menu desce para o rodapé.
+- Raio de 10 px em botões, 12 a 16 px em avisos e caixas. Seções separadas por linha, sem cartão dentro de cartão.
+- No celular, alvos de toque com pelo menos 44 px; Aprovar e Descartar com 56 px.
+
+## Componentes
+
+| Componente | Regra | Código |
+|---|---|---|
+| Topo da fila | um número grande e o que ele quer dizer | `Head` em `ui.tsx` |
+| Grupo | título com contagem; os já decididos começam fechados | `Group` em `ui.tsx` |
+| Linha da fila | título, empresa, local, data e nota; "sem nota" quando falta | `Jobs.tsx`, `RowScore` |
+| Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
+| Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
+| Faixa escura | o que fazer agora, com "Preparar com o agente" | `banner` em `Applications.tsx` |
+| Etapas | quatro traços, de pendente a oferta | `Steps` em `Applications.tsx` |
+| Caixa de confirmação | no lugar das caixas do navegador | `ask` em `ui.tsx` |
+| Menu "⋯" | ações raras, como editar, ajustar nota e apagar | `Menu` em `ui.tsx` |
+
+## Navegação
+
+Três destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios** e **Mais** (lixeira, acesso do MCP e sair). O servidor só aparece quando está fora do ar.
+
+- **Fila:** maior compatibilidade primeiro, sem nota depois e descartes sugeridos no fim. No computador, a primeira já vem aberta.
+- **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.
+- **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. `npm run check`, em `web/`, confere isso no Chrome com rede lenta.
+- **Atalhos no computador:** `A` aprova e `D` descarta, fora de campos de texto e com o menu "⋯" fechado.
+- **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
+- **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.
+- **No celular, dentro de um item,** o menu dá lugar à barra de decisão.
+
+| Fila | Vaga | Candidaturas |
+|---|---|---|
+| ![Fila no celular](ui/12-celular-decidir.png) | ![Vaga no celular](ui/13-celular-vaga.png) | ![Candidaturas no celular](ui/14-celular-candidaturas.png) |
+
+## Aplicativo instalado
+
+- Ícone: grão de café com um visto no sulco ([SVG](design/icone.svg)). Os PNG em `web/public/icons` têm versão arredondada (`any`) e versão que preenche o quadro, para o recorte do Android (`maskable`).
+- Tela de abertura: fundo espresso com o ícone, a partir de `background_color` no `manifest.json`.
+- A cor da barra do sistema acompanha o topo da tela: espresso na fila, porcelana dentro de um item.
+- Sem service worker: não há uso offline nem cache de dados pessoais.

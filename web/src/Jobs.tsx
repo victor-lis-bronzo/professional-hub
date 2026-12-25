@@ -1,156 +1,313 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { call, type Job, type JobDetail } from './api'
-import { BackBar, Tabs } from './MasterDetail'
-import { closeItem, openItem, useListScroll, useTab } from './nav'
-import { Ratings, ratingTags } from './Ratings'
+import { call, type Job, type JobDetail, type Link } from './api'
+import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
+import { MyRating, Ratings, RowScore, type RatingKind } from './Ratings'
+import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dialogOpen, hour, menuOpen, place, plural, type Action } from './ui'
 
-const tabs = [
-  { key: 'para_revisar', label: 'Para revisar' },
-  { key: 'sugeridos', label: 'Descartes sugeridos' },
-  { key: 'aprovada', label: 'Aprovadas' },
-  { key: 'descartada', label: 'Descartadas' },
-  { key: 'candidatada', label: 'Candidatadas' },
-]
+const decided = [
+  { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
+] as const
+type Lists = Record<string, Job[]>
+
+// Depois de uma decisão a próxima vaga abre no mesmo lugar: por este tempo (ms), um
+// segundo toque ou tecla ainda é da vaga anterior e não decide nada.
+const SETTLE = 600
+const LIMIT = 100 // o servidor devolve no máximo 100 vagas por situação
+const count = (l: Job[]) => l.length >= LIMIT ? `${LIMIT} ou mais` : l.length
+// Maior compatibilidade primeiro; sem nota por último; empate, a mais nova.
+const byScore = (a: Job, b: Job) => (b.compat_score ?? -1) - (a.compat_score ?? -1) || b.created_at.localeCompare(a.created_at)
+
+const who = (actor: string) => actor === 'agente' ? 'O agente' : actor === 'usuario' ? 'Você' : 'O hub'
+function eventText(e: JobDetail['events'][number]) {
+  const w = who(e.actor)
+  if (e.kind === 'descarte_sugerido') return `${w} sugeriu descartar`
+  if (e.kind === 'descarte_recusado') return `${w} recusou o descarte sugerido`
+  if (!e.from) return e.to === 'candidatada' ? 'A vaga entrou junto com uma candidatura' : `${w} enviou a vaga para revisar`
+  return { aprovada: `${w} aprovou a vaga`, descartada: `${w} descartou a vaga`, para_revisar: `${w} devolveu a vaga para revisar` }[e.to] ?? 'A vaga virou candidatura'
+}
+const eventNote = (e: JobDetail['events'][number]) => e.note && e.note !== 'candidatura registrada' ? e.note : ''
 
 export default function JobsPage({ focusId }: { focusId?: string }) {
-  const [tab, setTab] = useTab('vagas', tabs.map((t) => t.key))
-  const [jobs, setJobs] = useState<Job[]>([])
+  const [lists, setLists] = useState<Lists>({})
   const [detail, setDetail] = useState<JobDetail | null>(null)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(false)
-  const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [rating, setRating] = useState<RatingKind | null>(null)
+  const [said, setSaid] = useState('')
+  const title = useRef<HTMLHeadingElement>(null)
+  const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão: leva o foco para ela
+  const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu
+  const keepError = useRef(false) // o erro vale também para a vaga que abre em seguida
+  const busy = useRef(false)
+  const openId = useRef(focusId)
+  openId.current = focusId
+  const round = useRef(0) // só a carga mais recente vale
 
-  const load = useCallback(() => {
-    const q = tab === 'sugeridos' ? '?suggested_discard=1' : `?status=${tab}`
-    call<{ jobs: Job[] }>('GET', '/jobs' + q).then((d) => { setJobs(d.jobs); setLoaded(true); setError('') }).catch((e: Error) => setError(e.message))
-  }, [tab])
-  useEffect(load, [load])
-  // A vaga aberta vem do endereço (#/vagas/ID). Num link direto, vai para a aba da situação dela.
+  const load = useCallback(async () => {
+    const run = ++round.current
+    const get = (q: string) => call<{ jobs: Job[] }>('GET', '/jobs?' + q).then((d) => d.jobs)
+    try {
+      const [review, suggested, ...rest] = await Promise.all([get('status=para_revisar'), get('suggested_discard=1'), ...decided.map((d) => get('status=' + d.key))])
+      if (run !== round.current) return
+      const next: Lists = { novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore) }
+      decided.forEach((d, i) => { next[d.key] = rest[i].filter((j) => !j.discard_suggested_reason) })
+      setLists(next); setLoaded(true)
+    } catch (e) { if (run === round.current) setError((e as Error).message) }
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  // A vaga aberta vem do endereço (#/vagas/ID).
   useEffect(() => {
-    setEditing(false); setFailed('')
-    if (!focusId) { setDetail(null); return }
+    setEditing(false); setRating(null); setFailed('')
+    if (!keepError.current) setError('')
+    keepError.current = false
+    setDetail((d) => (d?.job.id === focusId ? d : null))
+    if (!focusId) return
     let live = true
-    call<JobDetail>('GET', `/jobs/${focusId}`).then((d) => {
-      if (!live) return
-      setDetail(d)
-      setTab((t) => t === 'sugeridos' && d.job.discard_suggested_reason ? t : d.job.status)
-    }).catch((e: Error) => { if (live) { setDetail(null); setFailed(e.message) } })
+    call<JobDetail>('GET', `/jobs/${focusId}`).then((d) => { if (live) setDetail(d) }).catch((e: Error) => { if (live) setFailed(e.message) })
     return () => { live = false }
-  }, [focusId, setTab])
+  }, [focusId])
+  useLayoutEffect(() => {
+    if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now(); title.current?.focus({ preventScroll: true }) }
+  }, [detail])
+
+  const fresh = lists.novas ?? [], suggested = lists.sugeridas ?? []
+  const queue = [...fresh, ...suggested]
+  useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
 
-  const refresh = (id: string) => call<JobDetail>('GET', `/jobs/${id}`).then((d) => { setEditing(false); setDetail(d) }).catch((e: Error) => setError(e.message))
-  const act = (id: string, path: string, method = 'POST', body?: unknown) =>
-    call(method, `/jobs/${id}${path}`, body).then(() => { setError(''); closeItem('vagas'); load() }).catch((e: Error) => setError(e.message))
+  const at = queue.findIndex((j) => j.id === focusId)
+  const after = (ids: string[]) => {
+    const rest = queue.filter((j) => !ids.includes(j.id))
+    return rest.find((j) => queue.indexOf(j) > at) ?? rest[0]
+  }
+  const following = at >= 0 && focusId ? after([focusId]) : undefined
 
-  const run = (p: Promise<unknown>) => p.then(() => { setError(''); if (detail) refresh(detail.job.id) }).catch((e: Error) => setError(e.message))
+  const refresh = (id: string) => call<JobDetail>('GET', `/jobs/${id}`)
+    .then((d) => { if (openId.current === id) { setEditing(false); setRating(null); setDetail(d) } }).catch((e: Error) => setError(e.message))
 
+  const settling = () => performance.now() - shownAt.current < SETTLE
+
+  // Tira da fila o que foi decidido e abre a próxima. Diz se trocou de vaga.
+  function leaveQueue(ids: string[]) {
+    const next = after(ids)
+    setLists((l) => ({ ...l, novas: fresh.filter((j) => !ids.includes(j.id)), sugeridas: suggested.filter((j) => !ids.includes(j.id)) }))
+    if (!openId.current || !ids.includes(openId.current)) return false
+    if (next) { advanced.current = true; openItem('vagas', next.id, openId.current) } else closeItem('vagas')
+    return true
+  }
+  async function act(job: Job, path: string, message: string, body?: unknown) {
+    if (busy.current || settling() || job.id !== openId.current) return
+    busy.current = true
+    try {
+      await call(path ? 'POST' : 'DELETE', `/jobs/${job.id}${path}`, body)
+      setError(''); setSaid(message)
+      const stays = path === '/discard/reject' || path === '/restore'
+      if (!stays && queue.some((j) => j.id === job.id)) leaveQueue([job.id])
+      else if (!path) closeItem('vagas')
+      else refresh(job.id)
+      load()
+    } catch (e) { setError((e as Error).message) } finally { busy.current = false }
+  }
+
+  const approve = (j: Job) => act(j, '/approve', `Aprovada: ${j.title}`)
+  async function discard(j: Job) {
+    if (busy.current || settling()) return
+    if (j.discard_suggested_reason) return act(j, '/discard/confirm', `Descartada: ${j.title}`)
+    const f = await ask({ title: 'Descartar esta vaga?', body: j.title, field: 'Motivo (opcional)', confirm: 'Descartar' })
+    if (f) act(j, '/discard', `Descartada: ${j.title}`, { reason: String(f.get('text')) })
+  }
+  async function remove(j: Job) {
+    if (await ask({ title: 'Apagar esta vaga?', body: `${j.title} vai para a lixeira e some de vez no fim da retenção.`, confirm: 'Apagar vaga', danger: true })) act(j, '', `Apagada: ${j.title}`)
+  }
+  // Cada descarte continua sendo confirmado pelo usuário (BR-011): a caixa mostra todos, com o motivo.
+  async function confirmAll() {
+    const f = await ask({
+      title: 'Confirmar os descartes sugeridos', confirm: 'Descartar os marcados',
+      body: <div className="picks">{suggested.map((j) => (
+        <label key={j.id}><input type="checkbox" name="id" value={j.id} defaultChecked /><span><b>{j.title}</b><small>{j.company_name}. {j.discard_suggested_reason}</small></span></label>
+      ))}</div>,
+    })
+    const ids = f ? f.getAll('id').map(String) : []
+    if (!ids.length || busy.current) return
+    busy.current = true
+    const done: string[] = []
+    let failure = ''
+    try {
+      for (const id of ids) { await call('POST', `/jobs/${id}/discard/confirm`); done.push(id) }
+    } catch (e) { failure = `${done.length} de ${plural(ids.length, 'vaga descartada', 'vagas descartadas')}. O restante continua na fila: ${(e as Error).message}` }
+    busy.current = false
+    setError(failure)
+    if (done.length) {
+      if (!failure) setSaid(plural(done.length, 'vaga descartada', 'vagas descartadas'))
+      if (leaveQueue(done)) keepError.current = !!failure
+    }
+    load()
+  }
+  async function removeLink(l: Link) {
+    if (!detail || !await ask({ title: 'Remover este link?', body: `${l.label} vai para a lixeira.`, confirm: 'Remover link', danger: true })) return
+    call('DELETE', `/attachments/${l.id}`).then(() => refresh(detail.job.id)).catch((e: Error) => setError(e.message))
+  }
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!detail) return
     const f = new FormData(e.currentTarget)
     const body = { title: String(f.get('title')), url: String(f.get('url')), location: String(f.get('location')), description: String(f.get('description')) }
     call('PATCH', `/jobs/${detail.job.id}`, body)
-      .then(() => { setEditing(false); setError(''); refresh(detail.job.id); load() })
-      .catch((err: Error) => setError(err.message))
+      .then(() => { setError(''); refresh(detail.job.id); load() }).catch((err: Error) => setError(err.message))
   }
 
-  function discard(id: string) {
-    const reason = prompt('Motivo do descarte (opcional):')
-    if (reason !== null) act(id, '/discard', 'POST', { reason })
-  }
-  function remove(id: string) {
-    if (confirm('Apagar a vaga de vez? Isso não pode ser desfeito.')) act(id, '', 'DELETE')
-  }
+  const job = detail?.job
+  const review = job?.status === 'para_revisar'
+  const canDiscard = review || job?.status === 'aprovada'
 
-  const statusTag = (j: Job) => j.discard_suggested_reason ? <span className="tag bad">descarte sugerido</span>
-    : j.status === 'aprovada' ? <span className="tag ok">aprovada</span>
-    : j.status === 'candidatada' ? <span className="tag acc">candidatada</span>
-    : j.status === 'descartada' ? <span className="tag">descartada</span> : null
+  // Atalhos D e A, só com uma vaga aberta e fora de campos de texto.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  keys.current = (e) => {
+    if (!job || editing || rating || e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || dialogOpen() || menuOpen()) return
+    if ((e.target as HTMLElement).closest?.('input, textarea, select')) return
+    const k = e.key.toLowerCase()
+    if (k === 'a' && review) { e.preventDefault(); approve(job) }
+    if (k === 'd' && canDiscard) { e.preventDefault(); discard(job) }
+  }
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e)
+    document.addEventListener('keydown', on)
+    return () => document.removeEventListener('keydown', on)
+  }, [])
+
+  const row = (j: Job) => (
+    <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
+      <span className="tt">{j.title}</span>
+      <RowScore score={j.compat_score} />
+      <span className="me">{j.discard_suggested_reason ? `${j.company_name}. ${j.discard_suggested_reason}` : [j.company_name, place(j.location), day(j.created_at)].filter(Boolean).join(', ')}</span>
+    </button>
+  )
+
+  const actions: Action[] = !job ? [] : [
+    { label: 'Editar vaga', run: () => setEditing(true) },
+    { label: job.compat_score != null ? 'Ajustar compatibilidade' : 'Dar nota de compatibilidade', run: () => setRating('compatibilidade') },
+    { label: job.quality_score != null ? 'Ajustar qualidade da empresa' : 'Dar nota de qualidade', run: () => setRating('qualidade') },
+    { label: 'Apagar vaga', run: () => remove(job), danger: true },
+  ]
+  const apps = detail?.applications ?? []
 
   return (
-    <section className={focusId ? 'md has-item' : 'md'}>
-      <h1>Vagas</h1>
-      <p className="lead">Triagem das vagas que o agente trouxe. Você decide; o agente só sugere.</p>
-      <Tabs tabs={tabs} value={tab} onChange={(k) => { setTab(k); if (focusId) closeItem('vagas') }} />
-      {focusId && <BackBar section="vagas" />}
-      {error && <div role="alert" className="alert err">{error}</div>}
-      <div className="split">
-        <div className="card list">
-          {jobs.map((j) => (
-            <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={detail?.job.id === j.id}>
-              <b>{j.title}<span className="tags">{statusTag(j)}{ratingTags(j)}</span></b>
-              <span>{j.company_name}{j.discard_suggested_reason ? ` · ${j.discard_suggested_reason}` : ''}</span>
-            </button>
-          ))}
-          {jobs.length === 0 && <div className="empty">Nenhuma vaga aqui.</div>}
+    <div className={focusId ? 'split has-item' : 'split'}>
+      <section className="queue" aria-label="Fila">
+        <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
+          sub={!loaded ? 'Carregando…' : queue.length === 0 ? 'Fila em dia' : (<>
+            <span className="only-wide">Maior compatibilidade primeiro</span>
+            <span className="only-compact">{plural(fresh.length, 'vaga nova', 'vagas novas')}, {plural(suggested.length, 'descarte', 'descartes')}</span>
+          </>)} />
+        {!focusId && <Failure text={error} />}
+        <Group title="Vagas novas" count={count(fresh)}>{fresh.map(row)}</Group>
+        <Group title="O agente sugere descartar" count={count(suggested)}
+          action={<button className="ghost" onClick={confirmAll}>{suggested.length === 1 ? 'Confirmar' : `Confirmar os ${suggested.length}`}</button>}>{suggested.map(row)}</Group>
+        {loaded && queue.length === 0 && <p className="empty">Nenhuma vaga espera por você. Quando o agente trouxer novas, elas aparecem aqui.</p>}
+        <div className="decided">
+          {decided.map((d) => {
+            const items = lists[d.key] ?? []
+            return <Group key={d.key} id={d.key} title={d.label} count={count(items)} force={items.some((j) => j.id === focusId)}>{items.map(row)}</Group>
+          })}
         </div>
+      </section>
 
-        {detail ? (
-          <article className={'card detail' + (editing ? ' editing' : '')}>
+      <div className="read">
+        {detail && job ? (<>
+          <article className="scroll" key={job.id}>
+            <DetailBar onBack={() => closeItem('vagas')} position={at >= 0 ? `${at + 1} de ${queue.length}` : capital(job.status.replace('_', ' '))} items={editing ? [] : actions} />
+            <Failure text={error} />
             {editing ? (
               <form className="form" onSubmit={save}>
-                <label>Título<input name="title" defaultValue={detail.job.title} required /></label>
-                <label>Endereço da vaga<input name="url" defaultValue={detail.job.url} required /></label>
-                <label>Local<input name="location" defaultValue={detail.job.location ?? ''} placeholder="Cidade/UF ou Remoto" /></label>
-                <label>Descrição<textarea name="description" rows={8} defaultValue={detail.job.description ?? ''} /></label>
+                <h1>Editar vaga</h1>
+                <label className="f">Título<input name="title" defaultValue={job.title} required /></label>
+                <label className="f">Endereço da vaga<input name="url" defaultValue={job.url} required /></label>
+                <label className="f">Local<input name="location" defaultValue={job.location ?? ''} placeholder="Cidade/UF ou Remoto" /></label>
+                <label className="f">Descrição<textarea name="description" rows={10} defaultValue={job.description ?? ''} /></label>
                 <div className="acts">
-                  <button className="btn primary" type="submit">Salvar</button>
+                  <button className="btn dark" type="submit">Salvar</button>
                   <button className="btn" type="button" onClick={() => setEditing(false)}>Cancelar</button>
                 </div>
               </form>
             ) : (<>
-            <h2>{detail.job.title}</h2>
-            <div className="sub">{detail.company.name}<span className="sep"> · </span><a className="url" href={detail.job.url} target="_blank" rel="noreferrer noopener">{detail.job.url}</a><br />
-              situação: {detail.job.status.replace('_', ' ')} · origem: {detail.job.origin}{detail.job.location ? ` · local: ${detail.job.location}` : ''}</div>
-            {detail.job.description && <p className="desc">{detail.job.description}</p>}
-            {(detail.applications ?? []).length > 0 && <div className="sub apps">Candidaturas desta vaga: {detail.applications!.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</div>}
-            <div className="acts"><button className="btn sm" onClick={() => setEditing(true)}>Editar vaga</button></div>
-            </>)}
-            {detail.duplicates && detail.duplicates.length > 0 && (
-              <div role="alert" className="alert">
-                <b>Possível repetição:</b> {detail.duplicates.map((d) => `"${d.title}" (${d.status})`).join(', ')}. A vaga foi registrada mesmo assim.
-              </div>
-            )}
-            {detail.job.discard_suggested_reason && (
-              <div role="alert" className="alert bad">
-                O agente sugeriu descartar: <b>{detail.job.discard_suggested_reason}</b>
-                <div className="acts">
-                  <button className="btn sm danger" onClick={() => act(detail.job.id, '/discard/confirm')}>Confirmar descarte</button>
-                  <button className="btn sm" onClick={() => act(detail.job.id, '/discard/reject')}>Recusar</button>
+              <header className="title">
+                <p>{detail.company.name}{job.location ? `, ${place(job.location)}` : ''}. Chegou {/^\d/.test(day(job.created_at)) ? 'em ' : ''}{day(job.created_at)}</p>
+                <h1 ref={title} tabIndex={-1}>{job.title}</h1>
+                <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir anúncio</span></a>
+              </header>
+              {job.discard_suggested_reason && (
+                <div className="note">
+                  <div><b>O agente sugere descartar</b><p>{job.discard_suggested_reason}</p></div>
+                  <button className="btn" onClick={() => act(job, '/discard/reject', 'Descarte recusado. A vaga continua para revisar.')}>Recusar sugestão</button>
                 </div>
+              )}
+              {!job.discard_suggested_reason && (job.status === 'aprovada' || job.status === 'candidatada') && (
+                <div className="banner">
+                  <div><h2>{job.status === 'aprovada' ? 'Aprovada, ainda sem currículo' : 'Esta vaga já tem candidatura'}</h2>
+                    <p>{job.status === 'aprovada' ? 'Copie o contexto e peça ao agente para montar o currículo.' : 'Copie o contexto para preparar respostas ou uma nova candidatura.'}</p></div>
+                  <CopyContext path={`/jobs/${job.id}`} />
+                </div>
+              )}
+              {job.status === 'descartada' && <div className="note"><div><b>Vaga descartada</b><p>{job.discard_reason || 'Sem motivo registrado.'}</p></div></div>}
+              <Ratings job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
+              {(detail.duplicates ?? []).length > 0 && (
+                <div className="note"><div><b>Possível repetição</b><p>{detail.duplicates!.map((d, i) => <span key={d.id}>{i > 0 && ', '}<a href={`#/vagas/${d.id}`}>{d.title}</a> ({d.status.replace('_', ' ')})</span>)}. A vaga foi registrada mesmo assim.</p></div></div>
+              )}
+              <div className="pair">
+                <section>
+                  <h2>A vaga</h2>
+                  <p className="long">{job.description || 'Sem descrição. Abra o anúncio para ler.'}</p>
+                  {apps.length > 0 && <p>{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
+                </section>
+                <section>
+                  <h2>Pesquisa da empresa</h2>
+                  {detail.company.notes && <p className="long">{detail.company.notes}</p>}
+                  <ul className="links">
+                    {(detail.company.links ?? []).map((l) => (
+                      <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a>
+                        <button className="ghost red icon" aria-label={`Remover o link ${l.label}`} onClick={() => removeLink(l)}><Icon name="trash" /></button></li>
+                    ))}
+                    {!detail.company.notes && !(detail.company.links ?? []).length && <li className="none">Sem pesquisa registrada.</li>}
+                  </ul>
+                </section>
               </div>
-            )}
-            <Ratings job={detail.job} onChange={() => refresh(detail.job.id).then(load)} />
-            <h4>Pesquisa da empresa</h4>
-            {detail.company.notes && <p>{detail.company.notes}</p>}
-            <ul className="link-list">
-              {(detail.company.links ?? []).map((l) => <li key={l.id} className="item"><span className="what"><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a> <small>({l.purpose}, origem: {l.origin ?? '—'})</small></span>{' '}<button className="btn sm danger" aria-label={`Remover o link ${l.label}`} onClick={() => confirm('Remover este link da empresa? Ele vai para a lixeira.') && run(call('DELETE', `/attachments/${l.id}`))}>Remover</button></li>)}
-              {!detail.company.notes && !(detail.company.links ?? []).length && <li><small>Sem pesquisa registrada.</small></li>}
-            </ul>
-            <Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => refresh(detail.job.id)} />
-            <div className="acts last">
-              {/* no celular, estas ações ficam fixas ao alcance do polegar; Apagar continua no fim da página */}
-              <div className="actbar">
-                {detail.job.status === 'para_revisar' && <button className="btn primary" onClick={() => act(detail.job.id, '/approve')}>Aprovar</button>}
-                {(detail.job.status === 'aprovada' || detail.job.status === 'candidatada') && <a className="btn primary only-compact" href={detail.job.url} target="_blank" rel="noreferrer noopener">Abrir anúncio</a>}
-                {(detail.job.status === 'para_revisar' || detail.job.status === 'aprovada') && <button className="btn danger" onClick={() => discard(detail.job.id)}>Descartar</button>}
-                {detail.job.status === 'descartada' && <button className="btn" onClick={() => act(detail.job.id, '/restore')}>Voltar para revisar</button>}
+              <div className="pair">
+                <section>
+                  <h2>Histórico</h2>
+                  <ul className="events">{detail.events.map((e) => <li key={e.id}>{capital(day(e.at))}, {hour(e.at)}. {eventText(e)}{eventNote(e) ? `: ${eventNote(e)}` : '.'}</li>)}</ul>
+                </section>
+                <section>
+                  <h2>Minha nota</h2>
+                  <div className="mine">
+                    <MyRating job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
+                    {rating !== 'minha' && <button className="ghost flush only-wide" onClick={() => setEditing(true)}>Editar vaga</button>}
+                  </div>
+                </section>
               </div>
-              <button className="btn danger" onClick={() => remove(detail.job.id)}>Apagar</button>
-            </div>
-            {(detail.job.status === 'aprovada' || detail.job.status === 'candidatada') && (<>
-              <h4>Candidatar-se com ajuda do Claude</h4>
-              <CopyContext path={`/jobs/${detail.job.id}`} />
+              <div className="pair"><Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => refresh(job.id)} /></div>
             </>)}
-            <h4>Histórico</h4>
-            <ul className="tl">{detail.events.map((e) => <li key={e.id}><b>{e.from ? `${e.from} → ` : ''}{e.to}</b> <small>{new Date(e.at).toLocaleString('pt-BR')} · {e.kind} · {e.actor}{e.note ? ` — ${e.note}` : ''}</small></li>)}</ul>
           </article>
-        ) : <div className="card placeholder">{failed ? <span role="alert">{failed}</span> : focusId ? 'Carregando…' : 'Escolha uma vaga na lista.'}</div>}
+          {!editing && (canDiscard || job.status === 'descartada') && (
+            <div className="bar">
+              {canDiscard && <button className="btn" onClick={() => discard(job)}>{job.discard_suggested_reason ? 'Confirmar descarte' : 'Descartar'} <kbd>D</kbd></button>}
+              {review && <button className="btn go" onClick={() => approve(job)}>Aprovar <kbd>A</kbd></button>}
+              {job.status === 'descartada' && <button className="btn" onClick={() => act(job, '/restore', 'A vaga voltou para revisar.')}>Voltar para revisar</button>}
+              {following && <span className="then">A seguir: {following.title}</span>}
+            </div>
+          )}
+        </>) : (
+          <div className="scroll">
+            {focusId && <DetailBar onBack={() => closeItem('vagas')} items={[]} />}
+            {failed ? <Failure text={failed} /> : <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Fila em dia. Nada para decidir agora.'}</p>}
+          </div>
+        )}
       </div>
-    </section>
+      <Toast text={said} onEnd={() => setSaid('')} />
+    </div>
   )
 }

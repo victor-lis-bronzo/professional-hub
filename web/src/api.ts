@@ -1,3 +1,5 @@
+import { ask } from './ui'
+
 // Cliente da API do hub. O token fica só na sessão do navegador.
 export const getToken = () => sessionStorage.getItem('hub-token') ?? ''
 export const setToken = (t: string) => sessionStorage.setItem('hub-token', t)
@@ -33,7 +35,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   const data = await res.json().catch(() => ({}))
   // Ação destrutiva ou emissão de token pede login recente: entra de novo no Cognito.
   if (res.status === 403 && data.code === 'mfa_recente') {
-    if (window.confirm('Esta ação pede que você entre de novo. Depois de entrar, repita a ação. Continuar?')) {
+    if (await ask({ title: 'Entre de novo para continuar', body: 'Esta ação pede um login recente. Depois de entrar, repita a ação.', confirm: 'Entrar de novo' })) {
       await logout()
       startLogin()
     }

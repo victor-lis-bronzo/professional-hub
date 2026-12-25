@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+
+const paths = {
+  inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5', send: 'M21 3L10 14M21 3l-7 18-4-7-7-4z',
+  filter: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', more: 'M5 12h.01M12 12h.01M19 12h.01',
+  back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', next: 'M9 5l7 7-7 7',
+  link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
+  copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', plus: 'M12 5v14M5 12h14',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  key: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l8-8M16 7l3 3', out: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
+}
+export type IconName = keyof typeof paths
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return <svg className="ic" width={size} height={size} viewBox="0 0 24 24" strokeWidth={name === 'more' ? 3 : 1.8} aria-hidden="true"><path d={paths[name]} /></svg>
+}
+
+// Marca: grão de café com um visto no sulco. `ground` é a cor do fundo, que recorta o visto.
+export function Mark({ size, ground = '#2a1b14' }: { size: number; ground?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="16 16 68 68" aria-hidden="true">
+      <ellipse cx="50" cy="50" rx="23" ry="32" fill="#ecd9c0" transform="rotate(38 50 50)" />
+      <path d="M33 51l12.5 13 23-30" fill="none" stroke={ground} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/* ---------- datas ---------- */
+const DAY = 86400000
+const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+// "AAAA-MM-DD" é dia local; com hora, é UTC.
+export const toDate = (s: string) => new Date(s.length === 10 ? s + 'T00:00:00' : s)
+export const daysAgo = (s: string) => Math.round((midnight(new Date()) - midnight(toDate(s))) / DAY)
+export const dayMonth = (s: string) => toDate(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+export const hour = (s: string) => toDate(s).toLocaleTimeString('pt-BR', { hour: 'numeric', minute: '2-digit' }).replace(':', 'h').replace(/h00$/, 'h')
+export function day(s: string) {
+  const n = daysAgo(s)
+  if (n === 0) return 'hoje'
+  if (n === 1) return 'ontem'
+  return toDate(s).getFullYear() === new Date().getFullYear() ? dayMonth(s) : toDate(s).toLocaleDateString('pt-BR')
+}
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+// "Remoto" no meio da frase fica em minúscula; nome de cidade continua como veio.
+export const place = (s?: string) => s && (/^(remoto|híbrido|presencial)\b/i.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
+
+/* ---------- confirmação ---------- */
+// Substitui confirm() e prompt() do navegador. Devolve os campos do formulário, ou
+// null se a pessoa desistiu. `danger` (vermelho) é só para o que apaga ou derruba acesso.
+type Question = { title: string; body?: ReactNode; field?: string; confirm: string; danger?: boolean }
+let show: ((q: Question, done: (f: FormData | null) => void) => void) | null = null
+export const ask = (q: Question) => new Promise<FormData | null>((done) => { if (show) show(q, done); else done(null) })
+export const dialogOpen = () => !!document.querySelector('dialog[open]')
+export const menuOpen = () => !!document.querySelector('.menu [aria-expanded="true"]')
+
+export function AskHost() {
+  const [now, setNow] = useState<{ q: Question; done: (f: FormData | null) => void } | null>(null)
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    show = (q, done) => setNow((old) => { old?.done(null); return { q, done } })
+    return () => { show = null }
+  }, [])
+  useEffect(() => { if (now) ref.current?.showModal() }, [now])
+  if (!now) return null
+  const { q, done } = now
+  const end = (f: FormData | null) => { ref.current?.close(); setNow(null); done(f) }
+  return (
+    <dialog ref={ref} className="ask" aria-labelledby="ask-title" onCancel={(e) => { e.preventDefault(); end(null) }}
+      onClick={(e) => { if (e.target === e.currentTarget) end(null) }}>
+      <form onSubmit={(e) => { e.preventDefault(); end(new FormData(e.currentTarget)) }}>
+        <h2 id="ask-title">{q.title}</h2>
+        {q.body && <div className="ask-body">{q.body}</div>}
+        {q.field && <label className="f">{q.field}<input name="text" autoComplete="off" autoFocus /></label>}
+        <div className="acts end">
+          <button type="button" className="btn" onClick={() => end(null)}>Cancelar</button>
+          <button type="submit" className={'btn ' + (q.danger ? 'danger' : 'dark')}>{q.confirm}</button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
+/* ---------- menu de ações secundárias ---------- */
+export type Action = { label: string; run: () => void; danger?: boolean; compact?: boolean }
+export function Menu({ items, label = 'Mais ações' }: { items: Action[]; label?: string }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc) }
+  }, [open])
+  if (!items.length) return null
+  return (
+    <div className={items.every((a) => a.compact) ? 'menu only-compact' : 'menu'} ref={ref}>
+      <button ref={button} className="ghost" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" size={24} /></button>
+      {open && (
+        <ul>{items.map((a) => (
+          <li key={a.label} className={a.compact ? 'only-compact' : undefined}>
+            <button className={a.danger ? 'red' : undefined} onClick={() => { setOpen(false); a.run() }}>{a.label}</button>
+          </li>
+        ))}</ul>
+      )}
+    </div>
+  )
+}
+
+/* ---------- peças da fila e do detalhe ---------- */
+// Topo da fila: um número e o que ele quer dizer.
+export function Head({ n, title, sub }: { n?: number | string; title: string; sub: ReactNode }) {
+  return (
+    <header className="head">
+      {n !== undefined && <span className="num">{n}</span>}
+      <div><h1>{n !== undefined && <span className="sr">{n} </span>}{title}</h1><p>{sub}</p></div>
+    </header>
+  )
+}
+
+// Grupo com contagem. Com `id`, começa fechado e lembra a escolha durante a sessão.
+export function Group({ title, count, action, id, force, children }: { title: string; count: number | string; action?: ReactNode; id?: string; force?: boolean; children: ReactNode }) {
+  const key = 'hub-grupo-' + id
+  const [open, setOpen] = useState(() => !id || sessionStorage.getItem(key) === '1')
+  const shown = open || !!force
+  if (!count) return null
+  const toggle = () => { sessionStorage.setItem(key, shown ? '' : '1'); setOpen(!shown) }
+  return (
+    <section className="group">
+      <div className="gh"><h2>{title}, {count}</h2>{action}{id && !force && <button className="ghost" aria-expanded={shown} aria-label={`${shown ? 'Ocultar' : 'Mostrar'} ${title.toLowerCase()}`} onClick={toggle}>{shown ? 'Ocultar' : 'Mostrar'}</button>}</div>
+      {shown && children}
+    </section>
+  )
+}
+
+export function DetailBar({ onBack, position, items }: { onBack: () => void; position?: string; items: Action[] }) {
+  return (
+    <div className="dhead">
+      <button className="ghost back" aria-label="Voltar para a fila" onClick={onBack}><Icon name="back" size={24} /></button>
+      <span className="pos">{position}</span>
+      <Menu items={items} />
+    </div>
+  )
+}
+
+// Aviso curto do que acabou de acontecer (a próxima vaga já abriu).
+export function Toast({ text, onEnd }: { text: string; onEnd: () => void }) {
+  const end = useRef(onEnd)
+  end.current = onEnd
+  useEffect(() => {
+    if (!text) return
+    const t = setTimeout(() => end.current(), 5000)
+    return () => clearTimeout(t)
+  }, [text])
+  return <div role="status" className="toast">{text && <span>{text}</span>}</div>
+}
+
+export const Failure = ({ text }: { text: string }) => text ? <div role="alert" className="alert err">{text}</div> : null

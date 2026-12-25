@@ -1,0 +1,6 @@
+/* No app instalado, segue a tela de abertura do sistema até a interface carregar.
+   Fica fora do index.html para não depender de estilo embutido na página. */
+.abertura { display: none; }
+@media (display-mode: standalone) {
+  .abertura { min-height: 100vh; display: grid; place-items: center; background: #2a1b14; }
+}
