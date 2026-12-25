@@ -20,8 +20,8 @@ export function Files({ base, files, onChange }: { base: string; files: FileItem
       </p>
       <ul className="link-list">
         {files.map((f) => (
-          <li key={f.id}>
-            <button className="link" onClick={() => run(downloadFile(f))}>{f.label || f.filename}</button> <small>({f.filename}, {(f.size_bytes / 1024).toFixed(1)} KB, origem: {f.origin})</small>
+          <li key={f.id} className="item">
+            <span className="what"><button className="link" onClick={() => run(downloadFile(f))}>{f.label || f.filename}</button> <small>({f.filename}, {(f.size_bytes / 1024).toFixed(1)} KB, origem: {f.origin})</small></span>
             {' '}<button className="btn sm danger" onClick={() => confirm('Apagar este anexo? Ele vai para a lixeira.') && run(call('DELETE', `/attachments/${f.id}`))}>Apagar</button>
           </li>
         ))}
@@ -29,7 +29,7 @@ export function Files({ base, files, onChange }: { base: string; files: FileItem
       </ul>
       <div className="inline" style={{ marginTop: 10 }}>
         <label className="f">Descrição do anexo <input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
-        <input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" style={{ flex: 'none', width: 'auto' }} onChange={(e) => {
+        <input type="file" aria-label="Escolher arquivo para anexar" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
           if (f) run(upload(`${base}/files`, f, label).then(() => setLabel('')))

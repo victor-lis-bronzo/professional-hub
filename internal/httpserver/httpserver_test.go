@@ -122,3 +122,44 @@ func TestHTTPSObrigatorio(t *testing.T) {
 		t.Errorf("healthz deve ficar livre: %d", c)
 	}
 }
+
+func TestAssetsComprimidosEComCacheLongo(t *testing.T) {
+	h := New(Options{Static: fstest.MapFS{
+		"index.html":           {Data: []byte("<html>spa</html>")},
+		"assets/app-h.wasm":    {Data: []byte("original")},
+		"assets/app-h.wasm.br": {Data: []byte("brotli")},
+		"assets/app-h.wasm.gz": {Data: []byte("gzip")},
+		"assets/mini-h.js":     {Data: []byte("mini")},
+	}})
+	get := func(path, accept string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Accept-Encoding", accept)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	const long = "public, max-age=31536000, immutable"
+	for _, c := range []struct{ path, accept, body, enc, ctype string }{
+		{"/assets/app-h.wasm", "gzip, deflate, br, zstd", "brotli", "br", "application/wasm"},
+		{"/assets/app-h.wasm", "gzip, br;q=0", "gzip", "gzip", "application/wasm"},
+		{"/assets/app-h.wasm", "", "original", "", "application/wasm"},
+		{"/assets/mini-h.js", "br", "mini", "", ""},
+	} {
+		w := get(c.path, c.accept)
+		if w.Code != 200 || w.Body.String() != c.body || w.Header().Get("Content-Encoding") != c.enc || w.Header().Get("Cache-Control") != long {
+			t.Errorf("%s (%q) = %d %q %v", c.path, c.accept, w.Code, w.Body.String(), w.Header())
+		}
+		if c.ctype != "" && (w.Header().Get("Content-Type") != c.ctype || w.Header().Get("Vary") != "Accept-Encoding") {
+			t.Errorf("%s (%q): cabeçalhos %v", c.path, c.accept, w.Header())
+		}
+	}
+	// Arquivo de uma versão antiga não pode virar index.html guardado por um ano.
+	if w := get("/assets/velho-h.js", "br"); w.Code != 404 || w.Header().Get("Cache-Control") == long {
+		t.Errorf("asset ausente = %d %v", w.Code, w.Header())
+	}
+	for _, p := range []string{"/", "/rota/do/cliente"} {
+		if w := get(p, "br"); w.Code != 200 || w.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("%s = %d %v", p, w.Code, w.Header())
+		}
+	}
+}

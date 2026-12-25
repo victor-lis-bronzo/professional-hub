@@ -6,7 +6,7 @@ updated: 2026-12-25
 
 # Índice
 
-> Última atualização: 2026-12-25 · 70 páginas · 10 fontes
+> Última atualização: 2026-12-25 · 74 páginas · 10 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -94,6 +94,10 @@ updated: 2026-12-25
 - [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: completed · issue: #23
 - [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
 - [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: in-progress · issue: #25
+- [[ui-celular-navegacao]] — Menu fixo e cabeçalho compacto no celular · vertical: base · status: completed · issue: #37
+- [[ui-celular-lista-e-detalhe]] — Lista e detalhe em telas separadas no celular · vertical: base · status: completed · issue: #38
+- [[ui-celular-toques-e-textos]] — Toques, cartões, formulários e textos longos · vertical: base · status: completed · issue: #39
+- [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: in-progress · issue: #40
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19
 
 ## Fontes

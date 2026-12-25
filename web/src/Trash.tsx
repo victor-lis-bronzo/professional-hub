@@ -17,15 +17,15 @@ export default function TrashPage() {
       {error && <div role="alert" className="alert err">{error}</div>}
       <div className="card">
         {items.length > 0 && (
-          <table>
+          <table className="cards">
             <thead><tr><th>Item</th><th>Tipo</th><th>Apagado em</th><th /></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
                   <td><b>{i.label}</b></td>
-                  <td><span className="tag">{kinds[i.kind] ?? i.kind}</span></td>
-                  <td>{new Date(i.deleted_at).toLocaleString('pt-BR')}</td>
-                  <td><button className="btn sm" onClick={() => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))}>Restaurar</button></td>
+                  <td data-label="Tipo"><span className="tag">{kinds[i.kind] ?? i.kind}</span></td>
+                  <td data-label="Apagado em">{new Date(i.deleted_at).toLocaleString('pt-BR')}</td>
+                  <td className="do"><button className="btn sm" onClick={() => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))}>Restaurar</button></td>
                 </tr>
               ))}
             </tbody>
