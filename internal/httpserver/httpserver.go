@@ -65,6 +65,9 @@ func New(o Options) http.Handler {
 		mux.Handle("/mcp", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, guard(o.LockdownFile, o.Limiter, o.MCP)))
 		mux.Handle("/mcp/", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, guard(o.LockdownFile, o.Limiter, o.MCP)))
 	}
+	// Sem isto a SPA responderia 200 com HTML, e clientes MCP que procuram os
+	// metadados de OAuth aqui entenderiam errado.
+	mux.Handle("/.well-known/", http.NotFoundHandler())
 	mux.Handle("/", spa(o.Static))
 	if o.RequireHTTPS {
 		return httpsOnly(mux)

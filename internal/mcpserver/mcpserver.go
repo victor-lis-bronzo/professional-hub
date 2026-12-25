@@ -54,7 +54,11 @@ func New(version string, s *store.Store, aud ToolAuditor) http.Handler {
 	if aud != nil {
 		m.AddReceivingMiddleware(auditTools(aud))
 	}
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return m }, nil)
+	// O hub roda atrás do Caddy: a chamada chega por 127.0.0.1 com o Host público,
+	// que a proteção contra DNS rebinding do SDK recusa com 403. Aqui ela é
+	// dispensável, porque toda chamada ao /mcp exige um token válido.
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return m },
+		&mcp.StreamableHTTPOptions{DisableLocalhostProtection: true})
 }
 
 // toolScopes diz qual escopo cada ferramenta exige (schema R7). Ferramenta fora
