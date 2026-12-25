@@ -1,6 +1,6 @@
 # Rede do servidor do hub
 
-Situação em 2026-12-25: grupo de segurança e instância **criados e conferidos** na conta. IP fixo associado e registro DNS criado. Falta instalar o Caddy e o hub.
+Situação em 2026-12-25: grupo de segurança e instância **criados e conferidos** na conta. IP fixo associado e registro DNS criado. Caddy e hub instalados (ver [deploy](../deploy.md)).
 
 ## Instância
 

@@ -37,7 +37,7 @@ flowchart TD
 flowchart LR
     U[Navegador ou agente] -->|443| C[Caddy]
     C -->|127.0.0.1:8080| H[hub]
-    U -.->|login| K[Amazon Cognito]
+    U -.->|login, só o navegador| K[Amazon Cognito]
     H -->|confere o login| K
     H --> DB[(SQLite e anexos)]
     DB -->|backup diário| S[(S3)]
