@@ -34,7 +34,7 @@ Um `Deny` explícito vence qualquer `Allow`, mesmo de um administrador.
 
 ## Limites conhecidos
 
-- **Pendente:** excluir créditos e reembolsos do cálculo do orçamento. Até lá, os alertas e o bloqueio não disparam enquanto houver crédito.
+- **Pendente:** (issue #35) excluir créditos e reembolsos do cálculo do orçamento. Até lá, os alertas e o bloqueio não disparam enquanto houver crédito.
 - O bloqueio ainda não foi testado com um disparo real.
 - É um freio contra engano: o próprio administrador pode remover a política, e ela não vale para a raiz.
 - Não desliga o que já está rodando.

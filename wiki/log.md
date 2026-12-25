@@ -201,3 +201,6 @@ type: log
 
 ## [2026-12-24] fix | Índice: status das tasks #19 e #23
 - [[deploy-24x7]] aparecia como `completed` e está `planned`; [[controles-de-custo-aws]] está `in-progress`.
+
+## [2026-12-24] update | #23 encerrada; restante na #35
+- [[controles-de-custo-aws]]: `completed`; orçamento ignorar créditos e teste do bloqueio seguem na #35.

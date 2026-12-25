@@ -91,7 +91,7 @@ updated: 2026-12-24
 - [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: completed · issue: #26
 - [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: completed · issue: #22
-- [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: in-progress · issue: #23
+- [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: completed · issue: #23
 - [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
 - [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: in-progress · issue: #25
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19

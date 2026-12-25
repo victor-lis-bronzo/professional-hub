@@ -27,3 +27,5 @@ Medo do usuário: fatura alta e inesperada. A AWS não tem um "teto rígido" que
 
 ## Estado em 2026-12-24
 Orçamento de US$ 10, alertas e Budget Action configurados à mão pelo usuário (ação ainda não testada; falta excluir créditos do cálculo). Registro público em `docs/seguranca/aws.md`.
+
+- Pendência aberta na #35: os alertas e a ação ainda não disparam, porque o orçamento conta os créditos.
