@@ -16,6 +16,7 @@ const bytes = (url: string) => fetch(url).then((r) => {
 // 10,5 → 10 → 9,5 pt, margens e espaçamentos menores. 3 é o piso legível.
 export const MAX_FIT = 3
 
+export type Stage = 'baixando' | 'compilando'
 export type Compiled = { pdf: Uint8Array; pages: number; fit: number }
 
 // Conta as páginas pela árvore do PDF (o servidor não compila; só o navegador).
@@ -30,9 +31,11 @@ export function countPages(pdf: Uint8Array): number {
 // Compila o currículo e tenta caber em 1 página: repete com o próximo passo de
 // compactação até caber ou chegar ao piso. Se no piso ainda passa de 1 página,
 // devolve o resultado do piso com `pages > 1` para a interface avisar.
-export async function compileCV(source: string, data: unknown): Promise<Compiled> {
+export async function compileCV(source: string, data: unknown, onStage?: (s: Stage) => void): Promise<Compiled> {
+  onStage?.('baixando')
   const { createTypstCompiler, loadFonts } = await import('@myriaddreamin/typst.ts')
   const [wasm, ...fonts] = await Promise.all([wasmUrl, regular, italic, bold, boldItalic].map(bytes))
+  onStage?.('compilando')
   const compiler = createTypstCompiler()
   await compiler.init({
     getModule: () => wasm,
