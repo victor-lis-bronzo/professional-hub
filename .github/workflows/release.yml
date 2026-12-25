@@ -1,0 +1,26 @@
+# Uma tag vX.Y.Z publica essa versão. Para reimplantar uma versão anterior:
+#   gh workflow run release.yml --ref vX.Y.Z
+# Os passos ficam em deploy.yml, lido sempre da main: a função da AWS só aceita esse arquivo.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      id-token: write
+    uses: victor-lis-bronzo/professional-hub/.github/workflows/deploy.yml@main
+    secrets:
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      DEPLOY_BUCKET: ${{ secrets.DEPLOY_BUCKET }}
+      DEPLOY_INSTANCE_ID: ${{ secrets.DEPLOY_INSTANCE_ID }}

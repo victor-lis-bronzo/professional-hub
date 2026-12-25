@@ -29,7 +29,8 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/web"
 )
 
-const version = "0.2.0"
+// version é gravada na compilação (ver Makefile).
+var version = "dev"
 
 func main() {
 	if err := run(); err != nil {

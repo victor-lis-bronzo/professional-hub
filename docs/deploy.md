@@ -1,35 +1,72 @@
 # Como o hub chega ao servidor
 
-Primeira instalação em 2026-12-25: `https://hub.victorlisbronzo.dev/healthz` responde 200 com HTTPS válido.
-O login no endereço público, o backup e a restauração ainda precisam ser conferidos.
+Uma tag `vX.Y.Z` num commit da `main` publica essa versão. Passos da configuração única:
+[deploy-aws.md](deploy-aws.md).
 
-Os comandos estão em [deploy/README.md](../deploy/README.md). Aqui está o caminho.
+```bash
+git tag v0.3.0 && git push origin v0.3.0
+```
 
 ```mermaid
 flowchart TD
-    subgraph N[No computador]
-        A[make bundle<br/>compila e junta num .tar.gz]
-        C[aws s3 presign<br/>link válido por 15 minutos]
+    T[tag vX.Y.Z] --> B
+    subgraph GH[GitHub Actions]
+        B[build: confere a tag, testa,<br/>make bundle. Sem acesso à AWS]
+        D[deploy: credencial temporária por OIDC]
+        R[GitHub Release com notas]
+        B --> D
     end
-    subgraph S3[No S3]
-        B[(bucket privado)]
-    end
-    subgraph E[No servidor, pelo Session Manager]
-        D[curl + sha256sum<br/>baixa, confere e extrai]
-        F[install.sh<br/>instala hub, Caddy e backup]
-        G[hub.env<br/>dados do Cognito, à mão]
-        H[systemctl<br/>liga e mantém no ar]
-    end
-    A -->|aws s3 cp| B --> C --> D --> F --> G --> H
+    D -->|PutObject releases/| S[(S3)]
+    D -->|SSM: documento professional-hub-deploy<br/>Tag e Sha256| E[servidor: hub-deploy]
+    S -->|GetObject releases/| E
+    E -->|/healthz responde| OK[versão no ar]
+    E -->|não responde| V[volta à anterior]
+    OK --> D2[confere o endereço público] --> R
 ```
 
-## Por que assim
+## Reimplantar uma versão anterior
 
-- **Nada é compilado no servidor:** 1 GiB de memória é pouco para compilar o front-end.
-- **Um pacote só:** o repositório é privado, e o servidor não precisa de credencial do GitHub.
-- **Link temporário:** a instância continua sem permissão de ler o bucket.
-- **SHA-256:** o arquivo é conferido antes de ser extraído e rodado como administrador.
-- **Segredos no servidor:** são digitados em `/etc/hub/hub.env` (root, 0600) e não passam pelo pacote nem pelo git.
+```bash
+gh workflow run release.yml --ref v0.3.0
+```
+
+Ou em Actions → release → Run workflow, escolhendo a **tag** no seletor. A versão é recompilada
+daquele commit. Só tags a partir da `v0.3.0` têm o workflow.
+
+O banco **não** volta junto: se uma versão mais nova migrou o esquema e a antiga não funciona
+com ele, restaure um backup ([deploy/README.md](../deploy/README.md)).
+
+## O que o deploy troca
+
+Só o binário. Antes de trocar, o `hub-deploy` para o hub e copia o banco; se a versão nova não
+responder, volta o binário e, se ela migrou o banco, a cópia (perde só o que foi gravado durante
+a verificação). A cópia é apagada no fim. Se a restauração falhar, o hub fica parado, a cópia é
+mantida e novos deploys são recusados até você resolver no servidor.
+
+Se só a conferência do endereço público falhar, a versão nova **continua no ar** e o GitHub
+Release não é criado: o problema está no Caddy, no DNS ou na rede.
+
+Serviços systemd, `Caddyfile`, backup e o próprio `hub-deploy` não são aplicados: o log mostra
+um `AVISO` quando diferem, e você roda o `install.sh` à mão. Assim nada vindo do pacote roda
+como root.
+
+## Segurança com o repositório público
+
+| Risco | O que impede |
+|---|---|
+| PR de um fork tentar publicar | PR de fork não recebe `id-token` nem segredos, e o `sub` de um PR não é o de uma tag |
+| Branch ou workflow novo usar a função da AWS | A confiança exige tag `v*` e o arquivo `deploy.yml` da `main` |
+| Alguém criar uma tag | Só quem tem escrita no repositório pode; a regra de tags (passo 9 da configuração) restringe ao dono |
+| Tag num commit fora da `main` | O `deploy.yml` recusa |
+| Credencial vazada | Não há chave guardada: a credencial vale 30 minutos |
+| Função de deploy comprometida | Só grava em `releases/` e roda um documento fixo nesta instância; não lê backups. Um binário trocado rodaria como o usuário `hub`, que lê o banco: o risco não é zero |
+| Ação de terceiro alterada | Fixada pelo SHA do commit |
+| Identificadores no log público | Ficam em segredos do repositório, que o GitHub mascara |
+
+## Manual (primeira instalação e mudanças de configuração)
+
+Continua valendo o caminho de [deploy/README.md](../deploy/README.md): `make bundle`, endereço
+temporário do S3 e `install.sh` pelo Session Manager.
 
 ## Em funcionamento
 

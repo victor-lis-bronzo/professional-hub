@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Publica no hub uma versão já enviada para releases/ no S3. Não aceita comandos.",
+  "parameters": {
+    "Tag": {
+      "type": "String",
+      "description": "Tag da versão, no formato vX.Y.Z",
+      "allowedPattern": "^v(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+      "interpolationType": "ENV_VAR"
+    },
+    "Sha256": {
+      "type": "String",
+      "description": "SHA-256 do pacote, em hexadecimal minúsculo",
+      "allowedPattern": "^[0-9a-f]{64}$",
+      "interpolationType": "ENV_VAR"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "deploy",
+      "precondition": { "StringEquals": ["platformType", "Linux"] },
+      "inputs": {
+        "timeoutSeconds": "600",
+        "runCommand": ["exec /usr/local/sbin/hub-deploy \"$SSM_Tag\" \"$SSM_Sha256\""]
+      }
+    }
+  ]
+}

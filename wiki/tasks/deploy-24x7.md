@@ -9,7 +9,7 @@ github_issue: 19
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: ["[[2026-12-21-claude-como-cerebro-hub-como-mcp]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # Publicar o hub em EC2 rodando 24/7
@@ -38,3 +38,6 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 
 ## Primeira instalação (2026-12-25)
 - Hub no ar em `https://hub.victorlisbronzo.dev` (`/healthz` 200). Fluxo em `docs/deploy.md`. Faltam: login no endereço público, backup e restauração, reinício da instância.
+
+## Deploy por tag (2026-12-25)
+- Ver [[2026-12-25-deploy-por-tag]]. Código, modelos IAM e documento SSM prontos; configuração na AWS e no GitHub e a primeira tag ainda pendentes (`docs/deploy-aws.md`).

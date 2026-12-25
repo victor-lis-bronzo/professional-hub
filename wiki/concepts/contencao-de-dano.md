@@ -21,6 +21,7 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 | Limites | Quota e rate limit por credencial (ex.: N escritas por hora); pico dispara alerta |
 | Banco | SQLite em arquivo com permissão 0600, em disco criptografado, sem porta de rede; isolamento por dono na camada de dados (RLS se migrar para Postgres) |
 | AWS | Conta dedicada ao projeto; instância usa função IAM mínima, sem chaves longas; acesso administrativo por SSM, sem SSH aberto; raiz com MFA e sem chaves |
+| Deploy | OIDC com credencial curta; documento SSM fixo; sem acesso aos backups ([[2026-12-25-deploy-por-tag]]) |
 | Recuperação | Backups criptografados, versionados e fora da instância (ideal: conta separada e imutável) |
 | Detecção e resposta | Auditoria de acessos ([[auditoria-e-logs]]), alerta de comportamento anormal e um "interruptor" que revoga todos os tokens de uma vez |
 
