@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -163,7 +166,22 @@ func spa(static fs.FS) http.Handler {
 		if p == "" {
 			p = "index.html"
 		}
-		if _, err := fs.Stat(static, p); err != nil {
+		_, err := fs.Stat(static, p)
+		// assets/ tem o hash do conteúdo no nome: guarda por um ano. O resto (index.html)
+		// é sempre conferido, senão o navegador ficaria preso a uma versão antiga.
+		if strings.HasPrefix(p, "assets/") {
+			if err != nil { // arquivo de outra versão: 404, nunca o index.html no lugar
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			if serveCompressed(w, r, static, p) {
+				return
+			}
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if err != nil {
 			if _, err := fs.Stat(static, "index.html"); err != nil {
 				http.Error(w, "front-end não construído: rode `make web`", http.StatusServiceUnavailable)
 				return
@@ -172,6 +190,47 @@ func spa(static fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+// serveCompressed entrega a cópia .br ou .gz feita na construção do front-end
+// (web/vite.config.ts), se existir e o navegador aceitar. Devolve false se não serviu.
+func serveCompressed(w http.ResponseWriter, r *http.Request, static fs.FS, p string) bool {
+	for _, enc := range []struct{ name, ext string }{{"br", ".br"}, {"gzip", ".gz"}} {
+		f, err := static.Open(p + enc.ext)
+		if err != nil {
+			continue
+		}
+		defer f.Close()
+		w.Header().Set("Vary", "Accept-Encoding")
+		info, err := f.Stat()
+		if err != nil || !acceptsEncoding(r.Header.Get("Accept-Encoding"), enc.name) {
+			continue
+		}
+		ctype := mime.TypeByExtension(path.Ext(p))
+		if ctype == "" {
+			ctype = "application/octet-stream"
+		}
+		w.Header().Set("Content-Type", ctype)
+		w.Header().Set("Content-Encoding", enc.name)
+		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+		io.Copy(w, f)
+		return true
+	}
+	return false
+}
+
+// acceptsEncoding diz se o cabeçalho Accept-Encoding aceita `name` (q=0 recusa).
+func acceptsEncoding(header, name string) bool {
+	for _, part := range strings.Split(header, ",") {
+		enc, params, _ := strings.Cut(part, ";")
+		if !strings.EqualFold(strings.TrimSpace(enc), name) {
+			continue
+		}
+		q, ok := strings.CutPrefix(strings.ReplaceAll(params, " ", ""), "q=")
+		v, err := strconv.ParseFloat(q, 64)
+		return !ok || (err == nil && v > 0)
+	}
+	return false
 }
 
 // httpsOnly recusa o que não chegou por HTTPS. O TLS é terminado no proxy da

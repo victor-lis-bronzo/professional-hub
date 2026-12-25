@@ -204,3 +204,7 @@ type: log
 
 ## [2026-12-24] update | #23 encerrada; restante na #35
 - [[controles-de-custo-aws]]: `completed`; orçamento ignorar créditos e teste do bloqueio seguem na #35.
+
+## [2026-12-25] feature | Interface no celular (#37, #38, #39, #40)
+- Criados: [[ui-celular-navegacao]], [[ui-celular-lista-e-detalhe]], [[ui-celular-toques-e-textos]] e [[ui-celular-curriculo-pdf]] (esta aberta até o teste do PDF no aparelho). Capturas de celular em `docs/ui` refeitas com dados fictícios.
+- [[autenticacao-mcp-e-ui]]: login real pelo Cognito confirmado pelo usuário, com passkey.

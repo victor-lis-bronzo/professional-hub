@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, type Change, type Criteria, type Params } from './api'
+import { scrollToIfCompact } from './nav'
 
 const empty = { name: '', description: '', contrato: 'CLT', remoto: true, nivel: 'junior', stack: '', outros: '' }
 
@@ -9,6 +10,8 @@ export default function CriteriaPage() {
   const [editing, setEditing] = useState<string | null>(null)
   const [history, setHistory] = useState<Change[]>([])
   const [error, setError] = useState('')
+  const top = useRef<HTMLElement>(null)
+  const formCard = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
     call<{ criteria: Criteria[] }>('GET', '/criteria').then((d) => { setItems(d.criteria); setError('') }).catch((e: Error) => setError(e.message))
@@ -21,7 +24,13 @@ export default function CriteriaPage() {
     const p = c.params ?? {}
     setEditing(c.id)
     setForm({ name: c.name, description: c.description, contrato: p.contrato ?? '', remoto: !!p.remoto, nivel: p.nivel ?? '', stack: (p.stack ?? []).join(', '), outros: p.outros ?? '' })
+    scrollToIfCompact(formCard.current) // no celular o formulário fica abaixo da lista
     call<{ history: Change[] }>('GET', `/criteria/${c.id}/history`).then((d) => setHistory(d.history)).catch(() => setHistory([]))
+  }
+
+  function leave() {
+    setEditing(null); setForm(empty); setHistory([])
+    scrollToIfCompact(top.current)
   }
 
   function save(activate: boolean) {
@@ -29,23 +38,23 @@ export default function CriteriaPage() {
       stack: form.stack.split(',').map((s) => s.trim()).filter(Boolean), outros: form.outros }
     const body = { name: form.name, description: form.description, params, activate }
     run(editing ? call('PUT', `/criteria/${editing}`, body) : call('POST', '/criteria', body))
-    setEditing(null); setForm(empty); setHistory([])
+    leave()
   }
 
   const set = (k: keyof typeof empty) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
     setForm({ ...form, [k]: e.target.type === 'checkbox' ? !!e.target.checked : e.target.value })
 
   return (
-    <section>
+    <section ref={top}>
       <h1>Critério de busca</h1>
       <p className="lead">Os agentes leem todos os critérios <b>em uso</b> e consideram os dois juntos. Desligue "Usar na busca" para ocultar um critério sem apagá-lo.</p>
       {error && <div role="alert" className="alert err">{error}</div>}
-      <div className="split">
+      <div className="split criteria">
         <div className="stack">
-          <div className="card">
+          <div className="card list">
             {items.map((c) => (
               <div key={c.id} className="row" style={{ cursor: 'default' }}>
-                <b>{c.name}<span className={'tag ' + (c.active ? 'ok' : '')}>{c.active ? 'em uso' : 'oculto'}</span></b>
+                <b>{c.name}<span className="tags"><span className={'tag ' + (c.active ? 'ok' : '')}>{c.active ? 'em uso' : 'oculto'}</span></span></b>
                 <span style={{ opacity: c.active ? 1 : 0.6 }}>{c.description}</span>
                 <div className="acts" style={{ margin: '8px 0 0' }}>
                   <button className="btn sm" onClick={() => edit(c)}>Editar</button>
@@ -66,7 +75,7 @@ export default function CriteriaPage() {
             </div>
           )}
         </div>
-        <div className="card detail">
+        <div className="card detail" ref={formCard}>
           <h3 style={{ marginBottom: 14 }}>{editing ? 'Editar critério' : 'Novo critério'}</h3>
           <form onSubmit={(e) => { e.preventDefault(); save(false) }} className="form">
             <label className="f">Nome <input value={form.name} onChange={set('name')} required /></label>
@@ -79,7 +88,7 @@ export default function CriteriaPage() {
             <div className="acts" style={{ margin: 0 }}>
               <button type="submit" className="btn">Salvar</button>
               <button type="button" className="btn primary" onClick={() => save(true)}>Salvar e usar na busca</button>
-              {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setForm(empty); setHistory([]) }}>Cancelar</button>}
+              {editing && <button type="button" className="btn" onClick={leave}>Cancelar</button>}
             </div>
           </form>
         </div>

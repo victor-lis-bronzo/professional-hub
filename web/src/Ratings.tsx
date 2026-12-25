@@ -118,6 +118,14 @@ export function Ratings({ job, onChange }: { job: Job; onChange: () => void }) {
   )
 }
 
+// Justificativas das notas, para telas em que só o resumo aparece.
+export function RatingNotes({ job }: { job: Job }) {
+  const rows = [
+    ['Compatibilidade', job.compat_score, job.compat_note], ['Qualidade da empresa', job.quality_score, job.quality_note], ['Minha nota', job.my_score, job.my_note],
+  ] as const
+  return <dl>{rows.map(([name, score, note]) => score != null && <div key={name}><dt>{name}: {score}/10</dt><dd>{note || 'Sem justificativa.'}</dd></div>)}</dl>
+}
+
 // Resumo curto para listas: "compat 8 · qualidade 7".
 export function ratingTags(j: Job) {
   return (

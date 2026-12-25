@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import CriteriaPage from './Criteria'
 import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
@@ -7,12 +7,13 @@ import TrashPage from './Trash'
 import { claimSession, getToken, logout, startLogin } from './api'
 
 type Page = 'jobs' | 'applications' | 'criteria' | 'trash' | 'tokens'
-const menu: { key: Page; label: string }[] = [
-  { key: 'jobs', label: 'Vagas' },
-  { key: 'applications', label: 'Candidaturas' },
-  { key: 'criteria', label: 'Critério de busca' },
-  { key: 'trash', label: 'Lixeira' },
-  { key: 'tokens', label: 'Acesso do MCP' },
+// `short` e `icon` aparecem só na barra inferior do celular.
+const menu: { key: Page; label: string; short?: string; icon: string }[] = [
+  { key: 'jobs', label: 'Vagas', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16' },
+  { key: 'applications', label: 'Candidaturas', icon: 'M21 3L10 14M21 3l-7 18-4-7-7-4z' },
+  { key: 'criteria', label: 'Critério de busca', short: 'Critério', icon: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20' },
+  { key: 'trash', label: 'Lixeira', icon: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5' },
+  { key: 'tokens', label: 'Acesso do MCP', short: 'Acesso', icon: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l8-8M16 7l3 3' },
 ]
 
 const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', criterio: 'criteria', lixeira: 'trash', acesso: 'tokens' }
@@ -30,7 +31,13 @@ export default function App() {
   }, [])
   const [, seg, focusId] = hash.match(/^#\/([a-z]+)(?:\/([\w-]+))?/) ?? []
   const page: Page = route[seg] ?? 'jobs'
-  const setPage = (p: Page) => { window.location.hash = '/' + Object.entries(route).find(([, v]) => v === p)![0] }
+  const setPage = (p: Page) => {
+    // tocar na página em que já se está volta ao topo da lista
+    if (p === page && !focusId) { window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+    window.location.hash = '/' + Object.entries(route).find(([, v]) => v === p)![0]
+  }
+  useLayoutEffect(() => { window.history.scrollRestoration = 'manual' }, [])
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [page])
 
   // Volta do Cognito: pega a sessão, limpa o endereço e reabre a página em que se estava.
   useEffect(() => {
@@ -78,7 +85,10 @@ export default function App() {
         <div className="brand">Professional <em>Hub</em></div>
         <nav aria-label="Principal">
           {menu.map((m) => (
-            <button key={m.key} className="nav" onClick={() => setPage(m.key)} aria-current={page === m.key ? 'page' : undefined}>{m.label}</button>
+            <button key={m.key} className="nav" onClick={() => setPage(m.key)} aria-current={page === m.key ? 'page' : undefined} aria-label={m.label}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg>
+              <span className="long">{m.label}</span><span className="short">{m.short ?? m.label}</span>
+            </button>
           ))}
         </nav>
         <div className="grow" />
