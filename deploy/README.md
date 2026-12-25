@@ -14,11 +14,26 @@ A instalação abaixo **ainda não foi executada**.
 | `backup.sh`, `hub-backup.*` | Backup diário do banco e dos anexos no S3 |
 | `iam-instancia.json` | Permissões da função da instância, além de `AmazonSSMManagedInstanceCore` |
 
+## Antes (feito uma vez na conta)
+
+Bucket privado e criptografado para os backups; função da instância com
+`AmazonSSMManagedInstanceCore` e `iam-instancia.json`; no app client do Cognito,
+o endereço de retorno `https://hub.victorlisbronzo.dev/auth/callback` (**confira**:
+sem ele o login é recusado).
+
 ## 1. No computador: gerar e enviar o binário
 
+Na `main` atualizada:
+
 ```bash
-make build-arm64
+git pull --ff-only && make build-arm64
 ```
+
+```bash
+sha256sum bin/hub-linux-arm64 && git rev-parse HEAD
+```
+
+Anote os dois valores: o SHA-256 e o commit.
 
 ```bash
 aws s3 cp bin/hub-linux-arm64 s3://NOME-DO-BUCKET/deploy/hub --profile PERFIL
@@ -33,13 +48,17 @@ Ele dá acesso ao arquivo por 15 minutos: não o publique.
 
 ## 2. No servidor (Session Manager): instalar
 
+A sessão abre numa pasta sem permissão de escrita; comece por `/tmp`. Troque `COMMIT`:
+
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/victor-lis-bronzo/professional-hub/main/deploy/install.sh
+cd /tmp && curl -fsSLO https://raw.githubusercontent.com/victor-lis-bronzo/professional-hub/COMMIT/deploy/install.sh
 ```
 
 ```bash
-sudo bash install.sh 'ENDERECO_TEMPORARIO' NOME-DO-BUCKET
+sudo bash install.sh 'ENDERECO_TEMPORARIO' NOME-DO-BUCKET SHA256 COMMIT
 ```
+
+O swap de 1 GiB (critério da #19) é criado à mão, uma vez, antes disto.
 
 ## 3. Configurar
 
@@ -54,8 +73,14 @@ Faça antes de iniciar o Caddy, que precisa dele para emitir o certificado.
 ## 5. Iniciar
 
 ```bash
-sudo systemctl enable --now hub caddy hub-backup.timer
+sudo systemctl enable hub caddy hub-backup.timer
 ```
+
+```bash
+sudo systemctl restart hub caddy hub-backup.timer
+```
+
+Para atualizar depois, repita os passos 1, 2 e 5: sem o `restart`, a versão antiga continua no ar.
 
 ```bash
 sudo journalctl -u hub -u caddy -n 30 --no-pager
@@ -66,6 +91,13 @@ Token do MCP:
 ```bash
 sudo systemd-run --wait --pipe -p User=hub -p WorkingDirectory=/var/lib/hub -p EnvironmentFile=/etc/hub/hub.env /usr/local/bin/hub token -name claude
 ```
+
+## Restaurar um backup
+
+Com o usuário administrador, baixe o arquivo de `backups/` e envie ao servidor por endereço
+temporário, como no passo 1. No servidor: pare o hub, extraia em uma pasta vazia, mova
+`hub.db` e `files/` para `/var/lib/hub`, apague `hub.db-wal` e `hub.db-shm`, rode
+`sudo chown -R hub:hub /var/lib/hub` e inicie o hub.
 
 ## Antes de dar como pronto
 
@@ -81,3 +113,5 @@ sudo systemd-run --wait --pipe -p User=hub -p WorkingDirectory=/var/lib/hub -p E
 - O endereço de origem vem do `X-Forwarded-For` só em conexão local: o Caddy precisa estar na mesma máquina.
 - Ainda não há alarme de memória nem alerta externo (#24).
 - O servidor começa com o banco vazio; os dados locais não são migrados.
+- Falha de backup só aparece no journal (#24).
+- O teto de 30 registros de falha por minuto pode esconder outra tentativa durante uma enxurrada; o alerta no log continua.

@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # Instala ou atualiza o hub no servidor (Amazon Linux 2023 ARM64).
-# Uso: sudo bash install.sh 'URL_DO_BINARIO' NOME_DO_BUCKET
+# Uso: sudo bash install.sh 'URL_DO_BINARIO' NOME_DO_BUCKET SHA256_DO_BINARIO COMMIT
 # Não sobrescreve /etc/hub/hub.env nem inicia os serviços.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "rode com sudo" >&2; exit 1; }
-[ $# = 2 ] || { echo "uso: sudo bash install.sh 'URL_DO_BINARIO' NOME_DO_BUCKET" >&2; exit 1; }
-url=$1 bucket=$2
+[ $# = 4 ] || { echo "uso: sudo bash install.sh 'URL_DO_BINARIO' NOME_DO_BUCKET SHA256_DO_BINARIO COMMIT" >&2; exit 1; }
+url=$1 bucket=$2 hub_sha256=$3 commit=$4
 caddy_version=2.11.9
-raw=https://raw.githubusercontent.com/victor-lis-bronzo/professional-hub/main/deploy
+caddy_sha512=9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0
+# os arquivos rodam como root: vêm de um commit fixo, não do que a main tiver no momento
+raw=https://raw.githubusercontent.com/victor-lis-bronzo/professional-hub/$commit/deploy
+
+echo "== pacotes"
+dnf install -y -q sqlite
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -15,14 +20,13 @@ cd "$tmp"
 
 echo "== binário do hub"
 curl -fsSL --proto '=https' "$url" -o hub
-[ "$(head -c 4 hub | tail -c 3)" = ELF ] || { echo "o download não é um binário (a URL expirou?)" >&2; exit 1; }
+echo "$hub_sha256  hub" | sha256sum -c - || { echo "o binário não confere com o SHA-256 informado" >&2; exit 1; }
 
 echo "== Caddy $caddy_version"
 base=https://github.com/caddyserver/caddy/releases/download/v$caddy_version
 file=caddy_${caddy_version}_linux_arm64.tar.gz
 curl -fsSLO --proto '=https' "$base/$file"
-curl -fsSL --proto '=https' "$base/caddy_${caddy_version}_checksums.txt" -o checksums.txt
-grep " $file\$" checksums.txt | sha512sum -c -
+echo "$caddy_sha512  $file" | sha512sum -c -
 tar -xzf "$file" caddy
 
 echo "== arquivos de configuração"
@@ -46,4 +50,4 @@ systemctl daemon-reload
 
 echo
 echo "Instalado. Preencha /etc/hub/hub.env e inicie:"
-echo "  sudo systemctl enable --now hub caddy hub-backup.timer"
+echo "  sudo systemctl enable hub caddy hub-backup.timer && sudo systemctl restart hub caddy hub-backup.timer"

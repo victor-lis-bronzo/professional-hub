@@ -6,7 +6,8 @@ set -euo pipefail
 : "${HUB_DB_PATH:?defina HUB_DB_PATH}"
 : "${HUB_FILES_DIR:?defina HUB_FILES_DIR}"
 umask 077
-tmp="$(mktemp -d)"
+# no disco, não em /tmp: no Amazon Linux ele fica na memória
+tmp="$(mktemp -d -p "$(dirname "$HUB_DB_PATH")" .backup-XXXXXX)"
 trap 'rm -rf "$tmp"' EXIT
 
 sqlite3 "$HUB_DB_PATH" ".backup '$tmp/hub.db'"
