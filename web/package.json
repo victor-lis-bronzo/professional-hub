@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@expo-google-fonts/libertinus-serif": "0.4.0",
+    "@fontsource-variable/figtree": "6.0.0",
+    "@fontsource-variable/literata": "6.0.0",
     "@myriaddreamin/typst-ts-web-compiler": "0.7.0",
     "@myriaddreamin/typst.ts": "0.7.0",
     "react": "^19.3.1",

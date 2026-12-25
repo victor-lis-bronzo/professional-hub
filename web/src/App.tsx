@@ -4,22 +4,23 @@ import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import TokensPage from './Tokens'
 import TrashPage from './Trash'
+import MorePage from './More'
 import { claimSession, getToken, logout, startLogin } from './api'
+import { useCompact } from './nav'
+import { AskHost, Failure, Icon, Mark, type IconName } from './ui'
 
-type Page = 'jobs' | 'applications' | 'criteria' | 'trash' | 'tokens'
-// `short` e `icon` aparecem só na barra inferior do celular.
-const menu: { key: Page; label: string; short?: string; icon: string }[] = [
-  { key: 'jobs', label: 'Vagas', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16' },
-  { key: 'applications', label: 'Candidaturas', icon: 'M21 3L10 14M21 3l-7 18-4-7-7-4z' },
-  { key: 'criteria', label: 'Critério de busca', short: 'Critério', icon: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20' },
-  { key: 'trash', label: 'Lixeira', icon: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5' },
-  { key: 'tokens', label: 'Acesso do MCP', short: 'Acesso', icon: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l8-8M16 7l3 3' },
+type Page = 'jobs' | 'applications' | 'criteria' | 'trash' | 'tokens' | 'more'
+const menu: { key: Page; label: string; icon: IconName }[] = [
+  { key: 'jobs', label: 'Decidir', icon: 'inbox' },
+  { key: 'applications', label: 'Candidaturas', icon: 'send' },
+  { key: 'criteria', label: 'Critérios', icon: 'filter' },
+  { key: 'more', label: 'Mais', icon: 'more' },
 ]
 
-const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', criterio: 'criteria', lixeira: 'trash', acesso: 'tokens' }
+const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', criterio: 'criteria', mais: 'more', lixeira: 'trash', acesso: 'tokens' }
 
 export default function App() {
-  const [status, setStatus] = useState('verificando')
+  const [down, setDown] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(!!getToken())
   // Página e item vêm do endereço (#/vagas/ID, #/candidaturas/ID): dá para ligar uma tela à outra com hyperlinks.
@@ -58,48 +59,44 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    fetch('/healthz').then((r) => setStatus(r.ok ? 'ok' : 'fora do ar')).catch(() => setStatus('fora do ar'))
+    fetch('/healthz').then((r) => setDown(!r.ok)).catch(() => setDown(true))
   }, [])
 
-  const server = (
-    <span className="status"><i className={'dot' + (status === 'ok' ? ' ok' : '')} /> Servidor: {status}</span>
-  )
+  // Aplicativo sem emendas: a barra do sistema tem a cor do topo de cada tela.
+  const compact = useCompact()
+  const inItem = !!focusId && (page === 'jobs' || page === 'applications')
+  const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
+  useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
   if (!saved) {
     return (
-      <div className="login-wrap">
-        <div className="card login">
-          <div className="brand" style={{ padding: 0 }}>Professional <em>Hub</em></div>
-          <h1>Entrar</h1>
-          <button className="btn primary" onClick={startLogin}>Entrar</button>
-          {error && <div role="alert" className="alert err">{error}</div>}
-          <div className="status">{server}</div>
-        </div>
-      </div>
+      <main className="login">
+        <Mark size={104} />
+        <h1>Professional Hub</h1>
+        <button className="btn cream" onClick={startLogin}>Entrar</button>
+        <Failure text={error || (down ? 'O servidor não está respondendo. Tente de novo em instantes.' : '')} />
+        <AskHost />
+      </main>
     )
   }
 
+  const section: Page = page === 'trash' || page === 'tokens' ? 'more' : page
   return (
-    <div className="shell">
-      <aside className="side">
-        <div className="brand">Professional <em>Hub</em></div>
-        <nav aria-label="Principal">
-          {menu.map((m) => (
-            <button key={m.key} className="nav" onClick={() => setPage(m.key)} aria-current={page === m.key ? 'page' : undefined} aria-label={m.label}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg>
-              <span className="long">{m.label}</span><span className="short">{m.short ?? m.label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="grow" />
-        <div className="me">
-          {server}
-          <button className="btn sm" onClick={() => { logout().then(() => setSaved(false)) }}>Sair</button>
-        </div>
-      </aside>
+    <div className={inItem ? 'shell in-item' : 'shell'}>
+      <nav className="rail" aria-label="Principal">
+        <span className="mark"><Mark size={33} /></span>
+        {menu.map((m) => (
+          <button key={m.key} onClick={() => setPage(m.key)} aria-current={section === m.key ? 'page' : undefined}>
+            <span><Icon name={m.icon} size={24} /></span>{m.label}
+          </button>
+        ))}
+      </nav>
       <main className="content">
-        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : <CriteriaPage />}
+        {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
+        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+          : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage />}
       </main>
+      <AskHost />
     </div>
   )
 }

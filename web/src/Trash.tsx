@@ -1,37 +1,32 @@
 import { useEffect, useState } from 'react'
 import { call } from './api'
+import { SubHead } from './More'
+import { Failure, day, hour } from './ui'
 
 type Item = { kind: string; id: string; label: string; deleted_at: string }
+const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', anotacao: 'Anotação' }
 
 // Lixeira: o que foi apagado pode voltar até o fim da retenção (padrão 30 dias).
 export default function TrashPage() {
-  const [items, setItems] = useState<Item[]>([])
+  const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState('')
   const load = () => call<{ items: Item[] }>('GET', '/trash').then((r) => setItems(r.items ?? [])).catch((e: Error) => setError(e.message))
   useEffect(() => { load() }, [])
-  const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', anotacao: 'Anotação' }
+  const restore = (i: Item) => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))
   return (
-    <section>
-      <h1>Lixeira</h1>
-      <p className="lead">O que foi apagado pode voltar até o fim da retenção (30 dias por padrão).</p>
-      {error && <div role="alert" className="alert err">{error}</div>}
-      <div className="card">
-        {items.length > 0 && (
-          <table className="cards">
-            <thead><tr><th>Item</th><th>Tipo</th><th>Apagado em</th><th /></tr></thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id}>
-                  <td><b>{i.label}</b></td>
-                  <td data-label="Tipo"><span className="tag">{kinds[i.kind] ?? i.kind}</span></td>
-                  <td data-label="Apagado em">{new Date(i.deleted_at).toLocaleString('pt-BR')}</td>
-                  <td className="do"><button className="btn sm" onClick={() => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))}>Restaurar</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {items.length === 0 && <div className="empty">A lixeira está vazia.</div>}
+    <section className="page">
+      <SubHead title="Lixeira" sub="O que foi apagado pode voltar até o fim da retenção (30 dias por padrão)." />
+      <div className="body">
+        <Failure text={error} />
+        <ul className="records">
+          {(items ?? []).map((i) => (
+            <li key={i.id}>
+              <div><b>{i.label}</b><small>{kinds[i.kind] ?? i.kind}. Apagado {/^\d/.test(day(i.deleted_at)) ? 'em ' : ''}{day(i.deleted_at)}, {hour(i.deleted_at)}</small></div>
+              <button className="btn" aria-label={`Restaurar ${i.label}`} onClick={() => restore(i)}>Restaurar</button>
+            </li>
+          ))}
+          {items?.length === 0 && <li className="none">A lixeira está vazia.</li>}
+        </ul>
       </div>
     </section>
   )

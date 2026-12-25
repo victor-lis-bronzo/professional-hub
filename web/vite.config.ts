@@ -12,11 +12,12 @@ function precompress(): Plugin {
     name: 'precompress',
     apply: 'build',
     configResolved: (c) => { dir = join(c.root, c.build.outDir, 'assets') },
+    // woff2 já é comprimido
     closeBundle() {
       for (const name of readdirSync(dir)) {
         const file = join(dir, name)
         const data = readFileSync(file)
-        if (/\.(br|gz)$/.test(name) || data.length < 1024) continue
+        if (/\.(br|gz|woff2)$/.test(name) || data.length < 1024) continue
         // 9 em vez de 11: bem mais rápido, com arquivo pouco maior
         writeFileSync(file + '.br', brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_LGWIN]: 22, [constants.BROTLI_PARAM_SIZE_HINT]: data.length } }))
         writeFileSync(file + '.gz', gzipSync(data, { level: 9 }))
