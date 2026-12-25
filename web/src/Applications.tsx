@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { BackBar, Tabs } from './MasterDetail'
@@ -28,6 +28,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [failed, setFailed] = useState('')
   const [editingCV, setEditingCV] = useState(false)
   const [cvWarnings, setCvWarnings] = useState<string[]>([])
+  // Número da compilação em curso: trocar de candidatura ou editar o currículo descarta o resultado anterior.
+  const compilation = useRef(0)
 
   const load = useCallback(() => {
     call<{ applications: Application[] }>('GET', `/applications?status=${tab}`)
@@ -36,7 +38,10 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   useEffect(load, [load])
   // A candidatura aberta vem do endereço (#/candidaturas/ID). Num link direto, vai para a aba da situação dela.
   useEffect(() => {
-    setPdf(null); setEditingCV(false); setCvWarnings([]); setFailed('')
+    compilation.current++
+    setStage(null); setPdf(null); setEditingCV(false); setCvWarnings([]); setFailed('')
+    // nunca deixa a candidatura anterior na tela enquanto a nova carrega
+    setDetail((d) => (d?.application.id === focusId ? d : null))
     if (!focusId) { setDetail(null); return }
     let live = true
     call<ApplicationDetail>('GET', `/applications/${focusId}`)
@@ -53,7 +58,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     let parsed: unknown
     try { parsed = JSON.parse(String(new FormData(e.currentTarget).get('cv'))) } catch { setError('O currículo não é um JSON válido. Confira vírgulas e aspas.'); return }
     call<{ cv_warnings?: string[] }>('PATCH', `/applications/${id}`, { curriculo: parsed })
-      .then((r) => { setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? []); setPdf(null); refresh(id) })
+      .then((r) => { setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? []); compilation.current++; setStage(null); setPdf(null); refresh(id) })
       .catch((err: Error) => setError(err.message))
   }
   function change(id: string, status: string) {
@@ -66,15 +71,18 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
       .then(() => { setError(''); load(); refresh(id) }).catch((e: Error) => setError(e.message))
   }
   async function makePdf(a: Application) {
+    const run = ++compilation.current
+    const current = () => run === compilation.current
     setStage('baixando'); setError('')
     try {
       const tpl = await call<{ source: string }>('GET', `/cv-template?version=${encodeURIComponent(a.cv_template_version)}`)
       const { compileCV } = await import('./pdf')
-      const out = await compileCV(tpl.source, a.cv_data, setStage)
+      const out = await compileCV(tpl.source, a.cv_data, (s) => { if (current()) setStage(s) })
+      if (!current()) return
       if (pdf) URL.revokeObjectURL(pdf.url)
       // nome pronto para anexar em portais: "<Nome> - <Vaga> - <Empresa>.pdf" (montado e higienizado no servidor)
       setPdf({ url: URL.createObjectURL(new Blob([out.pdf as BlobPart], { type: 'application/pdf' })), name: a.cv_filename, pages: out.pages, fit: out.fit })
-    } catch (e) { setError((e as Error).message) } finally { setStage(null) }
+    } catch (e) { if (current()) setError((e as Error).message) } finally { if (current()) setStage(null) }
   }
 
   const a = detail?.application
