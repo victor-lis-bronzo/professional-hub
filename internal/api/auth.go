@@ -1,10 +1,18 @@
 package api
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"strings"
 	"time"
+
+	"golang.org/x/oauth2"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
@@ -16,30 +24,86 @@ import (
 // destrutivas e para emitir credenciais (schema R7).
 const RecentMFA = 10 * time.Minute
 
-// NewLogin devolve o handler público de POST /api/auth/login. `onFail` é chamado
-// a cada falha, para a auditoria e o alerta de falhas repetidas.
-func NewLogin(s *store.Store, idp identity.Provider, onFail func(*http.Request)) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var b struct{ Username, Password, Code string }
-		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil {
-			httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+const (
+	flowCookie    = "hub_login"  // state, nonce e verificador PKCE, durante o login
+	sessionCookie = "hub_sessao" // entrega a sessão à interface, uma única vez
+)
+
+// NewLogin devolve as rotas públicas do login: GET /auth/login, GET
+// /auth/callback e POST /api/auth/session. Quem passa pelo provedor ganha uma
+// sessão dos dados de `owner`. `onFail` é chamado a cada falha no retorno, para a
+// auditoria e o alerta de falhas repetidas.
+func NewLogin(s *store.Store, idp identity.Provider, owner string, onFail func(*http.Request)) http.Handler {
+	back := idp.RedirectURL()
+	cookie := func(name, path, value string, maxAge int, same http.SameSite) *http.Cookie {
+		return &http.Cookie{Name: name, Value: value, Path: path, MaxAge: maxAge, HttpOnly: true,
+			Secure: back.Scheme == "https", SameSite: same}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) {
+		// O cookie só volta no mesmo endereço do retorno (127.0.0.1 não é localhost).
+		if r.Host != back.Host {
+			http.Redirect(w, r, back.Scheme+"://"+back.Host+"/auth/login", http.StatusFound)
 			return
 		}
-		owner, err := idp.Login(b.Username, b.Password, b.Code, time.Now())
+		state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
+		to, err := idp.AuthURL(state, nonce, verifier)
 		if err != nil {
+			log.Printf("login: %v", err)
+			http.Redirect(w, r, "/?login=erro", http.StatusFound)
+			return
+		}
+		// Lax: o retorno é uma navegação vinda do site do provedor.
+		http.SetCookie(w, cookie(flowCookie, "/auth", state+"."+nonce+"."+verifier, 600, http.SameSiteLaxMode))
+		http.Redirect(w, r, to, http.StatusFound)
+	})
+	mux.HandleFunc("GET /auth/callback", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, cookie(flowCookie, "/auth", "", -1, http.SameSiteLaxMode))
+		secret, expires, err := finishLogin(s, idp, owner, r)
+		if err != nil {
+			log.Printf("login: %v", err)
 			if onFail != nil {
 				onFail(r)
 			}
-			httpserver.WriteError(w, http.StatusUnauthorized, err.Error())
+			http.Redirect(w, r, "/?login=erro", http.StatusFound)
 			return
 		}
-		t, secret, err := s.ForOwner(owner).CreateSession(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		httpserver.WriteJSON(w, http.StatusOK, map[string]string{"token": secret, "expires_at": t.ExpiresAt})
+		http.SetCookie(w, cookie(sessionCookie, "/api/auth/session", secret+"|"+expires, 60, http.SameSiteStrictMode))
+		http.Redirect(w, r, "/?login=ok", http.StatusFound)
 	})
+	mux.HandleFunc("POST /api/auth/session", func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			httpserver.WriteError(w, http.StatusUnauthorized, identity.ErrDenied.Error())
+			return
+		}
+		http.SetCookie(w, cookie(sessionCookie, "/api/auth/session", "", -1, http.SameSiteStrictMode))
+		secret, expires, _ := strings.Cut(c.Value, "|")
+		w.Header().Set("Cache-Control", "no-store")
+		httpserver.WriteJSON(w, http.StatusOK, map[string]string{"token": secret, "expires_at": expires})
+	})
+	return mux
+}
+
+// finishLogin confere o retorno do provedor e cria a sessão.
+func finishLogin(s *store.Store, idp identity.Provider, owner string, r *http.Request) (secret, expires string, err error) {
+	c, err := r.Cookie(flowCookie)
+	if err != nil {
+		return "", "", errors.New("retorno sem um login iniciado neste navegador")
+	}
+	f := strings.Split(c.Value, ".")
+	q := r.URL.Query()
+	if len(f) != 3 || f[0] == "" || subtle.ConstantTimeCompare([]byte(f[0]), []byte(q.Get("state"))) != 1 {
+		return "", "", errors.New("state não confere")
+	}
+	if q.Get("code") == "" {
+		return "", "", fmt.Errorf("provedor não devolveu código (%q)", q.Get("error"))
+	}
+	if err := idp.Exchange(r.Context(), q.Get("code"), f[1], f[2]); err != nil {
+		return "", "", err
+	}
+	t, secret, err := s.ForOwner(owner).CreateSession(r.Context())
+	return secret, t.ExpiresAt, err
 }
 
 // needMFA exige MFA confirmado há pouco. O código "mfa_recente" diz à UI para
@@ -48,29 +112,11 @@ func needMFA(fn func(http.ResponseWriter, *http.Request, *store.Repo)) func(http
 	return func(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 		if p, ok := auth.From(r.Context()); !ok || !p.MFARecent(time.Now(), RecentMFA) {
 			httpserver.WriteJSON(w, http.StatusForbidden, map[string]string{
-				"error": "confirme o código MFA para continuar", "code": "mfa_recente"})
+				"error": "entre de novo para confirmar esta ação", "code": "mfa_recente"})
 			return
 		}
 		fn(w, r, repo)
 	}
-}
-
-func (a *API) reauth(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	p, _ := auth.From(r.Context())
-	var b struct{ Code string }
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&b); err != nil || a.idp == nil || p.Kind != auth.KindSession {
-		httpserver.WriteError(w, http.StatusBadRequest, "reconfirmação indisponível para esta credencial")
-		return
-	}
-	if !a.idp.VerifyMFA(p.Owner, b.Code, time.Now()) {
-		httpserver.WriteError(w, http.StatusUnauthorized, identity.ErrDenied.Error())
-		return
-	}
-	if err := repo.RefreshMFA(r.Context(), p.TokenID); err != nil {
-		fail(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) logout(w http.ResponseWriter, r *http.Request, repo *store.Repo) {

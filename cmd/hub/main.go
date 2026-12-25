@@ -3,14 +3,11 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base32"
 	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -63,38 +60,28 @@ func run() error {
 	}
 	st := store.New(database)
 	aud := auditlog.New(st)
-	var idp identity.Provider
 	var loginHandler http.Handler
-	newIdp := identity.NewMock
-	if os.Getenv("HUB_MOCK_ALLOW_WEAK") == "1" {
-		if !isLoopbackAddr(cfg.Addr) {
-			return fmt.Errorf("HUB_MOCK_ALLOW_WEAK=1 só é aceito com HUB_ADDR em 127.0.0.1, localhost ou [::1] (atual: %s)", cfg.Addr)
-		}
-		log.Printf("aviso: senha curta permitida (HUB_MOCK_ALLOW_WEAK=1); use só em máquina local")
-		newIdp = identity.NewMockLocalDev
-	}
-	if m, err := newIdp(cfg.MockUser, cfg.MockPassword, cfg.MockTOTPSecret, cfg.OwnerID); err != nil {
-		log.Printf("aviso: login da interface desativado (%v); só tokens de API do MCP funcionam", err)
+	settings := identity.Settings{Issuer: cfg.CognitoIssuer, ClientID: cfg.CognitoClientID, ClientSecret: cfg.CognitoClientSecret,
+		RedirectURL: cfg.CognitoRedirectURL, AllowedEmail: cfg.CognitoAllowedEmail}
+	if settings.Empty() {
+		log.Printf("aviso: login da interface desativado (Cognito não configurado); só tokens de API do MCP funcionam")
 	} else {
-		if fixed := os.Getenv("HUB_MOCK_FIXED_CODE"); fixed != "" {
-			if os.Getenv("HUB_MOCK_ALLOW_WEAK") != "1" {
-				return errors.New("HUB_MOCK_FIXED_CODE exige HUB_MOCK_ALLOW_WEAK=1 (e HUB_ADDR em endereço local)")
-			}
-			m.FixedCode = fixed
-			log.Printf("aviso: código de MFA fixo ativo (HUB_MOCK_FIXED_CODE); use só em máquina local")
+		// Configuração pela metade é erro: melhor não subir do que subir sem login.
+		idp, err := identity.New(settings)
+		if err != nil {
+			return err
 		}
-		idp = m
-		loginHandler = api.NewLogin(st, m, aud.LoginFailed)
+		loginHandler = api.NewLogin(st, idp, cfg.OwnerID, aud.LoginFailed)
 	}
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
 			Resolve:      st.ResolveToken,
 			Login:        loginHandler,
-			LoginLimiter: httpserver.NewLimiter(10, time.Minute),
+			LoginLimiter: httpserver.NewLimiter(30, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
 			MCP:          mcpserver.New(version, st, aud),
-			API:          api.New(st, files, idp),
+			API:          api.New(st, files),
 			Static:       static,
 			Audit:        aud,
 			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
@@ -124,14 +111,21 @@ func run() error {
 // e por isso não precisam de login: quem tem o terminal tem o banco.
 func command(cfg config.Config, name string, args []string) error {
 	switch name {
-	case "mfa-secret":
-		b := make([]byte, 20)
-		if _, err := rand.Read(b); err != nil {
+	case "criteria":
+		fl := flag.NewFlagSet("criteria", flag.ContinueOnError)
+		cname := fl.String("name", "", "nome do critério")
+		desc := fl.String("description", "", "o que o agente deve procurar")
+		if err := fl.Parse(args); err != nil {
 			return err
 		}
-		secret := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
-		fmt.Printf("HUB_MOCK_TOTP_SECRET=%s\n\nCadastre no app autenticador (tipo \"chave de configuração\", base32, 6 dígitos, 30 s).\n", secret)
-		return nil
+		database, err := db.Open(cfg.DBPath)
+		if err != nil {
+			return err
+		}
+		defer database.Close()
+		_, err = store.New(database).ForOwner(cfg.OwnerID).SaveCriteria(context.Background(),
+			store.CriteriaInput{Name: *cname, Description: *desc, Activate: true})
+		return err
 	case "token":
 		fl := flag.NewFlagSet("token", flag.ContinueOnError)
 		tname := fl.String("name", "", "nome do cliente (ex.: claude, codex, gemini)")
@@ -152,7 +146,7 @@ func command(cfg config.Config, name string, args []string) error {
 		fmt.Printf("Token %s (%s), vale até %s.\nGuarde agora, ele não aparece de novo:\n\n%s\n", t.Name, strings.Join(t.Scopes, " "), t.ExpiresAt, secret)
 		return nil
 	}
-	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token` ou `hub mfa-secret`", name)
+	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token` ou `hub criteria`", name)
 }
 
 // purgeTrash apaga de vez o que passou da retenção na lixeira, ao iniciar e todo dia.
@@ -180,17 +174,4 @@ func purgeTrash(ctx context.Context, st *store.Store, files *blob.FS, retention 
 			run()
 		}
 	}
-}
-
-// isLoopbackAddr diz se o endereço de escuta só aceita conexões da própria máquina.
-func isLoopbackAddr(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }

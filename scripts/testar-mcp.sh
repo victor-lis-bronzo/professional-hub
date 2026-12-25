@@ -30,7 +30,7 @@ else
 fi
 
 BIN="$RAIZ/bin/hub"
-[ -x "$BIN" ] || { echo "Compilando o hub..."; (cd "$RAIZ" && make build >/dev/null); }
+echo "Compilando o hub..."; (cd "$RAIZ" && make build >/dev/null)
 
 TMP="$(mktemp -d)"; chmod 700 "$TMP"
 PORTA="${PORTA:-18095}"
@@ -42,9 +42,7 @@ cleanup() {
 trap cleanup EXIT
 
 export HUB_ADDR="127.0.0.1:$PORTA" HUB_DB_PATH="$TMP/hub.db" HUB_FILES_DIR="$TMP/files" \
-       HUB_LOCKDOWN_FILE="$TMP/LOCK" HUB_OWNER_ID=teste HUB_MOCK_USER=teste \
-       HUB_MOCK_PASSWORD="teste-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')" \
-       HUB_MOCK_TOTP_SECRET="$("$BIN" mfa-secret | head -1 | cut -d= -f2)"
+       HUB_LOCKDOWN_FILE="$TMP/LOCK" HUB_OWNER_ID=teste
 
 cd "$TMP"
 "$BIN" >"$TMP/hub.log" 2>&1 &
@@ -54,20 +52,8 @@ curl -fs "http://$HUB_ADDR/healthz" >/dev/null || { echo "O hub não subiu (port
 
 TOKEN="$("$BIN" token -name claude-teste -scopes vagas:ler,vagas:escrever,candidaturas:ler,candidaturas:escrever -days 1 | tail -1)"
 
-# O agente precisa de um critério ativo para curar vagas: cria um por trás dos panos.
-python3 - <<PY
-import json,urllib.request,time,hmac,hashlib,struct,base64,os
-b="http://$HUB_ADDR"
-def totp(sec):
-    k=base64.b32decode(sec+'='*(-len(sec)%8)); h=hmac.new(k,struct.pack('>Q',int(time.time())//30),hashlib.sha1).digest()
-    o=h[-1]&15; return '%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000)
-def api(m,p,body=None,t=None):
-    h={"Content-Type":"application/json"}
-    if t: h["Authorization"]="Bearer "+t
-    return json.load(urllib.request.urlopen(urllib.request.Request(b+p,method=m,data=json.dumps(body).encode() if body is not None else None,headers=h)))
-s=api("POST","/api/auth/login",{"username":os.environ["HUB_MOCK_USER"],"password":os.environ["HUB_MOCK_PASSWORD"],"code":totp(os.environ["HUB_MOCK_TOTP_SECRET"])})["token"]
-api("POST","/api/criteria",{"name":"Back-end Go remoto","description":"Vagas de back-end em Go, 100% remotas, nível pleno, CLT ou PJ.","params":{"contrato":"CLT","remoto":True,"nivel":"pleno","stack":["Go","SQL"]},"activate":True},s)
-PY
+# O agente precisa de um critério ativo para curar vagas.
+"$BIN" criteria -name "Back-end Go remoto" -description "Vagas de back-end em Go, 100% remotas, nível pleno, CLT ou PJ."
 
 cat >"$TMP/mcp.json" <<JSON
 {"mcpServers":{"hub":{"type":"http","url":"http://$HUB_ADDR/mcp","headers":{"Authorization":"Bearer $TOKEN"}}}}

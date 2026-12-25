@@ -20,15 +20,13 @@ type Config struct {
 	DBPath              string // caminho do arquivo SQLite (fora do git, schema R1)
 	AuditRetentionDays  int    // por quantos dias guardar a auditoria
 	FilesDir            string // pasta dos arquivos anexados, fora do git (schema R1)
-	MockUser            string // login SIMULADO da UI (troca pelo Cognito no deploy, task #18)
-	MockPassword        string
-	MockTOTPSecret      string // base32
 	RequireHTTPS        bool   // recusa chamadas sem HTTPS (atrás do proxy)
 	OwnerID             string // dono dos dados enquanto o hub tem um único usuário (schema R6)
 	CognitoIssuer       string
 	CognitoClientID     string
 	CognitoClientSecret string
 	CognitoRedirectURL  string
+	CognitoAllowedEmail string // única pessoa que pode entrar
 }
 
 // Load lê o arquivo .env (se existir) e depois o ambiente. Variáveis já
@@ -45,15 +43,13 @@ func Load(envFile string) (Config, error) {
 		RateLimit:           300,
 		LockdownFile:        get("HUB_LOCKDOWN_FILE", "data/LOCKDOWN"),
 		FilesDir:            get("HUB_FILES_DIR", "data/files"),
-		MockUser:            os.Getenv("HUB_MOCK_USER"),
-		MockPassword:        os.Getenv("HUB_MOCK_PASSWORD"),
-		MockTOTPSecret:      os.Getenv("HUB_MOCK_TOTP_SECRET"),
 		RequireHTTPS:        os.Getenv("HUB_REQUIRE_HTTPS") == "1",
 		OwnerID:             get("HUB_OWNER_ID", "owner"),
 		CognitoIssuer:       os.Getenv("HUB_COGNITO_ISSUER"),
 		CognitoClientID:     os.Getenv("HUB_COGNITO_CLIENT_ID"),
 		CognitoClientSecret: os.Getenv("HUB_COGNITO_CLIENT_SECRET"),
 		CognitoRedirectURL:  os.Getenv("HUB_COGNITO_REDIRECT_URL"),
+		CognitoAllowedEmail: os.Getenv("HUB_COGNITO_ALLOWED_EMAIL"),
 	}
 	if v := os.Getenv("HUB_AUDIT_RETENTION_DAYS"); v != "" {
 		n, err := strconv.Atoi(v)

@@ -4,7 +4,7 @@ import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import TokensPage from './Tokens'
 import TrashPage from './Trash'
-import { getToken, login, logout } from './api'
+import { claimSession, getToken, logout, startLogin } from './api'
 
 type Page = 'jobs' | 'applications' | 'criteria' | 'trash' | 'tokens'
 const menu: { key: Page; label: string }[] = [
@@ -19,9 +19,6 @@ const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications
 
 export default function App() {
   const [status, setStatus] = useState('verificando')
-  const [user, setUser] = useState('')
-  const [pass, setPass] = useState('')
-  const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(!!getToken())
   // Página e item vêm do endereço (#/vagas/ID, #/candidaturas/ID): dá para ligar uma tela à outra com hyperlinks.
@@ -34,6 +31,18 @@ export default function App() {
   const [, seg, focusId] = hash.match(/^#\/([a-z]+)(?:\/([\w-]+))?/) ?? []
   const page: Page = route[seg] ?? 'jobs'
   const setPage = (p: Page) => { window.location.hash = '/' + Object.entries(route).find(([, v]) => v === p)![0] }
+
+  // Volta do Cognito: pega a sessão, limpa o endereço e reabre a página em que se estava.
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get('login')
+    if (!result) return
+    const back = sessionStorage.getItem('hub-volta') ?? ''
+    sessionStorage.removeItem('hub-volta')
+    window.history.replaceState(null, '', window.location.pathname + back)
+    setHash(back)
+    if (result !== 'ok') { setError('Não foi possível entrar. Tente de novo.'); return }
+    claimSession().then(() => { setSaved(true); setError('') }).catch((err: Error) => setError(err.message))
+  }, [])
 
   useEffect(() => {
     const out = () => setSaved(false)
@@ -55,16 +64,8 @@ export default function App() {
         <div className="card login">
           <div className="brand" style={{ padding: 0 }}>Professional <em>Hub</em></div>
           <h1>Entrar</h1>
-          <form onSubmit={(e) => {
-            e.preventDefault()
-            login(user, pass, code).then(() => { setSaved(true); setError(''); setPass(''); setCode('') }).catch((err: Error) => setError(err.message))
-          }}>
-            <label className="f">Usuário <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" /></label>
-            <label className="f">Senha <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" /></label>
-            <label className="f">Código do app autenticador <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" /></label>
-            <button className="btn primary">Entrar</button>
-            {error && <div role="alert" className="alert err">{error}</div>}
-          </form>
+          <button className="btn primary" onClick={startLogin}>Entrar</button>
+          {error && <div role="alert" className="alert err">{error}</div>}
           <div className="status">{server}</div>
         </div>
       </div>

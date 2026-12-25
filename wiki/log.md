@@ -187,3 +187,6 @@ type: log
 - Pedido do usuário (`raw/2026-12-21-criterios-em-uso.md`): o perfil de empresa (grande, consolidada, internacional, com benefícios, sem startup imatura nem PJ) vira um critério separado, e cada critério pode ser ligado ou ocultado. [[br-008-um-criterio-ativo-por-vez]] fica `deprecated`; vale [[br-022-criterios-em-uso-ligados-ou-ocultos]]. A pergunta em aberto sobre "um perfil por fase" foi respondida e saiu do catálogo.
 - Código: migração 0012 (remove o índice único e aceita a ação "ocultado" no histórico), `DeactivateCriteria`, rota `deactivate`, `ler_criterio_ativo` com lista, interruptor na tela. A edição que eu tinha feito no critério original foi desfeita e o perfil de empresa virou o critério "Perfil de empresa: grande, consolidada e internacional".
 
+
+## [2026-12-25] feature | Login da interface pelo Cognito; login simulado removido (#18)
+- [[autenticacao-mcp-e-ui]]: fluxo OpenID Connect com PKCE, acesso restrito a um e-mail (`HUB_COGNITO_ALLOWED_EMAIL`) e confirmação de ação destrutiva por novo login. Saíram `HUB_MOCK_*`, `hub mfa-secret` e `POST /api/auth/reauth`; entrou `hub criteria` (usado pelo `scripts/testar-mcp.sh`). Falta o teste no navegador.
