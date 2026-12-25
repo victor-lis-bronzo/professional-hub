@@ -25,7 +25,7 @@ curl -fsSLO --proto '=https' "$base/$file"
 echo "$caddy_sha512  $file" | sha512sum -c -
 tar -xzf "$file" caddy
 
-cp "$src"/{hub.service,caddy.service,hub-backup.service,hub-backup.timer,backup.sh,hub.env.example,Caddyfile} .
+cp "$src"/{hub.service,caddy.service,hub-backup.service,hub-backup.timer,backup.sh,hub-deploy.sh,hub.env.example,Caddyfile} .
 cp "$src/hub-linux-arm64" hub
 
 id hub >/dev/null 2>&1 || useradd --system --home-dir /var/lib/hub --shell /sbin/nologin hub
@@ -34,6 +34,7 @@ id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --shell /
 install -m 0755 hub /usr/local/bin/hub
 install -m 0755 caddy /usr/local/bin/caddy
 install -m 0755 backup.sh /usr/local/bin/hub-backup
+install -m 0755 hub-deploy.sh /usr/local/sbin/hub-deploy
 install -m 0644 hub.service caddy.service hub-backup.service hub-backup.timer /etc/systemd/system/
 install -d -m 0755 /etc/hub /etc/caddy
 install -d -m 0700 -o hub -g hub /var/lib/hub

@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Troca o binário do hub por uma versão publicada e desfaz se ela não responder.
+# Instalado pelo install.sh em /usr/local/sbin/hub-deploy (root) e chamado só pelo
+# documento SSM professional-hub-deploy.
+# Uso: hub-deploy vX.Y.Z SHA256_DO_PACOTE
+#
+# Do pacote só sai o binário, que roda como o usuário `hub`. Nada do pacote roda
+# como root: mudanças em serviços, Caddy ou backup exigem o install.sh à mão.
+# A saída vai para o log do GitHub Actions: não imprimir configuração nem journal.
+set -euo pipefail
+umask 077 # a cópia do banco é dado pessoal
+
+# HUB_DEPLOY_ROOT só existe nos testes; o documento SSM não define variáveis livres.
+root=${HUB_DEPLOY_ROOT:-}
+bin=$root/usr/local/bin/hub
+previous=$root/usr/local/bin/hub.previous
+env_file=$root/etc/hub/hub.env
+backup_env=$root/etc/hub/backup.env
+release_file=$root/etc/hub/release
+lock=$root/run/hub-deploy.lock
+work_parent=$root/var/tmp
+health_tries=${HUB_DEPLOY_HEALTH_TRIES:-30}
+settle=${HUB_DEPLOY_SETTLE_SECONDS:-5}
+
+fail() { echo "deploy: $*" >&2; exit 1; }
+
+[ -n "$root" ] || [ "$(id -u)" = 0 ] || fail "precisa rodar como root"
+[ $# = 2 ] || fail "uso: hub-deploy vX.Y.Z SHA256"
+tag=$1
+sha=$2
+number='(0|[1-9][0-9]{0,3})'
+[[ $tag =~ ^v$number\.$number\.$number$ ]] || fail "tag inválida"
+[[ $sha =~ ^[0-9a-f]{64}$ ]] || fail "SHA-256 inválido"
+
+exec 9>"$lock"
+flock -n 9 || fail "já existe um deploy em andamento"
+
+setting() { # arquivo, nome, padrão
+  local value
+  value=$(sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n 1)
+  echo "${value:-$3}"
+}
+
+bucket=$(setting "$backup_env" HUB_BACKUP_BUCKET "")
+[ -n "$bucket" ] || fail "HUB_BACKUP_BUCKET ausente em /etc/hub/backup.env"
+[ -x "$bin" ] || fail "hub não instalado; faça a primeira instalação com install.sh"
+db=$(setting "$env_file" HUB_DB_PATH /var/lib/hub/hub.db)
+addr=$(setting "$env_file" HUB_ADDR 127.0.0.1:8080)
+health=http://127.0.0.1:${addr##*:}/healthz
+snapshot=$db.pre-deploy
+
+# A pasta do banco pertence ao usuário hub: mexer nela como root permitiria que um
+# hub comprometido desviasse a escrita por um link simbólico.
+as_hub() { runuser -u hub -- "$@"; }
+schema() { as_hub sqlite3 "$db" 'SELECT version FROM schema_migrations ORDER BY version;'; }
+
+healthy() {
+  local i
+  for ((i = 0; i < health_tries; i++)); do
+    if curl -fsS --max-time 2 -o /dev/null "$health" 2>/dev/null; then
+      # continua de pé depois de alguns segundos, e não em ciclo de reinício
+      sleep "$settle"
+      curl -fsS --max-time 2 -o /dev/null "$health" 2>/dev/null && return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+work=$(mktemp -d -p "$work_parent" hub-deploy.XXXXXX)
+swapped=0
+stopped=0
+schema_before=""
+
+finish() {
+  local status=$?
+  trap - EXIT
+  set +e
+  if [ "$swapped" = 1 ]; then
+    echo "deploy: $tag não ficou saudável; voltando à versão anterior" >&2
+    systemctl stop hub
+    # Com o hub parado desde a cópia, restaurar o banco não perde o que foi gravado antes.
+    if [ -n "$schema_before" ] && [ "$(schema)" != "$schema_before" ]; then
+      echo "deploy: a versão nova migrou o banco; restaurando a cópia" >&2
+      as_hub cp "$snapshot" "$db" && as_hub rm -f "$db-wal" "$db-shm"
+    fi
+    install -m 0755 "$previous" "$bin"
+    systemctl start hub
+    if healthy; then
+      echo "deploy: versão anterior no ar" >&2
+    else
+      echo "deploy: ATENÇÃO, a versão anterior também não respondeu; entre pelo Session Manager" >&2
+    fi
+    status=1
+  elif [ "$stopped" = 1 ]; then
+    systemctl start hub
+  fi
+  rm -rf "$work"
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 1' INT TERM HUP
+
+aws s3 cp --only-show-errors "s3://$bucket/releases/$tag.tar.gz" "$work/bundle.tar.gz"
+echo "$sha  $work/bundle.tar.gz" | sha256sum -c --status || fail "o pacote não confere com o SHA-256"
+
+# -O extrai para a saída: links simbólicos ou caminhos do pacote não tocam o disco.
+tar -xzOf "$work/bundle.tar.gz" hub-linux-arm64 >"$work/hub" || fail "pacote sem o binário"
+[ -s "$work/hub" ] || fail "binário vazio no pacote"
+
+drift=()
+check_drift() { # arquivo no pacote, arquivo instalado
+  tar -xzOf "$work/bundle.tar.gz" "$1" 2>/dev/null | cmp -s - "$root$2" || drift+=("$1")
+}
+check_drift hub.service /etc/systemd/system/hub.service
+check_drift caddy.service /etc/systemd/system/caddy.service
+check_drift hub-backup.service /etc/systemd/system/hub-backup.service
+check_drift hub-backup.timer /etc/systemd/system/hub-backup.timer
+check_drift backup.sh /usr/local/bin/hub-backup
+check_drift Caddyfile /etc/caddy/Caddyfile
+check_drift hub-deploy.sh /usr/local/sbin/hub-deploy
+
+if cmp -s "$work/hub" "$bin"; then
+  echo "deploy: $tag é o binário já instalado; só reiniciando"
+  systemctl restart hub
+  healthy || fail "o hub não respondeu depois do reinício"
+else
+  systemctl stop hub
+  stopped=1
+  as_hub rm -f "$snapshot"
+  as_hub sqlite3 "$db" ".backup '$snapshot'"
+  [ "$(as_hub sqlite3 "$snapshot" 'PRAGMA integrity_check;')" = ok ] || fail "cópia do banco corrompida"
+  schema_before=$(schema)
+  install -m 0755 "$bin" "$previous"
+  swapped=1
+  install -m 0755 "$work/hub" "$bin"
+  systemctl start hub
+  healthy || exit 1
+  swapped=0
+  stopped=0
+fi
+
+echo "$tag" >"$release_file"
+echo "deploy: $tag no ar"
+if [ ${#drift[@]} -gt 0 ]; then
+  echo "deploy: AVISO, difere do instalado e não foi aplicado (rode o install.sh): ${drift[*]}"
+fi

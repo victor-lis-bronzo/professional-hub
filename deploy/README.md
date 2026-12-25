@@ -1,5 +1,9 @@
 # Deploy em EC2 (#19, #25)
 
+Atualizar versão é automático: crie uma tag `vX.Y.Z` ([como funciona](../docs/deploy.md),
+[configuração única](../docs/deploy-aws.md)). O caminho manual abaixo serve para a primeira
+instalação e para mudar serviços, Caddy, backup ou o `hub-deploy`.
+
 Situação: grupo de segurança, instância e IP fixo criados (ver `../docs/seguranca/rede.md`).
 Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 
@@ -12,6 +16,9 @@ Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 | `hub.env.example` | Modelo de `/etc/hub/hub.env` (root, 0600) |
 | `Caddyfile` | HTTPS sem load balancer |
 | `backup.sh`, `hub-backup.*` | Backup diário do banco e dos anexos no S3 |
+| `hub-deploy.sh`, `test-hub-deploy.sh` | Troca o binário no servidor e desfaz se falhar; testes |
+| `ssm-deploy-document.json` | Documento SSM `professional-hub-deploy` |
+| `iam-deploy-confianca.json`, `iam-deploy-permissoes.json` | Função assumida pelo GitHub Actions |
 | `iam-instancia.json` | Permissões da função da instância, além de `AmazonSSMManagedInstanceCore` |
 
 ## Antes (feito uma vez na conta)
@@ -39,7 +46,7 @@ aws s3 cp bin/hub-deploy.tar.gz s3://NOME-DO-BUCKET/deploy/hub-deploy.tar.gz --p
 aws s3 presign s3://NOME-DO-BUCKET/deploy/hub-deploy.tar.gz --expires-in 900 --region us-east-1 --profile PERFIL
 ```
 
-O último comando imprime um endereço temporário. A instância continua sem permissão de ler o bucket.
+O último comando imprime um endereço temporário. A instância só lê `releases/`, não este caminho.
 Ele dá acesso ao arquivo por 15 minutos: não o publique.
 
 ## 2. No servidor (Session Manager): instalar
