@@ -39,7 +39,12 @@ com ele, restaure um backup ([deploy/README.md](../deploy/README.md)).
 ## O que o deploy troca
 
 Só o binário. Antes de trocar, o `hub-deploy` para o hub e copia o banco; se a versão nova não
-responder, volta o binário e, se ela migrou o banco, a cópia.
+responder, volta o binário e, se ela migrou o banco, a cópia (perde só o que foi gravado durante
+a verificação). A cópia é apagada no fim. Se a restauração falhar, o hub fica parado, a cópia é
+mantida e novos deploys são recusados até você resolver no servidor.
+
+Se só a conferência do endereço público falhar, a versão nova **continua no ar** e o GitHub
+Release não é criado: o problema está no Caddy, no DNS ou na rede.
 
 Serviços systemd, `Caddyfile`, backup e o próprio `hub-deploy` não são aplicados: o log mostra
 um `AVISO` quando diferem, e você roda o `install.sh` à mão. Assim nada vindo do pacote roda
@@ -49,9 +54,9 @@ como root.
 
 | Risco | O que impede |
 |---|---|
-| PR de um fork tentar publicar | PR não recebe `id-token` nem segredos, e o `sub` seria de outro repositório |
+| PR de um fork tentar publicar | PR de fork não recebe `id-token` nem segredos, e o `sub` de um PR não é o de uma tag |
 | Branch ou workflow novo usar a função da AWS | A confiança exige tag `v*` e o arquivo `deploy.yml` da `main` |
-| Alguém criar uma tag | Regra de proteção: só o dono cria `v*` |
+| Alguém criar uma tag | Só quem tem escrita no repositório pode; a regra de tags (passo 9 da configuração) restringe ao dono |
 | Tag num commit fora da `main` | O `deploy.yml` recusa |
 | Credencial vazada | Não há chave guardada: a credencial vale 30 minutos |
 | Função de deploy comprometida | Só grava em `releases/` e roda um documento fixo nesta instância; não lê backups. Um binário trocado rodaria como o usuário `hub`, que lê o banco: o risco não é zero |

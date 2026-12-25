@@ -55,6 +55,10 @@ EOF
 #!/usr/bin/env bash
 case $2 in
   .backup*) target=${2#*\'} && cp "$1" "${target%\'}" ;;
+  .restore*)
+    [ ! -e "$(dirname "$0")/restore-fails" ] || exit 1
+    target=${2#*\'} && cp "${target%\'}" "$1"
+    ;;
   PRAGMA*) echo ok ;;
   *) cat "$1" ;;
 esac
@@ -76,6 +80,7 @@ check "binário trocado" installed good-new
 check "anterior guardado" grep -qx good-old "$R/usr/local/bin/hub.previous"
 check "versão registrada" grep -qx v1.2.3 "$R/etc/hub/release"
 check "baixa só de releases/" grep -q "s3://bucket-de-teste/releases/v1.2.3.tar.gz" "$R/aws.log"
+check "cópia do banco apagada" test ! -e "$R/var/lib/hub/hub.db.pre-deploy"
 check "avisa configuração diferente" said AVISO
 check "repetir a mesma tag preserva o anterior" run v1.2.3 "$sum"
 check "anterior continua o antigo" grep -qx good-old "$R/usr/local/bin/hub.previous"
@@ -92,11 +97,24 @@ check "restaura o banco migrado" grep -qx 0001 "$R/var/lib/hub/hub.db"
 check "esquema sem a migração nova" bash -c "! grep -q 0002 '$R/var/lib/hub/hub.db'"
 check "volta ao binário anterior" installed good-old
 
+check "cópia apagada depois de restaurar" test ! -e "$R/var/lib/hub/hub.db.pre-deploy"
+
+setup broken-migrate
+touch "$R/fakes/restore-fails"
+run v1.2.3 "$sum"
+check "restauração com falha é informada" said "a restauração falhou"
+check "a cópia é mantida" grep -qx 0001 "$R/var/lib/hub/hub.db.pre-deploy"
+check "o hub fica parado" bash -c "[ \"\$(tail -n1 '$R/systemctl.log')\" = 'stop hub' ]"
+run v1.2.3 "$sum"
+check "deploy seguinte é recusado" said "deploy interrompido"
+check "a cópia continua lá" grep -qx 0001 "$R/var/lib/hub/hub.db.pre-deploy"
+
 setup good-new
 check "SHA-256 errado é recusado" bash -c "! PATH='$R/fakes':\$PATH HUB_DEPLOY_ROOT='$R' bash '$script' v1.2.3 $(printf '0%.0s' {1..64}) >'$R/out' 2>&1"
 check "nada muda" installed good-old
 check "nem para o hub" bash -c "[ ! -e '$R/systemctl.log' ]"
 
+# shellcheck disable=SC2016 # o texto literal é o caso de teste
 for bad in "v1.2" "1.2.3" "v1.2.3-rc1" "v01.2.3" 'v1.2.3;id' '$(id)' "v1.2.3/../x" $'v1.2.3\nx'; do
   setup good-new
   check "tag recusada: $(printf %q "$bad")" refused "$bad" "$sum"

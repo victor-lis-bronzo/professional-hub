@@ -52,6 +52,7 @@ snapshot=$db.pre-deploy
 # A pasta do banco pertence ao usuário hub: mexer nela como root permitiria que um
 # hub comprometido desviasse a escrita por um link simbólico.
 as_hub() { runuser -u hub -- "$@"; }
+same() { [ "$(sha256sum <"$1")" = "$(sha256sum <"$2")" ]; }
 schema() { as_hub sqlite3 "$db" 'SELECT version FROM schema_migrations ORDER BY version;'; }
 
 healthy() {
@@ -79,12 +80,17 @@ finish() {
   if [ "$swapped" = 1 ]; then
     echo "deploy: $tag não ficou saudável; voltando à versão anterior" >&2
     systemctl stop hub
-    # Com o hub parado desde a cópia, restaurar o banco não perde o que foi gravado antes.
-    if [ -n "$schema_before" ] && [ "$(schema)" != "$schema_before" ]; then
+    mv -f "$previous" "$bin" # renomear não falha por disco cheio
+    # Perde só o que a versão nova tiver gravado durante a verificação.
+    if [ "$(schema)" != "$schema_before" ]; then
       echo "deploy: a versão nova migrou o banco; restaurando a cópia" >&2
-      as_hub cp "$snapshot" "$db" && as_hub rm -f "$db-wal" "$db-shm"
+      if ! as_hub sqlite3 "$db" ".restore '$snapshot'" || [ "$(schema)" != "$schema_before" ]; then
+        echo "deploy: ATENÇÃO, a restauração falhou; o hub ficou parado e a cópia foi mantida em $snapshot" >&2
+        rm -rf "$work"
+        exit 1
+      fi
     fi
-    install -m 0755 "$previous" "$bin"
+    as_hub rm -f "$snapshot"
     systemctl start hub
     if healthy; then
       echo "deploy: versão anterior no ar" >&2
@@ -93,6 +99,7 @@ finish() {
     fi
     status=1
   elif [ "$stopped" = 1 ]; then
+    as_hub rm -f "$snapshot"
     systemctl start hub
   fi
   rm -rf "$work"
@@ -110,7 +117,8 @@ tar -xzOf "$work/bundle.tar.gz" hub-linux-arm64 >"$work/hub" || fail "pacote sem
 
 drift=()
 check_drift() { # arquivo no pacote, arquivo instalado
-  tar -xzOf "$work/bundle.tar.gz" "$1" 2>/dev/null | cmp -s - "$root$2" || drift+=("$1")
+  tar -xzOf "$work/bundle.tar.gz" "$1" >"$work/member" 2>/dev/null || true
+  if [ ! -f "$root$2" ] || ! same "$work/member" "$root$2"; then drift+=("$1"); fi
 }
 check_drift hub.service /etc/systemd/system/hub.service
 check_drift caddy.service /etc/systemd/system/caddy.service
@@ -120,24 +128,28 @@ check_drift backup.sh /usr/local/bin/hub-backup
 check_drift Caddyfile /etc/caddy/Caddyfile
 check_drift hub-deploy.sh /usr/local/sbin/hub-deploy
 
-if cmp -s "$work/hub" "$bin"; then
+if same "$work/hub" "$bin"; then
   echo "deploy: $tag é o binário já instalado; só reiniciando"
   systemctl restart hub
   healthy || fail "o hub não respondeu depois do reinício"
 else
-  systemctl stop hub
+  # A cópia é apagada no fim de todo deploy: se existe, o último parou no meio.
+  as_hub test ! -e "$snapshot" || fail "há uma cópia de um deploy interrompido em $snapshot; confira o banco e remova-a"
   stopped=1
-  as_hub rm -f "$snapshot"
+  systemctl stop hub
   as_hub sqlite3 "$db" ".backup '$snapshot'"
   [ "$(as_hub sqlite3 "$snapshot" 'PRAGMA integrity_check;')" = ok ] || fail "cópia do banco corrompida"
   schema_before=$(schema)
+  [ -n "$schema_before" ] || fail "não foi possível ler o esquema do banco"
+  install -m 0755 "$work/hub" "$bin.new"
   install -m 0755 "$bin" "$previous"
   swapped=1
-  install -m 0755 "$work/hub" "$bin"
+  mv -f "$bin.new" "$bin"
   systemctl start hub
   healthy || exit 1
   swapped=0
   stopped=0
+  as_hub rm -f "$snapshot"
 fi
 
 echo "$tag" >"$release_file"

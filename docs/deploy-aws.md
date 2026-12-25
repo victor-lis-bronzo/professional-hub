@@ -76,9 +76,6 @@ S3 → bucket → **Management** → **Create lifecycle rule**.
 - **Expire current versions**: 30 dias
 - **Permanently delete noncurrent versions**: 30 dias
 
-Aproveite para apagar o `deploy/hub-deploy.tar.gz` da primeira instalação. O bucket tem
-versionamento: ligue **Show versions** e apague as versões.
-
 ## 6. Segredos e variável no GitHub
 
 Repositório → **Settings** → **Secrets and variables** → **Actions**.
@@ -100,6 +97,9 @@ Uma última instalação manual, com a `main` atualizada: passos 1, 2 e 5 de
 ```bash
 ls -l /usr/local/sbin/hub-deploy
 ```
+
+Depois apague `deploy/hub-deploy.tar.gz` do bucket. Ele tem versionamento: ligue **Show versions**
+e apague todas as versões.
 
 ## 8. Primeira tag
 
@@ -126,7 +126,7 @@ admin**, Target → Include by pattern `v*`, marque **Restrict creations**, **Re
 
 **Main** (New branch ruleset): nome `main`, **Active**, Target → **Include default branch**,
 marque **Restrict deletions**, **Block force pushes** e **Require a pull request before
-merging** (0 aprovações). Esta importa: o `deploy.yml` da `main` é o que a AWS aceita.
+merging** (0 aprovações) e **Require status checks to pass** com o check `test`. Esta importa: o `deploy.yml` da `main` é o que a AWS aceita.
 
 Em Settings → **Actions** → **General**: **Require approval for all external contributors** e,
 em Workflow permissions, **Read repository contents**.
