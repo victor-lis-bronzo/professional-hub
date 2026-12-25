@@ -6,5 +6,5 @@ const hub = 'http://127.0.0.1:8080'
 export default defineConfig({
   plugins: [react()],
   build: { outDir: 'dist', emptyOutDir: true },
-  server: { proxy: { '/api': hub, '/mcp': hub, '/healthz': hub } },
+  server: { proxy: { '/api': hub, '/auth': hub, '/mcp': hub, '/healthz': hub } },
 })

@@ -187,3 +187,20 @@ type: log
 - Pedido do usuário (`raw/2026-12-21-criterios-em-uso.md`): o perfil de empresa (grande, consolidada, internacional, com benefícios, sem startup imatura nem PJ) vira um critério separado, e cada critério pode ser ligado ou ocultado. [[br-008-um-criterio-ativo-por-vez]] fica `deprecated`; vale [[br-022-criterios-em-uso-ligados-ou-ocultos]]. A pergunta em aberto sobre "um perfil por fase" foi respondida e saiu do catálogo.
 - Código: migração 0012 (remove o índice único e aceita a ação "ocultado" no histórico), `DeactivateCriteria`, rota `deactivate`, `ler_criterio_ativo` com lista, interruptor na tela. A edição que eu tinha feito no critério original foi desfeita e o perfil de empresa virou o critério "Perfil de empresa: grande, consolidada e internacional".
 
+
+## [2026-12-25] feature | Login da interface pelo Cognito; login simulado removido (#18)
+- [[autenticacao-mcp-e-ui]]: fluxo OpenID Connect com PKCE, acesso restrito a um e-mail (`HUB_COGNITO_ALLOWED_EMAIL`) e confirmação de ação destrutiva por novo login. Saíram `HUB_MOCK_*`, `hub mfa-secret` e `POST /api/auth/reauth`; entrou `hub criteria` (usado pelo `scripts/testar-mcp.sh`). Falta o teste no navegador.
+## [2026-12-24] update | Controles de custo aplicados na AWS (#23, parcial)
+- [[guardrails-de-custo-aws]]: corrigido o plano da conta (Free, não pago); registrados orçamento, alertas e Budget Action. Documento público em `docs/seguranca/aws.md` e versão interativa ao lado.
+
+## [2026-12-24] implement | Controles de custo (#23, quase concluída)
+- [[controles-de-custo-aws]]: detecção de anomalia configurada; revisão mensal e emergência em `docs/seguranca/emergencia.md`. Falta decidir o alarme de cobrança.
+
+## [2026-12-24] test | Orçamento ainda conta os créditos (#23)
+- [[controles-de-custo-aws]]: falta excluir Credit e Refund; a lista de valores não carrega sem dados de custo. Repetir em 24 a 48 h.
+
+## [2026-12-24] fix | Índice: status das tasks #19 e #23
+- [[deploy-24x7]] aparecia como `completed` e está `planned`; [[controles-de-custo-aws]] está `in-progress`.
+
+## [2026-12-24] update | #23 encerrada; restante na #35
+- [[controles-de-custo-aws]]: `completed`; orçamento ignorar créditos e teste do bloqueio seguem na #35.

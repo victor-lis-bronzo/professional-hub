@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
@@ -28,11 +29,21 @@ type Recorder struct {
 
 func New(s *store.Store) *Recorder { return &Recorder{store: s, now: time.Now} }
 
-// Remote extrai só o endereço de rede (sem porta). Não confia em X-Forwarded-For.
+// Remote extrai só o endereço de rede (sem porta). X-Forwarded-For só vale quando
+// a conexão vem da própria máquina (o proxy com TLS), e só o último endereço, que
+// é o que o proxy viu; os anteriores podem ter sido forjados pelo cliente.
 func Remote(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
+	}
+	if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+		if v := r.Header.Values("X-Forwarded-For"); len(v) > 0 {
+			parts := strings.Split(v[len(v)-1], ",")
+			if fwd := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); fwd != nil {
+				return fwd.String()
+			}
+		}
 	}
 	return h
 }

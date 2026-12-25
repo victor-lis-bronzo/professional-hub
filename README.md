@@ -5,11 +5,11 @@ Plataforma para acompanhar vagas e candidaturas. Roda 24/7 e expõe um servidor 
 O código é público; os dados pessoais nunca entram no repositório.
 
 ## Status
-Funciona localmente: servidor MCP, interface web (vagas, candidaturas, critério, lixeira, acesso do MCP), anexos, auditoria e contenção. O login é simulado (o Cognito entra no deploy, que ainda não foi feito).
+Funciona localmente: servidor MCP, interface web (vagas, candidaturas, critério, lixeira, acesso do MCP), anexos, auditoria e contenção. A interface entra pelo Amazon Cognito (senha ou passkey, com MFA obrigatório). O deploy ainda não foi feito.
 
 Para rodar na sua máquina (precisa de Go e Node):
-1. `scripts/preparar-local.sh` gera o `.env` com senha e segredo do autenticador e mostra o que cadastrar no app.
-2. `make run` e abra `http://127.0.0.1:8080`.
+1. `scripts/preparar-local.sh` gera o `.env`. Preencha as variáveis `HUB_COGNITO_*` (ver `.env.example`); o app client precisa aceitar `http://localhost:8080/auth/callback`.
+2. `make run` e abra `http://localhost:8080`.
 3. Com o hub no ar, crie o token de um cliente MCP na tela "Acesso do MCP" ou com `bin/hub token -name claude -scopes vagas:ler,vagas:escrever,candidaturas:ler,candidaturas:escrever`. Registre `http://127.0.0.1:8080/mcp` no cliente com o cabeçalho `Authorization: Bearer <token>`.
 4. Para conferir o MCP num cliente de verdade, sem tocar nos seus dados: `scripts/testar-mcp.sh claude` ou `scripts/testar-mcp.sh agy`.
 

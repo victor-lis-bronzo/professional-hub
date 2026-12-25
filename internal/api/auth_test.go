@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -20,7 +22,19 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
-const totpSecret = "JBSWY3DPEHPK3PXP"
+// fakeIdP faz o papel do Cognito: aceita o código "bom".
+type fakeIdP struct{ back *url.URL }
+
+func (f fakeIdP) RedirectURL() *url.URL { return f.back }
+func (f fakeIdP) AuthURL(state, _, _ string) (string, error) {
+	return "https://idp.exemplo.com/authorize?state=" + state, nil
+}
+func (f fakeIdP) Exchange(_ context.Context, code, nonce, verifier string) error {
+	if code != "bom" || nonce == "" || verifier == "" {
+		return identity.ErrDenied
+	}
+	return nil
+}
 
 type authEnv struct {
 	ts *httptest.Server
@@ -32,15 +46,14 @@ func authSetup(t *testing.T) *authEnv {
 	d, _ := db.Open(":memory:")
 	t.Cleanup(func() { d.Close() })
 	st := store.New(d)
-	idp, err := identity.NewMock("maria", "senha-bem-longa-123", totpSecret, "dono")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ts := httptest.NewServer(httpserver.New(httpserver.Options{
-		Resolve: st.ResolveToken, MCP: mcpserver.New("t", st, nil), API: New(st, nil, idp),
-		Login: NewLogin(st, idp, nil), LoginLimiter: httpserver.NewLimiter(100, time.Minute),
+	ts := httptest.NewUnstartedServer(nil)
+	idp := fakeIdP{&url.URL{Scheme: "http", Host: ts.Listener.Addr().String(), Path: "/auth/callback"}}
+	ts.Config.Handler = httpserver.New(httpserver.Options{
+		Resolve: st.ResolveToken, MCP: mcpserver.New("t", st, nil), API: New(st, nil),
+		Login: NewLogin(st, idp, "dono", nil), LoginLimiter: httpserver.NewLimiter(100, time.Minute),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
-	}))
+	})
+	ts.Start()
 	t.Cleanup(ts.Close)
 	return &authEnv{ts, st}
 }
@@ -61,14 +74,54 @@ func (e *authEnv) req(t *testing.T, tok, method, path, body string) (int, map[st
 	return resp.StatusCode, out
 }
 
+// browser guarda os cookies e não segue redirecionamentos, para o teste vê-los.
+func browser() *http.Client {
+	jar, _ := cookiejar.New(nil)
+	return &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+// start abre /auth/login e devolve o state que o provedor receberia.
+func (e *authEnv) start(t *testing.T, c *http.Client) string {
+	t.Helper()
+	resp, err := c.Get(e.ts.URL + "/auth/login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	u, err := resp.Location()
+	if err != nil {
+		t.Fatalf("login sem redirecionamento: %d", resp.StatusCode)
+	}
+	return u.Query().Get("state")
+}
+
+// finish faz o retorno do provedor e busca a sessão; devolve o token (ou vazio).
+func (e *authEnv) finish(t *testing.T, c *http.Client, code, state string) string {
+	t.Helper()
+	resp, err := c.Get(e.ts.URL + "/auth/callback?code=" + code + "&state=" + state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	resp, err = c.Post(e.ts.URL+"/api/auth/session", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	json.NewDecoder(resp.Body).Decode(&out)
+	tok, _ := out["token"].(string)
+	return tok
+}
+
 func (e *authEnv) login(t *testing.T) string {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"username": "maria", "password": "senha-bem-longa-123", "code": identity.TOTPNow(totpSecret, time.Now())})
-	code, out := e.req(t, "", "POST", "/api/auth/login", string(body))
-	if code != 200 {
-		t.Fatalf("login: %d %v", code, out)
+	c := browser()
+	tok := e.finish(t, c, "bom", e.start(t, c))
+	if tok == "" {
+		t.Fatal("login falhou")
 	}
-	return out["token"].(string)
+	return tok
 }
 
 type bearerRT string
@@ -95,18 +148,27 @@ func (e *authEnv) mcpCall(t *testing.T, tok, tool string, args map[string]any) (
 	return res.IsError, nil
 }
 
-func TestLoginExigeSenhaEMFA(t *testing.T) {
+func TestLoginSoCriaSessaoNoRetornoLegitimo(t *testing.T) {
 	e := authSetup(t)
-	good := identity.TOTPNow(totpSecret, time.Now())
-	for name, b := range map[string]string{
-		"senha errada":   `{"username":"maria","password":"errada-errada-1","code":"` + good + `"}`,
-		"sem MFA":        `{"username":"maria","password":"senha-bem-longa-123","code":""}`,
-		"MFA errado":     `{"username":"maria","password":"senha-bem-longa-123","code":"000000"}`,
-		"corpo inválido": `{`,
-	} {
-		if code, _ := e.req(t, "", "POST", "/api/auth/login", b); code != 401 && code != 400 {
-			t.Errorf("%s: %d", name, code)
-		}
+	c := browser()
+	if tok := e.finish(t, c, "bom", e.start(t, c)+"x"); tok != "" {
+		t.Error("state errado criou sessão")
+	}
+	c = browser()
+	if tok := e.finish(t, c, "ruim", e.start(t, c)); tok != "" {
+		t.Error("código recusado pelo provedor criou sessão")
+	}
+	// retorno em outro navegador, sem o cookie do início
+	if tok := e.finish(t, browser(), "bom", e.start(t, browser())); tok != "" {
+		t.Error("retorno sem cookie criou sessão")
+	}
+	// a sessão é entregue uma vez só
+	c = browser()
+	if tok := e.finish(t, c, "bom", e.start(t, c)); tok == "" {
+		t.Fatal("retorno legítimo falhou")
+	}
+	if code, _ := c.Post(e.ts.URL+"/api/auth/session", "application/json", nil); code.StatusCode != 401 {
+		t.Errorf("sessão entregue duas vezes: %d", code.StatusCode)
 	}
 	if code, _ := e.req(t, "", "GET", "/api/jobs", ""); code != 401 {
 		t.Errorf("sem credencial: %d", code)
@@ -205,15 +267,9 @@ func TestAcaoDestrutivaPedeMFARecente(t *testing.T) {
 	if code, _ := e.req(t, ses, "POST", "/api/tokens", `{"name":"x","scopes":["vagas:ler"],"days":1}`); code != 403 {
 		t.Errorf("emitir token sem MFA recente: %d", code)
 	}
-	if code, _ := e.req(t, ses, "POST", "/api/auth/reauth", `{"code":"000000"}`); code != 401 {
-		t.Errorf("reauth com código errado: %d", code)
-	}
-	body, _ := json.Marshal(map[string]string{"code": identity.TOTPNow(totpSecret, time.Now())})
-	if code, _ := e.req(t, ses, "POST", "/api/auth/reauth", string(body)); code != 204 {
-		t.Fatalf("reauth: %d", code)
-	}
+	ses = e.login(t) // entrar de novo vale como confirmação
 	if code, out := e.req(t, ses, "DELETE", "/api/jobs/"+j.Job.ID, ""); code != 204 && code != 200 {
-		t.Errorf("depois do MFA: %d %v", code, out)
+		t.Errorf("depois de entrar de novo: %d %v", code, out)
 	}
 }
 

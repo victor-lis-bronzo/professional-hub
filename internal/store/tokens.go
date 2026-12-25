@@ -81,7 +81,7 @@ func (r *Repo) CreateAPIToken(ctx context.Context, name string, scopes []string,
 	return r.createToken(ctx, auth.KindAPI, name, scopes, ttl, "hub_", time.Time{})
 }
 
-// CreateSession cria a sessão da UI depois de senha e MFA confirmados.
+// CreateSession cria a sessão da UI depois do login no provedor (com MFA).
 func (r *Repo) CreateSession(ctx context.Context) (Token, string, error) {
 	return r.createToken(ctx, auth.KindSession, "sessão da interface", nil, SessionTTL, "ses_", r.s.now())
 }
@@ -131,21 +131,6 @@ func (s *Store) ResolveToken(ctx context.Context, secret string) (auth.Principal
 		return e
 	})
 	return p, err
-}
-
-// RefreshMFA marca que o MFA foi confirmado agora nesta sessão.
-func (r *Repo) RefreshMFA(ctx context.Context, tokenID string) error {
-	return r.tx(ctx, func(q querier) error {
-		res, e := q.ExecContext(ctx, `UPDATE api_tokens SET mfa_at = ? WHERE owner_id = ? AND id = ? AND kind = 'sessao' AND revoked_at IS NULL`,
-			r.ts(), r.owner, tokenID)
-		if e != nil {
-			return e
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: sessão", ErrNotFound)
-		}
-		return nil
-	})
 }
 
 // ListTokens devolve os tokens de API do dono (sem segredos).

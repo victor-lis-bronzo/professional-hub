@@ -23,7 +23,7 @@ func srv(t *testing.T, owner string) (*httptest.Server, *store.Store) {
 	t.Cleanup(func() { d.Close() })
 	st := store.New(d)
 	files, _ := blob.NewFS(t.TempDir())
-	ts := httptest.NewServer(httpserver.New(httpserver.Options{APIToken: "t", OwnerID: owner, API: New(st, files, nil),
+	ts := httptest.NewServer(httpserver.New(httpserver.Options{APIToken: "t", OwnerID: owner, API: New(st, files),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}}}))
 	t.Cleanup(ts.Close)
 	return ts, st

@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # Índice
 
-> Última atualização: 2026-12-21 · 70 páginas · 10 fontes
+> Última atualização: 2026-12-24 · 70 páginas · 10 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -91,10 +91,10 @@ updated: 2026-12-21
 - [[spike-cognito-oauth-mcp]] — Definir e testar o login do MCP (encerrada: token de API) · vertical: integracoes · status: done · issue: #21
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: completed · issue: #26
 - [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: completed · issue: #22
-- [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: planned · issue: #23
+- [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: completed · issue: #23
 - [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
 - [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: in-progress · issue: #25
-- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: completed · issue: #19
+- [[deploy-24x7]] — Publicar o hub em EC2 t4g.nano rodando 24/7 · vertical: base · status: planned · issue: #19
 
 ## Fontes
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).

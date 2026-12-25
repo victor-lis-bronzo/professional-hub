@@ -24,7 +24,7 @@ type Options struct {
 	Static       fs.FS        // SPA construída (raiz com index.html)
 	Audit        Auditor      // auditoria (pode ser nil)
 	Resolve      Resolver     // credenciais do banco; nil usa APIToken/OwnerID (dev e testes)
-	Login        http.Handler // POST /api/auth/login, público (pode ser nil)
+	Login        http.Handler // rotas públicas do login (pode ser nil)
 	LoginLimiter *Limiter     // limite do login, que não tem credencial ainda
 	RequireHTTPS bool         // recusa chamadas que não chegaram por HTTPS (atrás do proxy)
 	Limiter      *Limiter     // limite de chamadas da credencial (pode ser nil)
@@ -51,7 +51,8 @@ func New(o Options) http.Handler {
 	}
 	if o.Login != nil {
 		login := guard(o.LockdownFile, o.LoginLimiter, o.Login)
-		mux.Handle("POST /api/auth/login", login)
+		mux.Handle("/auth/", login)
+		mux.Handle("POST /api/auth/session", login)
 	}
 	if o.API != nil {
 		mux.Handle("/api/", requireToken(resolve, configured, o.Audit, []string{auth.KindSession}, guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, http.StripPrefix("/api", o.API)))))

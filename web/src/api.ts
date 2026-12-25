@@ -10,10 +10,14 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
   })
 }
 
-export async function login(username: string, password: string, code: string): Promise<void> {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, code }),
-  })
+// O login acontece no Cognito: o hub leva até lá e, na volta, entrega a sessão uma vez.
+export function startLogin(): void {
+  sessionStorage.setItem('hub-volta', window.location.hash)
+  window.location.assign('/auth/login')
+}
+
+export async function claimSession(): Promise<void> {
+  const res = await fetch('/api/auth/session', { method: 'POST' })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error ?? `erro ${res.status}`)
   setToken(data.token)
@@ -25,16 +29,15 @@ export async function logout(): Promise<void> {
 }
 
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res = await raw(method, path, body)
-  let data = await res.json().catch(() => ({}))
-  // Ação destrutiva ou emissão de token pede MFA recente: pergunta o código e repete.
+  const res = await raw(method, path, body)
+  const data = await res.json().catch(() => ({}))
+  // Ação destrutiva ou emissão de token pede login recente: entra de novo no Cognito.
   if (res.status === 403 && data.code === 'mfa_recente') {
-    const code = window.prompt('Esta ação pede confirmação. Digite o código de 6 dígitos do app autenticador:')
-    if (!code) throw new Error('ação cancelada: o código MFA não foi informado')
-    const re = await raw('POST', '/auth/reauth', { code: code.trim() })
-    if (!re.ok) throw new Error((await re.json().catch(() => ({}))).error ?? 'código inválido')
-    res = await raw(method, path, body)
-    data = await res.json().catch(() => ({}))
+    if (window.confirm('Esta ação pede que você entre de novo. Depois de entrar, repita a ação. Continuar?')) {
+      await logout()
+      startLogin()
+    }
+    throw new Error('ação não executada: é preciso entrar de novo')
   }
   if (res.status === 401) {
     sessionStorage.removeItem('hub-token')

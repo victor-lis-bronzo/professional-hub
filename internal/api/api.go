@@ -13,14 +13,13 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
-	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	cvtemplate "github.com/victor-lis-bronzo/professional-hub/templates/cv"
 )
 
 // New devolve as rotas da API (montadas sob /api).
-func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
-	a := &API{store: s, files: files, idp: idp}
+func New(s *store.Store, files Blobs) http.Handler {
+	a := &API{store: s, files: files}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /criteria", a.repo(a.listCriteria))
 	mux.HandleFunc("POST /criteria", a.repo(a.saveCriteria))
@@ -51,7 +50,6 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 	mux.HandleFunc("PATCH /notes/{id}", a.repo(a.updateNote))
 	mux.HandleFunc("DELETE /notes/{id}", a.repo(needMFA(a.deleteNote)))
 	mux.HandleFunc("GET /cv-template", a.cvTemplate)
-	mux.HandleFunc("POST /auth/reauth", a.repo(a.reauth))
 	mux.HandleFunc("POST /auth/logout", a.repo(a.logout))
 	mux.HandleFunc("GET /tokens", a.repo(a.listTokens))
 	mux.HandleFunc("POST /tokens", a.repo(needMFA(a.createToken)))
@@ -74,7 +72,6 @@ func New(s *store.Store, files Blobs, idp identity.Provider) http.Handler {
 type API struct {
 	store *store.Store
 	files Blobs
-	idp   identity.Provider
 }
 
 func (a *API) repo(fn func(http.ResponseWriter, *http.Request, *store.Repo)) http.HandlerFunc {

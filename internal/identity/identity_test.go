@@ -1,71 +1,119 @@
 package identity
 
 import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-jose/go-jose/v4"
 )
 
-func TestTOTPVetorDaRFC6238(t *testing.T) {
-	// Vetor da RFC 6238 (SHA-1, segredo "12345678901234567890"), 6 dígitos.
-	key := []byte("12345678901234567890")
-	for _, c := range []struct {
-		unix int64
-		want string
-	}{{59, "287082"}, {1111111109, "081804"}, {1234567890, "005924"}} {
-		if got := TOTP(key, time.Unix(c.unix, 0)); got != c.want {
-			t.Errorf("t=%d: %s, quer %s", c.unix, got, c.want)
-		}
-	}
-}
-
-func TestMockLogin(t *testing.T) {
-	m, err := NewMock("maria", "senha-bem-longa-123", "JBSWY3DPEHPK3PXP", "dono")
+// fakeCognito é um provedor OIDC mínimo: descoberta, chaves e token assinado.
+func fakeCognito(t *testing.T, claims *map[string]any, signWith **rsa.PrivateKey) (*httptest.Server, *rsa.PrivateKey) {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Unix(1700000000, 0)
-	code := TOTPNow(m.TOTPSecret, now)
-	if o, err := m.Login("maria", "senha-bem-longa-123", code, now); err != nil || o != "dono" {
-		t.Fatalf("login válido: %q %v", o, err)
+	var ts *httptest.Server
+	ts = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			json.NewEncoder(w).Encode(map[string]any{"issuer": ts.URL, "authorization_endpoint": ts.URL + "/authorize",
+				"token_endpoint": ts.URL + "/token", "jwks_uri": ts.URL + "/jwks", "id_token_signing_alg_values_supported": []string{"RS256"}})
+		case "/jwks":
+			json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k", Algorithm: "RS256", Use: "sig"}}})
+		case "/token":
+			if r.FormValue("code_verifier") != "verificador" {
+				w.WriteHeader(http.StatusBadRequest)
+				w.Write([]byte(`{"error":"invalid_grant"}`))
+				return
+			}
+			signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: *signWith}, (&jose.SignerOptions{}).WithHeader("kid", "k"))
+			if err != nil {
+				t.Error(err)
+			}
+			payload, _ := json.Marshal(*claims)
+			sig, err := signer.Sign(payload)
+			if err != nil {
+				t.Error(err)
+			}
+			compact, _ := sig.CompactSerialize()
+			json.NewEncoder(w).Encode(map[string]any{"access_token": "a", "token_type": "Bearer", "id_token": compact})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(ts.Close)
+	return ts, key
+}
+
+func TestExchangeSoAceitaTokenValidoDaPessoaPermitida(t *testing.T) {
+	var claims map[string]any
+	var signWith *rsa.PrivateKey
+	ts, key := fakeCognito(t, &claims, &signWith)
+	other, _ := rsa.GenerateKey(rand.Reader, 2048)
+	o, err := New(Settings{Issuer: ts.URL, ClientID: "cliente", ClientSecret: "s",
+		RedirectURL: "http://localhost:8080/auth/callback", AllowedEmail: "maria@exemplo.com"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := m.Login("maria", "senha-bem-longa-123", code, now.Add(15*time.Second)); err != nil {
-		t.Errorf("código do passo anterior deveria valer (tolerância): %v", err)
+	good := func() map[string]any {
+		return map[string]any{"iss": ts.URL, "aud": "cliente", "sub": "1", "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix(),
+			"nonce": "n", "token_use": "id", "email": "maria@exemplo.com", "email_verified": true, "auth_time": time.Now().Unix()}
 	}
-	for name, args := range map[string][3]string{
-		"senha errada":   {"maria", "outra-senha-longa", code},
-		"usuário errado": {"joao", "senha-bem-longa-123", code},
-		"sem código":     {"maria", "senha-bem-longa-123", ""},
-		"código errado":  {"maria", "senha-bem-longa-123", "000000"},
+	signWith, claims = key, good()
+	if err := o.Exchange(context.Background(), "codigo", "n", "verificador"); err != nil {
+		t.Fatalf("token bom recusado: %v", err)
+	}
+	for name, change := range map[string]func(map[string]any){
+		"outro e-mail":         func(c map[string]any) { c["email"] = "outra@exemplo.com" },
+		"e-mail não conferido": func(c map[string]any) { c["email_verified"] = false },
+		"nonce errado":         func(c map[string]any) { c["nonce"] = "x" },
+		"autenticação antiga":  func(c map[string]any) { c["auth_time"] = time.Now().Add(-time.Hour).Unix() },
+		"vencido":              func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() },
+		"outra aplicação":      func(c map[string]any) { c["aud"] = "outra" },
+		"token de acesso":      func(c map[string]any) { c["token_use"] = "access" },
 	} {
-		if _, err := m.Login(args[0], args[1], args[2], now); err != ErrDenied {
-			t.Errorf("%s: %v", name, err)
+		claims = good()
+		change(claims)
+		if o.Exchange(context.Background(), "codigo", "n", "verificador") == nil {
+			t.Errorf("%s: deveria ser recusado", name)
 		}
 	}
-	if _, err := m.Login("maria", "senha-bem-longa-123", code, now.Add(10*time.Minute)); err != ErrDenied {
-		t.Error("código velho não deveria valer")
+	claims, signWith = good(), other
+	if o.Exchange(context.Background(), "codigo", "n", "verificador") == nil {
+		t.Error("assinatura de outra chave deveria ser recusada")
 	}
-	if _, err := NewMock("a", "curta", "JBSWY3DPEHPK3PXP", "o"); err == nil {
-		t.Error("senha curta aceita")
+	signWith = key
+	if o.Exchange(context.Background(), "codigo", "n", "errado") == nil {
+		t.Error("PKCE errado deveria ser recusado")
 	}
-	if _, err := NewMock("a", "senha-bem-longa-123", "não é base32!", "o"); err == nil {
-		t.Error("segredo inválido aceito")
-	}
-}
-
-func TestCodigoFixoSoQuandoConfigurado(t *testing.T) {
-	m, err := NewMockLocalDev("u", "x", "JBSWY3DPEHPK3PXP", "o")
+	u, err := o.AuthURL("estado", "n", "verificador")
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
-	if m.VerifyMFA("o", "111111", now) {
-		t.Error("sem FixedCode, 111111 não pode passar")
+	for _, want := range []string{"state=estado", "nonce=n", "code_challenge=", "code_challenge_method=S256", "prompt=login"} {
+		if !strings.Contains(u, want) {
+			t.Errorf("URL de login sem %s: %s", want, u)
+		}
 	}
-	m.FixedCode = "111111"
-	if !m.VerifyMFA("o", "111111", now) {
-		t.Error("com FixedCode, 111111 deveria passar")
+}
+
+func TestNewRecusaConfiguracaoInsegura(t *testing.T) {
+	s := Settings{Issuer: "i", ClientID: "c", ClientSecret: "s", RedirectURL: "http://hub.exemplo.com/auth/callback", AllowedEmail: "a@b.c"}
+	if _, err := New(s); err == nil {
+		t.Error("http fora de localhost deveria ser recusado")
 	}
-	if m.VerifyMFA("o", "222222", now) {
-		t.Error("outro código não pode passar")
+	s.RedirectURL, s.AllowedEmail = "https://hub.exemplo.com/auth/callback", ""
+	if _, err := New(s); err == nil {
+		t.Error("sem e-mail permitido deveria ser recusado")
 	}
 }
