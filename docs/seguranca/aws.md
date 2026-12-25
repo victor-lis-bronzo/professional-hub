@@ -3,6 +3,8 @@
 Medidas aplicadas na conta antes de criar qualquer recurso do hub.
 Versão interativa, passo a passo: [aws-bloqueio-de-custo.html](aws-bloqueio-de-custo.html) (baixe e abra no navegador).
 
+Rede do servidor (portas e grupo de segurança): [rede.md](rede.md).
+
 ## O que foi configurado
 
 - **Raiz:** MFA com dois dispositivos (app autenticador e passkey), sem access keys, fora do uso diário.

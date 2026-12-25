@@ -6,7 +6,7 @@ tags: [seguranca, integracoes]
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [2026-12-21-autenticacao-cognito, guardrails-de-custo-aws, integracoes-e-mcp, limitar-estrago-invasao]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # Contenção de dano (se alguém invadir)
@@ -23,6 +23,9 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 | AWS | Conta dedicada ao projeto; instância usa função IAM mínima, sem chaves longas; acesso administrativo por SSM, sem SSH aberto; raiz com MFA e sem chaves |
 | Recuperação | Backups criptografados, versionados e fora da instância (ideal: conta separada e imutável) |
 | Detecção e resposta | Auditoria de acessos ([[auditoria-e-logs]]), alerta de comportamento anormal e um "interruptor" que revoga todos os tokens de uma vez |
+
+## Rede (criada em 2026-12-25)
+Grupo de segurança com entrada só em 80 e 443, saída liberada e sem SSH; o hub escuta em `127.0.0.1`, atrás do Caddy. Detalhes em `docs/seguranca/rede.md`.
 
 ## Contradições e incertezas
 > Ações destrutivas só pela UI significam que o Claude não consegue apagar vaga sozinho; ele só sugere o descarte, o que já combina com a regra R4.
