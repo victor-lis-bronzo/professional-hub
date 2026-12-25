@@ -29,9 +29,9 @@ function hint(a: Application) {
   return `Desde ${dayMonth(a.updated_at)}`
 }
 
-// Próxima etapa marcada: anotação com data futura. Só com o dia, conta a partir de amanhã.
+// Próxima etapa marcada: anotação com data futura, ou entrevista e teste de hoje.
 function upcoming(d: ApplicationDetail) {
-  return d.annotations.filter((n) => n.happened_at.length === 10 ? daysAgo(n.happened_at) < 0 : toDate(n.happened_at).getTime() > Date.now())
+  return d.annotations.filter((n) => daysAgo(n.happened_at) === 0 && (n.kind === 'entrevista' || n.kind === 'teste') || (n.happened_at.length === 10 ? daysAgo(n.happened_at) < 0 : toDate(n.happened_at).getTime() > Date.now()))
     .sort((a, b) => toDate(a.happened_at).getTime() - toDate(b.happened_at).getTime())[0]
 }
 function when(s: string) {

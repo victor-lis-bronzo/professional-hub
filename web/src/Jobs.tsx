@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { call, type Job, type JobDetail, type Link } from './api'
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { MyRating, Ratings, RowScore, type RatingKind } from './Ratings'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dialogOpen, hour, place, plural, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dialogOpen, hour, menuOpen, place, plural, type Action } from './ui'
 
 const decided = [
   { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
 ] as const
 type Lists = Record<string, Job[]>
 
+// Depois de uma decisão a próxima vaga abre no mesmo lugar: por este tempo (ms), um
+// segundo toque ou tecla ainda é da vaga anterior e não decide nada.
+const SETTLE = 600
 const LIMIT = 100 // o servidor devolve no máximo 100 vagas por situação
 const count = (l: Job[]) => l.length >= LIMIT ? `${LIMIT} ou mais` : l.length
 // Maior compatibilidade primeiro; sem nota por último; empate, a mais nova.
@@ -37,6 +40,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const [said, setSaid] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
   const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão: leva o foco para ela
+  const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu
+  const keepError = useRef(false) // o erro vale também para a vaga que abre em seguida
   const busy = useRef(false)
   const openId = useRef(focusId)
   openId.current = focusId
@@ -57,15 +62,17 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
 
   // A vaga aberta vem do endereço (#/vagas/ID).
   useEffect(() => {
-    setEditing(false); setRating(null); setFailed(''); setError('')
+    setEditing(false); setRating(null); setFailed('')
+    if (!keepError.current) setError('')
+    keepError.current = false
     setDetail((d) => (d?.job.id === focusId ? d : null))
     if (!focusId) return
     let live = true
     call<JobDetail>('GET', `/jobs/${focusId}`).then((d) => { if (live) setDetail(d) }).catch((e: Error) => { if (live) setFailed(e.message) })
     return () => { live = false }
   }, [focusId])
-  useEffect(() => {
-    if (detail && advanced.current) { advanced.current = false; title.current?.focus({ preventScroll: true }) }
+  useLayoutEffect(() => {
+    if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now(); title.current?.focus({ preventScroll: true }) }
   }, [detail])
 
   const fresh = lists.novas ?? [], suggested = lists.sugeridas ?? []
@@ -83,15 +90,18 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const refresh = (id: string) => call<JobDetail>('GET', `/jobs/${id}`)
     .then((d) => { if (openId.current === id) { setEditing(false); setRating(null); setDetail(d) } }).catch((e: Error) => setError(e.message))
 
-  // Tira da fila o que foi decidido e abre a próxima.
+  const settling = () => performance.now() - shownAt.current < SETTLE
+
+  // Tira da fila o que foi decidido e abre a próxima. Diz se trocou de vaga.
   function leaveQueue(ids: string[]) {
     const next = after(ids)
     setLists((l) => ({ ...l, novas: fresh.filter((j) => !ids.includes(j.id)), sugeridas: suggested.filter((j) => !ids.includes(j.id)) }))
-    if (!openId.current || !ids.includes(openId.current)) return
+    if (!openId.current || !ids.includes(openId.current)) return false
     if (next) { advanced.current = true; openItem('vagas', next.id, openId.current) } else closeItem('vagas')
+    return true
   }
   async function act(job: Job, path: string, message: string, body?: unknown) {
-    if (busy.current) return
+    if (busy.current || settling() || job.id !== openId.current) return
     busy.current = true
     try {
       await call(path ? 'POST' : 'DELETE', `/jobs/${job.id}${path}`, body)
@@ -106,6 +116,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
 
   const approve = (j: Job) => act(j, '/approve', `Aprovada: ${j.title}`)
   async function discard(j: Job) {
+    if (busy.current || settling()) return
     if (j.discard_suggested_reason) return act(j, '/discard/confirm', `Descartada: ${j.title}`)
     const f = await ask({ title: 'Descartar esta vaga?', body: j.title, field: 'Motivo (opcional)', confirm: 'Descartar' })
     if (f) act(j, '/discard', `Descartada: ${j.title}`, { reason: String(f.get('text')) })
@@ -125,12 +136,16 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     if (!ids.length || busy.current) return
     busy.current = true
     const done: string[] = []
+    let failure = ''
     try {
       for (const id of ids) { await call('POST', `/jobs/${id}/discard/confirm`); done.push(id) }
-      setError('')
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) { failure = `${done.length} de ${plural(ids.length, 'vaga descartada', 'vagas descartadas')}. O restante continua na fila: ${(e as Error).message}` }
     busy.current = false
-    if (done.length) { setSaid(plural(done.length, 'vaga descartada', 'vagas descartadas')); leaveQueue(done) }
+    setError(failure)
+    if (done.length) {
+      if (!failure) setSaid(plural(done.length, 'vaga descartada', 'vagas descartadas'))
+      if (leaveQueue(done)) keepError.current = !!failure
+    }
     load()
   }
   async function removeLink(l: Link) {
@@ -153,7 +168,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   // Atalhos D e A, só com uma vaga aberta e fora de campos de texto.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
   keys.current = (e) => {
-    if (!job || editing || rating || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dialogOpen()) return
+    if (!job || editing || rating || e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || dialogOpen() || menuOpen()) return
     if ((e.target as HTMLElement).closest?.('input, textarea, select')) return
     const k = e.key.toLowerCase()
     if (k === 'a' && review) { e.preventDefault(); approve(job) }

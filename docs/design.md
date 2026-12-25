@@ -74,9 +74,10 @@ Três destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios** e **Mais*
 
 - **Fila:** maior compatibilidade primeiro, sem nota depois e descartes sugeridos no fim. No computador, a primeira já vem aberta.
 - **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.
-- **Atalhos no computador:** `A` aprova e `D` descarta, fora de campos de texto.
+- **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. `npm run check`, em `web/`, confere isso no Chrome com rede lenta.
+- **Atalhos no computador:** `A` aprova e `D` descarta, fora de campos de texto e com o menu "⋯" fechado.
 - **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
-- **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura vira a faixa escura no topo.
+- **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.
 - **No celular, dentro de um item,** o menu dá lugar à barra de decisão.
 
 | Fila | Vaga | Candidaturas |

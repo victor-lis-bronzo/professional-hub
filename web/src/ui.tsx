@@ -50,6 +50,7 @@ type Question = { title: string; body?: ReactNode; field?: string; confirm: stri
 let show: ((q: Question, done: (f: FormData | null) => void) => void) | null = null
 export const ask = (q: Question) => new Promise<FormData | null>((done) => { if (show) show(q, done); else done(null) })
 export const dialogOpen = () => !!document.querySelector('dialog[open]')
+export const menuOpen = () => !!document.querySelector('.menu [aria-expanded="true"]')
 
 export function AskHost() {
   const [now, setNow] = useState<{ q: Question; done: (f: FormData | null) => void } | null>(null)
