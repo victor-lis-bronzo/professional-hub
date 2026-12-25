@@ -6,7 +6,7 @@ updated: 2026-12-25
 
 # Índice
 
-> Última atualização: 2026-12-25 · 74 páginas · 10 fontes
+> Última atualização: 2026-12-25 · 75 páginas · 10 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -71,6 +71,7 @@ updated: 2026-12-25
 - [[2026-12-21-template-de-cv-no-mcp]] — Hub guarda só os dados do CV (JSON); PDF compilado no navegador; template adaptável a campos vazios · fontes: 3
 - [[2026-12-21-claude-como-cerebro-hub-como-mcp]] — Claude é o agente; hub é plataforma MCP 24/7; só vagas · fontes: 1
 - [[2026-12-21-hospedar-em-ec2]] — EC2 t4g.nano com SQLite (~US$ 9/mês); sobe se faltar memória · fontes: 3
+- [[2026-12-25-deploy-por-tag]] — Tag publica a versão por GitHub Actions com OIDC e documento SSM fixo · fontes: 1
 
 ## UI Specs
 

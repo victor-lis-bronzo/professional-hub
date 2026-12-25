@@ -223,3 +223,6 @@ type: log
 
 ## [2026-12-25] feature | Instalar o hub como app no celular
 - `manifest.json` e ícones; abre sem a barra do navegador. Sem service worker: não há uso offline nem cache de dados pessoais. Falta conferir no aparelho.
+
+## [2026-12-25] implement | Deploy automático por tag (#19, #25)
+- [[2026-12-25-deploy-por-tag]]: workflows, `hub-deploy`, documento SSM e modelos IAM; guia do console em `docs/deploy-aws.md`. Falta configurar a AWS e o GitHub e publicar a `v0.3.0`.

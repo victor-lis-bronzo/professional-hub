@@ -5,7 +5,7 @@ Plataforma para acompanhar vagas e candidaturas. Roda 24/7 e expõe um servidor 
 O código é público; os dados pessoais nunca entram no repositório.
 
 ## Status
-Funciona localmente: servidor MCP, interface web (vagas, candidaturas, critério, lixeira, acesso do MCP), anexos, auditoria e contenção. A interface entra pelo Amazon Cognito (senha ou passkey, com MFA obrigatório). Primeiro deploy no EC2 em 2026-12-25 ([como foi feito](docs/deploy.md)).
+Funciona localmente: servidor MCP, interface web (vagas, candidaturas, critério, lixeira, acesso do MCP), anexos, auditoria e contenção. A interface entra pelo Amazon Cognito (senha ou passkey, com MFA obrigatório). No ar no EC2 desde 2026-12-25; uma tag `vX.Y.Z` publica a versão ([como funciona](docs/deploy.md)).
 
 Para rodar na sua máquina (precisa de Go e Node):
 1. `scripts/preparar-local.sh` gera o `.env`. Preencha as variáveis `HUB_COGNITO_*` (ver `.env.example`); o app client precisa aceitar `http://localhost:8080/auth/callback`.
