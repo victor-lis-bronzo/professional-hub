@@ -1,6 +1,10 @@
 # Rede do servidor do hub
 
-Situação em 2026-12-25: **planejado**. O grupo de segurança e a instância ainda não foram conferidos na conta.
+Situação em 2026-12-25: grupo de segurança e instância **criados e conferidos** na conta. Falta o IP fixo, o DNS, o Caddy e o hub.
+
+## Instância
+
+Amazon Linux 2023 ARM64, `t4g.micro`, disco gp3 de 10 GiB criptografado, sem par de chaves, IMDSv2 obrigatório, créditos de CPU `standard`, proteção contra término e função IAM mínima. Acesso pelo Session Manager.
 
 Versão interativa: [aws-grupo-de-seguranca.html](aws-grupo-de-seguranca.html) (baixe e abra no navegador).
 

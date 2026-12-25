@@ -24,7 +24,7 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 | Recuperação | Backups criptografados, versionados e fora da instância (ideal: conta separada e imutável) |
 | Detecção e resposta | Auditoria de acessos ([[auditoria-e-logs]]), alerta de comportamento anormal e um "interruptor" que revoga todos os tokens de uma vez |
 
-## Rede (planejado em 2026-12-25)
+## Rede (criada em 2026-12-25)
 Grupo de segurança com entrada só em 80 e 443, saída liberada e sem SSH; o hub escuta em `127.0.0.1`, atrás do Caddy. Detalhes em `docs/seguranca/rede.md`.
 
 ## Contradições e incertezas
