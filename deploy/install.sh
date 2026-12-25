@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
 # Instala ou atualiza o hub no servidor (Amazon Linux 2023 ARM64).
-# Uso: sudo bash install.sh 'URL_DO_BINARIO' NOME_DO_BUCKET SHA256_DO_BINARIO COMMIT
+# Uso: sudo bash install.sh NOME_DO_BUCKET
+# Roda de dentro do pacote gerado por `make bundle`, já extraído e conferido.
 # Não sobrescreve /etc/hub/hub.env nem inicia os serviços.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "rode com sudo" >&2; exit 1; }
-[ $# = 4 ] || { echo "uso: sudo bash install.sh 'URL_DO_BINARIO' NOME_DO_BUCKET SHA256_DO_BINARIO COMMIT" >&2; exit 1; }
-url=$1 bucket=$2 hub_sha256=$3 commit=$4
+[ $# = 1 ] || { echo "uso: sudo bash install.sh NOME_DO_BUCKET" >&2; exit 1; }
+bucket=$1
+src=$(cd "$(dirname "$0")" && pwd)
+[ -f "$src/hub-linux-arm64" ] || { echo "rode o install.sh de dentro do pacote extraído" >&2; exit 1; }
 caddy_version=2.11.9
 caddy_sha512=9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0
-# os arquivos rodam como root: vêm de um commit fixo, não do que a main tiver no momento
-raw=https://raw.githubusercontent.com/victor-lis-bronzo/professional-hub/$commit/deploy
-
 echo "== pacotes"
 dnf install -y -q sqlite
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
-
-echo "== binário do hub"
-curl -fsSL --proto '=https' "$url" -o hub
-echo "$hub_sha256  hub" | sha256sum -c - || { echo "o binário não confere com o SHA-256 informado" >&2; exit 1; }
 
 echo "== Caddy $caddy_version"
 base=https://github.com/caddyserver/caddy/releases/download/v$caddy_version
@@ -29,10 +25,8 @@ curl -fsSLO --proto '=https' "$base/$file"
 echo "$caddy_sha512  $file" | sha512sum -c -
 tar -xzf "$file" caddy
 
-echo "== arquivos de configuração"
-for f in hub.service caddy.service hub-backup.service hub-backup.timer backup.sh hub.env.example Caddyfile; do
-  curl -fsSLO --proto '=https' "$raw/$f"
-done
+cp "$src"/{hub.service,caddy.service,hub-backup.service,hub-backup.timer,backup.sh,hub.env.example,Caddyfile} .
+cp "$src/hub-linux-arm64" hub
 
 id hub >/dev/null 2>&1 || useradd --system --home-dir /var/lib/hub --shell /sbin/nologin hub
 id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --shell /sbin/nologin caddy
