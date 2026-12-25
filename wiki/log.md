@@ -220,3 +220,6 @@ type: log
 
 ## [2026-12-25] deploy | Primeira instalação no EC2 (#19)
 - [[deploy-24x7]]: instalado pelo usuário; `/healthz` 200 por HTTPS. Fluxo documentado em `docs/deploy.md`.
+
+## [2026-12-25] feature | Instalar o hub como app no celular
+- `manifest.json` e ícones; abre sem a barra do navegador. Sem service worker: não há uso offline nem cache de dados pessoais. Falta conferir no aparelho.
