@@ -226,3 +226,7 @@ type: log
 
 ## [2026-12-25] implement | Deploy automático por tag (#19, #25)
 - [[2026-12-25-deploy-por-tag]]: workflows, `hub-deploy`, documento SSM e modelos IAM; guia do console em `docs/deploy-aws.md`. Falta configurar a AWS e o GitHub e publicar a `v0.3.0`.
+
+## [2026-12-25] decision | Interface no desenho Balcão (opção A)
+- Criados: raw/2026-12-25-escolha-do-design-balcao.md, [[2026-12-25-design-balcao]] e `docs/design.md`, com as telas de referência em `docs/design/`. Capturas de `docs/ui` refeitas com dados inventados.
+- Atualizados: [[ui-celular-navegacao]], [[ui-celular-lista-e-detalhe]], [[ui-revisao-de-vagas]], [[ui-acompanhamento-candidaturas]]. Nenhuma regra de negócio, rota da API ou tabela mudou. Falta conferir no aparelho o ícone, a tela de abertura e o PDF.

@@ -6,7 +6,7 @@ updated: 2026-12-25
 
 # Índice
 
-> Última atualização: 2026-12-25 · 75 páginas · 10 fontes
+> Última atualização: 2026-12-25 · 76 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -72,6 +72,7 @@ updated: 2026-12-25
 - [[2026-12-21-claude-como-cerebro-hub-como-mcp]] — Claude é o agente; hub é plataforma MCP 24/7; só vagas · fontes: 1
 - [[2026-12-21-hospedar-em-ec2]] — EC2 t4g.nano com SQLite (~US$ 9/mês); sobe se faltar memória · fontes: 3
 - [[2026-12-25-deploy-por-tag]] — Tag publica a versão por GitHub Actions com OIDC e documento SSM fixo · fontes: 1
+- [[2026-12-25-design-balcao]] — Interface no desenho Balcão (opção A de cinco): fila de decisões, uma vaga por vez · fontes: 1
 
 ## UI Specs
 
@@ -102,6 +103,7 @@ updated: 2026-12-25
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 
 ## Fontes
+- raw/2026-12-25-escolha-do-design-balcao.md — escolha da opção A entre cinco desenhos de interface.
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).
 - raw/2026-12-12-pedido-inicial.md — pedido inicial do usuário (ditado).
 - raw/2026-12-21-sqlite-e-seguranca-multiusuario.md — SQLite no início e RLS adiado.
