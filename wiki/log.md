@@ -217,3 +217,6 @@ type: log
 
 ## [2026-12-25] fix | Deploy em pacote único (#19)
 - O repositório é privado: o servidor não baixa nada dele; `make bundle` gera o pacote enviado por endereço temporário do S3.
+
+## [2026-12-25] deploy | Primeira instalação no EC2 (#19)
+- [[deploy-24x7]]: instalado pelo usuário; `/healthz` 200 por HTTPS. Fluxo documentado em `docs/deploy.md`.

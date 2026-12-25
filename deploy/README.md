@@ -1,7 +1,7 @@
 # Deploy em EC2 (#19, #25)
 
 Situação: grupo de segurança, instância e IP fixo criados (ver `../docs/seguranca/rede.md`).
-A instalação abaixo **ainda não foi executada**.
+Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 
 ## Arquivos
 
