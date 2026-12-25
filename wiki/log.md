@@ -204,3 +204,6 @@ type: log
 
 ## [2026-12-24] update | #23 encerrada; restante na #35
 - [[controles-de-custo-aws]]: `completed`; orçamento ignorar créditos e teste do bloqueio seguem na #35.
+
+## [2026-12-25] update | Desenho de rede do servidor (#19, #25)
+- [[contencao-de-dano]]: portas 80 e 443, sem SSH; `docs/seguranca/rede.md` e versão interativa. Nada conferido na AWS ainda.

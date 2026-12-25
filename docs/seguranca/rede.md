@@ -1,0 +1,35 @@
+# Rede do servidor do hub
+
+Situação em 2026-12-25: **planejado**. O grupo de segurança e a instância ainda não foram conferidos na conta.
+
+Versão interativa: [aws-grupo-de-seguranca.html](aws-grupo-de-seguranca.html) (baixe e abra no navegador).
+
+## Grupo de segurança
+
+É um firewall fora da máquina. Só entra o que está na lista, e a resposta de uma conexão permitida volta sozinha.
+
+Nome: `professional-hub-web`.
+
+| Sentido | Porta | Origem | Para quê |
+|---|---|---|---|
+| Entrada | 80 (HTTP) | qualquer IPv4 | Redirecionar para HTTPS e emitir o certificado |
+| Entrada | 443 (HTTPS) | qualquer IPv4 | Acesso ao hub e ao MCP |
+| Saída | todas | — | Atualizações, backup no S3, alertas, Session Manager |
+
+Não há regra para SSH (22).
+
+## Caminho de uma requisição
+
+```mermaid
+flowchart LR
+    U[Navegador ou agente] -->|443| SG{Grupo de segurança}
+    R[Robô em outra porta] -.->|descartado| SG
+    SG --> C[Caddy :80 e :443]
+    C -->|127.0.0.1:8080| H[hub]
+    A[Administrador no console AWS] --> SSM[Session Manager]
+    AG[Agente SSM na instância] -->|conexão de saída| SSM
+```
+
+## Limites
+
+O grupo de segurança não filtra o que chega pelas portas abertas. Na 443, a proteção é o login, os tokens do MCP e o limite de requisições.

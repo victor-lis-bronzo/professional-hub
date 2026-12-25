@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grupo de segurança vs. VPS exposta</title>
+<style>
+:root{
+  --bg:#ffffff; --surface:#f6f5f1; --text:#1f1f1d; --text2:#5f5e5a; --muted:#888780; --line:#d6d4cc; --lineStrong:#b4b2a9;
+  --accent:#2f6fb5; --accentF:#e4eef9;
+  --amberF:#faeeda; --amberS:#ba7517; --amberT:#633806;
+  --greenF:#eaf3de; --greenS:#3b6d11; --greenT:#27500a;
+  --redF:#fbe7e7;   --redS:#a32d2d;   --redT:#6b1d1d;
+  --violetF:#efe8fa; --violetS:#6b46c1; --violetT:#3d2775;
+  --radius:8px; --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1c1c1a; --surface:#262624; --text:#e8e6dc; --text2:#b4b2a9; --muted:#8a887f; --line:#3a3a37; --lineStrong:#5f5e5a;
+  --accent:#6aa7e8; --accentF:#1d3047;
+  --amberF:#633806; --amberS:#ef9f27; --amberT:#faeeda;
+  --greenF:#27500a; --greenS:#97c459; --greenT:#eaf3de;
+  --redF:#5a1f1f;   --redS:#f09595;   --redT:#fbe7e7;
+  --violetF:#3d2775; --violetS:#b69cf0; --violetT:#efe8fa;
+}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px 48px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto}
+h1{font-size:21px;font-weight:600;margin:0 0 4px}
+h2{font-size:16px;font-weight:600;margin:28px 0 8px}
+.sub{color:var(--text2);margin:0 0 16px}
+code,.mono{font-family:var(--mono);font-size:.92em}
+svg{width:100%;height:auto;display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:transparent;color:var(--text);border:1px solid var(--lineStrong);border-radius:var(--radius);padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+button:hover{background:var(--surface)} button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+input,select{background:transparent;color:var(--text);border:1px solid var(--lineStrong);border-radius:var(--radius);padding:7px 10px;font:inherit;font-size:14px}
+input{flex:1;min-width:180px}
+.err{color:var(--redS);font-size:13px;min-height:18px;margin:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text2);margin:6px 0 10px}
+.legend i{width:12px;height:12px;border-radius:50%;display:inline-block;vertical-align:-1px;margin-right:6px}
+/* tabs: use when one file holds "explore" + "practice" */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 14px}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 12px;color:var(--text2)}
+.tabs button[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--text);font-weight:600}
+[hidden]{display:none!important}
+/* stepper */
+.msg{min-height:3em;margin:8px 0}
+.count{font-size:13px;color:var(--muted)}
+/* exercise */
+.q{font-weight:600;margin:0 0 8px}
+.fb{margin:8px 0 0;padding:8px 12px;border-radius:var(--radius)}
+.fb.ok{background:var(--greenF);color:var(--greenT)} .fb.no{background:var(--redF);color:var(--redT)} .fb.hint{background:var(--amberF);color:var(--amberT)}
+.score{font-size:13px;color:var(--text2)}
+footer{margin-top:32px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Grupo de segurança: o porteiro fora da máquina</h1>
+<p class="sub">Só entra o que está na lista. A resposta de uma conexão permitida volta sozinha.</p>
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="explore">Explorar</button>
+  <button role="tab" aria-selected="false" data-tab="practice">Praticar</button>
+</div>
+<section id="tab-explore">
+  <div class="row" role="group" aria-label="Cenário do servidor">
+    <button id="m-vps">VPS sem firewall</button>
+    <button id="m-aws">EC2 com grupo de segurança</button>
+  </div>
+  <p class="count">Quem está tentando fazer o quê:</p>
+  <div class="row" id="who"></div>
+  <svg id="view" viewBox="0 0 720 330" role="img"><title>Caminho de uma conexão até o servidor</title></svg>
+  <div class="legend">
+    <span><i style="background:var(--amberF);border:1px solid var(--amberS)"></i>onde a conexão está</span>
+    <span><i style="background:var(--greenF);border:1px solid var(--greenS)"></i>✓ passou</span>
+    <span><i style="background:var(--redF);border:1px solid var(--redS)"></i>✗ barrada ou perigo</span>
+  </div>
+  <div class="row">
+    <button id="first" aria-label="Início">⏮</button>
+    <button id="prev">← Anterior</button>
+    <button id="next" class="primary">Próximo →</button>
+    <span class="count" id="count"></span>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <h2>A lista que você vai criar</h2>
+  <div class="card mono">Inbound (entra): HTTP 80 de qualquer lugar · HTTPS 443 de qualquer lugar<br>Outbound (sai): tudo (padrão)<br>SSH 22: <b>não existe na lista</b></div>
+</section>
+<section id="tab-practice" hidden>
+  <div class="card">
+    <p class="q" id="q"></p>
+    <div class="row">
+      <button id="yes">Passa</button>
+      <button id="no">É barrada</button>
+      <button id="new">Outra</button>
+    </div>
+    <div id="fb" class="fb" hidden aria-live="polite"></div>
+  </div>
+  <p class="score" id="score"></p>
+</section>
+<footer>Simplificado: não mostra VPC, sub-rede nem Network ACL. Uma VPS pode ter firewall (ufw, iptables ou o do provedor); o cenário "VPS" supõe nenhum. ← → navegam os passos.</footer>
+</main>
+<script>
+"use strict";
+const $=(id)=>document.getElementById(id), NS="http://www.w3.org/2000/svg";
+function el(t,a={},x){const e=document.createElementNS(NS,t);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);if(x!=null)e.textContent=x;return e}
+const INBOUND=[80,443];
+const PORTS={443:"caddy",80:"caddy",22:"ssh",8080:"hub",5432:"db"};
+const CASES=[
+ {id:"https",label:"Você no celular (443)",from:"📱 Você",port:443},
+ {id:"http",label:"Alguém digita sem https (80)",from:"🌐 Visitante",port:80},
+ {id:"ssh",label:"Robô tentando SSH (22)",from:"🤖 Robô",port:22},
+ {id:"app",label:"Robô direto no app (8080)",from:"🤖 Robô",port:8080},
+ {id:"adm",label:"Você administrando",from:"🧑‍💻 Você",admin:true}
+];
+const allowed=(mode,port)=>mode==="vps"||INBOUND.includes(port);
+function simulate(mode,c){
+  const f=[];const add=(at,state,msg,lit)=>f.push({at,state,msg,lit});
+  if(c.admin){
+    if(mode==="vps"){
+      add("client","now","Você abre um terminal e roda ssh. A porta 22 fica aberta para o mundo inteiro, não só para você.");
+      add("ssh","now","O SSH responde. A sua chave ou senha é a única barreira, e os robôs testam essa porta o dia todo.","ssh");
+      add("ssh","ok","Você entrou. Funciona, mas a porta continua aberta depois que você sai.","ssh");
+    }else{
+      add("agent","now","A ordem se inverte: o agente SSM, dentro da máquina, liga PARA a AWS (saída, porta 443) e fica esperando.","agent");
+      add("aws","now","Saída é permitida por padrão. Nenhuma porta de entrada foi aberta para isso.","agent");
+      add("client","now","Você entra no console da AWS com seu usuário e MFA e clica em Connect → Session Manager.","agent");
+      add("agent","ok","O comando chega pela conexão que a própria máquina abriu. É um terminal sem SSH e sem chave para guardar.","agent");
+    }
+    return f;
+  }
+  const t=PORTS[c.port];
+  add("client","now",`${c.from} tenta abrir a porta ${c.port} no IP público do servidor.`);
+  if(mode==="aws"){
+    if(!allowed(mode,c.port)){add("wall","no",`A porta ${c.port} não está na lista. O pacote é descartado aqui; a máquina nem fica sabendo.`);return f}
+    add("wall","ok",`A porta ${c.port} está na lista de entrada: passa.`);
+  }else add("wall","now","Não há porteiro. O pacote vai direto para a máquina.");
+  if(c.port===8080){add("hub","no","Aqui o hub ainda se protege: ele escuta só em 127.0.0.1, então recusa quem vem de fora. Se alguém mudar essa configuração por engano, o app fica exposto sem HTTPS.","hub");return f}
+  if(c.port===22){add("ssh","no","A conexão chega no SSH. O robô pode ficar tentando senhas e explorar falhas do serviço.","ssh");return f}
+  if(c.port===80){add("caddy","now","O Caddy responde na porta 80 só para mandar usar https. Ela também serve para obter o certificado.","caddy");
+    add("client","ok","O navegador volta pela porta 443, agora criptografado.");return f}
+  add("caddy","ok","O Caddy recebe o HTTPS e cuida do certificado.","caddy");
+  add("hub","ok","O Caddy repassa para o hub dentro da própria máquina (127.0.0.1:8080). O hub pede login.","hub");
+  add("client","ok",mode==="aws"?"A resposta volta sozinha, sem regra de saída para ela: o grupo de segurança lembra quem iniciou a conversa (é \"stateful\").":"A resposta volta para o navegador. O pedido legítimo funciona igual; a diferença está em quem mais consegue bater na máquina.");
+  return f;
+}
+let mode="aws",cur=CASES[0],frames=[],idx=0;
+const POS={client:[75,170],aws:[75,70],wall:[232,170],caddy:[390,100],hub:[590,100],ssh:[390,240],agent:[590,240]};
+function box(v,x,y,w,h,label,sub,kind,dash){
+  const fill={now:"var(--amberF)",ok:"var(--greenF)",no:"var(--redF)"}[kind]||"var(--surface)";
+  const st={now:"var(--amberS)",ok:"var(--greenS)",no:"var(--redS)"}[kind]||"var(--lineStrong)";
+  const r={x:x-w/2,y:y-h/2,width:w,height:h,rx:8,fill,stroke:st,"stroke-width":kind?2.5:1};if(dash)r["stroke-dasharray"]="5 4";
+  v.append(el("rect",r));
+  v.append(el("text",{x,y:sub?y-4:y+4,"text-anchor":"middle",fill:"var(--text)","font-size":13,"font-weight":600},label));
+  if(sub)v.append(el("text",{x,y:y+14,"text-anchor":"middle",fill:"var(--text2)","font-size":11},sub));
+}
+function render(){
+  const f=frames[idx],v=$("view");v.replaceChildren(el("title",{},"Caminho de uma conexão até o servidor"));
+  const k=(n)=>f.at===n?f.state:(f.lit===n?f.state:null);
+  v.append(el("rect",{x:300,y:30,width:405,height:280,rx:12,fill:"none",stroke:"var(--line)"}));
+  v.append(el("text",{x:315,y:50,fill:"var(--text2)","font-size":12},mode==="aws"?"Instância EC2 (a máquina)":"VPS (a máquina)"));
+  box(v,...POS.client,120,56,cur.from,cur.admin?"":"porta "+cur.port,k("client"));
+  if(mode==="aws"){
+    box(v,...POS.wall,88,250,"","",k("wall"));
+    for(const[i,t]of["Grupo de","segurança","","✓ 80","✓ 443","✗ resto"].entries())
+      v.append(el("text",{x:232,y:100+i*24,"text-anchor":"middle",fill:"var(--text)","font-size":12},t));
+  }else box(v,...POS.wall,88,250,"sem","porteiro",k("wall"),true);
+  if(cur.admin&&mode==="aws")box(v,...POS.aws,120,50,"AWS (SSM)","console + MFA",k("aws"));
+  box(v,...POS.caddy,140,62,"Caddy",":80 e :443",k("caddy"));
+  box(v,...POS.hub,150,62,"hub","127.0.0.1:8080",k("hub"));
+  if(mode==="vps")box(v,...POS.ssh,140,62,"SSH",":22",k("ssh"));
+  else box(v,...POS.agent,150,62,"agente SSM","só liga para fora",k("agent"));
+  if(mode==="aws"&&cur.port===22)box(v,...POS.ssh,140,62,"SSH :22","inalcançável",null,true);
+  if(f.at!=="wall"){const[x,y]=POS[f.at];v.append(el("circle",{cx:x,cy:y-44,r:8,fill:"var(--amberS)"}))}
+  else v.append(el("circle",{cx:176,cy:170,r:8,fill:f.state==="no"?"var(--redS)":"var(--amberS)"}));
+  $("msg").textContent=(f.state==="no"?"✗ ":f.state==="ok"?"✓ ":"")+f.msg;
+  $("count").textContent=`Passo ${idx+1} / ${frames.length}`;
+  $("prev").disabled=$("first").disabled=idx===0;$("next").disabled=idx===frames.length-1;
+}
+function apply(){
+  frames=simulate(mode,cur);idx=0;
+  $("m-vps").className=mode==="vps"?"primary":"";$("m-aws").className=mode==="aws"?"primary":"";
+  [...$("who").children].forEach((b,i)=>b.className=CASES[i]===cur?"primary":"");
+  render();
+}
+CASES.forEach(c=>{const b=document.createElement("button");b.textContent=c.label;b.onclick=()=>{cur=c;apply()};$("who").append(b)});
+$("m-vps").onclick=()=>{mode="vps";apply()};$("m-aws").onclick=()=>{mode="aws";apply()};
+$("next").onclick=()=>{if(idx<frames.length-1){idx++;render()}};
+$("prev").onclick=()=>{if(idx>0){idx--;render()}};
+$("first").onclick=()=>{idx=0;render()};
+document.addEventListener("keydown",e=>{if($("tab-explore").hidden)return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("prev").click()});
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  document.querySelectorAll("main > section").forEach(s=>s.hidden=s.id!=="tab-"+b.dataset.tab)}));
+const QS=[
+ [443,"Um recrutador abre https://hub.victorlisbronzo.dev"],[80,"Um navegador tenta http:// sem o s"],
+ [22,"Você tenta ssh ec2-user@servidor"],[8080,"Um robô tenta http://IP:8080"],[5432,"Um robô procura um Postgres na porta 5432"]];
+let q=null,done=false,right=0,total=0;
+function fresh(){let n;do{n=QS[Math.floor(Math.random()*QS.length)]}while(n===q);q=n;done=false;$("q").textContent=`${q[1]} (porta ${q[0]}). Passa pelo grupo de segurança?`;$("fb").hidden=true}
+function answer(a){if(done)return;done=true;const ok=a===allowed("aws",q[0]);total++;if(ok)right++;
+  const fb=$("fb");fb.hidden=false;fb.className="fb "+(ok?"ok":"no");
+  fb.textContent=(ok?"✓ Certo. ":"✗ Não. ")+(allowed("aws",q[0])?`A porta ${q[0]} está na lista.`:`A porta ${q[0]} não está na lista, então é barrada.`);
+  $("score").textContent=`Acertos: ${right} / ${total}`}
+$("yes").onclick=()=>answer(true);$("no").onclick=()=>answer(false);$("new").onclick=fresh;
+apply();fresh();
+</script>
+</body>
+</html>

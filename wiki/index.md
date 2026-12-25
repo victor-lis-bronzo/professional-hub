@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Índice
 
-> Última atualização: 2026-12-24 · 70 páginas · 10 fontes
+> Última atualização: 2026-12-25 · 70 páginas · 10 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -60,7 +60,7 @@ updated: 2026-12-24
 - [[pipeline-de-vagas]] — Fluxos de curadoria e candidatura direta, estados e regras · fontes: 2
 - [[integracoes-e-mcp]] — Servidor MCP do hub e o que ficou fora do escopo · fontes: 1
 - [[regras-de-publicacao]] — O que nunca vai no CV e nas candidaturas · fontes: 1
-- [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1
+- [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1 (inclui o desenho de rede do servidor)
 - [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
 
 ## Decisões
