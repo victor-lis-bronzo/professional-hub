@@ -59,6 +59,14 @@ func TestHealthzEhPublicoESpaTemFallback(t *testing.T) {
 	}
 }
 
+func TestWellKnownNaoCaiNaSPA(t *testing.T) {
+	for _, p := range []string{"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"} {
+		if c := do(handler("x"), p, "").Code; c != 404 {
+			t.Errorf("%s = %d, quer 404", p, c)
+		}
+	}
+}
+
 func TestLimiteELockdown(t *testing.T) {
 	lock := filepath.Join(t.TempDir(), "LOCKDOWN")
 	lim := NewLimiter(3, time.Minute)

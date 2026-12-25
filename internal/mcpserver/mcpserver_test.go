@@ -115,6 +115,33 @@ func TestSemCredencialRecusa(t *testing.T) {
 }
 
 // BR-020: o agente não tem como apagar em definitivo nem exportar tudo.
+// Em produção o Caddy repassa a chamada por 127.0.0.1 com o Host público.
+func TestAceitaHostPublicoAtrasDoProxy(t *testing.T) {
+	e := setup(t)
+	for _, c := range []struct {
+		token string
+		want  int
+	}{{"segredo", http.StatusOK}, {"errado", http.StatusUnauthorized}} {
+		body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`
+		req, err := http.NewRequest("POST", e.url+"/mcp", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "hub.example.com"
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != c.want {
+			t.Errorf("token %q com Host público = %d, quer %d", c.token, resp.StatusCode, c.want)
+		}
+	}
+}
+
 func TestFerramentasDisponiveis(t *testing.T) {
 	e := setup(t)
 	res, err := e.session.ListTools(ctx, nil)
