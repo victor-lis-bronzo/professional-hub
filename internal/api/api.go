@@ -27,6 +27,7 @@ func New(s *store.Store, files Blobs) http.Handler {
 	mux.HandleFunc("POST /criteria/{id}/activate", a.repo(a.setCriteriaActive(true)))
 	mux.HandleFunc("POST /criteria/{id}/deactivate", a.repo(a.setCriteriaActive(false)))
 	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
+	a.profileRoutes(mux)
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
 	mux.HandleFunc("PATCH /jobs/{id}", a.repo(a.updateJob))
