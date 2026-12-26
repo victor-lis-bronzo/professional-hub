@@ -55,15 +55,16 @@ func (r *Repo) ListAudit(ctx context.Context, limit int) (out []AuditEntry, err 
 }
 
 // AuditLoginFailure registra uma falha de login (dono desconhecido) e devolve
-// quantas falhas houve desde `since`, para o alerta de falhas repetidas.
+// quantas falhas houve desde `since`, para o alerta de falhas repetidas. Só conta
+// as linhas sem dono: autorizar ou negar um cliente OAuth também é origem "login".
 func (s *Store) AuditLoginFailure(ctx context.Context, remote string, since time.Time) (recent int, err error) {
 	r := s.ForOwner(SystemOwner)
 	if err = r.Audit(ctx, "login", "autenticação", "negado", remote); err != nil {
 		return 0, err
 	}
 	err = r.read(ctx, func(q querier) error {
-		return q.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE origin = 'login' AND at >= ?`,
-			since.UTC().Format(auditTS)).Scan(&recent)
+		return q.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE owner_id = ? AND origin = 'login' AND at >= ?`,
+			SystemOwner, since.UTC().Format(auditTS)).Scan(&recent)
 	})
 	return
 }

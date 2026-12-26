@@ -27,7 +27,7 @@ updated: 2026-12-26
 - [[br-004-candidatura-cria-vaga-desconhecida]] — Ao registrar uma candidatura a uma vaga que o hub não conhece, o hub deve registrar também a vaga e, se faltar, a empresa, a partir do endereço da vaga · BR-004 · status: active
 - [[br-005-empresa-igual-por-nome-site-links]] — Duas empresas devem ser tratadas como a mesma quando o nome é parecido, o site é o mesmo ou os endereços de divulgação coincidem · BR-005 · status: active
 - [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar · BR-006 · status: active
-- [[br-007-agente-so-envia-vagas-que-cumprem-criterio]] — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo · BR-007 · status: active
+- [[br-007-agente-so-envia-vagas-que-cumprem-criterio]] — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo (informação ausente vai como "A confirmar") · BR-007 · status: active
 - [[br-008-um-criterio-ativo-por-vez]] — Deve existir um único critério de busca ativo por vez · BR-008 · status: deprecated (substituída pela BR-022)
 - [[br-009-agente-confere-se-vaga-ja-existe]] — O agente deve conferir se a vaga já existe no hub antes de enviá-la · BR-009 · status: active
 - [[br-010-agente-marca-candidatura-enviada]] — O agente pode marcar uma candidatura como enviada quando o usuário disser que a enviou · BR-010 · status: active
