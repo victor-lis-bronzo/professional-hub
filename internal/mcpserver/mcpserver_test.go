@@ -163,7 +163,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
-		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo"
+		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}

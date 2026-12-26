@@ -461,3 +461,23 @@ func (r *Repo) SetCVAuthor(ctx context.Context, id, author string) error {
 
 // termKey compara termos sem diferenciar maiúsculas, mantendo os símbolos ("C", "C++" e "C#" são três).
 func termKey(s string) string { return strings.ToLower(norm.Text(s)) }
+
+// ReviewerKey identifica quem chamou de um jeito estável: no OAuth o id do token
+// muda a cada renovação, então vale a autorização que o emitiu.
+func (r *Repo) ReviewerKey(ctx context.Context, tokenID string) (key string, err error) {
+	key = tokenID
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT grant_id FROM oauth_tokens WHERE owner_id = ? AND id = ?`, r.owner, tokenID)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		if rows.Next() {
+			if e := rows.Scan(&key); e != nil {
+				return e
+			}
+		}
+		return rows.Err()
+	})
+	return
+}
