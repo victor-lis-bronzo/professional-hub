@@ -50,7 +50,7 @@ PID=$!
 for _ in $(seq 1 50); do curl -fs "http://$HUB_ADDR/healthz" >/dev/null 2>&1 && break; sleep 0.2; done
 curl -fs "http://$HUB_ADDR/healthz" >/dev/null || { echo "O hub não subiu (porta $PORTA ocupada?). Veja $TMP/hub.log" >&2; cat "$TMP/hub.log" >&2; trap - EXIT; exit 1; }
 
-TOKEN="$("$BIN" token -name claude-teste -scopes vagas:ler,vagas:escrever,candidaturas:ler,candidaturas:escrever -days 1 | tail -1)"
+TOKEN="$("$BIN" token -name claude-teste -scopes vagas:ler,vagas:escrever,candidaturas:ler,candidaturas:escrever,perfil:ler,perfil:escrever -days 1 | tail -1)"
 
 # O agente precisa de um critério ativo para curar vagas.
 "$BIN" criteria -name "Back-end Go remoto" -description "Vagas de back-end em Go, 100% remotas, nível pleno, CLT ou PJ."
