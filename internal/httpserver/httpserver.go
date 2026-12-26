@@ -79,9 +79,30 @@ func New(o Options) http.Handler {
 	mux.Handle("/.well-known/", http.NotFoundHandler())
 	mux.Handle("/", spa(o.Static))
 	if o.RequireHTTPS {
-		return httpsOnly(mux)
+		return securityHeaders(httpsOnly(mux))
 	}
-	return mux
+	return securityHeaders(mux)
+}
+
+// contentPolicy limita o que a página carrega e quem pode exibi-la. Tudo vem do
+// próprio hub, sem script embutido na página. As exceções são da pré-visualização
+// do currículo: o PDF é um blob: num quadro, e o compilador (typst.ts) cria funções
+// a partir de texto, o que exige 'unsafe-eval' ('wasm-unsafe-eval' não basta).
+const contentPolicy = "default-src 'self'; script-src 'self' 'unsafe-eval'; " +
+	"frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+// securityHeaders vale para toda resposta: impede que outro site exiba o hub num
+// quadro (clickjacking), que o navegador adivinhe o tipo de um arquivo e que o
+// endereço da página vá para outros sites. O HSTS fica no Caddy.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentPolicy)
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // oauthMetadata são os únicos caminhos de /.well-known/ que existem.

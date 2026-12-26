@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -168,6 +169,33 @@ func TestAssetsComprimidosEComCacheLongo(t *testing.T) {
 	for _, p := range []string{"/", "/rota/do/cliente"} {
 		if w := get(p, "br"); w.Code != 200 || w.Header().Get("Cache-Control") != "no-cache" {
 			t.Errorf("%s = %d %v", p, w.Code, w.Header())
+		}
+	}
+}
+
+// Toda resposta leva os cabeçalhos, inclusive erros e recusas por falta de HTTPS.
+func TestCabecalhosDeSeguranca(t *testing.T) {
+	seguro := New(Options{Static: fstest.MapFS{}, RequireHTTPS: true})
+	for nome, w := range map[string]*httptest.ResponseRecorder{
+		"página":    do(handler("x"), "/", ""),
+		"API 401":   do(handler("x"), "/api/vagas", ""),
+		"API 200":   do(handler("x"), "/api/vagas", "Bearer x"),
+		"asset 404": do(handler("x"), "/assets/nada.js", ""),
+		"sem HTTPS": do(seguro, "/", ""),
+	} {
+		csp := w.Header().Get("Content-Security-Policy")
+		for _, d := range []string{"default-src 'self'", "script-src 'self' 'unsafe-eval';", "frame-ancestors 'none'", "object-src 'none'"} {
+			if !strings.Contains(csp, d) {
+				t.Errorf("%s: CSP sem %q: %q", nome, d, csp)
+			}
+		}
+		if strings.Contains(csp, "'unsafe-inline'") {
+			t.Errorf("%s: CSP permissiva: %q", nome, csp)
+		}
+		for k, v := range map[string]string{"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"} {
+			if got := w.Header().Get(k); got != v {
+				t.Errorf("%s: %s = %q, quer %q", nome, k, got, v)
+			}
 		}
 	}
 }

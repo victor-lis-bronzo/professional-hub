@@ -10,7 +10,7 @@ github_issue: 25
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[contencao-de-dano]]", "[[2026-12-21-autenticacao-cognito]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # Limitar o estrago de uma invasão (privilégio mínimo e contenção)
@@ -45,3 +45,6 @@ Ver [[contencao-de-dano]].
 ## Atualização (lixeira)
 - Apagar vaga ou anexo pela UI (com MFA recente) manda para a lixeira (`deleted_at`); a tela "Lixeira" restaura; depois de `HUB_TRASH_RETENTION_DAYS` (padrão 30) uma limpeza diária apaga de vez, inclusive o arquivo do armazenamento. Não há exportação em massa em lugar nenhum (nem na UI). Testado no armazenamento (isolamento por dono, restauração, retenção); a tela nova só compila, não foi clicada em navegador.
 - Continuam abertos só os itens de AWS (EBS, IAM, SSM, backups) e a falha de serviço externo.
+
+## Atualização (cabeçalhos do site)
+- O servidor manda Content-Security-Policy, `X-Frame-Options`, `nosniff` e `Referrer-Policy` em toda resposta. Conferido no Chromium: outro site não consegue exibir o hub num quadro, e o PDF do currículo continua sendo gerado e baixado.

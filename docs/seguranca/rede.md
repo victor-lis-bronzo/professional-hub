@@ -37,3 +37,16 @@ flowchart LR
 ## Limites
 
 O grupo de segurança não filtra o que chega pelas portas abertas. Na 443, a proteção é o login, os tokens do MCP (fixos ou de OAuth) e o limite de requisições.
+
+## Cabeçalhos do site
+
+O hub manda em toda resposta (`internal/httpserver`):
+
+| Cabeçalho | Para quê |
+|---|---|
+| `Content-Security-Policy` | Só carrega arquivos do próprio hub, sem script embutido; nenhum site pode exibir o hub num quadro |
+| `X-Frame-Options: DENY` | O mesmo bloqueio de quadro, para navegadores antigos |
+| `X-Content-Type-Options: nosniff` | O navegador não adivinha o tipo de um arquivo |
+| `Referrer-Policy: same-origin` | O endereço da página não vai para outros sites |
+
+A política aceita `'unsafe-eval'` porque o compilador do currículo (typst.ts) cria funções a partir de texto; sem isso o PDF não é gerado. O HSTS é enviado pelo Caddy.
