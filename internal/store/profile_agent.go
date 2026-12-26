@@ -102,7 +102,7 @@ func (r *Repo) SaveProfileItems(ctx context.Context, importID, label string, ite
 	}
 	label = norm.Text(label)
 	if label == "" {
-		label = "Mudanças do agente"
+		label = unnamedImport
 	}
 	if len([]rune(label)) > 200 {
 		return imp, nil, invalid("o nome da importação passa de 200 caracteres")
@@ -173,6 +173,13 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 		cat = findCategory(cs, in.Category)
 	}
 
+	if in.ID != "" && in.Ref != "" { // exportado de outro hub: o id daqui não existe, a ref vale
+		if _, e := r.profileItem(ctx, q, "id", in.ID); errors.Is(e, ErrNotFound) {
+			in.ID = ""
+		} else if e != nil {
+			return res, e
+		}
+	}
 	loose := in.ID == "" && in.Ref == "" // só o título diz qual item é
 	cur, found, err := r.matchAgentItem(ctx, q, in, cat, importID, seen)
 	if err != nil {
@@ -759,11 +766,17 @@ func (r *Repo) acceptProposal(ctx context.Context, q querier, p profileQuestionR
 
 // ---------- importações ----------
 
+// unnamedImport é o nome das mudanças soltas do agente; só as últimas são listadas,
+// para não empurrarem para fora da lista as importações com nome.
+const unnamedImport = "Mudanças do agente"
+
 // profileImports lista as importações que ainda dá para desfazer, a mais recente primeiro.
 func (r *Repo) profileImports(ctx context.Context, q querier) ([]ProfileImport, error) {
 	rows, err := q.QueryContext(ctx, `SELECT m.id, m.label, m.created_at, COUNT(DISTINCT h.item_id) FROM profile_imports m
 		JOIN profile_item_history h ON h.owner_id = m.owner_id AND h.import_id = m.id
-		WHERE m.owner_id = ? AND m.undone_at IS NULL GROUP BY m.id, m.label, m.created_at ORDER BY m.id DESC LIMIT 10`, r.owner)
+		WHERE m.owner_id = ? AND m.undone_at IS NULL AND (m.label <> ? OR m.id IN (
+			SELECT id FROM profile_imports WHERE owner_id = ? AND label = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 10))
+		GROUP BY m.id, m.label, m.created_at ORDER BY m.id DESC LIMIT 100`, r.owner, unnamedImport, r.owner, unnamedImport)
 	if err != nil {
 		return nil, err
 	}

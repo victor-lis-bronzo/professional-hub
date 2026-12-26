@@ -124,9 +124,7 @@ func TestPerfilVaiEVoltaSemDiferenca(t *testing.T) {
 	}
 	envio := make([]any, len(itens))
 	for i, x := range itens {
-		delete(x, "id")
-		delete(x, "escrito_por")
-		envio[i] = x
+		envio[i] = x // com id e escrito_por, como vieram
 	}
 	if out := b.mustCall(t, "salvar_no_perfil", map[string]any{"itens": envio}); fmt.Sprint(out["resumo"]) != "map[criado:21]" {
 		t.Errorf("importar em outro hub = %v", out["resumo"])
@@ -135,6 +133,10 @@ func TestPerfilVaiEVoltaSemDiferenca(t *testing.T) {
 		t.Errorf("importar de volta = %v", out["resumo"])
 	}
 	volta, _ := export(b)
+	for _, x := range itens {
+		delete(x, "id")
+		delete(x, "escrito_por")
+	}
 	for _, x := range volta {
 		delete(x, "id")
 		delete(x, "escrito_por")
@@ -160,5 +162,29 @@ func TestPerfilExigeEscopoProprio(t *testing.T) {
 	}
 	if !call("ler_perfil", auth.ScopePerfilRead) || !call("salvar_no_perfil", auth.ScopePerfilWrite) {
 		t.Error("o escopo do perfil não libera as ferramentas")
+	}
+}
+
+// BR-027: nada interno ou sem prova chega a quem monta currículo, nem por dúvida.
+func TestDuvidasForaDoCurriculoEResumidas(t *testing.T) {
+	e := setup(t)
+	longo := strings.Repeat("a", 5000)
+	e.mustCall(t, "salvar_no_perfil", map[string]any{"itens": []any{perfilItem("s", "projetos", "Segredo", "SEGREDO "+longo, "", "interno")}})
+	e.mustCall(t, "salvar_no_perfil", map[string]any{"itens": []any{perfilItem("s", "projetos", "Segredo", "SEGREDO "+longo, "", "publico")}})
+	e.mustCall(t, "salvar_no_perfil", map[string]any{"itens": []any{perfilItem("n", "numeros", "Ganho", "SEGREDO economizou 99%", "", "interno")}})
+	cv := e.mustCall(t, "ler_perfil", map[string]any{"para_curriculo": true})
+	if b, _ := json.Marshal(cv["itens"]); strings.Contains(string(b)+fmt.Sprint(cv["duvidas"]), "SEGREDO") || fmt.Sprint(cv["duvidas_pendentes"]) != "2" {
+		t.Errorf("currículo = %v", cv)
+	}
+	tudo := e.mustCall(t, "ler_perfil", nil)
+	d := list(tudo, "duvidas")
+	if len(d) != 2 {
+		t.Fatalf("dúvidas = %v", d)
+	}
+	if _, msg := e.call(t, "ler_perfil", map[string]any{"duvida": d[0]["id"], "para_curriculo": true}); msg == "" {
+		t.Error("leu dúvida ao montar currículo")
+	}
+	if so := e.mustCall(t, "ler_perfil", map[string]any{"duvida": d[0]["id"]}); so["duvida"] == nil {
+		t.Errorf("dúvida por id = %v", so)
 	}
 }
