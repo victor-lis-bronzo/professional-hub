@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [my-job-search, integracoes-e-mcp, dossie-linkedin-skill, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Pipeline de vagas
@@ -29,7 +29,7 @@ O Claude (em qualquer lugar) busca e avalia vagas e prepara candidaturas; o hub 
 
 ## Fluxo 1 — curadoria
 1. O agente pede o critério ativo ao hub (MCP).
-2. Varre a internet (my-job-search ou outra ferramenta) e checa se a vaga já existe no hub.
+2. Varre a internet seguindo o `protocolo_de_busca` que vem na resposta de `ler_criterio_ativo` (fontes, cotas de esforço, parada e relatório; texto em `internal/mcpserver/search_protocol.go`) e checa se a vaga já existe no hub.
 3. Envia ao hub só as que cumprem o critério, com link e a empresa (com material de pesquisa); chegam como `para revisar`.
 4. O usuário revisa na UI: aprova ou descarta (apaga).
 5. O agente também pode marcar vaga como descartada, com um motivo; o usuário confirma no hub.
