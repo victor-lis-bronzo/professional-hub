@@ -8,7 +8,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
+	"golang.org/x/text/unicode/norm"
+
+	hubnorm "github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
 
 // Check é o resultado de um critério do arquivo.
@@ -18,7 +20,7 @@ type Check struct {
 }
 
 // CheckFile confere o texto extraído do PDF, como um programa de triagem o leria
-// (BR-018, BR-029). Mesmas regras de web/src/atsFile.ts e atsText.ts: mude os dois.
+// (BR-018, BR-029). O navegador só extrai o texto; quem confere é sempre este pacote.
 func CheckFile(extracted string, pages int, data []byte) (text, page, contact Check) {
 	var m map[string]any
 	_ = json.Unmarshal(data, &m)
@@ -111,13 +113,14 @@ func expected(m map[string]any) []string {
 }
 
 // squash tira espaços, hífens e caracteres invisíveis: a quebra de linha do PDF não conta como diferença.
+// NFKC iguala acento composto e decomposto, que cada leitor de PDF devolve de um jeito.
 func squash(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) || r == '-' || (r >= '\u2010' && r <= '\u2015') {
 			return -1
 		}
 		return unicode.ToLower(r)
-	}, s)
+	}, norm.NFKC.String(s))
 }
 
 var linkPrefix = regexp.MustCompile(`^https?://(www\.)?`)
@@ -129,8 +132,8 @@ func value(v any) string {
 	case float64:
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	case string:
-		if !norm.IsEmpty(v) {
-			return norm.Text(v)
+		if !hubnorm.IsEmpty(v) {
+			return hubnorm.Text(v)
 		}
 	}
 	return ""

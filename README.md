@@ -29,7 +29,7 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 2. **Decisão.** As vagas entram em uma fila. Eu aprovo ou descarto uma por vez, no computador ou no celular.
 3. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
 4. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador; o agente também pode pedir para vê-lo.
-5. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, e o agente compara o conteúdo com o anúncio. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
+5. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, dá uma nota de leitura de 0 a 100, e o agente compara o conteúdo com o anúncio: o que deveria estar, o que poderia estar e o que é lacuna. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
 6. **Acompanhamento.** Cada candidatura tem situação, histórico e anotações das etapas, até a resposta da empresa.
 
 ## Telas
@@ -42,7 +42,7 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 
 | Revisão de ATS do currículo | Perfil, com as dúvidas do agente |
 |---|---|
-| ![Revisão de ATS com um ponto para corrigir e uma lacuna](docs/ui/18-revisao-ats.png) | ![Aba Perfil com uma dúvida do agente à espera de resposta](docs/ui/19-perfil.png) |
+| ![Nota de leitura da revisão de ATS, com os pontos de cada parte](docs/ui/18-revisao-ats.png) | ![Aba Perfil com uma dúvida do agente à espera de resposta](docs/ui/19-perfil.png) |
 
 | Fila no celular | Vaga no celular | Candidatura no celular |
 |---|---|---|

@@ -6,7 +6,7 @@ updated: 2026-12-26
 
 # Índice
 
-> Última atualização: 2026-12-26 · 99 páginas · 11 fontes
+> Última atualização: 2026-12-26 · 101 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -85,6 +85,7 @@ updated: 2026-12-26
 - [[2026-12-25-deploy-por-tag]] — Tag publica a versão por GitHub Actions com OIDC e documento SSM fixo · fontes: 1
 - [[2026-12-25-design-balcao]] — Interface no desenho Balcão (opção A de cinco): fila de decisões, uma vaga por vez · fontes: 1
 - [[2026-12-26-perfil-no-hub]] — O hub guarda o perfil; o agente lê, edita, importa e exporta sem prazo · fontes: conversa
+- [[2026-12-26-nota-de-leitura-ats]] — Revisão de ATS em duas etapas; o hub calcula a nota de leitura e ela não bloqueia · fontes: conversa
 - [[2026-12-26-agente-ve-o-pdf]] — O servidor compila o PDF só quando um agente pede para ver; modelo v2 do currículo · fontes: conversa
 
 ## UI Specs
@@ -118,6 +119,7 @@ updated: 2026-12-26
 - [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: done · issue: #62
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: done · issue: #63
 - [[revisao-ats-interface]] — Mostrar a revisão de ATS e travar o envio · vertical: base · status: completed · issue: #69
+- [[nota-de-leitura-ats]] — Revisão de ATS em duas etapas, com nota de leitura · vertical: integracoes · status: completed
 - [[agente-ve-o-pdf]] — Mostrar o PDF do currículo ao agente · vertical: integracoes · status: completed
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67

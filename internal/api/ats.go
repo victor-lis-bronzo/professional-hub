@@ -9,13 +9,13 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
-// saveFileReview recebe o que o navegador conferiu no PDF que ele compilou.
+// saveFileReview recebe o texto do PDF que o navegador compilou; quem confere é o hub.
 func (a *API) saveFileReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	var b struct {
 		CVVersion string `json:"cv_version"`
 		store.FileReview
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&b); err != nil {
 		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
 		return
 	}
@@ -40,6 +40,25 @@ func (a *API) setGapAccepted(w http.ResponseWriter, r *http.Request, repo *store
 		return
 	}
 	v, err := repo.SetGapAccepted(r.Context(), r.PathValue("id"), b.Criterion, b.Term, b.Accepted, b.Detail)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, v)
+}
+
+// setTermChoice guarda se o usuário quer incluir ou deixar fora um termo que poderia estar no currículo.
+func (a *API) setTermChoice(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Term   string `json:"term"`
+		Choice string `json:"choice"`
+		Detail string `json:"detail"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	v, err := repo.SetTermChoice(r.Context(), r.PathValue("id"), b.Term, b.Choice, b.Detail)
 	if err != nil {
 		fail(w, err)
 		return

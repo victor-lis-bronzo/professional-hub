@@ -260,6 +260,9 @@ func (r *Repo) ListApplications(ctx context.Context, status string) (out []Appli
 		for _, a := range out {
 			if a.Review != nil {
 				a.Review.Criteria = nil // a lista leva só o resumo
+				if a.Review.Score != nil {
+					a.Review.Score.Parts = nil
+				}
 			}
 		}
 		return

@@ -142,7 +142,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
       })
       .catch((err: Error) => setError(err.message))
   }
-  // Confere o PDF no próprio navegador e guarda o resultado para esta versão do currículo (BR-029).
+  // Compila e lê o PDF no próprio navegador; o hub confere e dá a nota para esta versão (BR-029).
   async function checkPdf(a: Application) {
     const version = a.ats_review?.cv_version
     if (!version) return
@@ -152,10 +152,10 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     setChecking(true); setFileError('')
     try {
       const tpl = await call<{ source: string }>('GET', `/cv-template?version=${encodeURIComponent(a.cv_template_version)}`)
-      const [{ compileCV }, { checkFile }] = await Promise.all([import('./pdf'), import('./atsFile')])
+      const [{ compileCV }, { extractText }] = await Promise.all([import('./pdf'), import('./atsFile')])
       const out = await compileCV(tpl.source, a.cv_data)
-      const result = await checkFile(out.pdf, out.pages, a.cv_data)
-      await call('PUT', `/applications/${a.id}/review/file`, { cv_version: version, ...result })
+      const extracted = await extractText(out.pdf)
+      await call('PUT', `/applications/${a.id}/review/file`, { cv_version: version, extracted, pages: out.pages, fit: out.fit })
       await refresh(a.id)
       load()
     } catch (e) {

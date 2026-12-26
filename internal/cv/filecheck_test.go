@@ -29,3 +29,13 @@ func TestCheckFile(t *testing.T) {
 		}
 	}
 }
+
+// O mesmo acento sai composto de um leitor de PDF e decomposto de outro.
+func TestAcentoDecompostoNaoEDiferenca(t *testing.T) {
+	data := []byte("{\"name\":\"Maria\",\"summary\":\"Integrac\u0327a\u0303o de relato\u0301rios\"}")
+	for _, got := range []string{"Maria\nIntegração de relatórios", "Maria\nIntegrac\u0327ão de relatórios"} {
+		if text, _, _ := CheckFile(got, 1, data); !text.OK {
+			t.Errorf("%q: %s", got, text.Detail)
+		}
+	}
+}

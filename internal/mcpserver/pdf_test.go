@@ -38,6 +38,10 @@ func TestAgenteVeOPDF(t *testing.T) {
 		t.Errorf("critérios do arquivo não gravados: %v", review)
 	}
 
+	if score, _ := review["score"].(map[string]any); score["max"] != float64(75) {
+		t.Errorf("nota sem a revisão do agente: %v", review["score"])
+	}
+
 	if _, msg := e.call(t, "ver_pdf_curriculo", map[string]any{"id": "outra"}); !strings.Contains(msg, "não encontrad") {
 		t.Errorf("candidatura desconhecida: %q", msg)
 	}
