@@ -44,7 +44,7 @@ flowchart LR
     G[GitHub Actions] -->|OIDC, S3 e SSM| EC2
 ```
 
-O servidor MCP tem 18 ferramentas: ler os critérios, checar se uma vaga já existe, registrar e avaliar vagas, validar o currículo, registrar a candidatura e outras. O agente não apaga nada: ele sugere o descarte com um motivo, e a decisão é minha.
+O servidor MCP tem 22 ferramentas: ler os critérios e o perfil profissional, checar se uma vaga já existe, registrar e avaliar vagas, validar o currículo, registrar a candidatura e outras. O agente não apaga nada de vez: ele sugere o descarte de uma vaga com um motivo, e a decisão é minha.
 
 ## Feito para caber em 1 GiB
 

@@ -17,15 +17,17 @@ const (
 
 // Escopos dos tokens de API (schema R7: privilégio mínimo).
 const (
-	ScopeVagasRead  = "vagas:ler"
-	ScopeVagasWrite = "vagas:escrever"
-	ScopeCandRead   = "candidaturas:ler"
-	ScopeCandWrite  = "candidaturas:escrever"
-	ScopeAll        = "*"
+	ScopeVagasRead   = "vagas:ler"
+	ScopeVagasWrite  = "vagas:escrever"
+	ScopeCandRead    = "candidaturas:ler"
+	ScopeCandWrite   = "candidaturas:escrever"
+	ScopePerfilRead  = "perfil:ler"
+	ScopePerfilWrite = "perfil:escrever"
+	ScopeAll         = "*"
 )
 
 // AllScopes lista os escopos que um token de API pode ter.
-var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite}
+var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite, ScopePerfilRead, ScopePerfilWrite}
 
 // Principal é quem fez a chamada, já verificado.
 type Principal struct {

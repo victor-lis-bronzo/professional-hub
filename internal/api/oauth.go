@@ -42,10 +42,12 @@ var oauthHTML embed.FS
 var oauthPages = template.Must(template.ParseFS(oauthHTML, "oauth.html"))
 
 var scopeLabels = map[string]string{
-	auth.ScopeVagasRead:  "Ler vagas, empresas e critérios de busca",
-	auth.ScopeVagasWrite: "Registrar, editar e avaliar vagas",
-	auth.ScopeCandRead:   "Ler candidaturas e currículos",
-	auth.ScopeCandWrite:  "Registrar e editar candidaturas",
+	auth.ScopeVagasRead:   "Ler vagas, empresas e critérios de busca",
+	auth.ScopeVagasWrite:  "Registrar, editar e avaliar vagas",
+	auth.ScopeCandRead:    "Ler candidaturas e currículos",
+	auth.ScopeCandWrite:   "Registrar e editar candidaturas",
+	auth.ScopePerfilRead:  "Ler e exportar o perfil profissional inteiro, com os itens internos",
+	auth.ScopePerfilWrite: "Importar e editar o perfil profissional",
 }
 
 // PublicURL é o endereço público do hub. Vem da configuração do login, nunca do

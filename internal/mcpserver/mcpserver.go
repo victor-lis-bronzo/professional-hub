@@ -1,6 +1,7 @@
 // Package mcpserver expõe o hub por MCP (Model Context Protocol): a porta de
 // entrada do Claude (ou de outro agente) em qualquer lugar. O agente não
-// apaga nem exporta dados em massa (BR-020): essas ações não existem aqui.
+// apaga de vez nem exporta dados em massa (BR-020): essas ações não existem aqui.
+// A exceção é o perfil, que ele lê e exporta inteiro (BR-025).
 package mcpserver
 
 import (
@@ -20,7 +21,7 @@ import (
 )
 
 // Instructions orienta o agente sobre como usar o hub.
-const Instructions = `Professional Hub guarda as vagas, empresas e candidaturas do usuário. Você é o agente; as decisões são do usuário.
+const Instructions = `Professional Hub guarda as vagas, empresas, candidaturas e o perfil profissional do usuário. Você é o agente; as decisões são do usuário.
 
 Busca de vagas (a pedido ou por rotina): siga o campo protocolo_de_busca devolvido por ler_criterio_ativo. Mínimo por rodada: 5 fontes, 12 consultas, 30 anúncios distintos triados e 10 abertos. Não conclua "não achei" antes disso; se uma fonte falhar, troque por outra. A cota é de esforço, nunca de vagas registradas. Termine sempre com o relatório de cobertura.
 
@@ -33,8 +34,8 @@ Fluxo de curadoria:
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
 
 Candidatura:
-- O hub não guarda o dossiê nem as regras de publicação do usuário: peça-os a ele (ou use os que ele já deu na conversa). Monte o currículo só com fatos do dossiê e respeite as regras. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
-- Ordem: obter_template_cv (contrato dos dados e regras de ATS; o campo template_source você pode ignorar), monte o JSON, validar_curriculo (recebe os campos do currículo na raiz) e então registrar_candidatura (os mesmos campos dentro de "curriculo").
+- O dossiê do usuário (fatos e regras de publicação) fica no perfil: leia com ler_perfil e siga o campo como_usar. Se vier vazio, ou se a credencial não der acesso, peça o dossiê ao usuário. Monte o currículo só com fatos do dossiê, sem itens internos, e respeite as regras. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
+- Ordem: ler_perfil, obter_template_cv (contrato dos dados e regras de ATS; o campo template_source você pode ignorar), monte o JSON, validar_curriculo (recebe os campos do currículo na raiz) e então registrar_candidatura (os mesmos campos dentro de "curriculo").
 - Adapte o currículo a cada vaga seguindo o campo adaptacao_a_vaga devolvido por obter_template_cv. O idioma segue o anúncio: inglês se ele está em inglês ou pede inglês, português nos outros casos; diga ao usuário qual escolheu e por quê. Destaque o que a vaga pede (ex.: IA, nuvem) só com o que o dossiê sustenta.
 - registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente". Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo.
 - Quando o usuário for se candidatar ou pedir ajuda com o processo seletivo, chame contexto_candidatura (application_id ou job_id): vem tudo em um texto. Use só fatos do dossiê e nunca envie nada. Quando ele contar como foi uma etapa (entrevista, teste, retorno), registre com registrar_anotacao_candidatura; as anotações aparecem também em consultar_candidatura.
@@ -43,7 +44,9 @@ Candidatura:
 - Enquanto a candidatura está "pendente" dá para ajustar o currículo com editar_candidatura (envie o currículo completo de novo; ele substitui o anterior). Depois de enviada, o currículo está congelado.
 - Todo currículo passa pela revisão de ATS antes do envio: consultar_candidatura traz como_revisar e a situação em application.ats_review; grave o resultado com revisar_curriculo_ats. Depois de registrar_candidatura, avise o usuário que falta revisar, de preferência em outra conversa ou outro agente. Correção se resolve com editar_candidatura e nova revisão; lacuna só o usuário aceita, na tela do hub.
 - Quando o usuário entregar o arquivo do currículo (o PDF baixado do hub ou outro), extraia o texto (ex.: pdftotext -layout) e confira a ordem de leitura, uma página, o contato e os títulos de seção, e diga o que passou e o que não.
-- Se o hub devolver erro, leia a mensagem: ela diz o que falta.`
+- Se o hub devolver erro, leia a mensagem: ela diz o que falta.
+
+Perfil: para importar ("joga meu dossiê no hub"), editar ou exportar, comece por ler_perfil e siga como_usar. Nunca guarde contratos, notas fiscais ou nomes sob sigilo; na dúvida, pergunte ao usuário antes.`
 
 // Server reúne as ferramentas MCP sobre a camada de dados.
 type Server struct {
@@ -75,7 +78,9 @@ var toolScopes = map[string]string{
 	"consultar_candidaturas":     auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
-	"contexto_candidatura": auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
+	"ler_perfil": auth.ScopePerfilRead, "salvar_no_perfil": auth.ScopePerfilWrite, "descartar_item_do_perfil": auth.ScopePerfilWrite,
+	"responder_duvida_do_perfil": auth.ScopePerfilWrite,
+	"contexto_candidatura":       auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
 	"revisar_curriculo_ats": auth.ScopeCandWrite,
 }
 
@@ -300,6 +305,7 @@ func write(title string) *mcp.ToolAnnotations {
 }
 
 func (s *Server) register(m *mcp.Server) {
+	s.registerProfile(m)
 	mcp.AddTool(m, &mcp.Tool{Name: "ler_criterio_ativo", Annotations: ro("Critério de busca ativo"),
 		Description: "Devolve os critérios de busca em uso (o usuário pode ter mais de um ligado; os ocultos não vêm). Considere todos juntos: só envie ao hub vagas que cumprem o conjunto. Um critério pode descrever o perfil de empresa que o usuário quer (porte, benefícios), além de nível, stack e contrato. Devolve também protocolo_de_busca: siga-o ao procurar vagas."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
