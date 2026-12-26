@@ -20,6 +20,7 @@ O hub expõe um MCP que qualquer Claude (desktop, celular, remoto, terminal) usa
 - cadastrar **candidaturas** com os dados do CV em JSON (validados), criando vaga e empresa se preciso;
 - pedir pré-visualização do PDF e avisos, e baixar o PDF compilado na hora;
 - marcar candidatura como enviada e registrar eventos de status;
+- ler, editar, importar e exportar o **perfil** ([[perfil-no-mcp]]), com escopos próprios;
 - checar duplicatas antes de enviar.
 
 Acesso protegido por autenticação ([[autenticacao-mcp-e-ui]]), pois o hub fica online 24/7. Ver [[2026-12-21-claude-como-cerebro-hub-como-mcp]].

@@ -110,7 +110,7 @@ updated: 2026-12-26
 - [[ui-celular-toques-e-textos]] — Toques, cartões, formulários e textos longos · vertical: base · status: completed · issue: #39
 - [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: in-progress · issue: #40
 - [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: done · issue: #61
-- [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: planned · issue: #62
+- [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: done · issue: #62
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: planned · issue: #63
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 

@@ -39,7 +39,7 @@ do cargo (ex.: "mar/2025 – Presente") nunca quebra de linha; cargo longo quebr
 ## Regras de triagem automática (ATS) (BR-018)
 - Coluna única, fonte padrão, texto real (sem imagens, tabelas ou ícones).
 - Seções com nomes convencionais: Resumo Profissional, Experiência Profissional, Projetos, Formação Acadêmica, Habilidades, Certificações, Idiomas (em inglês: Professional Summary, Work Experience, Projects, Education, Skills, Certifications, Languages).
-- Use só fatos do dossiê do usuário e respeite as regras de publicação dele (BR-017).
+- Use só fatos do dossiê do usuário (o perfil no hub, com `ler_perfil`) e respeite as regras de publicação dele (BR-017).
 
 ## Exemplo de formação e datas
 - `degree` é o grau ou curso ("Bacharelado", "Técnico em Informática") e `field` é a área ("Sistemas de Informação"); o template mostra os dois juntos ("Bacharelado – Sistemas de Informação").

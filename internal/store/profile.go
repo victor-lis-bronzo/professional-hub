@@ -331,6 +331,9 @@ func (r *Repo) DeleteProfileCategory(ctx context.Context, id string) error {
 	})
 }
 
+// FindProfileCategory acha uma categoria pelo id, pelo slug ou pelo nome.
+func FindProfileCategory(cs []ProfileCategory, s string) *ProfileCategory { return findCategory(cs, s) }
+
 // ---------- itens ----------
 
 const profileItemCols = `id, category_id, ref, title, body, proof, source, status, visibility, origin, created_at, updated_at, deleted_at IS NOT NULL, undone, auto_ref`
