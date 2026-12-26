@@ -366,9 +366,9 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .crit > li { border-top: 1px solid var(--line); padding: 13px 0; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 14px; }
 .crit b { line-height: 1.4; }
 .crit p { color: var(--muted); font-size: 15px; line-height: 1.45; margin-top: 2px; }
-.tag { font-size: 14px; font-weight: 600; line-height: 1.7; white-space: nowrap; }
-.tag.ok { font-weight: 400; color: var(--muted); }
-.tag.fix, .fix-i { color: var(--caramel); }
+.crit .tag { padding: 0; background: none; font-size: 14px; font-weight: 600; line-height: 1.7; white-space: nowrap; }
+.crit .tag.ok { font-weight: 400; color: var(--muted); }
+.crit .tag.fix, .fix-i { color: var(--caramel); }
 .ok-i { color: var(--muted); }
 .more2 { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
 .has span { color: var(--muted); }
