@@ -27,6 +27,19 @@ function pending(data: Profile, c?: ProfileCategory) {
   return data.items.find((i) => i.category_id === c.id && drafts.has('item:' + i.id))?.id ?? null
 }
 
+// De um item, o rascunho guarda só o que foi mudado: o resto acompanha o que o
+// item é agora, para um rascunho antigo não desfazer uma mudança mais nova.
+function changed(item: ProfileItem, form: Draft): Draft {
+  const now: Draft = { title: item.title, body: item.body ?? '', proof: item.proof ?? '', status: item.status, visibility: item.visibility, category_id: item.category_id }
+  return Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== now[k]))
+}
+
+// Rascunho de item ou categoria que já não existe não tem onde ser salvo.
+function prune(data: Profile) {
+  const alive = new Set(['category', ...data.items.map((i) => 'item:' + i.id), ...data.categories.flatMap((c) => ['new:' + c.id, 'name:' + c.id])])
+  for (const key of drafts.keys()) if (!alive.has(key)) drafts.delete(key)
+}
+
 // Erro de salvar, ao lado do botão que falhou.
 function FormError({ text }: { text: string }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -44,15 +57,11 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState<string | null>(null) // id do item, 'new' ou 'category'
 
-  const load = useCallback(() => call<Profile>('GET', '/profile').then(setData).catch((e: Error) => setError(e.message)), [])
+  const load = useCallback(() => call<Profile>('GET', '/profile').then((p) => { prune(p); setData(p) }).catch((e: Error) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
-  // Para onde o foco vai depois que o formulário ou o botão usado sai da tela.
+  // Para onde o foco vai depois que o formulário ou o botão usado sai da tela:
+  // seletores separados por "|", do preferido ao de reserva.
   const next = useRef('')
-  useEffect(() => {
-    if (!next.current || busy) return
-    const el = document.querySelector<HTMLElement>(next.current)
-    if (el) { el.focus(); next.current = '' }
-  })
 
   // Faz a mudança, recarrega e diz o que aconteceu. Devolve false se falhou.
   async function run(p: Promise<unknown>, done: string, focus = '.read h1') {
@@ -68,18 +77,29 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
   // Ao trocar de categoria, reabre o que ficou sem salvar.
   const loaded = !!data
   const compact = useCompact()
+  const before = useRef(focusId)
   useEffect(() => {
     setError('')
     setEditing(data ? pending(data, data.categories.find((c) => c.slug === focusId)) : null)
-    if (focusId && compact) next.current = '.read h1'
+    if (compact && focusId) next.current = '.read h1'
+    else if (compact && before.current) next.current = `[data-row="${before.current}"]|.queue .row`
+    before.current = focusId
     // só na troca de endereço e na primeira carga: recarregar não pode fechar o formulário
   }, [focusId, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Depois do efeito acima, para valer já na primeira abertura.
+  useEffect(() => {
+    if (!next.current || busy || !data) return
+    for (const selector of next.current.split('|')) {
+      const el = document.querySelector<HTMLElement>(selector)
+      if (el) { el.focus(); next.current = ''; return }
+    }
+  })
   useFirstOpen('perfil', focusId, data ? (doubts.length ? DOUBTS : visible[0]?.slug) : undefined)
   useListScroll('perfil', focusId, !!data)
 
   const total = data?.items.length ?? 0
   const row = (id: string, title: string, sub: string | undefined, n: number, due = false) => (
-    <button key={id} className="row" onClick={() => openItem('perfil', id, focusId)} aria-current={focusId === id || undefined}>
+    <button key={id} data-row={id} className="row" onClick={() => openItem('perfil', id, focusId)} aria-current={focusId === id || undefined}>
       <span className="tt">{title}</span>
       {sub && <span className="me">{due ? <b className="due">{sub}</b> : sub}</span>}
       <span className="count"><span className="sr">, </span>{n}<span className="sr"> {due ? 'para responder' : n === 1 ? 'item' : 'itens'}</span></span>
@@ -155,11 +175,15 @@ type Shared = {
 
 /* ---------- dúvidas do agente ---------- */
 function Doubts({ data, busy, error, run }: Shared) {
-  const answer = (q: ProfileQuestion, accept: boolean) => run(call('POST', `/profile/questions/${q.id}/answer`, { accept }), `Respondido: ${accept ? q.accept_label : q.reject_label}`)
+  const [asked, setAsked] = useState('')
+  const answer = (q: ProfileQuestion, accept: boolean) => {
+    setAsked(q.id)
+    run(call('POST', `/profile/questions/${q.id}/answer`, { accept }), `Respondido: ${accept ? q.accept_label : q.reject_label}`)
+  }
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={[]} />
     <header className="title"><h1 tabIndex={-1}>Dúvidas do agente</h1><p>Ele guardou o que tinha certeza e parou nestes pontos. Nada muda até você responder.</p></header>
-    <Failure text={error} />
+    {!data.questions.some((q) => q.id === asked) && <Failure text={error} />}
     {data.questions.length === 0 && <p className="none">Nenhuma dúvida. Quando o agente tiver uma, ela aparece aqui.</p>}
     <ul className="facts">{data.questions.map((q) => (
       <li key={q.id}>
@@ -171,6 +195,7 @@ function Doubts({ data, busy, error, run }: Shared) {
           <button className="btn" disabled={busy} onClick={() => answer(q, true)}>{q.accept_label}</button>
           <button className="btn" disabled={busy} onClick={() => answer(q, false)}>{q.reject_label}</button>
         </div>
+        {asked === q.id && <FormError text={error} />}
       </li>
     ))}</ul>
   </>)
@@ -210,7 +235,7 @@ function Category({ data, busy, error, editing, open, run, category: c }: Shared
   // Salvar ou cancelar: o rascunho vai embora e o foco volta para o botão que abriu o formulário.
   const cancel = (key: string, focus: string) => () => { drafts.delete(key); open(null, focus) }
   const save = async (key: string, p: Promise<unknown>, done: string, focus: string) => { if (await run(p, done, focus)) drafts.delete(key) }
-  const add = '[data-add]', edit = (id: string) => `[data-edit="${id}"]`
+  const add = '[data-add]', edit = (id: string) => `[data-edit="${id}"]|.read h1` // o item pode ter mudado de categoria
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={menu} />
     {!editing && <Failure text={error} />}
@@ -257,6 +282,13 @@ function ItemForm({ item, category, categories, busy, error, onSave, onCancel, o
   useEffect(() => { if (id) call<{ history: ItemChange[] }>('GET', `/profile/items/${id}/history`).then((r) => setHistory(r.history ?? [])).catch(() => undefined) }, [id])
   const key = item ? 'item:' + item.id : 'new:' + category.id
   const [draft] = useState(() => drafts.get(key))
+  const stale = item && draft?._base !== undefined && draft._base !== item.updated_at
+  function keep(form: HTMLFormElement) {
+    const all = values(form)
+    const mine = item ? changed(item, all) : all
+    if (!Object.keys(mine).length) drafts.delete(key)
+    else drafts.set(key, item ? { ...mine, _base: drafts.get(key)?._base ?? item.updated_at } : mine)
+  }
   const [visibility, setVisibility] = useState(draft?.visibility ?? item?.visibility ?? 'interno')
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -264,8 +296,9 @@ function ItemForm({ item, category, categories, busy, error, onSave, onCancel, o
   }
   const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>)
   return (
-    <form className="form" onSubmit={save} onInput={(e) => drafts.set(key, values(e.currentTarget))}>
-      {draft && <p className="help">Isto é o que você digitou e ainda não salvou.</p>}
+    <form className="form" onSubmit={save} onInput={(e) => keep(e.currentTarget)}>
+      {draft && <p className="help">Há mudanças suas que ainda não foram salvas.</p>}
+      {stale && <p className="help" role="status"><b>Este item mudou depois que você começou a editar.</b> Os campos que você não tocou já mostram o novo. Confira antes de salvar, ou cancele para descartar o que digitou.</p>}
       <label className="f">Título<input name="title" required pattern=".*\S.*" title="O título não pode ficar em branco" maxLength={300} autoFocus defaultValue={draft?.title ?? item?.title} /></label>
       <label className="f">Texto<textarea name="body" rows={5} maxLength={20000} defaultValue={draft?.body ?? item?.body} /></label>
       <label className="f">O que prova isso<textarea name="proof" rows={2} maxLength={2000} defaultValue={draft?.proof ?? item?.proof} placeholder="Link, certificado, medição, quem viu" /></label>
