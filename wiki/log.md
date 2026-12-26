@@ -276,3 +276,6 @@ type: log
 
 ## [2026-12-26] implement | Aba Perfil (#63)
 - Atualizados: [[ui-perfil]], [[index]].
+
+## [2026-12-26] update | README com perfil e revisão de ATS
+- README: resumo do que o hub faz, fluxo, estrutura do código e ferramentas MCP. Capturas novas em `docs/ui` (18 a 21), com dados inventados.

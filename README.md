@@ -2,9 +2,18 @@
 
 # Professional Hub
 
+[![ci](https://github.com/victor-lis-bronzo/professional-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/victor-lis-bronzo/professional-hub/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-EC2%20t4g.micro-FF9900)
+![MCP](https://img.shields.io/badge/MCP-22%20ferramentas-6b4f3a)
+
 Um lugar só para acompanhar vagas e candidaturas. O agente de IA (Claude ou outro cliente MCP) procura vagas pelos critérios que eu defino e envia para o hub. Eu aprovo ou descarto, e acompanho cada candidatura até a resposta da empresa.
 
 Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferramenta que uso na minha busca. As telas abaixo usam dados inventados.
+
+[Por que existe](#por-que-este-projeto-existe) · [O que faz](#o-que-faz) · [Telas](#telas) · [Arquitetura](#como-funciona) · [Ferramentas MCP](#ferramentas-mcp) · [1 GiB](#feito-para-caber-em-1-gib) · [AWS](#aws) · [Segurança](#segurança) · [Rodar](#rodar-na-sua-máquina) · [Documentação](#documentação)
 
 ## Por que este projeto existe
 
@@ -14,6 +23,15 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 
 **A restrição principal era o tamanho da máquina.** Escolhi trabalhar com uma das menores instâncias da AWS (2 vCPUs ARM e 1 GiB de memória), e quase toda decisão técnica saiu daí.
 
+## O que faz
+
+1. **Busca.** O agente lê os critérios ativos, checa se a vaga já está no hub, registra as novas e dá duas notas: compatibilidade e qualidade da empresa, cada uma com justificativa.
+2. **Decisão.** As vagas entram em uma fila. Eu aprovo ou descarto uma por vez, no computador ou no celular.
+3. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
+4. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador.
+5. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, e o agente compara o conteúdo com o anúncio. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
+6. **Acompanhamento.** Cada candidatura tem situação, histórico e anotações das etapas, até a resposta da empresa.
+
 ## Telas
 
 | Decidir vagas | Acompanhar candidaturas |
@@ -22,9 +40,17 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 | **Currículo em PDF, gerado no navegador** | **Descarte sugerido pelo agente, com motivo** |
 | ![Currículo fictício compilado na tela](docs/ui/06-candidatura-pdf.png) | ![Vaga com sugestão de descarte à espera de confirmação](docs/ui/03-descarte-sugerido.png) |
 
+| Revisão de ATS do currículo | Perfil, com as dúvidas do agente |
+|---|---|
+| ![Revisão de ATS com um ponto para corrigir e uma lacuna](docs/ui/18-revisao-ats.png) | ![Aba Perfil com uma dúvida do agente à espera de resposta](docs/ui/19-perfil.png) |
+
 | Fila no celular | Vaga no celular | Candidatura no celular |
 |---|---|---|
 | ![Fila no celular](docs/ui/12-celular-decidir.png) | ![Vaga no celular](docs/ui/13-celular-vaga.png) | ![Candidatura no celular](docs/ui/15-celular-candidatura.png) |
+
+| Revisão de ATS no celular | Perfil no celular |
+|---|---|
+| <img src="docs/ui/20-celular-revisao-ats.png" alt="Revisão de ATS no celular" width="300"> | <img src="docs/ui/21-celular-perfil.png" alt="Perfil no celular" width="300"> |
 
 O desenho da interface está em [docs/design.md](docs/design.md).
 
@@ -44,7 +70,43 @@ flowchart LR
     G[GitHub Actions] -->|OIDC, S3 e SSM| EC2
 ```
 
-O servidor MCP tem 22 ferramentas: ler os critérios e o perfil profissional, checar se uma vaga já existe, registrar e avaliar vagas, validar o currículo, registrar a candidatura e outras. O agente não apaga nada de vez: ele sugere o descarte de uma vaga com um motivo, e a decisão é minha.
+O fluxo de uma candidatura:
+
+```mermaid
+sequenceDiagram
+    actor Eu
+    participant A as Agente
+    participant H as Hub
+    A->>H: lê os critérios e o perfil
+    A->>H: registra e avalia vagas
+    Eu->>H: aprovo ou descarto
+    A->>H: valida o currículo e registra a candidatura
+    A->>H: grava a revisão de ATS
+    Eu->>H: confiro, baixo o PDF e marco como enviada
+```
+
+### O código
+
+| Pasta | Conteúdo |
+|---|---|
+| `cmd/hub` | O único binário: servidor e comandos de administração |
+| `internal/` | API, servidor MCP, login, limite de requisições, auditoria e acesso ao SQLite |
+| `web/` | Interface em React e TypeScript, embutida no binário |
+| `templates/cv` | Modelo do currículo em Typst, com o contrato dos dados e testes |
+| `deploy/` | Instalação, systemd, Caddy, backup e políticas de IAM |
+| `wiki/` e `schema/` | Regras de negócio, decisões e tarefas |
+
+## Ferramentas MCP
+
+| Assunto | Ferramentas |
+|---|---|
+| Critérios | `ler_criterio_ativo` |
+| Vagas | `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa` |
+| Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats` |
+| Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada` |
+| Perfil | `ler_perfil`, `salvar_no_perfil`, `responder_duvida_do_perfil`, `descartar_item_do_perfil` |
+
+Cada credencial recebe só os escopos de que precisa (`vagas`, `candidaturas` e `perfil`, cada um com `ler` e `escrever`). O agente não apaga nada de vez: ele sugere o descarte de uma vaga, ou manda um item do perfil para a lixeira quando eu peço.
 
 ## Feito para caber em 1 GiB
 
@@ -94,7 +156,7 @@ Medido em 25/12/2026 no meu notebook (Intel Core Ultra 7 255H), com o processo l
 
 ## Rodar na sua máquina
 
-Precisa de Go, Node e um user pool do Amazon Cognito para entrar na interface. Sem o Cognito, só o MCP funciona.
+Precisa de Go 1.27, Node 26 e um user pool do Amazon Cognito para entrar na interface. Sem o Cognito, só o MCP funciona.
 
 1. Gere o `.env` com `scripts/preparar-local.sh` e preencha as variáveis `HUB_COGNITO_*` ([.env.example](.env.example)). O app client precisa aceitar `http://localhost:8080/auth/callback`.
 2. Rode `make run` e abra `http://localhost:8080`.
