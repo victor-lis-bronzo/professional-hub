@@ -6,7 +6,7 @@ updated: 2026-12-26
 
 # Índice
 
-> Última atualização: 2026-12-26 · 77 páginas · 11 fontes
+> Última atualização: 2026-12-26 · 79 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -43,6 +43,8 @@ updated: 2026-12-26
 - [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada · BR-020 · status: active
 - [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou · BR-021 · status: active
 - [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos · BR-022 · status: active
+- [[br-023-idioma-do-curriculo-segue-a-vaga]] — O currículo deve ser escrito em inglês quando o anúncio está em inglês ou pede inglês, e em português nos outros casos · BR-023 · status: active
+- [[br-024-curriculo-destaca-o-que-a-vaga-pede]] — O currículo deve destacar o que a vaga pede e o dossiê comprova · BR-024 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active

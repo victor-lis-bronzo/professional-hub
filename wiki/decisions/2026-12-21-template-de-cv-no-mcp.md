@@ -7,7 +7,7 @@ sources: [raw/2026-12-21-login-mcp-e-template-de-cv.md, raw/2026-12-21-cv-sob-de
 related: [2026-12-21-cv-em-typst, regras-de-publicacao, my-job-search, dossie-linkedin-skill, integracoes-e-mcp, 2026-12-21-hospedar-em-ec2]
 supersedes: ""
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # O hub guarda só os dados do CV; o PDF é compilado no navegador
@@ -31,6 +31,8 @@ O usuário quer um template de CV perfeito para ATS, usado por qualquer agente (
 
 ## Reprodutibilidade
 Cada candidatura guarda a versão do template e a versão do compilador (typst.ts fixado). Ao marcar `enviada`, o hub congela essas versões e grava o hash do JSON. O PDF pode diferir em bytes entre execuções (metadados), então o hash do PDF não é usado. Trocar para um template novo é uma ação explícita.
+
+Em 2026-12-26 a v1 ganhou a seção opcional de projetos. Sem o campo `projects`, o currículo sai igual ao de antes, então os já enviados não mudam ([[br-019-curriculo-enviado-nao-muda]]). A resposta de `obter_template_cv` também passou a dizer como adaptar o currículo à vaga ([[br-023-idioma-do-curriculo-segue-a-vaga]], [[br-024-curriculo-destaca-o-que-a-vaga-pede]]).
 
 ## Alternativas consideradas
 | Alternativa | Por que não |

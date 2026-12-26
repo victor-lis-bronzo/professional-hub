@@ -13,11 +13,12 @@ Se faltar algo, o hub recusa listando o que falta. **Pergunte ao usuário. Nunca
 ## Opcionais
 | Campo | Tipo | Observação |
 |---|---|---|
-| `lang` | `"pt"` ou `"en"` | idioma dos títulos das seções (padrão `pt`) |
+| `lang` | `"pt"` ou `"en"` | idioma do currículo, conforme o anúncio da vaga: envie sempre (sem ele, `pt`). Muda os títulos das seções; os textos você escreve no mesmo idioma |
 | `phone`, `location` | texto | |
 | `links` | `[{label, url}]` | só o `url` aparece |
 | `summary` | texto | resumo profissional |
 | `experience` | `[{role, company, location, start, end, current, bullets[]}]` | `current: true` mostra "Presente"; `bullets` são as realizações |
+| `projects` | `[{name, url, start, end, current, description, bullets[]}]` | projetos que comprovam o que a vaga pede (1 a 3); sem `name`, não aparece; `url` só se for público |
 | `education` | `[{institution, degree, field, location, start, end, details}]` | |
 | `skills` | `[{category, items[]}]` | |
 | `certifications` | `[{name, issuer, date}]` | |
@@ -37,7 +38,7 @@ do cargo (ex.: "mar/2025 – Presente") nunca quebra de linha; cargo longo quebr
 
 ## Regras de triagem automática (ATS) (BR-018)
 - Coluna única, fonte padrão, texto real (sem imagens, tabelas ou ícones).
-- Seções com nomes convencionais: Resumo Profissional, Experiência Profissional, Formação Acadêmica, Habilidades, Certificações, Idiomas.
+- Seções com nomes convencionais: Resumo Profissional, Experiência Profissional, Projetos, Formação Acadêmica, Habilidades, Certificações, Idiomas (em inglês: Professional Summary, Work Experience, Projects, Education, Skills, Certifications, Languages).
 - Use só fatos do dossiê do usuário e respeite as regras de publicação dele (BR-017).
 
 ## Exemplo de formação e datas

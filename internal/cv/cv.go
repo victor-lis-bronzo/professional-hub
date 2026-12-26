@@ -91,6 +91,9 @@ func Validate(raw []byte) (Result, error) {
 	}
 
 	var warns []string
+	if str(clean, "lang") == "" {
+		warns = append(warns, "idioma não informado: o currículo sairá em português")
+	}
 	if str(clean, "summary") == "" {
 		warns = append(warns, "sem resumo profissional")
 	}
@@ -113,6 +116,23 @@ func Validate(raw []byte) (Result, error) {
 	}
 	if sk, _ := clean["skills"].([]any); len(sk) == 0 {
 		warns = append(warns, "sem habilidades")
+	}
+	if v, has := clean["projects"]; has {
+		projs, isList := v.([]any)
+		semNome := 0
+		for _, p := range projs {
+			m, _ := p.(map[string]any)
+			switch m["name"].(type) {
+			case string, json.Number: // o template mostra os dois
+			default:
+				semNome++
+			}
+		}
+		if !isList {
+			warns = append(warns, "projetos fora do formato (lista de objetos): não aparecem no currículo")
+		} else if semNome > 0 {
+			warns = append(warns, fmt.Sprintf("%d projeto(s) sem nome: não aparecem no currículo", semNome))
+		}
 	}
 
 	data, err := json.Marshal(clean) // chaves de mapa saem ordenadas: forma canônica

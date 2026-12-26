@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-var headings = []string{"Resumo Profissional", "Experiência Profissional", "Formação Acadêmica", "Habilidades", "Certificações", "Idiomas"}
+var headings = []string{"Resumo Profissional", "Experiência Profissional", "Projetos", "Formação Acadêmica", "Habilidades", "Certificações", "Idiomas"}
 
 func need(t *testing.T, bin string) {
 	t.Helper()
@@ -147,9 +147,21 @@ func TestCompleto(t *testing.T) {
 	assertClean(t, text)
 	assertOrder(t, text, "Maria Exemplo Silva", "maria.exemplo@example.com", "Resumo Profissional",
 		"Experiência Profissional", "Desenvolvedora Back-end", "Jan 2022 – Presente", "Estagiária",
+		"Projetos", "Projeto Exemplo", "2024 – Presente", "github.com/mariaexemplo/projeto-exemplo", "Servidor MCP", "Escreveu os testes",
 		"Formação Acadêmica", "Habilidades", "Linguagens: Go, SQL, TypeScript", "Certificações", "Idiomas", "Inglês – Avançado")
 	if got := headingSet(text); len(got) != len(headings) {
 		t.Errorf("seções presentes = %v, quer todas", got)
+	}
+}
+
+func TestInglesTraduzTitulosEMostraProjetos(t *testing.T) {
+	text := pdftotext(t, compile(t, "ingles"))
+	assertClean(t, text)
+	assertOrder(t, text, "Professional Summary", "Work Experience", "Jan 2022 – Present", "Projects", "Sample Project",
+		"2024 – 2025", "github.com/mariaexemplo/sample-project", "MCP server", "Private Project", "Internal tool",
+		"Education", "Skills", "Certifications", "Languages", "English – Intermediate (B1)")
+	if got := headingSet(text); len(got) != 0 {
+		t.Errorf("títulos em português no currículo em inglês: %v", got)
 	}
 }
 
@@ -170,7 +182,7 @@ func TestPatologico(t *testing.T) {
 		t.Error("espaços do nome não normalizados")
 	}
 	got := headingSet(text)
-	for _, h := range []string{"Resumo Profissional", "Certificações", "Idiomas"} {
+	for _, h := range []string{"Resumo Profissional", "Projetos", "Certificações", "Idiomas"} {
 		if got[h] {
 			t.Errorf("seção vazia %q apareceu", h)
 		}
@@ -187,7 +199,7 @@ func TestPatologico(t *testing.T) {
 			t.Errorf("palavra %q perdida no texto longo", w)
 		}
 	}
-	for _, orphan := range []string{"Emissor órfão", "Fluente", "Tarefa sem cargo"} {
+	for _, orphan := range []string{"Emissor órfão", "Projeto sem nome", "Fluente", "Tarefa sem cargo"} {
 		if strings.Contains(text, orphan) {
 			t.Errorf("dado órfão %q não deveria aparecer", orphan)
 		}
@@ -195,7 +207,7 @@ func TestPatologico(t *testing.T) {
 }
 
 func TestPDFTemTagsEPassaUA1(t *testing.T) {
-	for _, f := range []string{"completo", "minimo", "patologico", "denso"} {
+	for _, f := range []string{"completo", "ingles", "minimo", "patologico", "denso"} {
 		pdf := compile(t, f)
 		b, _ := os.ReadFile(pdf)
 		if !strings.Contains(string(b), "StructTreeRoot") {
@@ -212,7 +224,7 @@ func TestSegundoExtratorConcorda(t *testing.T) {
 	if exec.Command("python3", "-I", "-c", "import pypdf").Run() != nil {
 		t.Skip("pypdf não instalado")
 	}
-	for _, f := range []string{"completo", "minimo", "patologico"} {
+	for _, f := range []string{"completo", "ingles", "minimo", "patologico"} {
 		pdf := compile(t, f)
 		b, err := exec.Command("python3", "-I", "-c",
 			"import sys,pypdf;print(' '.join(p.extract_text() for p in pypdf.PdfReader(sys.argv[1]).pages))", pdf).Output()
@@ -254,7 +266,7 @@ func fitPages(t *testing.T, fixture string) (step, n int) {
 }
 
 func TestCurriculoEmUmaPagina(t *testing.T) {
-	for _, f := range []string{"completo", "minimo"} {
+	for _, f := range []string{"completo", "ingles", "minimo"} {
 		if step, n := fitPages(t, f); n != 1 || step != 0 {
 			t.Errorf("%s: passo %d, %d páginas; esperava 1 página sem compactar", f, step, n)
 		}

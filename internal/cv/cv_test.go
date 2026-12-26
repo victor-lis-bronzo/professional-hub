@@ -112,3 +112,29 @@ func TestNomeDoArquivoDoCurriculo(t *testing.T) {
 		t.Errorf("sem nome = %q", got)
 	}
 }
+
+func TestAvisosDeIdiomaEProjetoSemNome(t *testing.T) {
+	const base = `"name":"Ana","email":"ana@example.com","experience":[{"role":"Dev"}]`
+	r, err := Validate([]byte(`{` + base + `,"projects":[{"name":"Projeto Exemplo"},{"description":"sem nome"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(r.Warnings, "; ")
+	if !strings.Contains(got, "idioma não informado") || !strings.Contains(got, "1 projeto(s) sem nome") {
+		t.Errorf("avisos = %q", got)
+	}
+	r, err = Validate([]byte(`{` + base + `,"projects":"texto solto"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got = strings.Join(r.Warnings, "; "); !strings.Contains(got, "projetos fora do formato") {
+		t.Errorf("avisos = %q", got)
+	}
+	r, err = Validate([]byte(`{` + base + `,"lang":"en","projects":[{"name":"Sample"},{"name":2048}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got = strings.Join(r.Warnings, "; "); strings.Contains(got, "idioma") || strings.Contains(got, "projeto") {
+		t.Errorf("avisos inesperados = %q", got)
+	}
+}

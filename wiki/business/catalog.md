@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md, raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md]
 related: ["[[glossary]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Catálogo de negócio — Professional Hub
@@ -67,6 +67,8 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-020 | [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada. | constraint | active |
 | BR-021 | [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou. | constraint | active |
 | BR-022 | [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos. | constraint | active |
+| BR-023 | [[br-023-idioma-do-curriculo-segue-a-vaga]] — O currículo deve ser escrito em inglês quando o anúncio está em inglês ou pede inglês, e em português nos outros casos. | constraint | active |
+| BR-024 | [[br-024-curriculo-destaca-o-que-a-vaga-pede]] — O currículo deve destacar o que a vaga pede e o dossiê comprova. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
@@ -76,7 +78,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022 | active |
 | REQ-004 | [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas | should | BR-002, BR-005 | active |
 | REQ-005 | [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub | must | BR-001, BR-004, BR-005, BR-006 | active |
-| REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-019 | active |
+| REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-019, BR-023, BR-024 | active |
 | REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021 | active |
 
 ## Perguntas em aberto

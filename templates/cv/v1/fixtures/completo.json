@@ -12,6 +12,7 @@
     {"role": "Estagiária de Desenvolvimento", "company": "Startup Exemplo", "start": "Mar 2020", "end": "Dez 2021",
      "bullets": ["Construiu relatórios em SQL usados pela diretoria."]}
   ],
+  "projects": [{"name": "Projeto Exemplo", "url": "https://github.com/mariaexemplo/projeto-exemplo", "start": "2024", "current": true, "description": "Servidor MCP para consultar pedidos fictícios.", "bullets": ["Escreveu os testes de integração."]}],
   "education": [{"degree": "Bacharelado", "field": "Sistemas de Informação", "institution": "Universidade Exemplo", "start": "2016", "end": "2021", "details": "Projeto de conclusão sobre filas de mensagens."}],
   "skills": [{"category": "Linguagens", "items": ["Go", "SQL", "TypeScript"]}, {"category": "Ferramentas", "items": ["Git", "Docker"]}],
   "certifications": [{"name": "Certificação Fictícia de Nuvem", "issuer": "Entidade Exemplo", "date": "2023"}],

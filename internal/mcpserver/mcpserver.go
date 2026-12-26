@@ -35,6 +35,7 @@ Fluxo de curadoria:
 Candidatura:
 - O hub não guarda o dossiê nem as regras de publicação do usuário: peça-os a ele (ou use os que ele já deu na conversa). Monte o currículo só com fatos do dossiê e respeite as regras. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
 - Ordem: obter_template_cv (contrato dos dados e regras de ATS; o campo template_source você pode ignorar), monte o JSON, validar_curriculo (recebe os campos do currículo na raiz) e então registrar_candidatura (os mesmos campos dentro de "curriculo").
+- Adapte o currículo a cada vaga seguindo o campo adaptacao_a_vaga devolvido por obter_template_cv. O idioma segue o anúncio: inglês se ele está em inglês ou pede inglês, português nos outros casos; diga ao usuário qual escolheu e por quê. Destaque o que a vaga pede (ex.: IA, nuvem) só com o que o dossiê sustenta.
 - registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente". Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo.
 - Quando o usuário for se candidatar ou pedir ajuda com o processo seletivo, chame contexto_candidatura (application_id ou job_id): vem tudo em um texto. Use só fatos do dossiê e nunca envie nada. Quando ele contar como foi uma etapa (entrevista, teste, retorno), registre com registrar_anotacao_candidatura; as anotações aparecem também em consultar_candidatura.
 - Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
@@ -216,7 +217,7 @@ type listarCandidaturasIn struct {
 // a partir destes dados e do template do hub. Todos os campos são opcionais no
 // esquema para o hub poder dizer exatamente o que falta.
 type Curriculo struct {
-	Lang           string         `json:"lang,omitempty" jsonschema:"idioma: pt (padrão) ou en"`
+	Lang           string         `json:"lang,omitempty" jsonschema:"idioma do currículo, conforme o anúncio: en se está em inglês ou pede inglês; pt nos outros casos"`
 	Name           string         `json:"name,omitempty" jsonschema:"nome completo (obrigatório)"`
 	Email          string         `json:"email,omitempty" jsonschema:"e-mail (obrigatório)"`
 	Phone          string         `json:"phone,omitempty"`
@@ -224,6 +225,7 @@ type Curriculo struct {
 	Links          []cvLink       `json:"links,omitempty"`
 	Summary        string         `json:"summary,omitempty" jsonschema:"resumo profissional"`
 	Experience     []cvExperience `json:"experience,omitempty" jsonschema:"experiências (é obrigatória ao menos uma experiência ou formação)"`
+	Projects       []cvProject    `json:"projects,omitempty" jsonschema:"projetos que comprovam o que a vaga pede (1 a 3)"`
 	Education      []cvEducation  `json:"education,omitempty"`
 	Skills         []cvSkill      `json:"skills,omitempty"`
 	Certifications []cvCert       `json:"certifications,omitempty"`
@@ -241,6 +243,15 @@ type cvExperience struct {
 	End      string   `json:"end,omitempty"`
 	Current  bool     `json:"current,omitempty" jsonschema:"true se é o emprego atual (aparece como Presente)"`
 	Bullets  []string `json:"bullets,omitempty" jsonschema:"realizações, uma por item"`
+}
+type cvProject struct {
+	Name        string   `json:"name,omitempty" jsonschema:"nome do projeto (sem ele o projeto não aparece)"`
+	URL         string   `json:"url,omitempty" jsonschema:"link público"`
+	Start       string   `json:"start,omitempty"`
+	End         string   `json:"end,omitempty"`
+	Current     bool     `json:"current,omitempty" jsonschema:"true se segue em andamento (aparece como Presente)"`
+	Description string   `json:"description,omitempty" jsonschema:"o que é e o que o usuário fez, em uma ou duas frases"`
+	Bullets     []string `json:"bullets,omitempty"`
 }
 type cvEducation struct {
 	Institution string `json:"institution,omitempty"`
@@ -375,7 +386,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "obter_template_cv", Annotations: ro("Template e contrato do currículo"),
-		Description: "Devolve a versão do template de currículo (Typst), o contrato dos dados em JSON (obrigatórios e opcionais) e as regras de triagem automática. " +
+		Description: "Devolve a versão do template de currículo (Typst), o contrato dos dados em JSON (obrigatórios e opcionais), as regras de triagem automática e como adaptar o currículo à vaga (idioma, destaques, projetos). " +
 			"Você envia só os dados; o PDF é compilado no navegador do usuário. Leia o contrato antes de montar o currículo."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
 			return map[string]any{
@@ -384,7 +395,8 @@ func (s *Server) register(m *mcp.Server) {
 				"typst_core":       cvtemplate.TypstCoreInBrowser,
 				"data_contract":    cvtemplate.Contract,
 				"template_source":  cvtemplate.V1,
-				"instructions":     "Monte os dados só com fatos do dossiê, respeitando as regras de publicação. Valide com validar_curriculo e registre com registrar_candidatura.",
+				"adaptacao_a_vaga": cvTailoring,
+				"instructions":     "Siga adaptacao_a_vaga para escolher o idioma e os destaques. Monte os dados só com fatos do dossiê, respeitando as regras de publicação. Valide com validar_curriculo e registre com registrar_candidatura.",
 			}, nil
 		}))
 

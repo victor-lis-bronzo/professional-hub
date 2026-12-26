@@ -1,0 +1,17 @@
+{
+  "lang": "en",
+  "name": "Maria Exemplo Silva",
+  "email": "maria.exemplo@example.com",
+  "phone": "+55 11 90000-0000",
+  "location": "São Paulo, Brazil",
+  "summary": "Back-end developer focused on APIs and data.",
+  "experience": [{"role": "Back-end Developer", "company": "Empresa Fictícia Ltda", "location": "Remote", "start": "Jan 2022", "current": true, "bullets": ["Cut order API response time by 40%."]}],
+  "projects": [
+    {"name": "Sample Project", "url": "github.com/mariaexemplo/sample-project", "start": "2024", "end": "2025", "description": "MCP server that lets AI agents query fictional orders."},
+    {"name": "Private Project", "description": "Internal tool with no public link."}
+  ],
+  "education": [{"degree": "Bachelor's Degree", "field": "Information Systems", "institution": "Universidade Exemplo", "start": "2016", "end": "2021"}],
+  "skills": [{"category": "Applied AI", "items": ["AI agents", "MCP"]}],
+  "certifications": [{"name": "Fictional Cloud Certification", "date": "2023"}],
+  "languages": [{"name": "Portuguese", "level": "Native"}, {"name": "English", "level": "Intermediate (B1)"}]
+}
