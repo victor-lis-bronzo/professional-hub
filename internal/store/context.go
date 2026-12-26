@@ -208,11 +208,23 @@ func (r *Repo) FixRequest(ctx context.Context, id string) (string, error) {
 			if c.Status != CritFix {
 				continue
 			}
-			if len(c.Fixes) == 0 {
+			if len(c.Fixes) == 0 && len(c.Could) == 0 {
 				fmt.Fprintf(&b, "- %s: %s\n", c.Key, norm.Text(c.Detail))
 			}
 			for _, f := range c.Fixes {
 				fmt.Fprintf(&b, "- %s: %s. %s\n", c.Key, norm.Text(f.Term), norm.Text(f.Detail))
+			}
+			for _, f := range c.Could {
+				if f.Choice == ChoiceInclude {
+					fmt.Fprintf(&b, "- incluir a pedido do usuário, no nível real (estudo não é experiência): %s. %s\n", norm.Text(f.Term), norm.Text(f.Detail))
+				}
+			}
+		}
+		if v.Score != nil {
+			for _, p := range v.Score.Parts {
+				if !p.Waiting && p.Points < p.Max {
+					fmt.Fprintf(&b, "- nota de leitura, %s (%d de %d): %s\n", p.Key, p.Points, p.Max, norm.Text(p.Detail))
+				}
 			}
 		}
 	}

@@ -16,7 +16,8 @@ func goodReview() AgentReview {
 	return a
 }
 
-var goodFile = FileReview{Text: FileCheck{OK: true}, Page: FileCheck{OK: true}, Contact: FileCheck{OK: true}}
+// texto que sairia do PDF de validCV e da versão editada nos testes
+var goodFile = FileReview{Pages: 1, Extracted: "Ana Silva\nAna S.\nana@example.com\nExperiência Profissional\nAnalista, Empresa X\nDev\n"}
 
 func newApplication(t *testing.T, r *Repo, cvData string) Application {
 	t.Helper()
@@ -198,5 +199,74 @@ func TestEnvioExigeRevisaoAprovada(t *testing.T) {
 	d, _ := r.GetApplication(ctx, b.ID)
 	if note := d.Events[len(d.Events)-1].Note; !strings.Contains(note, "enviei pelo portal") {
 		t.Errorf("histórico: %q", note)
+	}
+}
+
+// Termo que poderia estar não bloqueia; se o usuário pede para incluir, vira correção.
+func TestUsuarioEscolheOTermoQuePoderiaEstar(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	a := newApplication(t, r, "")
+	in := goodReview()
+	in.Keywords.Could = []Finding{{Term: "AWS", Detail: "está estudando", Choice: ChoiceInclude}}
+	r.SaveFileReview(ctx, a.ID, a.Review.CVVersion, goodFile)
+	v, err := r.SaveAgentReview(ctx, a.ID, a.Review.CVVersion, "tok1", in)
+	if err != nil || v.State != ReviewReady {
+		t.Fatalf("o agente não escolhe e a opção não bloqueia: %+v %v", v, err)
+	}
+	if v, err = r.SetTermChoice(ctx, a.ID, "aws", ChoiceInclude, "está estudando"); err != nil || v.State != ReviewFix || v.Fixes != 1 {
+		t.Fatalf("incluir: %+v %v", v, err)
+	}
+	if req, err := r.FixRequest(ctx, a.ID); err != nil || !strings.Contains(req, "incluir a pedido do usuário, no nível real (estudo não é experiência): AWS") {
+		t.Errorf("pedido de correção sem o termo: %v", err)
+	}
+	if v, err = r.SetTermChoice(ctx, a.ID, "AWS", ChoiceOut, "está estudando"); err != nil || v.State != ReviewReady {
+		t.Fatalf("deixar fora: %+v %v", v, err)
+	}
+	if v, err = r.SetTermChoice(ctx, a.ID, "AWS", "", ""); err != nil || v.State != ReviewReady {
+		t.Fatalf("desfazer: %+v %v", v, err)
+	}
+	if _, err = r.SetTermChoice(ctx, a.ID, "AWS", ChoiceInclude, "outra justificativa"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("justificativa que mudou: %v", err)
+	}
+	if _, err = r.SetTermChoice(ctx, a.ID, "Inventado", ChoiceInclude, ""); !errors.Is(err, ErrNotFound) {
+		t.Errorf("termo que a revisão não apontou: %v", err)
+	}
+	if _, err = r.SetTermChoice(ctx, a.ID, "AWS", "talvez", ""); !errors.Is(err, ErrInvalid) {
+		t.Errorf("escolha desconhecida: %v", err)
+	}
+	if _, err = s.ForOwner("bob").SetTermChoice(ctx, a.ID, "AWS", ChoiceInclude, "está estudando"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono: %v", err)
+	}
+}
+
+// A nota sai do texto guardado e espera os termos do agente; leitura no formato antigo pede nova conferência.
+func TestNotaDeLeitura(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("u1")
+	a := newApplication(t, r, "")
+	ver := a.Review.CVVersion
+	v, err := r.SaveFileReview(ctx, a.ID, ver, goodFile)
+	if err != nil || v.Score == nil || v.Score.Max != 75 {
+		t.Fatalf("sem a revisão: %+v %v", v.Score, err)
+	}
+	in := goodReview()
+	in.Keywords.Present = []string{"Analista", " analista ", "Go"}
+	if v, err = r.SaveAgentReview(ctx, a.ID, ver, "tok1", in); err != nil || v.Score.Max != 100 || v.Score.Parts[1].Points != 12 {
+		t.Fatalf("um de dois termos: %+v %v", v.Score, err)
+	}
+	if list, _ := r.ListApplications(ctx, ""); list[0].Review.Score == nil || list[0].Review.Score.Parts != nil {
+		t.Errorf("a lista leva só o total: %+v", list[0].Review.Score)
+	}
+	for _, bad := range []FileReview{{Extracted: "x"}, {Extracted: "x", Pages: 1, Fit: 4}, {Extracted: strings.Repeat("x", 200_001), Pages: 1}} {
+		if _, err := r.SaveFileReview(ctx, a.ID, ver, bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("leitura inválida aceita: %v", err)
+		}
+	}
+	if _, err := d.Exec(`UPDATE ats_reviews SET file_data = '{"text":{"ok":true},"page":{"ok":true},"contact":{"ok":true}}'`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.GetApplication(ctx, a.ID); got.Application.Review.HasFile || got.Application.Review.State != ReviewNoFile {
+		t.Errorf("formato antigo: %+v", got.Application.Review)
 	}
 }

@@ -1,16 +1,20 @@
 import { useState } from 'react'
-import { call, type Criterion, type Review } from './api'
+import { call, type Criterion, type Finding, type Review } from './api'
 import { Failure, Icon, plural, type IconName } from './ui'
 
 const names: Record<string, string> = {
-  texto: 'Texto inteiro e na ordem', pagina: 'Uma página', contato: 'Contato', secoes_datas: 'Seções e datas',
   idioma: 'Idioma', palavras_chave: 'Palavras-chave da vaga', exigencias: 'Exigências que eliminam', fiel: 'Fiel ao seu perfil',
 }
-const groups = [
-  { title: 'O programa consegue ler?', by: 'Conferido pelo hub', keys: ['texto', 'pagina', 'contato', 'secoes_datas'] },
-  { title: 'Combina com a vaga?', by: 'Conferido pelo agente', keys: ['idioma', 'palavras_chave', 'exigencias'] },
-  { title: 'É verdade?', by: 'Conferido pelo agente', keys: ['fiel'] },
+const stage1 = [
+  { title: 'Combina com a vaga?', keys: ['idioma', 'palavras_chave', 'exigencias'] },
+  { title: 'É verdade?', keys: ['fiel'] },
 ]
+// Partes da nota e o critério que trava o envio quando a parte falha.
+const parts: Record<string, { name: string; crit?: string }> = {
+  texto: { name: 'Texto inteiro e na ordem', crit: 'texto' }, termos: { name: 'Termos da vaga achados no PDF' },
+  secoes: { name: 'Seções reconhecidas' }, cargos: { name: 'Cargo, empresa e datas', crit: 'secoes_datas' },
+  contato: { name: 'Contato', crit: 'contato' }, pagina: { name: 'Página', crit: 'pagina' },
+}
 const tags: Record<Criterion['status'], { label: string; tone: 'ok' | 'fix'; icon: IconName }> = {
   passou: { label: 'Passou', tone: 'ok', icon: 'check' }, corrigir: { label: 'Corrigir', tone: 'fix', icon: 'alert' },
   lacuna: { label: 'Lacuna', tone: 'fix', icon: 'minus' }, lacuna_aceita: { label: 'Lacuna aceita', tone: 'ok', icon: 'check' },
@@ -58,6 +62,26 @@ function AskAgent({ path, label }: { path: string; label: string }) {
   )
 }
 
+// Um termo da vaga que falta: deveria estar, poderia estar ou é lacuna.
+function Term({ f, kind, busy, onAccept, onChoose }: {
+  f: Finding; kind: 'fix' | 'should' | 'could' | 'gap'; busy: boolean; onAccept?: (accepted: boolean) => void; onChoose?: (choice: string) => void
+}) {
+  const decided = kind === 'gap' ? f.accepted : f.choice
+  const label = kind === 'should' ? 'Deveria estar' : kind === 'could' ? 'Poderia estar' : 'Lacuna'
+  return (
+    <div className={decided && f.choice !== 'incluir' ? 'item done' : 'item'}>
+      <div><b>{f.term}</b>{kind !== 'fix' && <span className="kind">{label}</span>}<p>{f.detail}</p></div>
+      {kind === 'gap' && (f.accepted
+        ? <><small>Aceita por você</small><button className="ghost" disabled={busy} aria-label={`Desfazer: ${f.term}`} onClick={() => onAccept?.(false)}>Desfazer</button></>
+        : <button className="btn" disabled={busy} aria-label={`Aceitar lacuna: ${f.term}`} onClick={() => onAccept?.(true)}>Aceitar lacuna</button>)}
+      {kind === 'could' && (f.choice
+        ? <><small>{f.choice === 'incluir' ? 'Você pediu para incluir' : 'Você deixou fora'}</small><button className="ghost" disabled={busy} aria-label={`Desfazer: ${f.term}`} onClick={() => onChoose?.('')}>Desfazer</button></>
+        : <><button className="btn" disabled={busy} aria-label={`Incluir: ${f.term}`} onClick={() => onChoose?.('incluir')}>Incluir</button>
+          <button className="btn" disabled={busy} aria-label={`Deixar fora: ${f.term}`} onClick={() => onChoose?.('fora')}>Deixar fora</button></>)}
+    </div>
+  )
+}
+
 export function AtsReview({ appId, review: v, checking, fileError, onCheck, onChange }: {
   appId: string; review: Review; checking: boolean; fileError: string; onCheck: () => void; onChange: () => void
 }) {
@@ -68,8 +92,15 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
     call('PUT', `/applications/${appId}/review/gaps`, { criterion, term, detail, accepted })
       .then(() => { setError(''); onChange() }).catch((e: Error) => { setError(e.message); onChange() }).finally(() => setBusy(false))
   }
+  const choose = (term: string, detail: string, choice: string) => {
+    setBusy(true)
+    call('PUT', `/applications/${appId}/review/terms`, { term, detail, choice })
+      .then(() => { setError(''); onChange() }).catch((e: Error) => { setError(e.message); onChange() }).finally(() => setBusy(false))
+  }
   const failed = v.criteria.some((c) => c.status === 'corrigir' && ['texto', 'pagina', 'contato'].includes(c.key))
   const agent = v.state === 'sem_revisao' || v.state === 'desatualizada'
+  const dates = v.criteria.find((c) => c.key === 'secoes_datas')
+  const lost = v.score ? v.score.max - v.score.points : 0
   const accepted = v.criteria.reduce((n, c) => n + (c.gaps?.filter((g) => g.accepted).length ?? 0), 0)
   const head: { mark: number | IconName; title: string; text: string } =
     v.state === 'corrigir' ? { mark: v.fixes, title: v.fixes === 1 ? 'ponto para corrigir' : 'pontos para corrigir', text: v.gaps ? `Depois, ${plural(v.gaps, 'lacuna', 'lacunas')} para você aceitar.` : 'Corrija e peça nova revisão.' }
@@ -94,9 +125,10 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
       {checking && <div className="loading" role="status"><progress aria-label="Conferindo o PDF" />Conferindo o PDF. Na primeira vez o compilador é baixado, cerca de 10 MB.</div>}
       {!checking && (!v.has_file || failed) && <div><button className="btn" onClick={onCheck}>{v.has_file ? 'Conferir o PDF de novo' : 'Conferir o PDF'}</button></div>}
       <Failure text={fileError || error} />
-      {groups.map((g) => (
+      <div className="stage"><h3>1. O que está escrito</h3><span>Conferido pelo agente</span></div>
+      {stage1.map((g) => (
         <div className="g" key={g.title}>
-          <h3>{g.title} <span>{g.by}</span></h3>
+          <h4>{g.title}</h4>
           <ul className="crit">
             {g.keys.map((key) => {
               const c = v.criteria.find((x) => x.key === key)
@@ -107,18 +139,12 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
                   <span className={tag.tone + '-i'}><Icon name={tag.icon} size={22} /></span>
                   <div><b>{names[key]}</b>{c.detail && <p>{c.detail}</p>}</div>
                   <span className={'tag ' + tag.tone}>{tag.label}</span>
-                  {(c.present || c.fixes || c.gaps) && (
+                  {(c.present || c.fixes || c.could || c.gaps) && (
                     <div className="more2">
                       {c.present && c.present.length > 0 && <p className="has"><span>No currículo:</span> {c.present.join(', ')}.</p>}
-                      {c.fixes?.map((f) => <div className="item" key={f.term}><div><b>{f.term}</b><p>{f.detail}</p></div></div>)}
-                      {c.gaps?.map((f) => (
-                        <div className={f.accepted ? 'item done' : 'item'} key={f.term}>
-                          <div><b>{f.term}</b><p>{f.detail}</p></div>
-                          {f.accepted
-                            ? <><small>Aceita por você</small><button className="ghost" disabled={busy} aria-label={`Desfazer: ${f.term}`} onClick={() => accept(key, f.term, f.detail, false)}>Desfazer</button></>
-                            : <button className="btn" disabled={busy} aria-label={`Aceitar lacuna: ${f.term}`} onClick={() => accept(key, f.term, f.detail, true)}>Aceitar lacuna</button>}
-                        </div>
-                      ))}
+                      {c.fixes?.map((f) => <Term key={f.term} f={f} kind={key === 'palavras_chave' ? 'should' : 'fix'} busy={busy} />)}
+                      {c.could?.map((f) => <Term key={f.term} f={f} kind="could" busy={busy} onChoose={(choice) => choose(f.term, f.detail, choice)} />)}
+                      {c.gaps?.map((f) => <Term key={f.term} f={f} kind="gap" busy={busy} onAccept={(ok) => accept(key, f.term, f.detail, ok)} />)}
                     </div>
                   )}
                 </li>
@@ -127,7 +153,30 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
           </ul>
         </div>
       ))}
-      <p className="help">Se você sabe algo que apareceu como lacuna, registre no seu perfil e peça nova revisão. A aprovação não garante passar na triagem: cada empresa configura a sua.</p>
+      <div className="stage"><h3>2. O que o ATS consegue ler</h3><span>Conferido pelo hub no PDF</span></div>
+      {v.score ? (<>
+        <div className="verdict">
+          <span className={v.score.max === 100 && v.score.points >= 80 ? 'big high' : 'big'}>{v.score.points}</span>
+          <div><h3>de {v.score.max} em leitura</h3>
+            <p>{v.score.max < 100 ? 'Os 25 pontos dos termos da vaga entram depois da revisão do agente.' : lost ? `Dá para ganhar até ${plural(lost, 'ponto', 'pontos')}.` : 'Nada tirou pontos.'} Mede o arquivo, não você. A nota não impede o envio.</p></div>
+        </div>
+        <ul className="crit">
+          {v.score.parts?.map((p) => {
+            const crit = v.criteria.find((c) => c.key === parts[p.key]?.crit)
+            const bad = crit?.status === 'corrigir'
+            const less = !p.waiting && p.points < p.max
+            return (
+              <li key={p.key}>
+                <span className={less ? 'fix-i' : 'ok-i'}><Icon name={p.waiting ? 'clock' : less ? 'alert' : 'check'} size={22} /></span>
+                <div><b>{parts[p.key]?.name ?? p.key}</b><p>{bad && crit.detail ? crit.detail : p.detail}</p>
+                  {!p.waiting && <span className="meter" aria-hidden="true"><i className={less ? 'less' : undefined} style={{ width: `${(100 * p.points) / p.max}%` }} /></span>}</div>
+                <span className={less ? 'tag fix' : 'tag ok'}>{p.waiting ? 'Aguardando' : `${p.points} de ${p.max}`}{bad && <><br />Corrigir</>}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </>) : <p className="wait">A nota aparece quando o PDF for conferido.{dates?.status === 'corrigir' && ` Já dá para ver: ${dates.detail}`}</p>}
+      <p className="help">Se você sabe algo que apareceu como lacuna, registre no seu perfil e peça nova revisão. A aprovação e a nota não garantem passar na triagem: cada empresa configura a sua.</p>
     </section>
   )
 }

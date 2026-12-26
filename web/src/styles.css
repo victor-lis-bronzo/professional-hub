@@ -361,8 +361,15 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .verdict > div:not(.copy) { flex: 1 1 200px; }
 .verdict h3 { font: 600 20px/1.3 var(--sans); margin: 0; }
 .verdict p { color: var(--muted); margin-top: 3px; }
-.g h3 { font: 600 14px/1.4 var(--sans); color: var(--muted); margin: 0 0 4px; }
-.g h3 span { font-weight: 400; }
+.stage { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; margin-top: 10px; }
+.stage h3 { font: 600 20px/1.3 var(--serif); margin: 0; }
+.stage span, .wait { font-size: 14px; color: var(--muted); }
+.g h4 { font: 600 14px/1.4 var(--sans); color: var(--muted); margin: 0 0 4px; }
+.verdict .big.high { color: var(--caramel); }
+.meter { display: block; height: 6px; max-width: 320px; margin-top: 8px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--espresso); }
+.meter .less { background: var(--caramel); }
+.kind { margin-left: 10px; font-size: 14px; color: var(--muted); }
 .crit > li { border-top: 1px solid var(--line); padding: 13px 0; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 14px; }
 .crit b { line-height: 1.4; }
 .crit p { color: var(--muted); font-size: 15px; line-height: 1.45; margin-top: 2px; }

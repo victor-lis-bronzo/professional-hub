@@ -79,11 +79,13 @@ export type Application = {
   created_at: string; updated_at: string
   ats_review?: Review // só enquanto pendente
 }
-export type Finding = { term: string; detail: string; accepted?: boolean }
-export type Criterion = { key: string; status: 'passou' | 'corrigir' | 'lacuna' | 'lacuna_aceita' | 'aguardando'; detail?: string; present?: string[]; fixes?: Finding[]; gaps?: Finding[] }
+export type Finding = { term: string; detail: string; accepted?: boolean; choice?: 'incluir' | 'fora' }
+export type Criterion = { key: string; status: 'passou' | 'corrigir' | 'lacuna' | 'lacuna_aceita' | 'aguardando'; detail?: string; present?: string[]; fixes?: Finding[]; gaps?: Finding[]; could?: Finding[] }
+export type ScorePart = { key: string; points: number; max: number; detail: string; waiting?: boolean }
+export type Score = { points: number; max: number; parts?: ScorePart[] } // max abaixo de 100: falta a revisão do agente
 export type Review = {
   state: 'sem_revisao' | 'desatualizada' | 'falta_arquivo' | 'corrigir' | 'lacunas' | 'apto'
-  cv_version: string; fixes: number; gaps: number; criteria: Criterion[]; reviewed_at?: string; same_author?: boolean; has_file: boolean
+  cv_version: string; fixes: number; gaps: number; criteria: Criterion[]; reviewed_at?: string; same_author?: boolean; has_file: boolean; score?: Score
 }
 export type Annotation = {
   id: string; application_id: string; kind: string; title?: string; body?: string; happened_at: string; origin: string; created_at: string; updated_at: string

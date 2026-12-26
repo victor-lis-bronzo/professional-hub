@@ -23,6 +23,10 @@ Oito, em três perguntas:
 - **Combina com a vaga?** idioma, palavras-chave, exigências que eliminam.
 - **É verdade?** fiel ao perfil, no nível real do usuário.
 
+Uma nota de 0 a 100 mostra quanto do arquivo a triagem consegue ler. Ela orienta e não impede o envio.
+
+Um termo que o usuário está estudando poderia estar no currículo: ele escolhe incluir, no nível real, ou deixar fora.
+
 ## Regras relacionadas
 - [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]]
 - [[br-030-so-o-usuario-aceita-lacuna]]

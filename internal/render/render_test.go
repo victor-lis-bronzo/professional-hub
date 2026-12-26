@@ -41,6 +41,13 @@ func TestGeraImagemTextoEPassaNosCriterios(t *testing.T) {
 		if (name == "denso") != (out.Fit > 0) {
 			t.Errorf("%s: passo de compactação %d", name, out.Fit)
 		}
+		// nota: com o modelo do hub só o tamanho da letra e o que falta nos dados tiram pontos
+		s := cv.ScoreFile(cv.ScoreInput{Text: out.Text, Pages: out.Pages, Fit: out.Fit, Data: data, Dates: cv.Check{OK: true}})
+		for _, p := range s.Parts {
+			if (p.Key == "texto" || p.Key == "secoes") && p.Points != p.Max {
+				t.Errorf("%s: %+v", name, p)
+			}
+		}
 		text, page, contact := cv.CheckFile(out.Text, out.Pages, data)
 		if !text.OK || !page.OK || !contact.OK {
 			t.Errorf("%s: %+v %+v %+v", name, text, page, contact)
@@ -86,5 +93,17 @@ func TestNaoRepassaSegredos(t *testing.T) {
 	out, err := run(context.Background(), t.TempDir(), "env")
 	if err != nil || strings.Contains(string(out), "HUB_") {
 		t.Errorf("ambiente repassado: %v", err)
+	}
+}
+
+// Um currículo absurdo falha sem levar a máquina junto.
+func TestLimitaAMemoria(t *testing.T) {
+	fixture(t, "minimo")
+	if _, err := exec.LookPath("prlimit"); err != nil {
+		t.Skip("prlimit não instalado")
+	}
+	data := []byte(`{"name":"Maria Exemplo","skills":["` + strings.Repeat(`a","`, 60000) + `b"],"experience":[{"role":"Dev","bullets":["` + strings.Repeat(`a","`, 60000) + `b"]}]}`)
+	if _, err := New("typst").Render(context.Background(), cvtemplate.Current, data); !errors.Is(err, ErrFailed) {
+		t.Errorf("erro = %v", err)
 	}
 }

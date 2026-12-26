@@ -282,3 +282,6 @@ type: log
 
 ## [2026-12-26] implement | O agente vê o PDF do currículo; modelo v2
 - Criadas: [[2026-12-26-agente-ve-o-pdf]], [[agente-ve-o-pdf]]. Atualizados: [[2026-12-21-template-de-cv-no-mcp]], [[integracoes-e-mcp]], [[index]].
+
+## [2026-12-26] implement | Revisão de ATS em duas etapas, com nota de leitura
+- Criadas: [[2026-12-26-nota-de-leitura-ats]], [[nota-de-leitura-ats]]. Atualizados: [[req-009-so-enviar-curriculo-revisado]], [[integracoes-e-mcp]], [[index]]. Capturas 18 e 20 refeitas, com dados inventados.

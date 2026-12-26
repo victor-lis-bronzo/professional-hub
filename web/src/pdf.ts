@@ -1,4 +1,5 @@
-// Compila o PDF do currículo no navegador (o servidor não compila nem guarda PDF).
+// Compila o PDF do currículo no navegador. O servidor só compila quando um agente
+// pede para ver (internal/render) e não guarda o PDF.
 // typst.ts em versão fixa (package.json), compilador WASM e fontes servidos pelo
 // próprio hub, sem CDN. Carregado só quando o usuário pede o PDF.
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url'
@@ -19,7 +20,7 @@ export const MAX_FIT = 3
 export type Stage = 'baixando' | 'compilando'
 export type Compiled = { pdf: Uint8Array; pages: number; fit: number }
 
-// Conta as páginas pela árvore do PDF (o servidor não compila; só o navegador).
+// Conta as páginas pela árvore do PDF.
 export function countPages(pdf: Uint8Array): number {
   const text = new TextDecoder('latin1').decode(pdf)
   const leaves = text.match(/\/Type\s*\/Page(?![\w])/g)

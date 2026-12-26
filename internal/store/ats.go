@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
 
@@ -64,6 +65,7 @@ type Finding struct {
 	Term     string `json:"term" jsonschema:"o termo, exigência ou afirmação"`
 	Detail   string `json:"detail" jsonschema:"em correção: o que no perfil comprova ou o que consertar; em lacuna: a justificativa"`
 	Accepted bool   `json:"accepted,omitempty" jsonschema:"não envie: só o usuário aceita lacuna"`
+	Choice   string `json:"choice,omitempty" jsonschema:"não envie: só o usuário escolhe"`
 }
 
 // AgentReview é o que o agente achou ao comparar o currículo com a vaga e o perfil.
@@ -73,8 +75,9 @@ type AgentReview struct {
 		Detail string `json:"detail" jsonschema:"qual idioma o anúncio pede e qual o currículo usa"`
 	} `json:"language"`
 	Keywords struct {
-		Present []string  `json:"present" jsonschema:"termos do anúncio que já estão no currículo"`
-		Missing []Finding `json:"missing" jsonschema:"termos que o perfil comprova e o currículo não mostra (correção)"`
+		Present []string  `json:"present" jsonschema:"termos do anúncio que já estão no currículo, curtos e escritos como no anúncio: a nota procura cada um no PDF"`
+		Missing []Finding `json:"missing" jsonschema:"termos que o perfil comprova e o currículo não mostra: deveriam estar (correção)"`
+		Could   []Finding `json:"could,omitempty" jsonschema:"termos que o usuário estuda ou conhece só em parte: poderiam estar, no nível real. Não bloqueia; o usuário escolhe"`
 		Gaps    []Finding `json:"gaps" jsonschema:"termos que o usuário não tem (lacuna)"`
 	} `json:"keywords"`
 	Knockout struct {
@@ -94,11 +97,12 @@ type FileCheck struct {
 	Detail string `json:"detail"`
 }
 
-// FileReview é o que o navegador, ou o servidor a pedido do agente, conferiu no PDF compilado.
+// FileReview é o que saiu do PDF compilado, no navegador ou no servidor. O hub
+// guarda o texto e confere a cada leitura: a nota depende também da revisão do agente.
 type FileReview struct {
-	Text    FileCheck `json:"text"`
-	Page    FileCheck `json:"page"`
-	Contact FileCheck `json:"contact"`
+	Extracted string `json:"extracted"`
+	Pages     int    `json:"pages"`
+	Fit       int    `json:"fit"`
 }
 
 // Criterion é um dos oito critérios, já avaliado.
@@ -109,6 +113,7 @@ type Criterion struct {
 	Present []string  `json:"present,omitempty"`
 	Fixes   []Finding `json:"fixes,omitempty"`
 	Gaps    []Finding `json:"gaps,omitempty"`
+	Could   []Finding `json:"could,omitempty"` // poderiam estar: o usuário escolhe
 }
 
 // Review é a revisão de ATS de uma candidatura.
@@ -121,6 +126,7 @@ type Review struct {
 	ReviewedAt string      `json:"reviewed_at,omitempty"`
 	SameAuthor bool        `json:"same_author,omitempty"` // revisou quem montou o currículo
 	HasFile    bool        `json:"has_file"`
+	Score      *cv.Score   `json:"score,omitempty"` // leitura pelo ATS; não bloqueia o envio
 }
 
 // CVVersion identifica o currículo revisado: os dados e o modelo que os desenha.
@@ -227,15 +233,37 @@ func (r *Repo) review(ctx context.Context, q querier, a Application) (Review, er
 	if err != nil {
 		return Review{}, err
 	}
-	return buildReview(a, w, accepted), nil
+	choices, err := r.termChoices(ctx, q, a.ID)
+	if err != nil {
+		return Review{}, err
+	}
+	return buildReview(a, w, accepted, choices), nil
 }
 
-func buildReview(a Application, w reviewRow, accepted map[string]bool) Review {
+func (r *Repo) termChoices(ctx context.Context, q querier, id string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT term_key, choice FROM ats_term_choices WHERE owner_id = ? AND application_id = ?`, r.owner, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, c string
+		if err := rows.Scan(&k, &c); err != nil {
+			return nil, err
+		}
+		out[k] = c
+	}
+	return out, rows.Err()
+}
+
+func buildReview(a Application, w reviewRow, accepted map[string]bool, choices map[string]string) Review {
 	v := Review{CVVersion: CVVersion(a.CVData, a.TemplateVersion)}
 
 	var file FileReview
-	v.HasFile = w.fileVersion == v.CVVersion && json.Unmarshal([]byte(w.fileData), &file) == nil
-	fileCrit := func(key string, c FileCheck) Criterion {
+	v.HasFile = w.fileVersion == v.CVVersion && json.Unmarshal([]byte(w.fileData), &file) == nil && file.Pages > 0
+	text, page, contact := cv.CheckFile(file.Extracted, file.Pages, a.CVData)
+	fileCrit := func(key string, c cv.Check) Criterion {
 		switch {
 		case !v.HasFile:
 			return Criterion{Key: key, Status: CritWaiting}
@@ -249,7 +277,7 @@ func buildReview(a Application, w reviewRow, accepted map[string]bool) Review {
 	if !dates.OK {
 		datesCrit.Status = CritFix
 	}
-	v.Criteria = []Criterion{fileCrit("texto", file.Text), fileCrit("pagina", file.Page), fileCrit("contato", file.Contact), datesCrit}
+	v.Criteria = []Criterion{fileCrit("texto", text), fileCrit("pagina", page), fileCrit("contato", contact), datesCrit}
 
 	var ag AgentReview
 	live := w.agentVersion == v.CVVersion && json.Unmarshal([]byte(w.agentData), &ag) == nil
@@ -277,6 +305,13 @@ func buildReview(a Application, w reviewRow, accepted map[string]bool) Review {
 		}
 		kw := agentCrit(CritKeywords, "", ag.Keywords.Missing, ag.Keywords.Gaps)
 		kw.Present = ag.Keywords.Present
+		for _, f := range ag.Keywords.Could {
+			f.Choice = choices[termKey(f.Term)]
+			if f.Choice == ChoiceInclude {
+				kw.Status = CritFix
+			}
+			kw.Could = append(kw.Could, f)
+		}
 		v.Criteria = append(v.Criteria, lang, kw,
 			agentCrit(CritKnockout, ag.Knockout.Detail, ag.Knockout.Problems, ag.Knockout.Gaps),
 			agentCrit("fiel", ag.Faithful.Detail, ag.Faithful.Problems, nil))
@@ -288,13 +323,24 @@ func buildReview(a Application, w reviewRow, accepted map[string]bool) Review {
 
 	for _, c := range v.Criteria {
 		if c.Status == CritFix {
-			v.Fixes += max(1, len(c.Fixes))
+			n := len(c.Fixes)
+			for _, f := range c.Could {
+				if f.Choice == ChoiceInclude {
+					n++
+				}
+			}
+			v.Fixes += max(1, n)
 		}
 		for _, g := range c.Gaps {
 			if !g.Accepted {
 				v.Gaps++
 			}
 		}
+	}
+	if v.HasFile {
+		s := cv.ScoreFile(cv.ScoreInput{Text: file.Extracted, Pages: file.Pages, Fit: file.Fit, Data: a.CVData,
+			Dates: cv.Check(dates), Terms: ag.Keywords.Present, Reviewed: live})
+		v.Score = &s
 	}
 	switch {
 	case !live && w.agentVersion != "":
@@ -335,7 +381,7 @@ func cleanFindings(name string, fs []Finding) ([]Finding, error) {
 	seen := map[string]bool{}
 	var out []Finding
 	for _, f := range fs {
-		f.Term, f.Detail, f.Accepted = strings.TrimSpace(f.Term), strings.TrimSpace(f.Detail), false
+		f.Term, f.Detail, f.Accepted, f.Choice = strings.TrimSpace(f.Term), strings.TrimSpace(f.Detail), false, ""
 		if norm.IsEmpty(f.Term) || norm.IsEmpty(f.Detail) {
 			return nil, invalid("%s: cada item precisa de term e detail", name)
 		}
@@ -357,7 +403,7 @@ func (r *Repo) SaveAgentReview(ctx context.Context, id, version, reviewer string
 		name string
 		list *[]Finding
 	}{
-		{"keywords.missing", &in.Keywords.Missing}, {"keywords.gaps", &in.Keywords.Gaps},
+		{"keywords.missing", &in.Keywords.Missing}, {"keywords.gaps", &in.Keywords.Gaps}, {"keywords.could", &in.Keywords.Could},
 		{"knockout.problems", &in.Knockout.Problems}, {"knockout.gaps", &in.Knockout.Gaps},
 		{"faithful.problems", &in.Faithful.Problems},
 	} {
@@ -370,12 +416,21 @@ func (r *Repo) SaveAgentReview(ctx context.Context, id, version, reviewer string
 			return v, invalid("language.detail, knockout.detail e faithful.detail são obrigatórios (até 1000 caracteres): diga o que foi conferido")
 		}
 	}
-	if len(in.Keywords.Present)+len(in.Keywords.Missing)+len(in.Keywords.Gaps) == 0 {
+	if len(in.Keywords.Present)+len(in.Keywords.Missing)+len(in.Keywords.Could)+len(in.Keywords.Gaps) == 0 {
 		return v, invalid("keywords vazio: compare os termos do anúncio com o currículo antes de gravar a revisão")
 	}
 	if len(in.Keywords.Present) > 100 {
 		return v, invalid("keywords.present: no máximo 100 termos")
 	}
+	present := in.Keywords.Present[:0:0]
+	for _, t := range in.Keywords.Present {
+		if t = norm.Text(t); len(t) > 200 {
+			return v, invalid("keywords.present: cada termo até 200 caracteres")
+		} else if t != "" && !slices.ContainsFunc(present, func(p string) bool { return termKey(p) == termKey(t) }) {
+			present = append(present, t)
+		}
+	}
+	in.Keywords.Present = present
 	data, err := json.Marshal(in)
 	if err != nil {
 		return
@@ -397,12 +452,10 @@ func (r *Repo) SaveAgentReview(ctx context.Context, id, version, reviewer string
 	return
 }
 
-// SaveFileReview grava o que foi conferido no PDF da versão atual.
+// SaveFileReview grava o texto extraído do PDF da versão atual.
 func (r *Repo) SaveFileReview(ctx context.Context, id, version string, in FileReview) (v Review, err error) {
-	for _, c := range []FileCheck{in.Text, in.Page, in.Contact} {
-		if len(c.Detail) > 1000 {
-			return v, invalid("detalhe de critério do arquivo grande demais")
-		}
+	if len(in.Extracted) > 200_000 || in.Pages < 1 || in.Pages > 100 || in.Fit < 0 || in.Fit > 3 {
+		return v, invalid("leitura do PDF inválida: esperado o texto (até 200 mil caracteres), as páginas e o passo de compactação")
 	}
 	data, err := json.Marshal(in)
 	if err != nil {
@@ -459,6 +512,60 @@ func (r *Repo) SetGapAccepted(ctx context.Context, id, criterion, term string, a
 		} else {
 			_, e = q.ExecContext(ctx, `DELETE FROM ats_accepted_gaps WHERE owner_id = ? AND application_id = ? AND criterion = ? AND term_key = ?`,
 				r.owner, id, criterion, key)
+		}
+		if e != nil {
+			return e
+		}
+		v, e = r.review(ctx, q, a)
+		return e
+	})
+	return
+}
+
+// Escolhas para um termo que poderia estar no currículo.
+const (
+	ChoiceInclude = "incluir"
+	ChoiceOut     = "fora"
+)
+
+// SetTermChoice guarda se o usuário quer incluir ou deixar fora um termo que a
+// revisão atual diz que poderia estar no currículo; vazio desfaz. Como em
+// SetGapAccepted, só a interface chama, com a justificativa que estava na tela.
+func (r *Repo) SetTermChoice(ctx context.Context, id, term, choice, seen string) (v Review, err error) {
+	if choice != "" && choice != ChoiceInclude && choice != ChoiceOut {
+		return v, invalid("escolha desconhecida: %q", choice)
+	}
+	err = r.tx(ctx, func(q querier) error {
+		a, e := r.getApplication(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if a.SentAt != "" {
+			return ErrFrozen
+		}
+		cur, e := r.review(ctx, q, a)
+		if e != nil {
+			return e
+		}
+		key := termKey(term)
+		var found *Finding
+		for _, c := range cur.Criteria {
+			if i := slices.IndexFunc(c.Could, func(f Finding) bool { return termKey(f.Term) == key }); i >= 0 {
+				found = &c.Could[i]
+			}
+		}
+		if found == nil {
+			return fmt.Errorf("%w: termo %q na revisão atual", ErrNotFound, term)
+		}
+		if choice != "" && found.Detail != seen {
+			return invalid("a revisão mudou: leia o termo de novo antes de escolher")
+		}
+		if choice == "" {
+			_, e = q.ExecContext(ctx, `DELETE FROM ats_term_choices WHERE owner_id = ? AND application_id = ? AND term_key = ?`, r.owner, id, key)
+		} else {
+			_, e = q.ExecContext(ctx, `INSERT INTO ats_term_choices (owner_id, application_id, term_key, choice, chosen_at) VALUES (?,?,?,?,?)
+				ON CONFLICT (owner_id, application_id, term_key) DO UPDATE SET choice = excluded.choice, chosen_at = excluded.chosen_at`,
+				r.owner, id, key, choice, r.ts())
 		}
 		if e != nil {
 			return e

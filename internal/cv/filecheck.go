@@ -18,7 +18,7 @@ type Check struct {
 }
 
 // CheckFile confere o texto extraído do PDF, como um programa de triagem o leria
-// (BR-018, BR-029). Mesmas regras de web/src/atsFile.ts e atsText.ts: mude os dois.
+// (BR-018, BR-029). O navegador só extrai o texto; quem confere é sempre este pacote.
 func CheckFile(extracted string, pages int, data []byte) (text, page, contact Check) {
 	var m map[string]any
 	_ = json.Unmarshal(data, &m)

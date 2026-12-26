@@ -63,6 +63,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Linha da fila | título, empresa, local, data e nota; "sem nota" quando falta | `Jobs.tsx`, `RowScore` |
 | Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
 | Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
+| Revisão de ATS | duas etapas: o que está escrito e o que o ATS consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
 | Faixa escura | o que fazer agora, com "Preparar com o agente" | `banner` em `Applications.tsx` |
 | Etapas | quatro traços, de pendente a oferta | `Steps` em `Applications.tsx` |
 | Caixa de confirmação | no lugar das caixas do navegador | `ask` em `ui.tsx` |

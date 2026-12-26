@@ -41,6 +41,6 @@ Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub 
 | Chamada sem credencial válida | Recusada com erro claro, sem vazar dados | schema R5 |
 
 ## Revisão de ATS
-`ver_pdf_curriculo` devolve a imagem e o texto do PDF e grava os critérios do arquivo ([[2026-12-26-agente-ve-o-pdf]]).
+`ver_pdf_curriculo` devolve a imagem e o texto do PDF e grava os critérios do arquivo ([[2026-12-26-agente-ve-o-pdf]]). A revisão tem duas etapas: `revisar_curriculo_ats` e depois `ver_pdf_curriculo`, que traz a nota de leitura ([[2026-12-26-nota-de-leitura-ats]]).
 
 O agente grava a revisão do currículo com `revisar_curriculo_ats`; o hub deriva a situação dos critérios e só o usuário aceita lacuna ([[req-009-so-enviar-curriculo-revisado]]).

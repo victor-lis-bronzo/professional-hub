@@ -392,8 +392,21 @@ func approve(t *testing.T, st *store.Store, owner, id string) {
 	if _, err = r.SaveAgentReview(context.Background(), id, ver, "revisor", in); err != nil {
 		t.Fatal(err)
 	}
-	ok := store.FileCheck{OK: true}
-	if _, err = r.SaveFileReview(context.Background(), id, ver, store.FileReview{Text: ok, Page: ok, Contact: ok}); err != nil {
+	var text strings.Builder // repetido: o JSON gravado não segue a ordem do PDF
+	for range 5 {
+		writeStrings(&text, d.Application.CVData)
+	}
+	if _, err = r.SaveFileReview(context.Background(), id, ver, store.FileReview{Extracted: text.String(), Pages: 1}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// writeStrings escreve os valores de texto do JSON na ordem do arquivo.
+func writeStrings(b *strings.Builder, data []byte) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	for tok, err := dec.Token(); err == nil; tok, err = dec.Token() {
+		if s, ok := tok.(string); ok {
+			b.WriteString(s + "\n")
+		}
 	}
 }
