@@ -185,3 +185,10 @@ func TestCategoriaNovaNaoPerdeItemDeMesmoTitulo(t *testing.T) {
 	_, res := save(t, r, agentItem("", "Nova", "Dev", "Empresa A", "", oculto), agentItem("", "Nova", "Dev", "Empresa B", "", oculto))
 	wantResult(t, res, ProfileAsked, ProfileFailed)
 }
+
+func TestLoteNaoEscreveDuasVezesNoMesmoItem(t *testing.T) {
+	r := newRepo(t)
+	save(t, r, agentItem("n/c", "projetos", "Dev", "antigo", "", oculto))
+	_, res := save(t, r, agentItem("", "projetos", "Dev", "primeiro", "", oculto), agentItem("n/c", "projetos", "Dev", "segundo", "", oculto))
+	wantResult(t, res, ProfileUpdated, ProfileFailed)
+}

@@ -244,16 +244,17 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 		return res, nil
 	}
 	res.Ref, res.Title = next.Ref, next.Title
+	// duas entradas do lote não podem escrever no mesmo item: a segunda apagaria a primeira
+	n := 0
 	if loose {
 		// sem ref, dois itens de mesmo título (ex.: o mesmo cargo em duas empresas) se atropelariam
-		var n int
 		if err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM profile_item_history WHERE owner_id = ? AND item_id = ? AND import_id = ?`,
 			r.owner, cur.ID, importID).Scan(&n); err != nil {
 			return res, err
 		}
-		if n > 0 || seen[next.Ref] {
-			return res, invalid("esta importação já tem outro item com este título: dê uma ref diferente a cada um")
-		}
+	}
+	if n > 0 || seen[next.Ref] {
+		return res, invalid("esta importação já tem outro item com este título ou esta ref: dê uma ref diferente a cada um")
 	}
 
 	fp := hashOf("item", next.Ref, str(in.Fields.CategoryID), str(in.Fields.Title), str(in.Fields.Body), str(in.Fields.Proof),
