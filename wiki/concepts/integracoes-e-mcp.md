@@ -6,7 +6,7 @@ tags: [integracoes, mcp]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Integrações e MCP
@@ -26,6 +26,9 @@ Acesso protegido por autenticação ([[autenticacao-mcp-e-ui]]), pois o hub fica
 
 ## Estado real (2026-12-21)
 Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `registrar_vaga`, `consultar_vagas`, `consultar_vaga`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa`, `registrar_candidatura`, `marcar_candidatura_enviada`, `consultar_candidaturas`, `consultar_candidatura`, `obter_template_cv`, `validar_curriculo`, `editar_vaga`, `contexto_candidatura` (somente leitura) e `registrar_anotacao_candidatura` ([[candidatura-pronta-para-enviar]]). **Ainda não existe** a autenticação definitiva ([[autenticacao-mcp-e-ui]]); hoje o acesso usa um token de API do `.env`.
+
+## Roteiro de busca (2026-12-26)
+`ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
 
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub não chama o Gmail nem modelos de linguagem.

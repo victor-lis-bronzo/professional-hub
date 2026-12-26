@@ -237,3 +237,6 @@ type: log
 
 ## [2026-12-25] update | Regra contra vazamentos no CLAUDE.md
 - O `CLAUDE.md` passa a dizer o que nunca pode ser publicado e o que conferir antes de cada commit, issue ou PR.
+
+## [2026-12-26] feature | Roteiro de busca de vagas para o agente
+- [[integracoes-e-mcp]], [[pipeline-de-vagas]], [[curadoria-de-vagas]]: o hub passa a dizer como buscar (fontes, cotas de esforço, regra de parada e relatório de cobertura). O agente parava cedo porque as instruções só tratavam da vaga já encontrada. Nenhuma regra de negócio mudou.

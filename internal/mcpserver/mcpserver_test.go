@@ -184,6 +184,24 @@ func TestCriterioAtivo(t *testing.T) {
 			t.Error("critério oculto não pode vir para o agente")
 		}
 	}
+	// o roteiro de busca vem junto, para não depender das Instructions
+	proto := str(out, "protocolo_de_busca")
+	for _, need := range []string{"12 consultas", "ao menos 5", "30 anúncios", "Parada:", "Relatório"} {
+		if !strings.Contains(proto, need) {
+			t.Errorf("protocolo de busca sem %q", need)
+		}
+	}
+}
+
+// Há clientes que cortam as Instructions perto de 2.000 caracteres: a busca e a
+// curadoria inteiras precisam caber antes disso.
+func TestInstrucoesDeBuscaCabemNoCorte(t *testing.T) {
+	head := string([]rune(Instructions)[:2000])
+	for _, need := range []string{"protocolo_de_busca", "relatório de cobertura", "checar_vaga", "avaliar_vaga", "sugerir_descarte_vaga"} {
+		if !strings.Contains(head, need) {
+			t.Errorf("%q ficou depois do corte", need)
+		}
+	}
 }
 
 // Fluxo 1 — curadoria: checar, registrar, repetir (aviso), sugerir descarte.
