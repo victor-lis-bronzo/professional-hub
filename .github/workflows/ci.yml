@@ -28,6 +28,16 @@ jobs:
         run: |
           shellcheck deploy/*.sh
           make test-deploy
+      # sem estes programas os testes do PDF são pulados; mesma versão do install.sh
+      - name: Typst e poppler
+        run: |
+          dir=typst-x86_64-unknown-linux-musl
+          curl -fsSLO --proto '=https' "https://github.com/typst/typst/releases/download/v0.14.2/$dir.tar.xz"
+          echo "a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d  $dir.tar.xz" | sha256sum -c -
+          tar -xJf "$dir.tar.xz" "$dir/typst"
+          sudo install -m 0755 "$dir/typst" /usr/local/bin/typst
+          rm -r "$dir" "$dir.tar.xz"
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
       - name: Go
         run: go vet ./... && make test
       - name: Pacote ARM64

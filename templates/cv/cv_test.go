@@ -1,7 +1,9 @@
 package cvtemplate
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +31,11 @@ func compile(t *testing.T, fixture string, extra ...string) string {
 // compileFit compila com o passo de compactação `_fit`, como o navegador faz.
 func compileFit(t *testing.T, fixture string, fit int, extra ...string) string {
 	t.Helper()
+	return compileSource(t, Current, fixture, fit, extra...)
+}
+
+func compileSource(t *testing.T, source, fixture string, fit int, extra ...string) string {
+	t.Helper()
 	need(t, "typst")
 	dir := t.TempDir()
 	data, err := os.ReadFile(filepath.Join("v1", "fixtures", fixture+".json"))
@@ -46,7 +53,7 @@ func compileFit(t *testing.T, fixture string, fit int, extra ...string) string {
 		}
 	}
 	os.WriteFile(filepath.Join(dir, "data.json"), data, 0o600)
-	os.WriteFile(filepath.Join(dir, "cv.typ"), []byte(V1), 0o600)
+	os.WriteFile(filepath.Join(dir, "cv.typ"), []byte(source), 0o600)
 	out := filepath.Join(dir, "cv.pdf")
 	args := append([]string{"compile", "--root", dir, "--ignore-system-fonts"}, extra...)
 	args = append(args, filepath.Join(dir, "cv.typ"), out)
@@ -308,5 +315,51 @@ func TestPeriodoDoCargoNaoQuebra(t *testing.T) {
 	}
 	if strings.Contains(text, "mar/2025 –\n") || strings.Contains(text, "mar/2025\n") {
 		t.Error("período quebrado entre linhas")
+	}
+}
+
+// BR-019: a v1 desenha currículos já enviados. Mudança visual entra em versão nova.
+func TestV1NaoMuda(t *testing.T) {
+	src, _ := Source("v1")
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(src))); got != "6b279ec1f292f259e7b48141fe2332b0669f54471aaf8254cf106535e26ae4c9" {
+		t.Errorf("templates/cv/v1/cv.typ mudou (%s); crie uma versão nova em vez de editar a v1", got)
+	}
+	if _, ok := Source("v0"); ok {
+		t.Error("versão desconhecida aceita")
+	}
+}
+
+// wordTop devolve a altura (pt) da primeira ocorrência da palavra no PDF.
+func wordTop(t *testing.T, pdf, word string) float64 {
+	t.Helper()
+	need(t, "pdftotext")
+	b, err := exec.Command("pdftotext", "-bbox", pdf, "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`yMin="([\d.]+)"[^>]*>` + regexp.QuoteMeta(word) + `<`).FindSubmatch(b)
+	if m == nil {
+		t.Fatalf("palavra %q não está no PDF", word)
+	}
+	y, _ := strconv.ParseFloat(string(m[1]), 64)
+	return y
+}
+
+// O título do cargo não encosta no primeiro item, nem com compactação.
+func TestTituloNaoEncostaNoPrimeiroItem(t *testing.T) {
+	dir := t.TempDir()
+	data := `{"name":"Maria Exemplo","email":"m@example.com","_fit":%d,"experience":[{"role":"Titulo","bullets":["` +
+		`Primeira ` + strings.Repeat("palavra ", 30) + `"]}]}`
+	need(t, "typst")
+	for fit, size := range []float64{10.5, 10, 9.5, 9.5} {
+		os.WriteFile(filepath.Join(dir, "data.json"), fmt.Appendf(nil, data, fit), 0o600)
+		os.WriteFile(filepath.Join(dir, "cv.typ"), []byte(Current), 0o600)
+		pdf := filepath.Join(dir, "cv.pdf")
+		if b, err := exec.Command("typst", "compile", "--ignore-system-fonts", filepath.Join(dir, "cv.typ"), pdf).CombinedOutput(); err != nil {
+			t.Fatalf("typst: %v\n%s", err, b)
+		}
+		if gap := (wordTop(t, pdf, "Primeira") - wordTop(t, pdf, "Titulo")) / size; gap < 0.95 {
+			t.Errorf("passo %d: linhas a %.2f em de distância; as letras se tocam", fit, gap)
+		}
 	}
 }

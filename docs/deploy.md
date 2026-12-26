@@ -51,7 +51,8 @@ Se só a conferência do endereço público falhar, a versão nova **continua no
 Release não é criado: o problema está no Caddy, no DNS ou na rede.
 
 Serviços systemd, `Caddyfile`, backup e o próprio `hub-deploy` não são aplicados: o log mostra
-um `AVISO` quando diferem, e você roda o `install.sh` à mão. Assim nada vindo do pacote roda
+um `AVISO` quando diferem, e você roda o `install.sh` à mão. O Typst e o poppler, usados pela
+ferramenta `ver_pdf_curriculo`, também só entram por ele; sem os dois o resto do hub funciona. Assim nada vindo do pacote roda
 como root.
 
 ## Segurança com o repositório público

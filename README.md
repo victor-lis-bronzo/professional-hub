@@ -28,7 +28,7 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 1. **Busca.** O agente lê os critérios ativos, checa se a vaga já está no hub, registra as novas e dá duas notas: compatibilidade e qualidade da empresa, cada uma com justificativa.
 2. **Decisão.** As vagas entram em uma fila. Eu aprovo ou descarto uma por vez, no computador ou no celular.
 3. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
-4. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador.
+4. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador; o agente também pode pedir para vê-lo.
 5. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, e o agente compara o conteúdo com o anúncio. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
 6. **Acompanhamento.** Cada candidatura tem situação, histórico e anotações das etapas, até a resposta da empresa.
 
@@ -102,7 +102,7 @@ sequenceDiagram
 |---|---|
 | Critérios | `ler_criterio_ativo` |
 | Vagas | `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa` |
-| Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats` |
+| Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats`, `ver_pdf_curriculo` |
 | Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada` |
 | Perfil | `ler_perfil`, `salvar_no_perfil`, `responder_duvida_do_perfil`, `descartar_item_do_perfil` |
 
@@ -114,7 +114,7 @@ Cada credencial recebe só os escopos de que precisa (`vagas`, `candidaturas` e 
 |---|---|
 | Backend em Go, em um único binário com API, MCP e interface | Um runtime e vários processos no servidor |
 | SQLite dentro do processo | Um servidor de banco separado, com sua memória e sua porta de rede |
-| PDF do currículo compilado no navegador, com Typst em WebAssembly | Gastar CPU e memória do servidor a cada PDF |
+| PDF do currículo compilado no navegador, com Typst em WebAssembly; no servidor, só quando o agente pede, um por vez | Gastar CPU e memória do servidor a cada PDF |
 | Interface estática em React, já comprimida no build | Node em produção e compressão a cada requisição |
 | systemd, sem Docker | O daemon do Docker |
 | Caddy na própria máquina | O custo de um load balancer |

@@ -11,7 +11,7 @@ Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 
 | Arquivo | Para quê |
 |---|---|
-| `install.sh` | Instala ou atualiza tudo no servidor |
+| `install.sh` | Instala ou atualiza tudo no servidor, inclusive o Typst e o poppler, que geram o PDF para o agente |
 | `hub.service`, `caddy.service` | Sobem o hub e o HTTPS, e reiniciam após falha ou reboot |
 | `hub.env.example` | Modelo de `/etc/hub/hub.env` (root, 0600) |
 | `Caddyfile` | HTTPS sem load balancer |

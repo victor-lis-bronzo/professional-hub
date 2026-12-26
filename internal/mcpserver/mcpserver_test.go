@@ -15,6 +15,7 @@ import (
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/render"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -43,7 +44,7 @@ func setup(t *testing.T) *env {
 	t.Cleanup(func() { d.Close() })
 	st := store.New(d)
 	h := httpserver.New(httpserver.Options{
-		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st, nil),
+		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st, render.New("typst"), nil),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	})
 	ts := httptest.NewServer(h)
@@ -163,7 +164,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
-		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo"
+		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -291,7 +292,7 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 		"job_title": "Analista", "curriculo": curriculo()})
 	app := out["application"].(map[string]any)
 	if str(app, "status") != "pendente" || out["job_created"] != true || out["company_created"] != true ||
-		str(app, "company_name") != "Exemplo" || str(app, "cv_template_version") != "v1" {
+		str(app, "company_name") != "Exemplo" || str(app, "cv_template_version") != "v2" {
 		t.Fatalf("registrar: %v", out)
 	}
 	if w, _ := out["cv_warnings"].([]any); len(w) == 0 {
@@ -360,7 +361,7 @@ func TestErrosDeNegocioTemMensagemClara(t *testing.T) {
 func TestFalhaDeBancoNaoVazaDetalhes(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	st := store.New(d)
-	m := NewMCP("t", st)
+	m := NewMCP("t", st, nil)
 	ct, stt := mcp.NewInMemoryTransports()
 	ss, _ := m.Connect(ctx, stt, nil)
 	defer ss.Close()
@@ -377,7 +378,7 @@ func TestErroInternoEhMascarado(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	st := store.New(d)
 	d.Close() // banco indisponível
-	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st, nil), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
+	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st, nil, nil), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
 	ts := httptest.NewServer(h)
 	defer ts.Close()
 	sess, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "1"}, nil).Connect(ctx,
@@ -399,7 +400,7 @@ func TestErroInternoEhMascarado(t *testing.T) {
 func TestTemplateEValidacaoDoCurriculo(t *testing.T) {
 	e := setup(t)
 	out := e.mustCall(t, "obter_template_cv", nil)
-	if str(out, "template_version") != "v1" || !strings.Contains(str(out, "template_source"), "data.json") ||
+	if str(out, "template_version") != "v2" || !strings.Contains(str(out, "template_source"), "data.json") ||
 		!strings.Contains(str(out, "data_contract"), "Nunca invente") || !strings.Contains(str(out, "compiler"), "typst.ts") {
 		t.Errorf("template: %v", out)
 	}

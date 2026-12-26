@@ -51,7 +51,7 @@ func notApproved(v *Review) error {
 		why = map[string]string{
 			ReviewNone:     "falta a revisão do agente (revisar_curriculo_ats)",
 			ReviewOutdated: "o currículo mudou depois da revisão; revise a versão atual",
-			ReviewNoFile:   "falta conferir o PDF: o usuário precisa abrir a candidatura no hub",
+			ReviewNoFile:   "falta conferir o PDF (ver_pdf_curriculo, ou o usuário abre a candidatura no hub)",
 			ReviewFix:      fmt.Sprintf("há %d ponto(s) para corrigir", v.Fixes),
 			ReviewGaps:     fmt.Sprintf("há %d lacuna(s) para o usuário aceitar na tela do hub", v.Gaps),
 		}[v.State]
@@ -94,7 +94,7 @@ type FileCheck struct {
 	Detail string `json:"detail"`
 }
 
-// FileReview é o que o navegador conferiu no PDF compilado.
+// FileReview é o que o navegador, ou o servidor a pedido do agente, conferiu no PDF compilado.
 type FileReview struct {
 	Text    FileCheck `json:"text"`
 	Page    FileCheck `json:"page"`
@@ -397,7 +397,7 @@ func (r *Repo) SaveAgentReview(ctx context.Context, id, version, reviewer string
 	return
 }
 
-// SaveFileReview grava o que o navegador conferiu no PDF da versão atual.
+// SaveFileReview grava o que foi conferido no PDF da versão atual.
 func (r *Repo) SaveFileReview(ctx context.Context, id, version string, in FileReview) (v Review, err error) {
 	for _, c := range []FileCheck{in.Text, in.Page, in.Contact} {
 		if len(c.Detail) > 1000 {

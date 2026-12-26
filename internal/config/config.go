@@ -22,6 +22,7 @@ type Config struct {
 	FilesDir            string // pasta dos arquivos anexados, fora do git (schema R1)
 	RequireHTTPS        bool   // recusa chamadas sem HTTPS (atrás do proxy)
 	OwnerID             string // dono dos dados enquanto o hub tem um único usuário (schema R6)
+	Typst               string // compilador do PDF que o agente vê (nome ou caminho)
 	CognitoIssuer       string
 	CognitoClientID     string
 	CognitoClientSecret string
@@ -45,6 +46,7 @@ func Load(envFile string) (Config, error) {
 		FilesDir:            get("HUB_FILES_DIR", "data/files"),
 		RequireHTTPS:        os.Getenv("HUB_REQUIRE_HTTPS") == "1",
 		OwnerID:             get("HUB_OWNER_ID", "owner"),
+		Typst:               get("HUB_TYPST", "typst"),
 		CognitoIssuer:       os.Getenv("HUB_COGNITO_ISSUER"),
 		CognitoClientID:     os.Getenv("HUB_COGNITO_CLIENT_ID"),
 		CognitoClientSecret: os.Getenv("HUB_COGNITO_CLIENT_SECRET"),
