@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -40,6 +41,7 @@ type ProfileAgentItem struct {
 	Fields ProfileItemEdit `json:"fields"`
 
 	ImportID string `json:"import_id,omitempty"` // só em proposta guardada
+	AutoRef  bool   `json:"auto_ref,omitempty"`  // idem: a referência saiu do título
 }
 
 // ProfileAgentResult é o que aconteceu com um item.
@@ -155,7 +157,10 @@ func (r *Repo) SaveProfileItems(ctx context.Context, importID, label string, ite
 // para um item inválido não deixar nada pela metade. seen são as referências já
 // tratadas neste lote.
 func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in ProfileAgentItem, seen map[string]bool) (res ProfileAgentResult, err error) {
-	in.Ref, in.Reason, in.ImportID, in.Fields.CategoryID = norm.Text(in.Ref), cleanBlock(in.Reason), "", nil
+	in.Ref, in.Reason, in.ImportID, in.AutoRef, in.Fields.CategoryID = norm.Text(in.Ref), cleanBlock(in.Reason), "", false, nil
+	if utf8.RuneCountInString(in.Ref) > maxProfileTitle {
+		return res, invalid("a referência passa de %d caracteres", maxProfileTitle)
+	}
 	if utf8.RuneCountInString(in.Reason) > 1000 {
 		return res, invalid("o motivo passa de 1000 caracteres")
 	}
@@ -169,11 +174,15 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 	}
 
 	loose := in.ID == "" && in.Ref == "" // só o título diz qual item é
-	cur, found, err := r.matchAgentItem(ctx, q, in, cat)
+	cur, found, err := r.matchAgentItem(ctx, q, in, cat, importID, seen)
 	if err != nil {
 		return res, err
 	}
 	autoRef := cur.autoRef
+	oldRef := ""
+	if found && in.ID == "" && in.Ref != "" && in.Ref != cur.Ref { // achado pelo título: passa a ter esta ref
+		oldRef, cur.Ref, cur.autoRef, autoRef = cur.Ref, in.Ref, false, false
+	}
 	if found {
 		in.Ref = cur.Ref
 		res.ID, res.Ref, res.Title = cur.ID, cur.Ref, cur.Title
@@ -224,6 +233,12 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 	if err = checkProfileItem(next); err != nil {
 		return res, err
 	}
+	// só agora, com o item validado, a ref nova é gravada
+	if oldRef != "" {
+		if err = r.adoptRef(ctx, q, cur.ID, oldRef, cur.Ref); err != nil {
+			return res, err
+		}
+	}
 	if !fresh && sameProfileContent(base, next) {
 		res.Result = ProfileUnchanged
 		return res, nil
@@ -262,7 +277,7 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 	}
 	if kind != "" {
 		in.Category = ""
-		in.Ref = next.Ref
+		in.Ref, in.AutoRef = next.Ref, next.autoRef
 		itemID := ""
 		if !fresh {
 			itemID = base.ID
@@ -328,8 +343,8 @@ func str(p *string) string {
 
 // matchAgentItem acha o item de que o agente fala: por id, por referência ou pelo
 // título na categoria. Com uma ref nova, o título só vale para um item que ainda
-// não tem ref própria; ele passa a ter esta.
-func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentItem, cat *ProfileCategory) (none ProfileItem, found bool, err error) {
+// não tem ref própria e que esta importação não tocou.
+func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentItem, cat *ProfileCategory, importID string, seen map[string]bool) (none ProfileItem, found bool, err error) {
 	if in.ID != "" {
 		i, err := r.profileItem(ctx, q, "id", in.ID)
 		return i, err == nil, err
@@ -343,14 +358,15 @@ func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentIte
 	if cat == nil || in.Fields.Title == nil || itemKey(*in.Fields.Title) == "" {
 		return none, false, nil
 	}
+	derived := titleRef(cat.Slug, *in.Fields.Title)
 	same, err := r.sameTitle(ctx, q, cat.ID, itemKey(*in.Fields.Title), in.Ref != "")
 	if err != nil {
 		return none, false, err
 	}
 	if len(same) == 0 {
 		// o usuário pode ter trocado o título: a referência tirada dele continua a mesma
-		i, err := r.profileItem(ctx, q, "ref", titleRef(cat.Slug, *in.Fields.Title))
-		if errors.Is(err, ErrNotFound) || err == nil && !i.autoRef {
+		i, err := r.profileItem(ctx, q, "ref", derived)
+		if errors.Is(err, ErrNotFound) || err == nil && in.Ref != "" && !i.autoRef {
 			return none, false, nil
 		}
 		if err != nil {
@@ -358,22 +374,46 @@ func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentIte
 		}
 		same = []ProfileItem{i}
 	}
+	if in.Ref != "" {
+		free := same[:0]
+		for _, i := range same {
+			var n int
+			if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM profile_item_history WHERE owner_id = ? AND item_id = ? AND import_id = ?`,
+				r.owner, i.ID, importID).Scan(&n); err != nil {
+				return none, false, err
+			}
+			if n == 0 && !seen[i.Ref] {
+				free = append(free, i)
+			}
+		}
+		same = free
+	}
+	if len(same) == 0 {
+		return none, false, nil
+	}
 	if len(same) > 1 && !same[1].deleted {
+		if in.Ref != "" { // não dá para saber qual é: vira um item novo
+			return none, false, nil
+		}
+		for _, i := range same {
+			if i.Ref == derived {
+				return i, true, nil
+			}
+		}
 		return none, false, invalid("há mais de um item com este título: informe a ref ou o id")
 	}
-	i := same[0]
-	if in.Ref != "" {
-		if _, err := q.ExecContext(ctx, `UPDATE profile_items SET ref = ?, ref_hash = ?, auto_ref = 0 WHERE owner_id = ? AND id = ?`,
-			in.Ref, hashOf(in.Ref), r.owner, i.ID); err != nil {
-			return none, false, err
-		}
-		if _, err := q.ExecContext(ctx, `UPDATE profile_questions SET subject = ? WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
-			in.Ref, r.owner, i.Ref); err != nil {
-			return none, false, err
-		}
-		i.Ref, i.autoRef = in.Ref, false
+	return same[0], true, nil
+}
+
+// adoptRef troca a referência de um item achado pelo título.
+func (r *Repo) adoptRef(ctx context.Context, q querier, id, old, ref string) error {
+	if _, err := q.ExecContext(ctx, `UPDATE profile_items SET ref = ?, ref_hash = ?, auto_ref = 0 WHERE owner_id = ? AND id = ?`,
+		ref, hashOf(ref), r.owner, id); err != nil {
+		return err
 	}
-	return i, true, nil
+	_, err := q.ExecContext(ctx, `UPDATE profile_questions SET subject = ? WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
+		ref, r.owner, old)
+	return err
 }
 
 // sameTitle devolve os itens da categoria com o mesmo título, os da lixeira por último.
@@ -500,6 +540,9 @@ func (r *Repo) askCategory(ctx context.Context, q querier, importID string, in P
 	}
 	kept := p.Items[:0]
 	for _, i := range p.Items {
+		if in.ID == "" && in.Ref == "" && same(i) && i.ImportID == importID && !reflect.DeepEqual(i.Fields, in.Fields) {
+			return res, invalid("esta importação já tem outro item com este título: dê uma ref diferente a cada um")
+		}
 		if !same(i) {
 			kept = append(kept, i)
 		}
@@ -698,6 +741,9 @@ func (r *Repo) acceptProposal(ctx context.Context, q querier, p profileQuestionR
 		base, action, result = cur, "editado", ProfileUpdated
 	case !errors.Is(err, ErrNotFound):
 		return res, err
+	}
+	if action == "criado" {
+		base.autoRef = in.AutoRef
 	}
 	next := in.Fields.merge(base)
 	if p.Kind == "numero" && in.Fields.unproven() { // o usuário é a origem

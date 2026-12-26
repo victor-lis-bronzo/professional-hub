@@ -143,3 +143,41 @@ func TestRespostaNaoGuardaConteudoETituloLongoVale(t *testing.T) {
 		t.Errorf("título longo: %v", err)
 	}
 }
+
+func TestReferenciaDoTituloNaoDerrubaOLote(t *testing.T) {
+	r := newRepo(t)
+	_, res := save(t, r, agentItem("", "numeros", "Vendas", "Cresceram 40%", "", oculto))
+	out, _ := r.AnswerProfileQuestion(ctx, res[0].QuestionID, true)
+	r.UpdateProfileItem(ctx, out[0].ID, ProfileItemEdit{Title: p("Vendas do mês")})
+	save(t, r, agentItem("projetos/leitor", "projetos", "Leitor", "", "", oculto))
+	r.UpdateProfileItem(ctx, item(t, r, "projetos/leitor").ID, ProfileItemEdit{Title: p("Outro")})
+	_, res = save(t, r, agentItem("", "numeros", "Vendas", "", "", oculto), agentItem("", "projetos", "Leitor", "", "", oculto))
+	if len(res) != 2 || len(profile(t, r).Items) != 2 {
+		t.Errorf("resultados = %+v", res)
+	}
+}
+
+func TestRefNovaNaoJuntaNemGravaItemInvalido(t *testing.T) {
+	r := newRepo(t)
+	a := agentItem("", "experiencia", "Desenvolvedor", "Empresa A", "", oculto)
+	b := agentItem("exp/b", "experiencia", "Desenvolvedor", "Empresa B", "", oculto)
+	_, res := save(t, r, a, b)
+	wantResult(t, res, ProfileCreated, ProfileCreated)
+	_, res = save(t, r, a, b) // importar de novo não repete nem fica ambíguo
+	wantResult(t, res, ProfileUnchanged, ProfileUnchanged)
+	_, res = save(t, r, agentItem("exp/c", "experiencia", "Desenvolvedor", "Empresa C", "", oculto))
+	wantResult(t, res, ProfileCreated)
+
+	_, res = save(t, r, agentItem("", "projetos", "X", "", "", oculto))
+	_, res = save(t, r, agentItem(strings.Repeat("r", 400), "projetos", "X", "", "", oculto))
+	wantResult(t, res, ProfileFailed)
+	if _, err := r.UpdateProfileItem(ctx, item(t, r, "projetos/x").ID, ProfileItemEdit{Body: p("meu")}); err != nil {
+		t.Errorf("o item ficou com ref inválida: %v", err)
+	}
+}
+
+func TestCategoriaNovaNaoPerdeItemDeMesmoTitulo(t *testing.T) {
+	r := newRepo(t)
+	_, res := save(t, r, agentItem("", "Nova", "Dev", "Empresa A", "", oculto), agentItem("", "Nova", "Dev", "Empresa B", "", oculto))
+	wantResult(t, res, ProfileAsked, ProfileFailed)
+}
