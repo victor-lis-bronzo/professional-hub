@@ -104,11 +104,15 @@
   section(titles.projects, {
     for p in projects {
       let url = field(p, "url")
-      let head = {
-        strong(field(p, "name"))
-        if url != none { [ | ]; box(link(if url.starts-with("http") { url } else { "https://" + url })[#link-text(url)]) }
-      }
-      block(breakable: false, above: 0.8em * fit-gap, below: 0.3em * fit-gap, row(head, period(p)))
+      // Link em linha própria: ao lado do nome, empurraria o período para a linha de
+      // baixo. `lang: "en"` evita o hífen repetido que o português põe na quebra.
+      block(breakable: false, above: 0.8em * fit-gap, below: 0.3em * fit-gap, {
+        row(strong(field(p, "name")), period(p))
+        if url != none and link-text(url) != "" {
+          linebreak()
+          text(lang: "en", link(if url.starts-with("http") { url } else { "https://" + url }, link-text(url)))
+        }
+      })
       let description = field(p, "description")
       if description != none { description }
       let bullets = strs(get(p, "bullets"))

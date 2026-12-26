@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -495,5 +496,22 @@ func TestContextoEAnotacoesDaCandidatura(t *testing.T) {
 	}
 	if _, msg := e.call(t, "contexto_candidatura", map[string]any{"application_id": "nao-existe"}); !strings.Contains(msg, "não encontrado") {
 		t.Errorf("inexistente: %q", msg)
+	}
+}
+
+// O agente só envia projetos pelo MCP: todos os campos precisam chegar ao banco.
+func TestProjetosDoCurriculoChegamInteiros(t *testing.T) {
+	e := setup(t)
+	want := map[string]any{"name": "Projeto Exemplo", "url": "https://github.com/exemplo/projeto", "start": "2024", "end": "2025",
+		"current": true, "description": "Servidor MCP fictício.", "bullets": []any{"Escreveu os testes."}}
+	c := curriculo()
+	c["projects"] = []any{want}
+	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com/vaga/projetos",
+		"job_title": "Dev", "company_name": "Empresa Exemplo", "curriculo": c})
+	app := e.mustCall(t, "consultar_candidatura", map[string]any{"id": str(out, "application", "id")})
+	data, _ := app["application"].(map[string]any)["cv_data"].(map[string]any)
+	got, _ := data["projects"].([]any)
+	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Errorf("projects = %v, quer %v", got, want)
 	}
 }

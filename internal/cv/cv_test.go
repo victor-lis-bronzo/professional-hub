@@ -123,7 +123,14 @@ func TestAvisosDeIdiomaEProjetoSemNome(t *testing.T) {
 	if !strings.Contains(got, "idioma não informado") || !strings.Contains(got, "1 projeto(s) sem nome") {
 		t.Errorf("avisos = %q", got)
 	}
-	r, err = Validate([]byte(`{` + base + `,"lang":"en","projects":[{"name":"Sample"}]}`))
+	r, err = Validate([]byte(`{` + base + `,"projects":"texto solto"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got = strings.Join(r.Warnings, "; "); !strings.Contains(got, "projetos fora do formato") {
+		t.Errorf("avisos = %q", got)
+	}
+	r, err = Validate([]byte(`{` + base + `,"lang":"en","projects":[{"name":"Sample"},{"name":2048}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}

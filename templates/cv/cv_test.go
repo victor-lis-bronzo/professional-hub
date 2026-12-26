@@ -147,7 +147,7 @@ func TestCompleto(t *testing.T) {
 	assertClean(t, text)
 	assertOrder(t, text, "Maria Exemplo Silva", "maria.exemplo@example.com", "Resumo Profissional",
 		"Experiência Profissional", "Desenvolvedora Back-end", "Jan 2022 – Presente", "Estagiária",
-		"Projetos", "Projeto Exemplo", "github.com/mariaexemplo/projeto-exemplo", "2024 – Presente", "Servidor MCP", "Escreveu os testes",
+		"Projetos", "Projeto Exemplo", "2024 – Presente", "github.com/mariaexemplo/projeto-exemplo", "Servidor MCP", "Escreveu os testes",
 		"Formação Acadêmica", "Habilidades", "Linguagens: Go, SQL, TypeScript", "Certificações", "Idiomas", "Inglês – Avançado")
 	if got := headingSet(text); len(got) != len(headings) {
 		t.Errorf("seções presentes = %v, quer todas", got)
@@ -158,7 +158,7 @@ func TestInglesTraduzTitulosEMostraProjetos(t *testing.T) {
 	text := pdftotext(t, compile(t, "ingles"))
 	assertClean(t, text)
 	assertOrder(t, text, "Professional Summary", "Work Experience", "Jan 2022 – Present", "Projects", "Sample Project",
-		"github.com/mariaexemplo/sample-project", "2024 – 2025", "MCP server", "Private Project", "Internal tool",
+		"2024 – 2025", "github.com/mariaexemplo/sample-project", "MCP server", "Private Project", "Internal tool",
 		"Education", "Skills", "Certifications", "Languages", "English – Intermediate (B1)")
 	if got := headingSet(text); len(got) != 0 {
 		t.Errorf("títulos em português no currículo em inglês: %v", got)
