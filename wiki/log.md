@@ -258,3 +258,6 @@ type: log
 ## [2026-12-26] decision | O hub guarda o perfil profissional (#59, #60)
 - Criadas: [[2026-12-26-perfil-no-hub]], [[br-025-agente-acessa-o-perfil-inteiro]], [[br-026-agente-pergunta-antes-de-mudar-o-perfil]], [[br-027-perfil-nao-guarda-conteudo-sigiloso]], [[br-028-usuario-define-categorias-do-perfil]], [[req-008-manter-meu-perfil-no-hub]] e as tasks [[perfil-dados-e-api]], [[perfil-no-mcp]] e [[ui-perfil]].
 - Atualizados: schema R3 e R7 (aprovado pelo usuário), [[br-020-agente-nao-apaga-nem-exporta-tudo]], [[dossie-linkedin-skill]], [[regras-de-publicacao]], [[contencao-de-dano]], [[2026-12-21-claude-como-cerebro-hub-como-mcp]], [[glossary]], [[catalog]], [[overview]], [[modelo-de-dominio]], atores e montagem do currículo.
+
+## [2026-12-26] implement | Dados e API do perfil (#61)
+- Atualizados: [[perfil-dados-e-api]], [[index]].
