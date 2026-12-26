@@ -240,3 +240,6 @@ type: log
 
 ## [2026-12-26] feature | Roteiro de busca de vagas para o agente
 - [[integracoes-e-mcp]], [[pipeline-de-vagas]], [[curadoria-de-vagas]]: o hub passa a dizer como buscar (fontes, cotas de esforço, regra de parada e relatório de cobertura). O agente parava cedo porque as instruções só tratavam da vaga já encontrada. Nenhuma regra de negócio mudou.
+
+## [2026-12-26] feature | Login OAuth no MCP para o Gemini (#54)
+- Criada [[oauth-no-mcp]]. Atualizados: [[2026-12-21-autenticacao-cognito]], [[contencao-de-dano]]. O hub emite client ID, segredo e tokens; o Cognito segue fazendo o login. O token de API fixo continua. Falta conectar o Gemini de verdade.

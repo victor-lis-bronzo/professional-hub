@@ -32,7 +32,7 @@ O desenho da interface está em [docs/design.md](docs/design.md).
 
 ```mermaid
 flowchart LR
-    A[Agente de IA] -->|MCP, com token| C
+    A[Agente de IA] -->|MCP, com token ou OAuth| C
     U[Navegador] -->|HTTPS| C
     subgraph EC2[EC2 t4g.micro]
         C[Caddy] --> H[hub: API, MCP e interface]
@@ -98,7 +98,7 @@ Precisa de Go, Node e um user pool do Amazon Cognito para entrar na interface. S
 
 1. Gere o `.env` com `scripts/preparar-local.sh` e preencha as variáveis `HUB_COGNITO_*` ([.env.example](.env.example)). O app client precisa aceitar `http://localhost:8080/auth/callback`.
 2. Rode `make run` e abra `http://localhost:8080`.
-3. Crie um token em **Mais > Acesso do MCP** e registre `http://127.0.0.1:8080/mcp` no seu agente, com o cabeçalho `Authorization: Bearer <token>`.
+3. Crie um token em **Mais > Acesso do MCP** e registre `http://127.0.0.1:8080/mcp` no seu agente, com o cabeçalho `Authorization: Bearer <token>`. Aplicativos que pedem client ID e segredo, como o Gemini, usam a seção **Conexão por login (OAuth)** da mesma tela.
 
 Os testes rodam com `make test`. Para ver um agente percorrer o fluxo inteiro com dados fictícios, use `scripts/testar-mcp.sh claude`.
 

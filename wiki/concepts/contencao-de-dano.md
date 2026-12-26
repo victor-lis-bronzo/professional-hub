@@ -6,7 +6,7 @@ tags: [seguranca, integracoes]
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [2026-12-21-autenticacao-cognito, guardrails-de-custo-aws, integracoes-e-mcp, limitar-estrago-invasao]
 created: 2026-12-21
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Contenção de dano (se alguém invadir)
@@ -17,6 +17,7 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 | Camada | Medida |
 |---|---|
 | Credencial do agente | Um token por cliente (Claude, Codex, Gemini), guardado como hash, com validade; escopos mínimos (ler critério, escrever vagas e candidaturas); sem apagar em massa, sem exportar tudo, sem mudar critério ou usuários; token de vida curta |
+| Cliente OAuth (ex.: Gemini) | Registrado à mão, com MFA recente; retorno exato, PKCE, consentimento explícito; acesso de 1 hora que só abre o MCP; revogar o cliente ou acionar o interruptor derruba tudo na hora |
 | Ações destrutivas e exportação | Só pela UI, com MFA recente (reautenticação); exclusão é lixeira com retenção antes de apagar de vez |
 | Limites | Quota e rate limit por credencial (ex.: N escritas por hora); pico dispara alerta |
 | Banco | SQLite em arquivo com permissão 0600, em disco criptografado, sem porta de rede; isolamento por dono na camada de dados (RLS se migrar para Postgres) |

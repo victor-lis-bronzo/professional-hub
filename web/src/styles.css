@@ -250,6 +250,10 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .menu-list a:hover, .menu-list button:hover { background: var(--paper); }
 .menu-list a:focus-visible, .menu-list button:focus-visible { outline: 2px solid var(--caramel); }
 .secret code { display: block; margin-top: 6px; font-size: 15px; }
+.copyable { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 12px 0; width: 100%; }
+.copyable ~ .records { margin: 20px 0 24px; }
+.copyable > div { min-width: 0; flex: 1 1 240px; }
+.copyable code { display: block; overflow-wrap: anywhere; font-size: 15px; }
 
 /* ---------- entrada ---------- */
 .login { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 32px; background: var(--espresso); color: var(--on-dark); text-align: center; }

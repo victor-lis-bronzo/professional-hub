@@ -107,6 +107,9 @@ func (r *Repo) createToken(ctx context.Context, kind, name string, scopes []stri
 // ResolveToken confere o segredo e devolve quem ele representa. Não há dono
 // conhecido antes disso, por isso a busca é pelo hash.
 func (s *Store) ResolveToken(ctx context.Context, secret string) (auth.Principal, error) {
+	if strings.HasPrefix(secret, accessPrefix) {
+		return s.resolveOAuth(ctx, secret)
+	}
 	var p auth.Principal
 	err := s.ForOwner(SystemOwner).tx(ctx, func(q querier) error {
 		var scopes, expires string
@@ -170,7 +173,7 @@ func (r *Repo) RevokeToken(ctx context.Context, id string) error {
 	})
 }
 
-// RevokeAll revoga de uma vez todos os tokens de API e as sessões do dono,
+// RevokeAll revoga de uma vez todos os tokens de API, clientes OAuth e sessões do dono,
 // exceto a sessão `keep` (a de quem acionou o interruptor). Devolve quantos.
 func (r *Repo) RevokeAll(ctx context.Context, keep string) (n int64, err error) {
 	err = r.tx(ctx, func(q querier) error {
@@ -178,7 +181,15 @@ func (r *Repo) RevokeAll(ctx context.Context, keep string) (n int64, err error) 
 		if e != nil {
 			return e
 		}
-		n, e = res.RowsAffected()
+		if n, e = res.RowsAffected(); e != nil {
+			return e
+		}
+		// Sem o cliente, nenhum código ou token OAuth dele vale.
+		if res, e = q.ExecContext(ctx, `UPDATE oauth_clients SET revoked_at = ? WHERE owner_id = ? AND revoked_at IS NULL`, r.ts(), r.owner); e != nil {
+			return e
+		}
+		clients, e := res.RowsAffected()
+		n += clients
 		return e
 	})
 	return

@@ -102,3 +102,4 @@ export async function downloadFile(f: FileItem): Promise<void> {
 }
 
 export type ApiToken = { id: string; name: string; scopes: string[]; created_at: string; expires_at: string; revoked_at?: string; last_used_at?: string }
+export type OAuthClient = { id: string; name: string; redirect_uri: string; scopes: string[]; created_at: string; revoked_at?: string; last_used_at?: string }
