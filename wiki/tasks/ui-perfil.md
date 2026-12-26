@@ -1,7 +1,7 @@
 ---
 title: "Aba Perfil na interface"
 type: task
-status: planned
+status: done
 vertical: "base"
 priority: high
 depends_on: ["[[perfil-dados-e-api]]"]
@@ -18,9 +18,13 @@ updated: 2026-12-26
 Tela no desenho Balcão ([[2026-12-25-design-balcao]]). Decisão: [[2026-12-26-perfil-no-hub]].
 
 ## Critérios de aceite
-- [ ] Perfil no menu, no computador e no celular
-- [ ] Adicionar, editar e mandar para a lixeira
-- [ ] Gerir categorias
-- [ ] Responder às dúvidas do agente
-- [ ] Desfazer importação e baixar o perfil
-- [ ] Conferida no navegador em três larguras e pelo teclado
+- [x] Perfil no menu, no computador e no celular
+- [x] Adicionar, editar e mandar para a lixeira
+- [x] Gerir categorias
+- [x] Responder às dúvidas do agente
+- [x] Desfazer importação e baixar o perfil
+- [x] Conferida no navegador em três larguras e pelo teclado
+
+## Entrega
+- `web/src/Profile.tsx`, rota `#/perfil`, com categorias, itens, histórico, dúvidas, importações e download em Markdown.
+- A lixeira mostra os itens do perfil, e o acesso do MCP mostra os escopos em português.

@@ -270,3 +270,6 @@ type: log
 
 ## [2026-12-26] implement | Perfil no MCP (#62)
 - Atualizados: [[perfil-no-mcp]], [[integracoes-e-mcp]], [[index]].
+
+## [2026-12-26] implement | Aba Perfil (#63)
+- Atualizados: [[ui-perfil]], [[index]].
