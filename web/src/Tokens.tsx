@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { call, type ApiToken } from './api'
+import { call, scopeName, type ApiToken } from './api'
 import { scrollToIfCompact } from './nav'
 import { SubHead } from './More'
 import OAuthClients from './OAuthClients'
@@ -49,7 +49,7 @@ export default function TokensPage() {
           {tokens.map((t) => (
             <li key={t.id}>
               <div><b>{t.name}</b>
-                <p>{t.scopes.join(', ')}</p>
+                <p>{t.scopes.map(scopeName).join('; ')}</p>
                 <small>Vale até {new Date(t.expires_at).toLocaleDateString('pt-BR')}. {t.last_used_at ? `Usado ${day(t.last_used_at)}, ${hour(t.last_used_at)}` : 'Nunca usado'}</small></div>
               {t.revoked_at ? <span className="off">Revogado</span> : <button className="ghost red" aria-label={`Revogar ${t.name}`} onClick={() => revoke(t)}>Revogar</button>}
             </li>
@@ -69,7 +69,7 @@ export default function TokensPage() {
             </div>
             <div className="scopes" role="group" aria-label="Escopos">{scopes.map((s) => (
               <label key={s} className="check">
-                <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s] : chosen.filter((x) => x !== s))} /> {s}
+                <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s] : chosen.filter((x) => x !== s))} /> {scopeName(s)}
               </label>
             ))}</div>
             <div className="acts"><button className="btn dark">Criar token</button></div>

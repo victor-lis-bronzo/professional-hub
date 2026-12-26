@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { call, type OAuthClient } from './api'
+import { call, scopeName, type OAuthClient } from './api'
 import { Failure, ask, day, hour } from './ui'
 
 function Copyable({ label, value, onFail }: { label: string; value: string; onFail: (m: string) => void }) {
@@ -50,7 +50,7 @@ export default function OAuthClients({ scopes, version }: { scopes: string[]; ve
         {clients.map((c) => (
           <li key={c.id}>
             <div><b>{c.name}</b>
-              <p>{c.scopes.join(', ')}</p>
+              <p>{c.scopes.map(scopeName).join('; ')}</p>
               <small>{c.last_used_at ? `Usado ${day(c.last_used_at)}, ${hour(c.last_used_at)}` : 'Nunca usado'}</small></div>
             {c.revoked_at ? <span className="off">Revogado</span> : <button className="ghost red" aria-label={`Revogar cliente ${c.name}`} onClick={() => revoke(c)}>Revogar</button>}
           </li>
@@ -66,7 +66,7 @@ export default function OAuthClients({ scopes, version }: { scopes: string[]; ve
         <label className="f">URI de redirecionamento <input type="url" value={redirect} onChange={(e) => setRedirect(e.target.value)} placeholder="https://" required /></label>
         <div className="scopes" role="group" aria-label="Escopos do cliente">{scopes.map((s) => (
           <label key={s} className="check">
-            <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s] : chosen.filter((x) => x !== s))} /> {s}
+            <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s] : chosen.filter((x) => x !== s))} /> {scopeName(s)}
           </label>
         ))}</div>
         <div className="acts"><button className="btn dark">Criar cliente</button></div>

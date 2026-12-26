@@ -3,21 +3,23 @@ import CriteriaPage from './Criteria'
 import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import TokensPage from './Tokens'
+import ProfilePage from './Profile'
 import TrashPage from './Trash'
 import MorePage from './More'
 import { claimSession, getToken, logout, startLogin } from './api'
 import { useCompact } from './nav'
 import { AskHost, Failure, Icon, Mark, type IconName } from './ui'
 
-type Page = 'jobs' | 'applications' | 'criteria' | 'trash' | 'tokens' | 'more'
+type Page = 'jobs' | 'applications' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more'
 const menu: { key: Page; label: string; icon: IconName }[] = [
   { key: 'jobs', label: 'Decidir', icon: 'inbox' },
   { key: 'applications', label: 'Candidaturas', icon: 'send' },
   { key: 'criteria', label: 'Critérios', icon: 'filter' },
+  { key: 'profile', label: 'Perfil', icon: 'user' },
   { key: 'more', label: 'Mais', icon: 'more' },
 ]
 
-const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', criterio: 'criteria', mais: 'more', lixeira: 'trash', acesso: 'tokens' }
+const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', criterio: 'criteria', perfil: 'profile', mais: 'more', lixeira: 'trash', acesso: 'tokens' }
 
 export default function App() {
   const [down, setDown] = useState(false)
@@ -64,7 +66,7 @@ export default function App() {
 
   // Aplicativo sem emendas: a barra do sistema tem a cor do topo de cada tela.
   const compact = useCompact()
-  const inItem = !!focusId && (page === 'jobs' || page === 'applications')
+  const inItem = !!focusId && (page === 'jobs' || page === 'applications' || page === 'profile')
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -93,7 +95,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage />}
       </main>
       <AskHost />

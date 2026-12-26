@@ -230,7 +230,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
                 <label className="f">Dados do currículo (JSON)
                   <textarea name="cv" className="code" rows={18} spellCheck={false} autoFocus defaultValue={JSON.stringify(a.cv_data, null, 2)} />
                 </label>
-                <p className="help">Só candidaturas pendentes podem ser editadas. Depois de marcar como enviada, o currículo fica guardado como foi. Use só fatos do seu dossiê.</p>
+                <p className="help">Só candidaturas pendentes podem ser editadas. Depois de marcar como enviada, o currículo fica guardado como foi. Use só fatos do seu perfil.</p>
                 <div className="acts">
                   <button className="btn dark" type="submit">Salvar currículo</button>
                   <button className="btn" type="button" onClick={() => setEditingCV(false)}>Cancelar</button>
