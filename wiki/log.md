@@ -279,3 +279,6 @@ type: log
 
 ## [2026-12-26] update | README com perfil e revisão de ATS
 - README: resumo do que o hub faz, fluxo, estrutura do código e ferramentas MCP. Capturas novas em `docs/ui` (18 a 21), com dados inventados.
+
+## [2026-12-26] implement | O agente vê o PDF do currículo; modelo v2
+- Criadas: [[2026-12-26-agente-ve-o-pdf]], [[agente-ve-o-pdf]]. Atualizados: [[2026-12-21-template-de-cv-no-mcp]], [[integracoes-e-mcp]], [[index]].

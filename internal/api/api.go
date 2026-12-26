@@ -390,14 +390,15 @@ func (a *API) setApplicationStatus(w http.ResponseWriter, r *http.Request, repo 
 }
 
 // cvTemplate entrega o template da versão pedida para o navegador compilar o PDF.
-// O servidor não compila nem guarda PDF.
 func (a *API) cvTemplate(w http.ResponseWriter, r *http.Request) {
-	if v := r.URL.Query().Get("version"); v != cvtemplate.Version {
+	v := r.URL.Query().Get("version")
+	source, ok := cvtemplate.Source(v)
+	if !ok {
 		httpserver.WriteError(w, http.StatusNotFound, "versão de template desconhecida: "+v)
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]string{
-		"version": cvtemplate.Version, "compiler": cvtemplate.Compiler, "source": cvtemplate.V1})
+		"version": v, "compiler": cvtemplate.Compiler, "source": source})
 }
 
 // listAudit mostra as últimas entradas da auditoria do dono (só leitura).

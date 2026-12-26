@@ -1,7 +1,7 @@
-# Contrato dos dados do currículo (template v1)
+# Contrato dos dados do currículo (templates v1 e v2)
 
 Envie **apenas dados em JSON**; o hub guarda o JSON e a versão do template, e o PDF é
-compilado no navegador do usuário. Não escreva Typst e não gere PDF.
+compilado pelo próprio hub. Não escreva Typst e não gere PDF.
 
 ## Obrigatórios (BR-014)
 - `name`: nome completo.
@@ -29,9 +29,9 @@ Texto vazio, só espaços, `null`, `"N/A"` e `"-"` valem como **ausente**. Campo
 rótulo; seção sem conteúdo some com o título (BR-016). Datas são texto livre (ex.: `"Jan 2022"`).
 
 ## Uma página
-O currículo deve caber em **1 página A4**. O navegador compila, conta as páginas e, se passar de 1, repete com
+O currículo deve caber em **1 página A4**. O hub compila, conta as páginas e, se passar de 1, repete com
 passos de compactação (fonte 10,5 → 10 → 9,5 pt, margens e espaçamentos menores) até o piso de 9,5 pt; o passo
-vai no campo interno `_fit` (0 a 3), que o navegador injeta ao compilar e que **não faz parte dos seus dados**: não o envie.
+vai no campo interno `_fit` (0 a 3), que o hub injeta ao compilar e que **não faz parte dos seus dados**: não o envie.
 Se no piso ainda passar de 1 página, a interface avisa ("o currículo tem N páginas; reduza o conteúdo"). Por isso,
 escreva enxuto: escolha as experiências e realizações mais relevantes para a vaga em vez de listar tudo. O período
 do cargo (ex.: "mar/2025 – Presente") nunca quebra de linha; cargo longo quebra antes dele.

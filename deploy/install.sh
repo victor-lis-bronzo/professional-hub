@@ -11,8 +11,12 @@ src=$(cd "$(dirname "$0")" && pwd)
 [ -f "$src/hub-linux-arm64" ] || { echo "rode o install.sh de dentro do pacote extraído" >&2; exit 1; }
 caddy_version=2.11.9
 caddy_sha512=9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0
+typst_version=0.14.2 # o mesmo núcleo do typst.ts do navegador (templates/cv/embed.go)
+typst_sha256=491b101aa40a3a7ea82a3f8a6232cabb4e6a7e233810082e5ac812d43fdcd47a
 echo "== pacotes"
-dnf install -y -q sqlite
+dnf install -y -q sqlite xz
+# Só para o agente ver o PDF: sem eles o hub funciona e a ferramenta avisa.
+dnf install -y -q poppler-utils || echo "AVISO: poppler-utils não instalado; o agente não vai ver o PDF" >&2
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -25,6 +29,12 @@ curl -fsSLO --proto '=https' "$base/$file"
 echo "$caddy_sha512  $file" | sha512sum -c -
 tar -xzf "$file" caddy
 
+echo "== Typst $typst_version"
+typst_dir=typst-aarch64-unknown-linux-musl
+curl -fsSLO --proto '=https' "https://github.com/typst/typst/releases/download/v$typst_version/$typst_dir.tar.xz"
+echo "$typst_sha256  $typst_dir.tar.xz" | sha256sum -c -
+tar -xJf "$typst_dir.tar.xz" "$typst_dir/typst"
+
 cp "$src"/{hub.service,caddy.service,hub-backup.service,hub-backup.timer,backup.sh,hub-deploy.sh,hub.env.example,Caddyfile} .
 cp "$src/hub-linux-arm64" hub
 
@@ -33,6 +43,7 @@ id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --shell /
 
 install -m 0755 hub /usr/local/bin/hub
 install -m 0755 caddy /usr/local/bin/caddy
+install -m 0755 "$typst_dir/typst" /usr/local/bin/typst
 install -m 0755 backup.sh /usr/local/bin/hub-backup
 install -m 0755 hub-deploy.sh /usr/local/sbin/hub-deploy
 install -m 0644 hub.service caddy.service hub-backup.service hub-backup.timer /etc/systemd/system/

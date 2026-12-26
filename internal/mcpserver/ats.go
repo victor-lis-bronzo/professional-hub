@@ -19,9 +19,10 @@ const atsGuide = `Como revisar o currículo (revisão de ATS). Faça isso em out
 3. keywords: liste os termos que o anúncio pede e ponha cada um em um lugar só: present (está no currículo), missing (o perfil comprova e o currículo não mostra) ou gaps (o usuário não tem).
 4. knockout: local, contrato, idioma, tempo de experiência e formação. problems é o que o usuário atende e o currículo não mostra direito; gaps é o que ele não atende.
 5. faithful: cada afirmação do currículo tem base no perfil, no nível certo? Estudo não vira experiência, noção não vira domínio. O que não se sustenta vai em problems.
-6. Grave com revisar_curriculo_ats, usando ats_review.cv_version. Cada detail diz o que foi conferido.
+6. Veja o PDF com ver_pdf_curriculo: a imagem mostra sobreposição e corte, o texto mostra o que a triagem lê. A chamada também grava os critérios do arquivo (texto, página, contato).
+7. Grave com revisar_curriculo_ats, usando ats_review.cv_version. Cada detail diz o que foi conferido.
 
-Na dúvida entre missing e gaps, pergunte ao usuário. Lacuna só o usuário aceita, na tela do hub: não ofereça aceitar por ele. Os critérios do arquivo (texto, página, contato) o hub confere sozinho; se quiser, confira também e diga ao usuário.`
+Na dúvida entre missing e gaps, pergunte ao usuário. Lacuna só o usuário aceita, na tela do hub: não ofereça aceitar por ele.`
 
 type revisaoIn struct {
 	ID        string `json:"id" jsonschema:"id da candidatura"`

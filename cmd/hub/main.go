@@ -25,6 +25,7 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/ratelimit"
+	"github.com/victor-lis-bronzo/professional-hub/internal/render"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	"github.com/victor-lis-bronzo/professional-hub/web"
 )
@@ -85,7 +86,7 @@ func run() error {
 			PublicURL:    publicURL,
 			LoginLimiter: ratelimit.New(30, 0, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
-			MCP:          mcpserver.New(version, st, aud),
+			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), aud),
 			API:          api.New(st, files),
 			Static:       static,
 			Audit:        aud,

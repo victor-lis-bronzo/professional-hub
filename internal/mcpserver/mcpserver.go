@@ -16,6 +16,7 @@ import (
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
+	"github.com/victor-lis-bronzo/professional-hub/internal/render"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	cvtemplate "github.com/victor-lis-bronzo/professional-hub/templates/cv"
 )
@@ -43,7 +44,8 @@ Candidatura:
 - Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
 - Enquanto a candidatura está "pendente" dá para ajustar o currículo com editar_candidatura (envie o currículo completo de novo; ele substitui o anterior). Depois de enviada, o currículo está congelado.
 - Todo currículo passa pela revisão de ATS antes do envio: consultar_candidatura traz como_revisar e a situação em application.ats_review; grave o resultado com revisar_curriculo_ats. Depois de registrar_candidatura, avise o usuário que falta revisar, de preferência em outra conversa ou outro agente. Correção se resolve com editar_candidatura e nova revisão; lacuna só o usuário aceita, na tela do hub.
-- Quando o usuário entregar o arquivo do currículo (o PDF baixado do hub ou outro), extraia o texto (ex.: pdftotext -layout) e confira a ordem de leitura, uma página, o contato e os títulos de seção, e diga o que passou e o que não.
+- Para ver o PDF pronto (imagem e texto) e conferir o arquivo, use ver_pdf_curriculo; o usuário não precisa abrir o hub.
+- Quando o usuário entregar outro arquivo de currículo, extraia o texto (ex.: pdftotext -layout) e confira a ordem de leitura, uma página, o contato e os títulos de seção, e diga o que passou e o que não.
 - Se o hub devolver erro, leia a mensagem: ela diz o que falta.
 
 Perfil: para importar ("joga meu dossiê no hub"), editar ou exportar, comece por ler_perfil e siga como_usar. Nunca guarde contratos, notas fiscais ou nomes sob sigilo; na dúvida, pergunte ao usuário antes.`
@@ -51,12 +53,13 @@ Perfil: para importar ("joga meu dossiê no hub"), editar ou exportar, comece po
 // Server reúne as ferramentas MCP sobre a camada de dados.
 type Server struct {
 	store *store.Store
+	pdf   *render.Renderer
 }
 
 // New cria o servidor MCP e devolve o handler HTTP (transporte streamable).
 // O dono dos dados vem do contexto autenticado de cada chamada (auth.Owner).
-func New(version string, s *store.Store, aud ToolAuditor) http.Handler {
-	m := NewMCP(version, s)
+func New(version string, s *store.Store, pdf *render.Renderer, aud ToolAuditor) http.Handler {
+	m := NewMCP(version, s, pdf)
 	m.AddReceivingMiddleware(requireScope)
 	if aud != nil {
 		m.AddReceivingMiddleware(auditTools(aud))
@@ -81,7 +84,7 @@ var toolScopes = map[string]string{
 	"ler_perfil": auth.ScopePerfilRead, "salvar_no_perfil": auth.ScopePerfilWrite, "descartar_item_do_perfil": auth.ScopePerfilWrite,
 	"responder_duvida_do_perfil": auth.ScopePerfilWrite,
 	"contexto_candidatura":       auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
-	"revisar_curriculo_ats": auth.ScopeCandWrite,
+	"revisar_curriculo_ats": auth.ScopeCandWrite, "ver_pdf_curriculo": auth.ScopeCandWrite,
 }
 
 // requireScope recusa a chamada de ferramenta que o token não cobre.
@@ -130,10 +133,10 @@ func auditTools(aud ToolAuditor) mcp.Middleware {
 
 // NewMCP cria o *mcp.Server com todas as ferramentas (também usado nos testes,
 // com transporte em memória).
-func NewMCP(version string, s *store.Store) *mcp.Server {
+func NewMCP(version string, s *store.Store, pdf *render.Renderer) *mcp.Server {
 	m := mcp.NewServer(&mcp.Implementation{Name: "professional-hub", Version: version},
 		&mcp.ServerOptions{Instructions: Instructions})
-	(&Server{store: s}).register(m)
+	(&Server{store: s, pdf: pdf}).register(m)
 	return m
 }
 
@@ -220,7 +223,7 @@ type listarCandidaturasIn struct {
 	Status string `json:"status,omitempty" jsonschema:"filtra por situação: pendente, enviada, entrevista, oferta, reprovada ou arquivada"`
 }
 
-// Curriculo são os dados do currículo. O PDF é compilado depois, no navegador,
+// Curriculo são os dados do currículo. O PDF é compilado depois,
 // a partir destes dados e do template do hub. Todos os campos são opcionais no
 // esquema para o hub poder dizer exatamente o que falta.
 type Curriculo struct {
@@ -395,14 +398,14 @@ func (s *Server) register(m *mcp.Server) {
 
 	mcp.AddTool(m, &mcp.Tool{Name: "obter_template_cv", Annotations: ro("Template e contrato do currículo"),
 		Description: "Devolve a versão do template de currículo (Typst), o contrato dos dados em JSON (obrigatórios e opcionais), as regras de triagem automática e como adaptar o currículo à vaga (idioma, destaques, projetos). " +
-			"Você envia só os dados; o PDF é compilado no navegador do usuário. Leia o contrato antes de montar o currículo."},
+			"Você envia só os dados; o hub gera o PDF (veja com ver_pdf_curriculo). Leia o contrato antes de montar o currículo."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
 			return map[string]any{
 				"template_version": cvtemplate.Version,
 				"compiler":         cvtemplate.Compiler,
 				"typst_core":       cvtemplate.TypstCoreInBrowser,
 				"data_contract":    cvtemplate.Contract,
-				"template_source":  cvtemplate.V1,
+				"template_source":  cvtemplate.Current,
 				"adaptacao_a_vaga": cvTailoring,
 				"instructions":     "Siga adaptacao_a_vaga para escolher o idioma e os destaques. Monte os dados só com fatos do dossiê, respeitando as regras de publicação. Valide com validar_curriculo e registre com registrar_candidatura.",
 			}, nil
@@ -410,7 +413,7 @@ func (s *Server) register(m *mcp.Server) {
 
 	mcp.AddTool(m, &mcp.Tool{Name: "validar_curriculo", Annotations: ro("Validar currículo (pré-visualização)"),
 		Description: "Valida os dados do currículo sem registrar nada. Devolve valid, o que falta (missing) e avisos (warnings, ex.: \"sem resumo profissional\"). " +
-			"Mostre os avisos ao usuário antes de registrar a candidatura. O servidor não compila PDF."},
+			"Mostre os avisos ao usuário antes de registrar a candidatura."},
 		handle(s, func(ctx context.Context, r *store.Repo, in Curriculo) (any, error) {
 			data, err := json.Marshal(in)
 			if err != nil {
@@ -495,6 +498,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	addATSTools(m, s)
+	addPDFTool(m, s)
 
 	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
 		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +
