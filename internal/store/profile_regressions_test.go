@@ -165,7 +165,11 @@ func TestRefNovaNaoJuntaNemGravaItemInvalido(t *testing.T) {
 	wantResult(t, res, ProfileCreated, ProfileCreated)
 	_, res = save(t, r, a, b) // importar de novo não repete nem fica ambíguo
 	wantResult(t, res, ProfileUnchanged, ProfileUnchanged)
-	_, res = save(t, r, agentItem("exp/c", "experiencia", "Desenvolvedor", "Empresa C", "", oculto))
+	// dois itens do usuário com o mesmo título: a ref diz que este é outro
+	for range 2 {
+		r.CreateProfileItem(ctx, ProfileItemEdit{CategoryID: p("experiencia"), Title: p("Analista"), Body: p("meu")})
+	}
+	_, res = save(t, r, agentItem("exp/c", "experiencia", "Analista", "Empresa C", "", oculto))
 	wantResult(t, res, ProfileCreated)
 
 	_, res = save(t, r, agentItem("", "projetos", "X", "", "", oculto))
