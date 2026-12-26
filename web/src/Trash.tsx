@@ -4,7 +4,7 @@ import { SubHead } from './More'
 import { Failure, day, hour } from './ui'
 
 type Item = { kind: string; id: string; label: string; deleted_at: string }
-const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', anotacao: 'Anotação' }
+const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', anotacao: 'Anotação', perfil: 'Item do perfil' }
 
 // Lixeira: o que foi apagado pode voltar até o fim da retenção (padrão 30 dias).
 export default function TrashPage() {

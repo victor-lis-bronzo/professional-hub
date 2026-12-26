@@ -4,12 +4,15 @@ import { ask } from './ui'
 export const getToken = () => sessionStorage.getItem('hub-token') ?? ''
 export const setToken = (t: string) => sessionStorage.setItem('hub-token', t)
 
+// Tira o prefixo técnico das mensagens do servidor.
+const plain = (m: string) => m.replace(/^dados inválidos: /, '')
+
 async function raw(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch('/api' + path, {
     method,
     headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  }).catch(() => { throw new Error('Sem conexão com o hub. Tente de novo.') })
 }
 
 // O login acontece no Cognito: o hub leva até lá e, na volta, entrega a sessão uma vez.
@@ -45,7 +48,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     sessionStorage.removeItem('hub-token')
     window.dispatchEvent(new Event('hub-logout'))
   }
-  if (!res.ok) throw new Error(data.error ?? `erro ${res.status}`)
+  if (!res.ok) throw new Error(data.error ? plain(data.error) : `erro ${res.status}`)
   return data as T
 }
 
@@ -110,3 +113,22 @@ export async function downloadFile(f: FileItem): Promise<void> {
 
 export type ApiToken = { id: string; name: string; scopes: string[]; created_at: string; expires_at: string; revoked_at?: string; last_used_at?: string }
 export type OAuthClient = { id: string; name: string; redirect_uri: string; scopes: string[]; created_at: string; revoked_at?: string; last_used_at?: string }
+
+const scopeNames: Record<string, string> = {
+  'vagas:ler': 'Ler vagas e critérios', 'vagas:escrever': 'Registrar e avaliar vagas',
+  'candidaturas:ler': 'Ler candidaturas e currículos', 'candidaturas:escrever': 'Registrar e editar candidaturas',
+  'perfil:ler': 'Ler e exportar o perfil inteiro', 'perfil:escrever': 'Importar e editar o perfil',
+}
+export const scopeName = (s: string) => scopeNames[s] ?? s
+
+export type ProfileCategory = { id: string; slug: string; name: string; description?: string; builtin: boolean; hidden: boolean; items: number }
+export type ProfileItem = {
+  id: string; category_id: string; ref: string; title: string; body?: string; proof?: string; source?: string
+  status: string; visibility: string; origin: string; created_at: string; updated_at: string
+}
+export type ProfileQuestion = {
+  id: string; kind: string; question: string; reason?: string; accept_label: string; reject_label: string
+  item_id?: string; title?: string; changes?: { field: string; from?: string; to: string }[]; new_items?: string[]; created_at: string
+}
+export type Profile = { categories: ProfileCategory[]; items: ProfileItem[]; questions: ProfileQuestion[]; imports: { id: string; label: string; items: number; created_at: string }[] }
+export type ItemChange = { id: string; action: string; actor: string; title: string; body?: string; proof?: string; status: string; visibility: string; at: string }
