@@ -74,6 +74,9 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-026 | [[br-026-agente-pergunta-antes-de-mudar-o-perfil]] — O agente deve perguntar ao usuário antes de mudar no perfil o que o usuário escreveu, de tornar um item mais visível ou de guardar um número sem origem. | constraint | active |
 | BR-027 | [[br-027-perfil-nao-guarda-conteudo-sigiloso]] — O perfil não pode guardar contratos, notas fiscais nem nomes sob sigilo. | constraint | active |
 | BR-028 | [[br-028-usuario-define-categorias-do-perfil]] — Só o usuário pode criar, renomear ou esconder uma categoria do perfil. | constraint | active |
+| BR-029 | [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]] — Uma candidatura só deve ser marcada como enviada quando a revisão de triagem automática do currículo atual estiver aprovada. | constraint | active |
+| BR-030 | [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário pode aceitar uma lacuna apontada na revisão do currículo. | constraint | active |
+| BR-031 | [[br-031-curriculo-alterado-perde-a-revisao]] — Uma revisão de currículo deve valer só para a versão revisada. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
@@ -86,6 +89,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-019, BR-023, BR-024 | active |
 | REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021 | active |
 | REQ-008 | [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora | must | BR-017, BR-025, BR-026, BR-027, BR-028 | active |
+| REQ-009 | [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou por uma revisão de triagem automática | must | BR-029, BR-030, BR-031 | active |
 
 ## Perguntas em aberto
 - [ ] Reenviar o mesmo currículo cria uma nova versão ou mantém a anterior? — dono: usuário

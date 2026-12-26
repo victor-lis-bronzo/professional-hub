@@ -6,7 +6,7 @@ updated: 2026-12-26
 
 # Índice
 
-> Última atualização: 2026-12-26 · 90 páginas · 11 fontes
+> Última atualização: 2026-12-26 · 95 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -49,6 +49,9 @@ updated: 2026-12-26
 - [[br-026-agente-pergunta-antes-de-mudar-o-perfil]] — O agente deve perguntar ao usuário antes de mudar no perfil o que o usuário escreveu, de tornar um item mais visível ou de guardar um número sem origem · BR-026 · status: active
 - [[br-027-perfil-nao-guarda-conteudo-sigiloso]] — O perfil não pode guardar contratos, notas fiscais nem nomes sob sigilo · BR-027 · status: active
 - [[br-028-usuario-define-categorias-do-perfil]] — Só o usuário pode criar, renomear ou esconder uma categoria do perfil · BR-028 · status: active
+- [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]] — Uma candidatura só é enviada com a revisão do currículo aprovada · BR-029 · status: active
+- [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário aceita uma lacuna · BR-030 · status: active
+- [[br-031-curriculo-alterado-perde-a-revisao]] — A revisão vale só para a versão revisada · BR-031 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -57,6 +60,7 @@ updated: 2026-12-26
 - [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente · REQ-006 · prioridade: must · status: active
 - [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer · REQ-007 · prioridade: must · status: active
 - [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora · REQ-008 · prioridade: must · status: active
+- [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou pela revisão de ATS · REQ-009 · prioridade: must · status: active
 
 ## Entidades
 - [[dossie-linkedin-skill]] — Repo privado com os fatos profissionais; origem e destino do perfil do hub · fontes: 2
@@ -112,6 +116,7 @@ updated: 2026-12-26
 - [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: done · issue: #61
 - [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: done · issue: #62
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: planned · issue: #63
+- [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 
 ## Fontes
