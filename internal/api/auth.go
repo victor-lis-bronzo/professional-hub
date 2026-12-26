@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,12 +26,12 @@ import (
 const RecentMFA = 10 * time.Minute
 
 const (
-	flowCookie    = "hub_login"  // state, nonce e verificador PKCE, durante o login
+	flowCookie    = "hub_login"  // state, nonce, verificador PKCE e pedido OAuth pendente, durante o login
 	sessionCookie = "hub_sessao" // entrega a sessão à interface, uma única vez
 )
 
 // NewLogin devolve as rotas públicas do login: GET /auth/login, GET
-// /auth/callback e POST /api/auth/session. Quem passa pelo provedor ganha uma
+// /auth/callback e POST /api/auth/session, e as do OAuth do MCP (oauth.go). Quem passa pelo provedor ganha uma
 // sessão dos dados de `owner`. `onFail` é chamado a cada falha no retorno, para a
 // auditoria e o alerta de falhas repetidas.
 func NewLogin(s *store.Store, idp identity.Provider, owner string, onFail func(*http.Request)) http.Handler {
@@ -40,10 +41,11 @@ func NewLogin(s *store.Store, idp identity.Provider, owner string, onFail func(*
 			Secure: back.Scheme == "https", SameSite: same}
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) {
+	// start manda ao provedor. `pending` é o pedido OAuth que espera o login, ou vazio.
+	start := func(w http.ResponseWriter, r *http.Request, pending string) {
 		// O cookie só volta no mesmo endereço do retorno (127.0.0.1 não é localhost).
 		if r.Host != back.Host {
-			http.Redirect(w, r, back.Scheme+"://"+back.Host+"/auth/login", http.StatusFound)
+			http.Redirect(w, r, back.Scheme+"://"+back.Host+r.URL.RequestURI(), http.StatusFound)
 			return
 		}
 		state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
@@ -54,21 +56,38 @@ func NewLogin(s *store.Store, idp identity.Provider, owner string, onFail func(*
 			return
 		}
 		// Lax: o retorno é uma navegação vinda do site do provedor.
-		http.SetCookie(w, cookie(flowCookie, "/auth", state+"."+nonce+"."+verifier, 600, http.SameSiteLaxMode))
+		http.SetCookie(w, cookie(flowCookie, "/auth", state+"."+nonce+"."+verifier+"."+base64.RawURLEncoding.EncodeToString([]byte(pending)), 600, http.SameSiteLaxMode))
 		http.Redirect(w, r, to, http.StatusFound)
-	})
+	}
+	oauth := newOAuth(s, idp, owner, onFail)
+	oauth.login = start
+	oauth.routes(mux)
+	mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) { start(w, r, "") })
 	mux.HandleFunc("GET /auth/callback", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, cookie(flowCookie, "/auth", "", -1, http.SameSiteLaxMode))
-		secret, expires, err := finishLogin(s, idp, owner, r)
+		pending, err := finishLogin(idp, r)
+		var t store.Token
+		var secret string
+		if err == nil && pending == "" { // conectar um cliente não abre a interface
+			t, secret, err = s.ForOwner(owner).CreateSession(r.Context())
+		}
 		if err != nil {
 			log.Printf("login: %v", err)
 			if onFail != nil {
 				onFail(r)
 			}
+			if pending != "" {
+				oauth.problem(w, http.StatusForbidden, "O login foi recusado. Nada foi autorizado.")
+				return
+			}
 			http.Redirect(w, r, "/?login=erro", http.StatusFound)
 			return
 		}
-		http.SetCookie(w, cookie(sessionCookie, "/api/auth/session", secret+"|"+expires, 60, http.SameSiteStrictMode))
+		if pending != "" {
+			oauth.askConsent(w, r, pending)
+			return
+		}
+		http.SetCookie(w, cookie(sessionCookie, "/api/auth/session", secret+"|"+t.ExpiresAt, 60, http.SameSiteStrictMode))
 		http.Redirect(w, r, "/?login=ok", http.StatusFound)
 	})
 	mux.HandleFunc("POST /api/auth/session", func(w http.ResponseWriter, r *http.Request) {
@@ -85,25 +104,27 @@ func NewLogin(s *store.Store, idp identity.Provider, owner string, onFail func(*
 	return mux
 }
 
-// finishLogin confere o retorno do provedor e cria a sessão.
-func finishLogin(s *store.Store, idp identity.Provider, owner string, r *http.Request) (secret, expires string, err error) {
+// finishLogin confere o retorno do provedor. Devolve o pedido OAuth que esperava
+// este login, se houver, mesmo quando o login é recusado.
+func finishLogin(idp identity.Provider, r *http.Request) (pending string, err error) {
 	c, err := r.Cookie(flowCookie)
 	if err != nil {
-		return "", "", errors.New("retorno sem um login iniciado neste navegador")
+		return "", errors.New("retorno sem um login iniciado neste navegador")
 	}
 	f := strings.Split(c.Value, ".")
 	q := r.URL.Query()
-	if len(f) != 3 || f[0] == "" || subtle.ConstantTimeCompare([]byte(f[0]), []byte(q.Get("state"))) != 1 {
-		return "", "", errors.New("state não confere")
+	if len(f) != 4 || f[0] == "" || subtle.ConstantTimeCompare([]byte(f[0]), []byte(q.Get("state"))) != 1 {
+		return "", errors.New("state não confere")
 	}
+	b, err := base64.RawURLEncoding.DecodeString(f[3])
+	if err != nil {
+		return "", errors.New("pedido pendente ilegível")
+	}
+	pending = string(b)
 	if q.Get("code") == "" {
-		return "", "", fmt.Errorf("provedor não devolveu código (%q)", q.Get("error"))
+		return pending, fmt.Errorf("provedor não devolveu código (%q)", q.Get("error"))
 	}
-	if err := idp.Exchange(r.Context(), q.Get("code"), f[1], f[2]); err != nil {
-		return "", "", err
-	}
-	t, secret, err := s.ForOwner(owner).CreateSession(r.Context())
-	return secret, t.ExpiresAt, err
+	return pending, idp.Exchange(r.Context(), q.Get("code"), f[1], f[2])
 }
 
 // needMFA exige MFA confirmado há pouco. O código "mfa_recente" diz à UI para

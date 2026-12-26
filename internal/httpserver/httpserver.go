@@ -28,7 +28,8 @@ type Options struct {
 	Static       fs.FS            // SPA construída (raiz com index.html)
 	Audit        Auditor          // auditoria (pode ser nil)
 	Resolve      Resolver         // credenciais do banco; nil usa APIToken/OwnerID (dev e testes)
-	Login        http.Handler     // rotas públicas do login (pode ser nil)
+	Login        http.Handler     // rotas públicas do login e do OAuth (pode ser nil)
+	PublicURL    string           // endereço público, sem barra final; anuncia o OAuth no 401 do MCP
 	LoginLimiter *ratelimit.Keyed // limite do login por endereço, que não tem credencial ainda
 	RequireHTTPS bool             // recusa chamadas que não chegaram por HTTPS (atrás do proxy)
 	Limiter      *Limiter         // limite de chamadas da credencial (pode ser nil)
@@ -57,13 +58,21 @@ func New(o Options) http.Handler {
 		login := guard(o.LockdownFile, nil, perAddress(o.LoginLimiter, o.Login))
 		mux.Handle("/auth/", login)
 		mux.Handle("POST /api/auth/session", login)
+		mux.Handle("/oauth/", login)
+		for _, p := range oauthMetadata {
+			mux.Handle(p, login)
+		}
 	}
 	if o.API != nil {
-		mux.Handle("/api/", requireToken(resolve, configured, o.Audit, []string{auth.KindSession}, guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, http.StripPrefix("/api", o.API)))))
+		mux.Handle("/api/", requireToken(resolve, configured, o.Audit, []string{auth.KindSession}, "", guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, http.StripPrefix("/api", o.API)))))
 	}
 	if o.MCP != nil {
-		mux.Handle("/mcp", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, guard(o.LockdownFile, o.Limiter, o.MCP)))
-		mux.Handle("/mcp/", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, guard(o.LockdownFile, o.Limiter, o.MCP)))
+		metadata := ""
+		if o.Login != nil && o.PublicURL != "" {
+			metadata = o.PublicURL + "/.well-known/oauth-protected-resource/mcp"
+		}
+		mux.Handle("/mcp", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI, auth.KindOAuth}, metadata, guard(o.LockdownFile, o.Limiter, o.MCP)))
+		mux.Handle("/mcp/", requireToken(resolve, configured, o.Audit, []string{auth.KindAPI, auth.KindOAuth}, metadata, guard(o.LockdownFile, o.Limiter, o.MCP)))
 	}
 	// Sem isto a SPA responderia 200 com HTML, e clientes MCP que procuram os
 	// metadados de OAuth aqui entenderiam errado.
@@ -73,6 +82,13 @@ func New(o Options) http.Handler {
 		return httpsOnly(mux)
 	}
 	return mux
+}
+
+// oauthMetadata são os únicos caminhos de /.well-known/ que existem.
+var oauthMetadata = []string{
+	"/.well-known/oauth-protected-resource",
+	"/.well-known/oauth-protected-resource/mcp",
+	"/.well-known/oauth-authorization-server",
 }
 
 // Resolver confere o segredo e devolve quem ele representa.
@@ -92,13 +108,14 @@ func StaticResolver(token, ownerID string) Resolver {
 // RequireToken recusa a chamada sem credencial válida, sem vazar detalhes, e
 // coloca o chamador no contexto. Sem token configurado, recusa tudo (falha fechada).
 func RequireToken(token, ownerID string, next http.Handler) http.Handler {
-	return requireToken(StaticResolver(token, ownerID), token != "", nil, nil, next)
+	return requireToken(StaticResolver(token, ownerID), token != "", nil, nil, "", next)
 }
 
 // requireToken aceita só credenciais dos tipos `kinds` (vazio = qualquer um).
-// A API aceita sessões da UI; o MCP aceita só tokens de API: um token vazado de
-// um cliente não alcança a API da interface (ações destrutivas, tokens).
-func requireToken(resolve Resolver, configured bool, aud Auditor, kinds []string, next http.Handler) http.Handler {
+// A API aceita sessões da UI; o MCP aceita só tokens de API e de OAuth: um token
+// vazado de um cliente não alcança a API da interface (ações destrutivas, tokens).
+// `metadata`, se houver, diz no 401 onde o cliente descobre como fazer login.
+func requireToken(resolve Resolver, configured bool, aud Auditor, kinds []string, metadata string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !configured {
 			WriteError(w, http.StatusServiceUnavailable, "acesso desativado: nenhuma credencial configurada")
@@ -119,7 +136,14 @@ func requireToken(resolve Resolver, configured bool, aud Auditor, kinds []string
 			if aud != nil {
 				aud.LoginFailed(r)
 			}
-			w.Header().Set("WWW-Authenticate", "Bearer")
+			challenge := "Bearer"
+			if metadata != "" {
+				challenge += ` resource_metadata="` + metadata + `"`
+				if got != "" {
+					challenge += `, error="invalid_token"` // o cliente sabe que é hora de renovar
+				}
+			}
+			w.Header().Set("WWW-Authenticate", challenge)
 			WriteError(w, http.StatusUnauthorized, "credencial ausente ou inválida")
 			return
 		}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { call, type ApiToken } from './api'
 import { scrollToIfCompact } from './nav'
 import { SubHead } from './More'
+import OAuthClients from './OAuthClients'
 import { Failure, ask, day, hour } from './ui'
 
 // Tokens de API dos clientes MCP (Claude, Codex, Gemini): um por cliente, com
@@ -15,6 +16,7 @@ export default function TokensPage() {
   const [secret, setSecret] = useState('')
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [version, setVersion] = useState(0)
   const top = useRef<HTMLElement>(null)
 
   const load = () => call<{ tokens: ApiToken[]; scopes: string[] }>('GET', '/tokens')
@@ -26,7 +28,7 @@ export default function TokensPage() {
     if (await ask({ title: `Revogar o token "${t.name}"?`, body: 'O cliente perde o acesso na hora.', confirm: 'Revogar', danger: true })) run(call('DELETE', `/tokens/${t.id}`))
   }
   async function revokeAll() {
-    if (await ask({ title: 'Revogar todos os acessos?', body: 'Derruba todos os tokens e as outras sessões.', confirm: 'Revogar tudo', danger: true })) run(call('POST', '/tokens/revoke-all'))
+    if (await ask({ title: 'Revogar todos os acessos?', body: 'Derruba todos os tokens, os clientes e as outras sessões.', confirm: 'Revogar tudo', danger: true })) run(call('POST', '/tokens/revoke-all').then(() => setVersion((v) => v + 1)))
   }
 
   return (
@@ -74,9 +76,11 @@ export default function TokensPage() {
           </form>
         </section>
 
+        <OAuthClients scopes={scopes} version={version} />
+
         <section>
           <h2>Interruptor de emergência</h2>
-          <p className="help">Derruba todos os tokens e as outras sessões de uma vez.</p>
+          <p className="help">Derruba todos os tokens, os clientes e as outras sessões de uma vez.</p>
           <button className="btn danger" onClick={revokeAll}>Revogar tudo</button>
         </section>
       </div>
