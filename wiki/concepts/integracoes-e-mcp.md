@@ -38,3 +38,6 @@ Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub 
 |---|---|---|
 | Hub fora do ar | O Claude avisa o usuário | a confirmar |
 | Chamada sem credencial válida | Recusada com erro claro, sem vazar dados | schema R5 |
+
+## Revisão de ATS
+O agente grava a revisão do currículo com `revisar_curriculo_ats`; o hub deriva a situação dos critérios e só o usuário aceita lacuna ([[req-009-so-enviar-curriculo-revisado]]).

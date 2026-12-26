@@ -41,7 +41,8 @@ Candidatura:
 - Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
 - Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
 - Enquanto a candidatura está "pendente" dá para ajustar o currículo com editar_candidatura (envie o currículo completo de novo; ele substitui o anterior). Depois de enviada, o currículo está congelado.
-- Quando o usuário entregar o arquivo do currículo (o PDF baixado do hub ou outro), faça você mesmo, antes de ele enviar, um teste de ATS. É uma instrução, não uma regra: o hub não roda esse teste e nenhuma ferramenta o executa. Confira: (1) extraia o texto do PDF (por exemplo pdftotext -layout) e veja se a ordem de leitura está certa e nada saiu truncado ou embaralhado; (2) uma página, texto selecionável (não imagem), sem tabelas ou colunas que quebrem a leitura; (3) nome, e-mail, telefone e links legíveis no texto extraído; (4) títulos de seção padrão (Experiência, Formação, Habilidades...); (5) as palavras-chave da vaga presentes onde forem verdadeiras, comparando com a descrição da vaga (nunca acrescente o que o dossiê não sustenta); (6) datas e cargos consistentes. Diga item a item o que passou e o que merece atenção, e sugira as correções (com editar_candidatura se ainda estiver pendente).
+- Todo currículo passa pela revisão de ATS antes do envio: consultar_candidatura traz como_revisar e a situação em application.ats_review; grave o resultado com revisar_curriculo_ats. Depois de registrar_candidatura, avise o usuário que falta revisar, de preferência em outra conversa ou outro agente. Correção se resolve com editar_candidatura e nova revisão; lacuna só o usuário aceita, na tela do hub.
+- Quando o usuário entregar o arquivo do currículo (o PDF baixado do hub ou outro), extraia o texto (ex.: pdftotext -layout) e confira a ordem de leitura, uma página, o contato e os títulos de seção, e diga o que passou e o que não.
 - Se o hub devolver erro, leia a mensagem: ela diz o que falta.`
 
 // Server reúne as ferramentas MCP sobre a camada de dados.
@@ -75,6 +76,7 @@ var toolScopes = map[string]string{
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
 	"contexto_candidatura": auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
+	"revisar_curriculo_ats": auth.ScopeCandWrite,
 }
 
 // requireScope recusa a chamada de ferramenta que o token não cobre.
@@ -431,12 +433,16 @@ func (s *Server) register(m *mcp.Server) {
 			if err != nil {
 				return nil, err
 			}
-			return r.CreateApplication(ctx, store.ApplicationInput{
+			res, err := r.CreateApplication(ctx, store.ApplicationInput{
 				JobID: in.JobID, JobURL: in.JobURL, JobTitle: in.JobTitle,
 				CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite,
 				CVData: data, TemplateVersion: cvtemplate.Version, CompilerVersion: cvtemplate.Compiler,
 				Actor: store.ActorAgent, Notes: in.Notes,
 			})
+			if err != nil {
+				return nil, err
+			}
+			return res, markAuthor(ctx, r, &res)
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "editar_candidatura", Annotations: write("Editar currículo da candidatura"),
@@ -446,7 +452,11 @@ func (s *Server) register(m *mcp.Server) {
 			if err != nil {
 				return nil, err
 			}
-			return r.UpdateCV(ctx, in.ID, data, cvtemplate.Version, cvtemplate.Compiler)
+			res, err := r.UpdateCV(ctx, in.ID, data, cvtemplate.Version, cvtemplate.Compiler)
+			if err != nil {
+				return nil, err
+			}
+			return res, markAuthor(ctx, r, &res)
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),
@@ -463,10 +473,20 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidatura", Annotations: ro("Detalhes da candidatura"),
-		Description: "Devolve a candidatura com os dados do currículo, o histórico de situações e as anotações do processo seletivo (annotations)."},
+		Description: "Devolve a candidatura com os dados do currículo, o histórico de situações e as anotações do processo seletivo (annotations). Em candidatura pendente, application.ats_review diz a situação da revisão de ATS e como_revisar diz como revisar."},
 		handle(s, func(ctx context.Context, r *store.Repo, in candidaturaIDIn) (any, error) {
-			return r.GetApplication(ctx, in.ID)
+			d, err := r.GetApplication(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			out := candidaturaComGuia{ApplicationDetail: d}
+			if d.Application.Review != nil {
+				out.ComoRevisar = atsGuide
+			}
+			return out, nil
 		}))
+
+	addATSTools(m, s)
 
 	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
 		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +

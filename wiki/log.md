@@ -262,3 +262,6 @@ type: log
 ## [2026-12-26] implement | Revisão de ATS: regras, dados e API (#66, #67)
 - Criadas: [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]], [[br-030-so-o-usuario-aceita-lacuna]], [[br-031-curriculo-alterado-perde-a-revisao]], [[req-009-so-enviar-curriculo-revisado]], [[revisao-ats-dados-e-api]].
 - Atualizados: [[catalog]], [[index]].
+
+## [2026-12-26] implement | Revisão de ATS no MCP (#68)
+- Criada [[revisao-ats-mcp]]. Atualizados: [[integracoes-e-mcp]], [[index]].

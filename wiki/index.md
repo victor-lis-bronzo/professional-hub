@@ -6,7 +6,7 @@ updated: 2026-12-26
 
 # Índice
 
-> Última atualização: 2026-12-26 · 95 páginas · 11 fontes
+> Última atualização: 2026-12-26 · 96 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -116,6 +116,7 @@ updated: 2026-12-26
 - [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: planned · issue: #61
 - [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: planned · issue: #62
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: planned · issue: #63
+- [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 
