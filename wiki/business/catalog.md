@@ -22,6 +22,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 - Critério de busca editável pelo usuário.
 - Pesquisa sobre a empresa guardada com a vaga.
 - Currículo montado por qualquer agente a partir de um modelo único.
+- Perfil profissional do usuário, editável por ele e pelo agente.
 
 ### Fora do escopo
 - Posts e comunicação em redes sociais.
@@ -69,6 +70,10 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-022 | [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos. | constraint | active |
 | BR-023 | [[br-023-idioma-do-curriculo-segue-a-vaga]] — O currículo deve ser escrito em inglês quando o anúncio está em inglês ou pede inglês, e em português nos outros casos. | constraint | active |
 | BR-024 | [[br-024-curriculo-destaca-o-que-a-vaga-pede]] — O currículo deve destacar o que a vaga pede e o dossiê comprova. | constraint | active |
+| BR-025 | [[br-025-agente-acessa-o-perfil-inteiro]] — O agente autorizado pode ler, editar, importar e exportar o perfil inteiro sem pedir liberação. | enablement | active |
+| BR-026 | [[br-026-agente-pergunta-antes-de-mudar-o-perfil]] — O agente deve perguntar ao usuário antes de mudar no perfil o que o usuário escreveu, de tornar um item mais visível ou de guardar um número sem origem. | constraint | active |
+| BR-027 | [[br-027-perfil-nao-guarda-conteudo-sigiloso]] — O perfil não pode guardar contratos, notas fiscais nem nomes sob sigilo. | constraint | active |
+| BR-028 | [[br-028-usuario-define-categorias-do-perfil]] — Só o usuário pode criar, renomear ou esconder uma categoria do perfil. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
@@ -80,6 +85,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-005 | [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub | must | BR-001, BR-004, BR-005, BR-006 | active |
 | REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-019, BR-023, BR-024 | active |
 | REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021 | active |
+| REQ-008 | [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora | must | BR-017, BR-025, BR-026, BR-027, BR-028 | active |
 
 ## Perguntas em aberto
 - [ ] Reenviar o mesmo currículo cria uma nova versão ou mantém a anterior? — dono: usuário

@@ -41,7 +41,7 @@ flowchart TD
 ## Passos e regras aplicadas
 | # | Passo | Quem | Regras |
 |---|---|---|---|
-| 1 | Usar só fatos do dossiê e suas regras de publicação | [[agente-de-ia]] | [[br-017-curriculo-so-com-fatos-do-dossie]] |
+| 1 | Usar só fatos do dossiê, guardado no perfil, e suas regras de publicação | [[agente-de-ia]] | [[br-017-curriculo-so-com-fatos-do-dossie]] |
 | 2 | Escolher o idioma pelo anúncio | [[agente-de-ia]] | [[br-023-idioma-do-curriculo-segue-a-vaga]] |
 | 3 | Destacar o que a vaga pede | [[agente-de-ia]] | [[br-024-curriculo-destaca-o-que-a-vaga-pede]] |
 | 4 | Conferir as informações mínimas | [[agente-de-ia]] | [[br-014-curriculo-exige-informacoes-minimas]] |

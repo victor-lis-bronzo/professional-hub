@@ -45,7 +45,7 @@ O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidat
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |
 |---|---|---|
-| Fatos do currículo | Só do dossiê, sob as [[regras-de-publicacao]] | [[dossie-linkedin-skill]] |
+| Fatos do currículo | Só do dossiê, sob as [[regras-de-publicacao]] | [[2026-12-26-perfil-no-hub]]; até a importação, [[dossie-linkedin-skill]] |
 | Candidatura sem vaga existente | Hub cria a vaga automaticamente a partir do link | raw 2026-12-21 |
 | Vaga duplicada enviada | Aceita e sinaliza com aviso; o agente deve checar antes de enviar (decidido) | raw 2026-12-21 |
 | Nova candidatura em vaga que já tem uma | Permitida, se a vaga permitir | raw 2026-12-21 |

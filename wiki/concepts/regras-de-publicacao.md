@@ -6,7 +6,7 @@ tags: [vagas, seguranca]
 sources: [raw/2026-12-12-grill-professional-hub.md]
 related: [pipeline-de-vagas, dossie-linkedin-skill]
 created: 2026-12-12
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Regras de publicação (CV e candidaturas)
@@ -16,12 +16,13 @@ updated: 2026-12-21
 O dossiê define o que nunca pode ser publicado. O agente lê essas regras no dossiê antes de gerar o CV e de enviar a candidatura ao hub.
 
 ## O que esta página não guarda
-Os detalhes das regras (valores cobrados, identificação de clientes, prazos de sigilo, situação do emprego atual e afins) ficam **somente no dossiê**, que é privado. Esta wiki só aponta para ele, para que nada sensível seja versionado aqui (schema, R1).
+Os detalhes das regras (valores cobrados, prazos, situação do emprego atual e afins) ficam **somente no perfil e no dossiê**, que são privados. Nomes sob sigilo não entram no perfil ([[br-027-perfil-nao-guarda-conteudo-sigiloso]]). Esta wiki só aponta para eles, para que nada sensível seja versionado aqui (schema, R1).
 
 ## Como funciona no projeto
-- A fonte das regras é a seção "Regras de publicação" do dossiê ([[dossie-linkedin-skill]]); o hub não mantém cópia.
+- As regras ficam na categoria "Regras de publicação" do perfil, no banco do hub ([[2026-12-26-perfil-no-hub]]). Até a importação, valem as do [[dossie-linkedin-skill]].
+- Item **interno** não vai para currículo nem para texto público.
 - Números só entram no CV se o dossiê os marcar como confirmados ou medidos; sem número, usa-se a frase qualitativa do dossiê.
-- Informação que o dossiê proíbe nunca é enviada ao hub, mesmo que o usuário peça sem perceber: o agente avisa e pergunta.
+- Conteúdo sigiloso nunca é enviado ao hub ([[br-027-perfil-nao-guarda-conteudo-sigiloso]]), mesmo que o usuário peça sem perceber: o agente avisa e pergunta.
 
 ## Contradições e incertezas
 > [!CAUTION] As regras do dossiê mudam com o tempo (inclusive prazos). O agente deve reler o dossiê a cada uso, nunca confiar em memória.

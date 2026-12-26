@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[catalog]]", "[[agente-de-ia]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Usuário
@@ -22,6 +22,7 @@ A pessoa que procura emprego, dona dos dados e das decisões no hub.
 - Definir o critério de busca ([[br-008-um-criterio-ativo-por-vez]]).
 - Aprovar, descartar e apagar vagas ([[br-012-vaga-nova-comeca-para-revisar]]).
 - Confirmar ou recusar descartes sugeridos pelo agente ([[br-011-descarte-sugerido-exige-motivo-e-confirmacao]]).
+- Editar o perfil e organizar as categorias ([[br-028-usuario-define-categorias-do-perfil]]).
 - Apagar em definitivo e exportar tudo, com confirmação reforçada ([[br-020-agente-nao-apaga-nem-exporta-tudo]]).
 
 ## Não pode

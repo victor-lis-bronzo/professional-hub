@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Glossário de negócio
@@ -17,14 +17,18 @@ updated: 2026-12-21
 |---|---|---|---|
 | Agente | Assistente de inteligência artificial (Claude, Codex ou Gemini) que trabalha para o usuário, em qualquer lugar. | ~~robô~~, ~~bot~~ | O agente busca vagas e monta o currículo. |
 | Candidatura | A tentativa do usuário de disputar uma vaga: reúne o currículo usado, a situação e o histórico. Sempre pertence a uma vaga. | ~~aplicação~~ | A candidatura à vaga de analista ficou pendente. |
+| Categoria do perfil | Grupo de itens do perfil (ex.: Projetos, Pontos de vista). | — | O usuário criou a categoria "Trabalho voluntário". |
 | Critério de busca | O conjunto de condições que uma vaga precisa cumprir para valer a pena (ex.: contrato CLT, trabalho remoto, nível júnior). | ~~filtro~~, ~~perfil de busca~~ | O critério atual: CLT, remoto, júnior. |
 | Curadoria | Escolher, entre as vagas encontradas, as que merecem ser analisadas. | Busca (apenas encontrar vagas) | O agente fez a curadoria de 12 vagas e separou 3. |
 | Currículo | Documento do usuário preparado para uma candidatura, com experiências, formação e habilidades. | — | O currículo da candidatura à vaga de analista. |
 | Descarte sugerido | Pedido do agente para dispensar uma vaga, com motivo, que só vale depois da confirmação do usuário. | Descarte (feito pelo usuário) | O agente sugeriu descartar a vaga por exigir presença no escritório. |
-| Dossiê | Fonte única dos fatos profissionais do usuário (experiências, projetos, formação). | ~~perfil~~ | Os fatos do currículo vêm do dossiê. |
+| Dossiê | Fonte única dos fatos profissionais do usuário (experiências, projetos, formação). Fica guardado no perfil. | Perfil (onde o dossiê é guardado) | Os fatos do currículo vêm do dossiê. |
+| Dúvida do agente | Pergunta que o agente deixa para o usuário quando não deve mudar o perfil sozinho. | — | "O fechamento caiu para 5 ou para 8 minutos?" |
 | Empresa | Organização que oferece uma ou mais vagas. | ~~empregador~~ | Empresa Exemplo Ltda. |
 | Hub | O produto: o lugar onde o usuário guarda e acompanha vagas, empresas e candidaturas. | — | O usuário revisa as vagas no hub. |
+| Item do perfil | Um fato, ponto de vista ou regra do usuário, com prova, situação e visibilidade: **público**, **só em currículo** ou **interno**. | — | "Inglês avançado" é um item público. |
 | Pesquisa da empresa | Material reunido sobre a empresa (avaliações de funcionários, notícias, anotações) para decidir se ela é boa. | — | Um link de avaliações e uma nota sobre a cultura da empresa. |
+| Perfil | O lugar do hub que guarda o dossiê, organizado em categorias. | Critério de busca | O usuário adicionou um projeto ao perfil. |
 | Repetição | Vaga, empresa ou candidatura que parece já existir. | ~~duplicata~~ | A vaga "Analista Júnior" da Empresa Exemplo já estava no hub. |
 | Situação da vaga | Etapa da vaga na curadoria: **para revisar**, **aprovada**, **descartada** ou **candidatada**. | Situação da candidatura | A vaga está aprovada. |
 | Situação da candidatura | Etapa da candidatura: **pendente** (currículo pronto, ainda não enviado), **enviada**, **entrevista**, **oferta**, **reprovada** ou **arquivada**. | Situação da vaga | A candidatura está enviada. |
