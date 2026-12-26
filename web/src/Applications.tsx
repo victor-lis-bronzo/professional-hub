@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AtsReview, pending, reviewHint } from './AtsReview'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
@@ -24,7 +25,7 @@ const mine = ['entrevista', 'oferta', 'pendente'], closed = ['reprovada', 'arqui
 
 const ago = (n: number) => n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`
 function hint(a: Application) {
-  if (a.status === 'pendente') return 'Falta enviar'
+  if (a.status === 'pendente') return a.ats_review ? reviewHint(a.ats_review) : 'Falta enviar'
   if (a.status === 'enviada') return a.sent_at ? `Enviada ${ago(daysAgo(a.sent_at))}` : 'Enviada'
   return `Desde ${dayMonth(a.updated_at)}`
 }
@@ -46,7 +47,15 @@ function banner(d: ApplicationDetail): { title: string; text: string } | null {
     const left = -daysAgo(n.happened_at)
     return { title: `${noteTitle(n)} ${when(n.happened_at)}`, text: `${left <= 0 ? 'É hoje.' : left === 1 ? 'É amanhã.' : `Faltam ${left} dias.`} ${n.body ?? ''}` }
   }
-  if (a.status === 'pendente') return { title: 'Currículo pronto, falta enviar', text: 'Confira o PDF, envie pelo anúncio e marque como enviada.' }
+  if (a.status === 'pendente') {
+    const v = a.ats_review
+    if (v && v.state !== 'apto') return {
+      title: v.state === 'corrigir' ? 'Currículo reprovado na revisão' : v.state === 'lacunas' ? 'Quase pronto para enviar'
+        : v.state === 'desatualizada' ? 'Falta revisar de novo' : 'Currículo montado, falta revisar',
+      text: `Antes de enviar, falta: ${pending(v)}.`,
+    }
+    return { title: 'Currículo aprovado, falta enviar', text: 'Confira o PDF, envie pelo anúncio e marque como enviada.' }
+  }
   if (a.status === 'enviada') return { title: hint(a), text: 'Agora é com a empresa. Anote aqui qualquer retorno.' }
   if (a.status === 'entrevista') return { title: 'Em processo de entrevista', text: 'Anote a data da próxima conversa para ela aparecer aqui.' }
   return { title: 'Você recebeu uma oferta', text: 'Anote os termos e o prazo de resposta.' }
@@ -68,6 +77,10 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [editingCV, setEditingCV] = useState(false)
   const [cvWarnings, setCvWarnings] = useState<string[]>([])
   const [said, setSaid] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [fileError, setFileError] = useState('')
+  // versão já conferida nesta visita: uma falha não vira repetição sem fim
+  const tried = useRef('')
   // Número da compilação em curso: trocar de candidatura ou editar o currículo descarta o resultado anterior.
   const compilation = useRef(0)
   const preview = useRef<HTMLDivElement>(null)
@@ -84,6 +97,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   useEffect(() => {
     compilation.current++
     setStage(null); setPdf(null); setEditingCV(false); setCvWarnings([]); setFailed(''); setError('')
+    setChecking(false); setFileError(''); tried.current = ''
     // nunca deixa a candidatura anterior na tela enquanto a nova carrega
     setDetail((d) => (d?.application.id === focusId ? d : null))
     if (!focusId) return
@@ -121,6 +135,40 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         setStage(null); setPdf(null); setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? [])
       })
       .catch((err: Error) => setError(err.message))
+  }
+  // Confere o PDF no próprio navegador e guarda o resultado para esta versão do currículo (BR-029).
+  async function checkPdf(a: Application) {
+    const version = a.ats_review?.cv_version
+    if (!version) return
+    tried.current = version
+    setChecking(true); setFileError('')
+    try {
+      const tpl = await call<{ source: string }>('GET', `/cv-template?version=${encodeURIComponent(a.cv_template_version)}`)
+      const [{ compileCV }, { checkFile }] = await Promise.all([import('./pdf'), import('./atsFile')])
+      const out = await compileCV(tpl.source, a.cv_data)
+      const result = await checkFile(out.pdf, out.pages, a.cv_data)
+      await call('PUT', `/applications/${a.id}/review/file`, { cv_version: version, ...result })
+      await refresh(a.id)
+      load()
+    } catch (e) {
+      if (openId.current === a.id) setFileError(`Não deu para conferir o PDF: ${(e as Error).message}`)
+    } finally { if (openId.current === a.id) setChecking(false) }
+  }
+  const open = detail?.application
+  const unchecked = open?.id === focusId && open?.ats_review && !open.ats_review.has_file ? open.ats_review.cv_version : ''
+  useEffect(() => {
+    if (open && unchecked && tried.current !== unchecked) checkPdf(open)
+    // só a versão sem conferência dispara
+  }, [unchecked]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function sendWithoutApproval(a: Application) {
+    const f = await ask({
+      title: 'Já enviou sem a aprovação?', body: 'O hub registra o envio e o histórico mostra que a revisão não estava aprovada. O currículo fica guardado como está. Isso não pode ser desfeito.',
+      field: 'Por quê?', confirm: 'Registrar envio',
+    })
+    if (!f) return
+    call('POST', `/applications/${a.id}/status`, { status: 'enviada', without_approval: true, note: String(f.get('text') ?? '') })
+      .then(() => { setError(''); setSaid(`${a.job_title}: enviada sem aprovação`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
   }
   async function change(a: Application, status: string) {
     // A situação não volta atrás: confirma, e cancelar não muda nada.
@@ -167,7 +215,10 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const others = moves.filter((s) => s !== main)
   // no celular a barra mostra só o passo principal; os outros ficam no menu
   const hideOthers = !!main || others.length > 2
+  const review = a?.status === 'pendente' ? a.ats_review : undefined
+  const blocked = !!review && review.state !== 'apto'
   const actions: Action[] = !a ? [] : [
+    ...(blocked ? [{ label: 'Já enviei mesmo assim', run: () => sendWithoutApproval(a) }] : []),
     ...(a.status === 'pendente' ? [{ label: 'Editar currículo', run: () => setEditingCV(true) }] : []),
     ...(hideOthers ? others.map((s) => ({ label: s === 'reprovada' ? 'Marcar como reprovada' : verb[s], run: () => change(a, s), compact: true })) : []),
   ]
@@ -195,7 +246,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
               <p>{a.company_name}{detail.job.location ? `, ${place(detail.job.location)}` : ''}</p>
               <h1>{a.job_title}</h1>
             </header>
-            {top && <div className="banner"><div><h2>{top.title}</h2><p>{top.text}</p></div><CopyContext path={`/applications/${a.id}`} /></div>}
+            {top && <div className="banner"><div><h2>{top.title}</h2><p>{top.text}</p></div>
+              {blocked ? <button className="btn" onClick={() => document.getElementById('ats')?.scrollIntoView({ block: 'start' })}>Ver o que falta</button> : <CopyContext path={`/applications/${a.id}`} />}</div>}
             <div className="pair paper">
               <Process appId={a.id} detail={detail} onChange={() => refresh(a.id)} />
               <section className="cv">
@@ -237,6 +289,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
                 </div>
               </form>
             )}
+            {review && <AtsReview appId={a.id} review={review} checking={checking} fileError={fileError}
+              onCheck={() => checkPdf(a)} onChange={() => { refresh(a.id); load() }} />}
             <div className="pair">
               <section>
                 <h2>Vaga e empresa</h2>
@@ -259,7 +313,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
           {moves.length > 0 && (
             <div className="bar">
               {others.map((s) => <button key={s} className={hideOthers ? 'btn only-wide' : 'btn'} onClick={() => change(a, s)}>{verb[s]}</button>)}
-              {main && <button className="btn go" onClick={() => change(a, main)}>{verb[main]}</button>}
+              {main && <button className="btn go" disabled={blocked && main === 'enviada'} aria-describedby={blocked ? 'lock' : undefined} onClick={() => change(a, main)}>{verb[main]}</button>}
+              {blocked && review && <span className="lock" id="lock">Antes, falta: <b>{pending(review)}</b></span>}
             </div>
           )}
         </>) : (

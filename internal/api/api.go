@@ -96,7 +96,7 @@ func fail(w http.ResponseWriter, err error) {
 		httpserver.WriteError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition), errors.Is(err, store.ErrCompanyRequired):
 		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
-	case errors.Is(err, store.ErrFrozen):
+	case errors.Is(err, store.ErrFrozen), errors.Is(err, store.ErrNotApproved):
 		httpserver.WriteError(w, http.StatusConflict, err.Error())
 	case isCVError(err):
 		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
@@ -367,12 +367,20 @@ func (a *API) setApplicationStatus(w http.ResponseWriter, r *http.Request, repo 
 	var b struct {
 		Status string `json:"status"`
 		Note   string `json:"note"`
+		// WithoutApproval registra um envio já feito sem a revisão aprovada; note é o motivo.
+		WithoutApproval bool `json:"without_approval"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil {
 		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
 		return
 	}
-	app, err := repo.TransitionApplication(r.Context(), r.PathValue("id"), b.Status, store.ActorUser, b.Note)
+	var app store.Application
+	var err error
+	if b.WithoutApproval && b.Status == store.AppSent {
+		app, err = repo.SendWithoutApproval(r.Context(), r.PathValue("id"), b.Note)
+	} else {
+		app, err = repo.TransitionApplication(r.Context(), r.PathValue("id"), b.Status, store.ActorUser, b.Note)
+	}
 	if err != nil {
 		fail(w, err)
 		return
@@ -404,6 +412,12 @@ func (a *API) listAudit(w http.ResponseWriter, r *http.Request, repo *store.Repo
 // applicationContext devolve o texto Markdown "contexto para me candidatar".
 func (a *API) applicationContext(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	text, err := repo.ApplicationContext(r.Context(), r.PathValue("id"), "")
+	switch r.URL.Query().Get("for") {
+	case "review":
+		text, err = repo.ReviewRequest(r.Context(), r.PathValue("id"))
+	case "fix":
+		text, err = repo.FixRequest(r.Context(), r.PathValue("id"))
+	}
 	if err != nil {
 		fail(w, err)
 		return

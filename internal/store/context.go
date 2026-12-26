@@ -180,3 +180,43 @@ func orDash(s string) string {
 	}
 	return s
 }
+
+const reviewInstruction = "Revise o currículo desta candidatura (revisão de ATS). Não foi você que o montou: confira com olhos novos. Leia a candidatura com consultar_candidatura (application_id %s), siga como_revisar e grave com revisar_curriculo_ats. Não mude o currículo nem a situação."
+
+const fixInstruction = "Corrija o currículo desta candidatura pelos pontos abaixo, só com fatos do meu perfil, usando editar_candidatura (application_id %s, currículo completo). Não mude a situação. Depois, a revisão de ATS precisa ser refeita.\n\n%s"
+
+// ReviewRequest é o pedido, para colar num agente, de revisão do currículo.
+func (r *Repo) ReviewRequest(ctx context.Context, id string) (string, error) {
+	text, err := r.ApplicationContext(ctx, id, "")
+	if err != nil {
+		return "", err
+	}
+	return strings.Replace(text, ContextInstruction, fmt.Sprintf(reviewInstruction, id), 1), nil
+}
+
+// FixRequest é o pedido de correção dos pontos que a revisão atual apontou.
+func (r *Repo) FixRequest(ctx context.Context, id string) (string, error) {
+	d, err := r.GetApplication(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if v := d.Application.Review; v != nil {
+		for _, c := range v.Criteria {
+			if c.Status != CritFix {
+				continue
+			}
+			if len(c.Fixes) == 0 {
+				fmt.Fprintf(&b, "- %s: %s\n", c.Key, c.Detail)
+			}
+			for _, f := range c.Fixes {
+				fmt.Fprintf(&b, "- %s: %s. %s\n", c.Key, f.Term, f.Detail)
+			}
+		}
+	}
+	text, err := r.ApplicationContext(ctx, id, "")
+	if err != nil {
+		return "", err
+	}
+	return strings.Replace(text, ContextInstruction, fmt.Sprintf(fixInstruction, id, b.String()), 1), nil
+}

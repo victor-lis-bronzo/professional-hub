@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -116,6 +117,9 @@ func TestRevisaoAvisaQuandoEOMesmoAutor(t *testing.T) {
 }
 
 func TestDatasEmUmFormatoSo(t *testing.T) {
+	if c := checkDates([]byte(`{"experience":[{"start":"03/2023","end":"atual"},{"start":"02/2022","end":"Present"}]}`)); !c.OK {
+		t.Errorf("cargo em andamento: %+v", c)
+	}
 	for data, ok := range map[string]bool{
 		`{"experience":[{"start":"Mar 2025","current":true},{"start":"set/2023","end":"fev/2025"}]}`: true,
 		`{"experience":[{"start":"2021","end":"2022"}]}`:                                             true,
@@ -145,5 +149,51 @@ func TestRevisaoIsolaDonos(t *testing.T) {
 	}
 	if err := bob.SetCVAuthor(ctx, a.ID, "t"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("autor: %v", err)
+	}
+}
+
+func approve(t *testing.T, r *Repo, id string) {
+	t.Helper()
+	d, err := r.GetApplication(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ver := d.Application.Review.CVVersion
+	if _, err = r.SaveAgentReview(ctx, id, ver, "revisor", goodReview()); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.SaveFileReview(ctx, id, ver, goodFile)
+	if err != nil || v.State != ReviewReady {
+		t.Fatalf("aprovar: %+v %v", v, err)
+	}
+}
+
+// BR-029: sem aprovação não envia; o usuário pode registrar, com motivo, o que já enviou.
+func TestEnvioExigeRevisaoAprovada(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	a := newApplication(t, r, "")
+	if _, err := r.MarkSent(ctx, a.ID, ActorAgent); !errors.Is(err, ErrNotApproved) {
+		t.Fatalf("sem revisão: %v", err)
+	}
+	approve(t, r, a.ID)
+	got, err := r.MarkSent(ctx, a.ID, ActorAgent)
+	if err != nil || got.Status != AppSent {
+		t.Fatalf("aprovada: %+v %v", got, err)
+	}
+
+	b := newApplication(t, r, "")
+	if _, err := r.SendWithoutApproval(ctx, b.ID, " "); !errors.Is(err, ErrInvalid) {
+		t.Errorf("sem motivo: %v", err)
+	}
+	if _, err := s.ForOwner("outro").SendWithoutApproval(ctx, b.ID, "já enviei"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono: %v", err)
+	}
+	if got, err = r.SendWithoutApproval(ctx, b.ID, "enviei pelo portal"); err != nil || got.Status != AppSent {
+		t.Fatalf("sem aprovação: %+v %v", got, err)
+	}
+	d, _ := r.GetApplication(ctx, b.ID)
+	if note := d.Events[len(d.Events)-1].Note; !strings.Contains(note, "enviei pelo portal") {
+		t.Errorf("histórico: %q", note)
 	}
 }

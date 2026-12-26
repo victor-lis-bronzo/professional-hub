@@ -74,6 +74,13 @@ export type Application = {
   id: string; job_id: string; job_title: string; company_name: string; status: string
   cv_data?: unknown; cv_filename: string; cv_template_version: string; cv_compiler_version: string; cv_hash?: string; sent_at?: string
   created_at: string; updated_at: string
+  ats_review?: Review // só enquanto pendente
+}
+export type Finding = { term: string; detail: string; accepted?: boolean }
+export type Criterion = { key: string; status: 'passou' | 'corrigir' | 'lacuna' | 'lacuna_aceita' | 'aguardando'; detail?: string; present?: string[]; fixes?: Finding[]; gaps?: Finding[] }
+export type Review = {
+  state: 'sem_revisao' | 'desatualizada' | 'falta_arquivo' | 'corrigir' | 'lacunas' | 'apto'
+  cv_version: string; fixes: number; gaps: number; criteria: Criterion[]; reviewed_at?: string; same_author?: boolean; has_file: boolean
 }
 export type Annotation = {
   id: string; application_id: string; kind: string; title?: string; body?: string; happened_at: string; origin: string; created_at: string; updated_at: string

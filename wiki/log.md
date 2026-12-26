@@ -265,3 +265,6 @@ type: log
 
 ## [2026-12-26] implement | Revisão de ATS no MCP (#68)
 - Criada [[revisao-ats-mcp]]. Atualizados: [[integracoes-e-mcp]], [[index]].
+
+## [2026-12-26] implement | Revisão de ATS na tela e trava do envio (#69)
+- Criada [[revisao-ats-interface]]. Atualizados: [[br-010-agente-marca-candidatura-enviada]] (exceção), [[candidatura-direta]] (passo de revisão), [[index]].

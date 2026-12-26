@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -206,6 +207,7 @@ func TestAcompanhamentoDeCandidaturas(t *testing.T) {
 	if code, _ := do(t, ts, "POST", "/api/applications/"+id+"/status", `{"status":"entrevista"}`); code != 422 {
 		t.Errorf("pendente -> entrevista: %d", code)
 	}
+	approve(t, st, "dono", id)
 	for _, s := range []string{"enviada", "reprovada"} {
 		if code, out := do(t, ts, "POST", "/api/applications/"+id+"/status", `{"status":"`+s+`","note":"resposta da empresa"}`); code != 200 || out["status"] != s {
 			t.Fatalf("-> %s: %d %v", s, code, out)
@@ -364,10 +366,34 @@ func TestNotasDaVagaEEdicaoDoCurriculoPelaAPI(t *testing.T) {
 	if code, out = do(t, ts, "PATCH", "/api/applications/"+appID, `{"curriculo":{"name":"A"}}`); code != 422 {
 		t.Errorf("currículo inválido: %d %v", code, out)
 	}
+	if code, _ = do(t, ts, "POST", "/api/applications/"+appID+"/status", `{"status":"enviada"}`); code != 409 {
+		t.Errorf("enviar sem revisão: %d", code)
+	}
+	approve(t, st, "dono", appID)
 	if code, _ = do(t, ts, "POST", "/api/applications/"+appID+"/status", `{"status":"enviada"}`); code != 200 {
 		t.Fatalf("enviar: %d", code)
 	}
 	if code, out = do(t, ts, "PATCH", "/api/applications/"+appID, newCV); code != 409 && code != 422 {
 		t.Errorf("enviada deveria recusar: %d %v", code, out)
+	}
+}
+
+// approve registra uma revisão sem pendências da versão atual (BR-029).
+func approve(t *testing.T, st *store.Store, owner, id string) {
+	t.Helper()
+	r := st.ForOwner(owner)
+	d, err := r.GetApplication(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in store.AgentReview
+	json.Unmarshal([]byte(`{"language":{"ok":true,"detail":"pt"},"keywords":{"present":["Go"]},"knockout":{"detail":"ok"},"faithful":{"detail":"ok"}}`), &in)
+	ver := d.Application.Review.CVVersion
+	if _, err = r.SaveAgentReview(context.Background(), id, ver, "revisor", in); err != nil {
+		t.Fatal(err)
+	}
+	ok := store.FileCheck{OK: true}
+	if _, err = r.SaveFileReview(context.Background(), id, ver, store.FileReview{Text: ok, Page: ok, Contact: ok}); err != nil {
+		t.Fatal(err)
 	}
 }

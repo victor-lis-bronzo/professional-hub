@@ -322,6 +322,7 @@ func TestMarcarEnviadaCongelaCurriculo(t *testing.T) {
 	if _, err := r.UpdateCV(ctx, id, json.RawMessage(`{"name":"Ana S.","email":"ana@example.com","education":[{"degree":"X"}]}`), "v2", ""); err != nil {
 		t.Fatalf("editar antes de enviar: %v", err)
 	}
+	approve(t, r, id)
 	a, err := r.MarkSent(ctx, id, ActorAgent)
 	if err != nil || a.Status != AppSent || a.SentAt == "" || len(a.CVHash) != 64 {
 		t.Fatalf("enviada: %+v %v", a, err)
@@ -350,6 +351,7 @@ func TestTransicoesDeCandidatura(t *testing.T) {
 	if _, err := r.TransitionApplication(ctx, id, AppInterview, ActorUser, ""); !errors.Is(err, ErrTransition) {
 		t.Errorf("pendente -> entrevista: %v", err)
 	}
+	approve(t, r, id)
 	for _, to := range []string{AppSent, AppInterview, AppOffer} {
 		if _, err := r.TransitionApplication(ctx, id, to, ActorUser, ""); err != nil {
 			t.Fatalf("-> %s: %v", to, err)
@@ -766,6 +768,7 @@ func TestAnotacoesDaCandidatura(t *testing.T) {
 	}
 
 	// anotar vale também depois de enviada, e não mexe no currículo congelado
+	approve(t, r, app.ID)
 	if _, err := r.MarkSent(ctx, app.ID, ActorUser); err != nil {
 		t.Fatal(err)
 	}
