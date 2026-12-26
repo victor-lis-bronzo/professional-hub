@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Nota de leitura por ATS (decisão 2026-12-26-nota-de-leitura-ats): mede o
@@ -276,7 +278,7 @@ func foldTerm(s string) []rune {
 			return -1
 		}
 		return unicode.ToLower(r)
-	}, strings.TrimSpace(s)))
+	}, norm.NFKC.String(strings.TrimSpace(s))))
 }
 
 // inWord diz se r continua uma palavra: "C" não é "C++" nem "C#".
@@ -330,6 +332,10 @@ func matchAt(text []rune, i int, term []rune) int {
 			j++
 		}
 		j, newline := skip(j)
+		// em português o Typst repete na linha seguinte o hífen da palavra: "full-" e "-stack"
+		if newline && i > 0 && text[i-1] == '-' && j < len(text) && text[j] == '-' {
+			j++
+		}
 		if k == 0 || !newline || j >= len(text) || text[j] != term[k] {
 			return none
 		}
@@ -338,7 +344,8 @@ func matchAt(text []rune, i int, term []rune) int {
 	if last := term[len(term)-1]; i < len(text) && inWord(last) && inWord(text[i]) {
 		// plural simples conta: "API" em "APIs"
 		plural := len(term) > 2 && text[i] == 's' && (i+1 == len(text) || !inWord(text[i+1]))
-		if !plural {
+		version := (last == '+' || last == '#') && unicode.IsDigit(text[i]) // "C++" em "C++17"
+		if !plural && !version {
 			return none
 		}
 	}

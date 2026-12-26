@@ -73,7 +73,9 @@ func TestTermoSoContaComoPalavraInteira(t *testing.T) {
 	}{
 		{"Google e MongoDB", "Go", none}, {"JavaScript", "Java", none}, {"C++ e C#", "C", none}, {"C, C++", "C", whole}, {"Node.js", "Node", whole},
 		{"banco\nde dados", "banco de dados", whole}, {"Type-\nScript", "TypeScript", split}, {"Type Script", "TypeScript", none},
-		{"APIs REST", "API", whole}, {"full\u2011stack", "full-stack", whole}, {"Kuber\nnetes. Kubernetes", "Kubernetes", whole}, {".NET 8", ".NET", whole}, {"", "Go", none}, {"Go", "", none},
+		{"APIs REST", "API", whole}, {"full\u2011stack", "full-stack", whole}, {"Kuber\nnetes. Kubernetes", "Kubernetes", whole}, {".NET 8", ".NET", whole},
+		{"full-\n-stack", "full-stack", split}, {"full-\nstack", "full-stack", split}, {"C++17", "C++", whole}, {"C++", "C+", none},
+		{"automac\u0327a\u0303o", "automação", whole}, {"automação", "automac\u0327a\u0303o", whole}, {"", "Go", none}, {"Go", "", none},
 	} {
 		if got := find(foldTerm(c.text), foldTerm(c.term)); got != c.want {
 			t.Errorf("%q em %q = %d, esperado %d", c.term, c.text, got, c.want)
