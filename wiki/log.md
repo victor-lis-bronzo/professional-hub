@@ -246,3 +246,7 @@ type: log
 
 ## [2026-12-26] feature | Login OAuth no MCP para o Gemini (#54)
 - Criada [[oauth-no-mcp]]. Atualizados: [[2026-12-21-autenticacao-cognito]], [[contencao-de-dano]]. O hub emite client ID, segredo e tokens; o Cognito segue fazendo o login. O token de API fixo continua. Falta conectar o Gemini de verdade.
+
+## [2026-12-26] feature | Currículo adaptado à vaga: idioma, destaques e projetos
+- Criadas [[br-023-idioma-do-curriculo-segue-a-vaga]] e [[br-024-curriculo-destaca-o-que-a-vaga-pede]]. Atualizados: [[catalog]], [[montagem-do-curriculo]], [[req-006-gerar-curriculo-adequado-a-triagem]], [[2026-12-21-template-de-cv-no-mcp]].
+- O modelo v1 ganhou a seção opcional de projetos, e `obter_template_cv` devolve `adaptacao_a_vaga`. Currículo sem `lang` gera aviso.

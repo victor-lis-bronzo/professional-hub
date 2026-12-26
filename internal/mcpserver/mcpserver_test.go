@@ -395,6 +395,12 @@ func TestTemplateEValidacaoDoCurriculo(t *testing.T) {
 		!strings.Contains(str(out, "data_contract"), "Nunca invente") || !strings.Contains(str(out, "compiler"), "typst.ts") {
 		t.Errorf("template: %v", out)
 	}
+	// a adaptação à vaga vem junto, para não depender das Instructions
+	for _, need := range []string{`"en" se o anúncio está em inglês, ou se ele pede inglês`, "O pedido do usuário vale mais", "Claude Code", "nuvem", "projects"} {
+		if !strings.Contains(str(out, "adaptacao_a_vaga"), need) {
+			t.Errorf("adaptação à vaga sem %q", need)
+		}
+	}
 	// incompleto: valid=false, lista exata do que falta, sem registrar nada
 	v := e.mustCall(t, "validar_curriculo", map[string]any{"name": "Ana"})
 	missing, _ := v["missing"].([]any)

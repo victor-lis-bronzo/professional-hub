@@ -20,10 +20,10 @@
 
 #let lang = if field(data, "lang") == "en" { "en" } else { "pt" }
 #let titles = if lang == "en" {
-  (summary: "Professional Summary", experience: "Work Experience", education: "Education",
+  (summary: "Professional Summary", experience: "Work Experience", projects: "Projects", education: "Education",
    skills: "Skills", certifications: "Certifications", languages: "Languages", present: "Present")
 } else {
-  (summary: "Resumo Profissional", experience: "Experiência Profissional", education: "Formação Acadêmica",
+  (summary: "Resumo Profissional", experience: "Experiência Profissional", projects: "Projetos", education: "Formação Acadêmica",
    skills: "Habilidades", certifications: "Certificações", languages: "Idiomas", present: "Presente")
 }
 
@@ -93,6 +93,25 @@
       let head = join((field(e, "role"), field(e, "company"), field(e, "location")), ", ")
       block(breakable: false, above: 0.8em * fit-gap, below: 0.3em * fit-gap, row(strong(head), period(e)))
       let bullets = strs(get(e, "bullets"))
+      if bullets.len() > 0 { list(..bullets) }
+    }
+  })
+}
+
+// ---------- projetos ----------
+#let projects = dicts(get(data, "projects")).filter(p => field(p, "name") != none)
+#if projects.len() > 0 {
+  section(titles.projects, {
+    for p in projects {
+      let url = field(p, "url")
+      let head = {
+        strong(field(p, "name"))
+        if url != none { [ | ]; box(link(if url.starts-with("http") { url } else { "https://" + url })[#link-text(url)]) }
+      }
+      block(breakable: false, above: 0.8em * fit-gap, below: 0.3em * fit-gap, row(head, period(p)))
+      let description = field(p, "description")
+      if description != none { description }
+      let bullets = strs(get(p, "bullets"))
       if bullets.len() > 0 { list(..bullets) }
     }
   })
