@@ -29,4 +29,4 @@ echo "Preencha as variáveis HUB_COGNITO_* (sem elas só o MCP funciona)."
 echo
 echo "Depois:   make run          # abra em http://localhost:8080"
 echo "Token do MCP (em outro terminal, com o hub no ar):"
-echo "          bin/hub token -name claude -scopes vagas:ler,vagas:escrever,candidaturas:ler,candidaturas:escrever -days 30"
+echo "          bin/hub token -name claude -scopes vagas:ler,vagas:escrever,candidaturas:ler,candidaturas:escrever,perfil:ler,perfil:escrever -days 30"

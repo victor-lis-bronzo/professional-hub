@@ -261,3 +261,6 @@ type: log
 
 ## [2026-12-26] implement | Dados e API do perfil (#61)
 - Atualizados: [[perfil-dados-e-api]], [[index]].
+
+## [2026-12-26] implement | Perfil no MCP (#62)
+- Atualizados: [[perfil-no-mcp]], [[integracoes-e-mcp]], [[index]].
