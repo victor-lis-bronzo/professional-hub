@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 const paths = {
   inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5', send: 'M21 3L10 14M21 3l-7 18-4-7-7-4z',
   filter: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', more: 'M5 12h.01M12 12h.01M19 12h.01',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
   back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', next: 'M9 5l7 7-7 7',
   link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
   copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', plus: 'M12 5v14M5 12h14',

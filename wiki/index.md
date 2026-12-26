@@ -115,7 +115,7 @@ updated: 2026-12-26
 - [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: in-progress · issue: #40
 - [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: done · issue: #61
 - [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: done · issue: #62
-- [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: planned · issue: #63
+- [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: done · issue: #63
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
