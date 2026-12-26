@@ -74,7 +74,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [stage, setStage] = useState<Stage | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState('')
-  const [editingCV, setEditingCV] = useState(false)
+  // o JSON como estava quando o editor abriu; false com ele fechado
+  const [editingCV, setEditingCV] = useState<string | false>(false)
   const [cvWarnings, setCvWarnings] = useState<string[]>([])
   const [said, setSaid] = useState('')
   const [checking, setChecking] = useState(false)
@@ -110,6 +111,9 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     return () => { live = false }
   }, [focusId])
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url) }, [pdf])
+  // o PDF gerado vale só para o currículo de onde saiu: se o agente o mudar, sai da tela
+  const shownCv = JSON.stringify(detail?.application.cv_data)
+  useEffect(() => { compilation.current++; setStage(null); setPdf(null) }, [shownCv])
 
   // a prévia fica abaixo do andamento: leva a tela até ela
   useEffect(() => { if (pdf && !pdf.download) preview.current?.scrollIntoView({ block: 'nearest' }) }, [pdf])
@@ -232,7 +236,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const blocked = !!review && review.state !== 'apto'
   const actions: Action[] = !a ? [] : [
     ...(blocked ? [{ label: 'Já enviei mesmo assim', run: () => sendWithoutApproval(a) }] : []),
-    ...(a.status === 'pendente' ? [{ label: 'Editar currículo', run: () => setEditingCV(true) }] : []),
+    ...(a.status === 'pendente' ? [{ label: 'Editar currículo', run: () => setEditingCV(JSON.stringify(a.cv_data, null, 2)) }] : []),
     ...(hideOthers ? others.map((s) => ({ label: s === 'reprovada' ? 'Marcar como reprovada' : verb[s], run: () => change(a, s), compact: true })) : []),
   ]
   const top = detail && banner(detail)
@@ -271,7 +275,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
                 </button>
                 {pdf ? <a className="ghost flush" href={pdf.url} download={pdf.name} title={pdf.name}><Icon name="file" size={18} />Baixar PDF</a>
                   : <button className="ghost flush" disabled={!!stage} onClick={() => makePdf(a, true)}><Icon name="file" size={18} />Baixar PDF</button>}
-                {a.status === 'pendente' && !editingCV && <button className="ghost flush only-wide" onClick={() => setEditingCV(true)}>Editar currículo</button>}
+                {a.status === 'pendente' && !editingCV && <button className="ghost flush only-wide" onClick={() => setEditingCV(JSON.stringify(a.cv_data, null, 2))}>Editar currículo</button>}
               </section>
             </div>
             {stage && (
@@ -293,11 +297,12 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
               <form className="form" onSubmit={(e) => saveCV(e, a.id)}>
                 <h2>Editar currículo</h2>
                 <label className="f">Dados do currículo (JSON)
-                  <textarea name="cv" className="code" rows={18} spellCheck={false} autoFocus defaultValue={JSON.stringify(a.cv_data, null, 2)} />
+                  <textarea name="cv" className="code" rows={18} spellCheck={false} autoFocus defaultValue={editingCV} />
                 </label>
                 <p className="help">Só candidaturas pendentes podem ser editadas. Depois de marcar como enviada, o currículo fica guardado como foi. Use só fatos do seu dossiê.</p>
+                {editingCV !== JSON.stringify(a.cv_data, null, 2) && <p className="help" role="alert">O currículo mudou enquanto você editava. Para não desfazer a mudança, copie o que precisar, cancele e abra o editor de novo.</p>}
                 <div className="acts">
-                  <button className="btn dark" type="submit">Salvar currículo</button>
+                  <button className="btn dark" type="submit" disabled={editingCV !== JSON.stringify(a.cv_data, null, 2)}>Salvar currículo</button>
                   <button className="btn" type="button" onClick={() => setEditingCV(false)}>Cancelar</button>
                 </div>
               </form>
