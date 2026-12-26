@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [pipeline-de-vagas, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Modelo de domínio
@@ -22,6 +22,7 @@ Quatro entidades principais, em cadeia: **candidatura → vaga → empresa**. Mo
 | Vaga | Oportunidade com link, título e origem (agente, manual ou candidatura). Pode existir sem candidatura. | Pertence a uma empresa; pode ter candidaturas. |
 | Candidatura | Entidade mais complexa: dados do CV em JSON, versão do template, estado, histórico de eventos e datas. | Sempre pertence a uma vaga. |
 | Critério de busca | Perfil que o usuário edita e o agente lê por MCP. Um ativo por vez. | Independente. |
+| Item do perfil | Fato, ponto de vista ou regra do usuário, com prova, situação e visibilidade, em uma categoria. Tem histórico e lixeira. | Pertence a uma categoria do perfil. |
 | Evento de status | Registro datado de cada mudança de estado de vaga ou candidatura. | Pertence a uma vaga ou candidatura. |
 | Anotação de candidatura | Registro de uma etapa do processo seletivo (entrevista, teste, pergunta, retorno, nota), com data, texto e origem (usuário ou agente). Tem lixeira. | Pertence a uma candidatura. |
 | Anexo ou link | Arquivo ou URL guardado, ligado à empresa (pesquisa). O CV não é arquivo: são dados em JSON na candidatura, e o PDF é compilado na hora. | Pertence a uma empresa ou candidatura. |

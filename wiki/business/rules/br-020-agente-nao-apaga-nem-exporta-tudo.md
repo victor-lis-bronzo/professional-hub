@@ -9,7 +9,7 @@ sources:
   - raw/2026-12-21-limitar-estrago-invasao.md
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # BR-020 — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada
@@ -28,7 +28,7 @@ Se alguém tomar o controle do agente, o estrago fica limitado.
 - **Processos:** transversal (vale em todos)
 
 ## Exceções
-- Nenhuma.
+- O perfil: o agente autorizado pode exportá-lo inteiro ([[br-025-agente-acessa-o-perfil-inteiro]], decisão do usuário em 2026-12-26). Apagar em definitivo continua proibido.
 
 ## Exemplos
 

@@ -16,9 +16,9 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 ## Medidas
 | Camada | Medida |
 |---|---|
-| Credencial do agente | Um token por cliente (Claude, Codex, Gemini), guardado como hash, com validade; escopos mínimos (ler critério, escrever vagas e candidaturas); sem apagar em massa, sem exportar tudo, sem mudar critério ou usuários; token de vida curta |
+| Credencial do agente | Um token por cliente (Claude, Codex, Gemini), guardado como hash, com validade; escopos mínimos (ler critério, escrever vagas e candidaturas); sem apagar em massa, sem exportar tudo (exceto o perfil, com escopo próprio), sem mudar critério ou usuários; token de vida curta |
 | Cliente OAuth (ex.: Gemini) | Registrado à mão, com MFA recente; retorno exato, PKCE, consentimento explícito; acesso de 1 hora que só abre o MCP; revogar o cliente ou acionar o interruptor derruba tudo na hora |
-| Ações destrutivas e exportação | Só pela UI, com MFA recente (reautenticação); exclusão é lixeira com retenção antes de apagar de vez |
+| Ações destrutivas e exportação | Exceto exportar o perfil ([[2026-12-26-perfil-no-hub]]), só pela UI, com MFA recente (reautenticação); exclusão é lixeira com retenção antes de apagar de vez |
 | Limites | Quota e rate limit por credencial (ex.: N escritas por hora); pico dispara alerta |
 | Banco | SQLite em arquivo com permissão 0600, em disco criptografado, sem porta de rede; isolamento por dono na camada de dados (RLS se migrar para Postgres) |
 | AWS | Conta dedicada ao projeto; instância usa função IAM mínima, sem chaves longas; acesso administrativo por SSM, sem SSH aberto; raiz com MFA e sem chaves |

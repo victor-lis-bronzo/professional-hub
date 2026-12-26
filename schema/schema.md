@@ -1,7 +1,7 @@
 ---
 title: Schema
 type: schema
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Schema do projeto Professional Hub
@@ -49,8 +49,8 @@ Padrão da skill: `overview`, `entity`, `concept`, `decision`, `ui-spec`, `synth
 - **Origem:** 2026-12-12
 
 ### R3 — Fatos do currículo só do dossiê
-- **Regra:** CV e candidaturas gerados pelo Claude usam apenas fatos do dossiê e respeitam as [[regras-de-publicacao]]. O hub não aplica essas regras sozinho.
-- **Origem:** [[regras-de-publicacao]] · reformulada em 2026-12-21
+- **Regra:** CV e candidaturas gerados pelo Claude usam apenas fatos do dossiê, guardado no perfil do hub, e respeitam as [[regras-de-publicacao]]. O hub não aplica essas regras sozinho.
+- **Origem:** [[regras-de-publicacao]] · reformulada em 2026-12-21 e em 2026-12-26 ([[2026-12-26-perfil-no-hub]])
 
 ### R4 — Humano confirma descartes
 - **Regra:** o Claude pode marcar candidatura como enviada e registrar eventos de status. Descartar vaga, quando sugerido pelo agente, exige motivo e confirmação do usuário no hub.
@@ -66,9 +66,9 @@ Padrão da skill: `overview`, `entity`, `concept`, `decision`, `ui-spec`, `synth
 - **Origem:** [[2026-12-21-sqlite-no-inicio]] · 2026-12-21 (antes: RLS obrigatório)
 
 ### R7 — Privilégio mínimo e contenção de dano
-- **Regra:** a credencial do Claude tem escopos mínimos e vida curta; apagar de vez e exportar em massa só pela UI com MFA recente. Credenciais de banco e AWS também com o mínimo necessário.
+- **Regra:** a credencial do Claude tem escopos mínimos e vida curta; apagar de vez e exportar em massa só pela UI com MFA recente. Exceção: o perfil, que o agente com escopo próprio lê e exporta inteiro. Credenciais de banco e AWS também com o mínimo necessário.
 - **Motivo:** mesmo com uma invasão, o atacante não pode fazer tudo.
-- **Origem:** [[contencao-de-dano]] · 2026-12-21
+- **Origem:** [[contencao-de-dano]] · 2026-12-21 · exceção em 2026-12-26 ([[2026-12-26-perfil-no-hub]])
 
 ### R8 — Custo da AWS com teto e alertas
 - **Regra:** nenhum recurso AWS sobe antes de existirem orçamento, alertas e Budget Action ([[guardrails-de-custo-aws]]).
