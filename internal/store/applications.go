@@ -35,6 +35,8 @@ type Application struct {
 	Notes           string          `json:"notes,omitempty"`
 	CreatedAt       string          `json:"created_at"`
 	UpdatedAt       string          `json:"updated_at"`
+	// Review é a revisão de ATS, só nas candidaturas ainda não enviadas.
+	Review *Review `json:"ats_review,omitempty"`
 }
 
 const appCols = `a.id, a.job_id, j.title, c.name, a.status, a.cv_data, a.cv_template_version, a.cv_compiler_version,
@@ -57,13 +59,27 @@ func (r *Repo) queryApplications(ctx context.Context, q querier, withCV bool, wh
 			&a.CompilerVersion, &a.CVHash, &a.SentAt, &a.Notes, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
+		a.CVData = json.RawMessage(data)
 		a.CVFileName = cv.FileNameFromData(json.RawMessage(data), a.JobTitle, a.CompanyName)
-		if withCV {
-			a.CVData = json.RawMessage(data)
-		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // o banco tem uma conexão só: libera antes de ler as revisões
+	for i := range out {
+		if out[i].Status == AppPending {
+			v, err := r.review(ctx, q, out[i])
+			if err != nil {
+				return nil, err
+			}
+			out[i].Review = &v
+		}
+		if !withCV {
+			out[i].CVData = nil
+		}
+	}
+	return out, nil
 }
 
 func (r *Repo) getApplication(ctx context.Context, q querier, id string) (Application, error) {
@@ -241,6 +257,11 @@ func (r *Repo) ListApplications(ctx context.Context, status string) (out []Appli
 	}
 	err = r.read(ctx, func(q querier) (e error) {
 		out, e = r.queryApplications(ctx, q, false, where+"ORDER BY a.id DESC LIMIT 500", args...)
+		for _, a := range out {
+			if a.Review != nil {
+				a.Review.Criteria = nil // a lista leva só o resumo
+			}
+		}
 		return
 	})
 	return

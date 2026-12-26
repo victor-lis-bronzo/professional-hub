@@ -44,6 +44,8 @@ func New(s *store.Store, files Blobs) http.Handler {
 	mux.HandleFunc("GET /applications/{id}", a.repo(a.getApplication))
 	mux.HandleFunc("PATCH /applications/{id}", a.repo(a.updateApplicationCV))
 	mux.HandleFunc("POST /applications/{id}/status", a.repo(a.setApplicationStatus))
+	mux.HandleFunc("PUT /applications/{id}/review/file", a.repo(a.saveFileReview))
+	mux.HandleFunc("PUT /applications/{id}/review/gaps", a.repo(a.setGapAccepted))
 	mux.HandleFunc("GET /applications/{id}/context", a.repo(a.applicationContext))
 	mux.HandleFunc("GET /jobs/{id}/context", a.repo(a.jobContext))
 	mux.HandleFunc("POST /applications/{id}/notes", a.repo(a.addNote))
