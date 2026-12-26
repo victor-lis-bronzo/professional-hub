@@ -4,12 +4,15 @@ import { ask } from './ui'
 export const getToken = () => sessionStorage.getItem('hub-token') ?? ''
 export const setToken = (t: string) => sessionStorage.setItem('hub-token', t)
 
+// Tira o prefixo técnico das mensagens do servidor.
+const plain = (m: string) => m.replace(/^dados inválidos: /, '')
+
 async function raw(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch('/api' + path, {
     method,
     headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  }).catch(() => { throw new Error('Sem conexão com o hub. Tente de novo.') })
 }
 
 // O login acontece no Cognito: o hub leva até lá e, na volta, entrega a sessão uma vez.
@@ -45,7 +48,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     sessionStorage.removeItem('hub-token')
     window.dispatchEvent(new Event('hub-logout'))
   }
-  if (!res.ok) throw new Error(data.error ?? `erro ${res.status}`)
+  if (!res.ok) throw new Error(data.error ? plain(data.error) : `erro ${res.status}`)
   return data as T
 }
 

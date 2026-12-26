@@ -79,7 +79,7 @@ Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfi
 - **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
 - **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.
 - **No celular, dentro de um item,** o menu dá lugar à barra de decisão.
-- **Perfil:** categorias na fila e itens na leitura. O número do topo é o de dúvidas do agente ou, sem dúvidas, o de itens. Cada dúvida é uma pergunta direta, com o antes e o depois e as duas respostas em botões iguais.
+- **Perfil:** categorias na fila e itens na leitura. O número do topo é o de dúvidas do agente ou, sem dúvidas, o de itens. Cada dúvida é uma pergunta direta, com o antes e o depois e as duas respostas em botões iguais. Texto digitado e não salvo é guardado enquanto a página estiver aberta.
 
 | Fila | Vaga | Candidaturas |
 |---|---|---|

@@ -1,13 +1,38 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { call, type ItemChange, type Profile, type ProfileCategory, type ProfileItem, type ProfileQuestion } from './api'
-import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
+import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
 import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dayMonth, plural, type Action } from './ui'
 
 const statuses: Record<string, string> = { confirmado: 'Confirmado por mim', medido: 'Medido', falta_confirmar: 'Falta confirmar' }
-const places: Record<string, string> = { publico: 'Público', curriculo: 'Só em currículo', interno: 'Interno, só para mim' }
+const places: Record<string, string> = { publico: 'Público', curriculo: 'Só em currículo', interno: 'Interno' }
 const fields: Record<string, string> = { title: 'Título', body: 'Texto', proof: 'O que prova isso', category: 'Categoria', status: 'Situação', visibility: 'Onde pode aparecer' }
 const actions: Record<string, string> = { criado: 'Criado', editado: 'Editado', lixeira: 'Foi para a lixeira', restaurado: 'Voltou da lixeira', desfeito: 'Voltou ao que era antes da importação' }
 const shown = (field: string, v: string) => field === 'status' ? statuses[v] ?? v : field === 'visibility' ? places[v] ?? v : v
+
+const internalHelp = 'Interno: o agente vê, mas não coloca em currículo nem em texto público.'
+
+// Texto digitado e não salvo. Fica enquanto a aba do navegador estiver aberta:
+// trocar de item, de categoria ou voltar não perde nada. Cancelar descarta.
+type Draft = Record<string, string>
+const drafts = new Map<string, Draft>()
+const warnUnsaved = (e: BeforeUnloadEvent) => { if (drafts.size) e.preventDefault() }
+window.addEventListener('beforeunload', warnUnsaved)
+
+const values = (form: HTMLFormElement) => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]))
+// Chaves de rascunho: 'new:<categoria>', 'item:<id>', 'name:<categoria>' e 'category'.
+function pending(data: Profile, c?: ProfileCategory) {
+  if (!c) return null
+  if (drafts.has('name:' + c.id)) return 'category'
+  if (drafts.has('new:' + c.id)) return 'new'
+  return data.items.find((i) => i.category_id === c.id && drafts.has('item:' + i.id))?.id ?? null
+}
+
+// Erro de salvar, ao lado do botão que falhou.
+function FormError({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (text) ref.current?.scrollIntoView({ block: 'nearest' }) }, [text])
+  return <div ref={ref}><Failure text={text} /></div>
+}
 
 // Endereços que não são categoria. O slug nunca tem "_", então não se confundem.
 const DOUBTS = '_duvidas', NEW = '_nova'
@@ -21,18 +46,34 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
 
   const load = useCallback(() => call<Profile>('GET', '/profile').then(setData).catch((e: Error) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
-  useEffect(() => { setEditing(null); setError('') }, [focusId])
+  // Para onde o foco vai depois que o formulário ou o botão usado sai da tela.
+  const next = useRef('')
+  useEffect(() => {
+    if (!next.current || busy) return
+    const el = document.querySelector<HTMLElement>(next.current)
+    if (el) { el.focus(); next.current = '' }
+  })
 
   // Faz a mudança, recarrega e diz o que aconteceu. Devolve false se falhou.
-  async function run(p: Promise<unknown>, done: string) {
+  async function run(p: Promise<unknown>, done: string, focus = '.read h1') {
     setBusy(true)
-    try { await p; setError(''); setEditing(null); setSaid(done); return true } catch (e) { setError((e as Error).message); return false } finally { await load(); setBusy(false) }
+    try { await p; setError(''); setEditing(null); setSaid(done); next.current = focus; return true } catch (e) { setError((e as Error).message); return false } finally { await load(); setBusy(false) }
   }
+  const open = (v: string | null, focus = '') => { setError(''); next.current = focus; setEditing(v) }
 
   const visible = data?.categories.filter((c) => !c.hidden) ?? []
   const hidden = data?.categories.filter((c) => c.hidden) ?? []
   const doubts = data?.questions ?? []
   const category = data?.categories.find((c) => c.slug === focusId)
+  // Ao trocar de categoria, reabre o que ficou sem salvar.
+  const loaded = !!data
+  const compact = useCompact()
+  useEffect(() => {
+    setError('')
+    setEditing(data ? pending(data, data.categories.find((c) => c.slug === focusId)) : null)
+    if (focusId && compact) next.current = '.read h1'
+    // só na troca de endereço e na primeira carga: recarregar não pode fechar o formulário
+  }, [focusId, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
   useFirstOpen('perfil', focusId, data ? (doubts.length ? DOUBTS : visible[0]?.slug) : undefined)
   useListScroll('perfil', focusId, !!data)
 
@@ -63,20 +104,22 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
     } catch (e) { setError((e as Error).message) }
   }
 
-  const props = { data: data!, busy, editing, setEditing, run }
+  const props = { data: data!, busy, editing, open, run }
   return (
     <div className={focusId ? 'split wide has-item' : 'split wide'}>
       <section className="queue" aria-label="Perfil">
         <Head n={data ? doubts.length || total : undefined}
           title={!data ? 'Perfil' : doubts.length ? (doubts.length === 1 ? 'dúvida do agente' : 'dúvidas do agente') : total === 1 ? 'item no perfil' : 'itens no perfil'}
-          sub={!data ? (error ? 'Não foi possível carregar' : 'Carregando…') : doubts.length ? `${plural(total, 'item', 'itens')} já no perfil` : 'O que os agentes sabem sobre você'} />
+          sub={!data ? (error ? 'Não foi possível carregar' : 'Carregando…') : `${doubts.length ? plural(total, 'item', 'itens') + ' no perfil. ' : ''}O que os agentes usam nos seus currículos.`} />
         {!focusId && <Failure text={error} />}
+        {data && total === 0 && <p className="empty">Peça a um agente ligado ao hub para importar o que você já tem, ou abra uma categoria e adicione.</p>}
         {data && (<>
           {doubts.length > 0 && row(DOUBTS, 'Dúvidas do agente', 'Esperam a sua resposta', doubts.length, true)}
           {visible.map((c) => row(c.slug, c.name, c.description, c.items))}
           <div className="under"><button className="ghost" onClick={() => openItem('perfil', NEW, focusId)}><Icon name="plus" size={18} />Nova categoria</button></div>
           <Group title="Escondidas" id="perfil-escondidas" count={hidden.length} force={!!category?.hidden}>{hidden.map((c) => row(c.slug, c.name, c.description, c.items))}</Group>
           <Group title="Mudanças do agente" id="perfil-importacoes" count={data.imports.length}>
+            <p className="empty">Cada linha é uma importação. Desfazer tira o que ela trouxe.</p>
             <ul>{data.imports.map((i) => (
               <li key={i.id} className="lot">
                 <div><b>{i.label}</b><small>{capital(day(i.created_at))}, {plural(i.items, 'item', 'itens')}</small></div>
@@ -106,8 +149,8 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
 
 type Shared = {
   data: Profile; busy: boolean; error: string
-  editing: string | null; setEditing: (v: string | null) => void
-  run: (p: Promise<unknown>, done: string) => Promise<boolean>
+  editing: string | null; open: (v: string | null, focus?: string) => void
+  run: (p: Promise<unknown>, done: string, focus?: string) => Promise<boolean>
 }
 
 /* ---------- dúvidas do agente ---------- */
@@ -115,7 +158,7 @@ function Doubts({ data, busy, error, run }: Shared) {
   const answer = (q: ProfileQuestion, accept: boolean) => run(call('POST', `/profile/questions/${q.id}/answer`, { accept }), `Respondido: ${accept ? q.accept_label : q.reject_label}`)
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={[]} />
-    <header className="title"><h1>Dúvidas do agente</h1><p>Ele guardou o que tinha certeza e parou nestes pontos. Nada muda até você responder.</p></header>
+    <header className="title"><h1 tabIndex={-1}>Dúvidas do agente</h1><p>Ele guardou o que tinha certeza e parou nestes pontos. Nada muda até você responder.</p></header>
     <Failure text={error} />
     {data.questions.length === 0 && <p className="none">Nenhuma dúvida. Quando o agente tiver uma, ela aparece aqui.</p>}
     <ul className="facts">{data.questions.map((q) => (
@@ -149,10 +192,10 @@ function Changes({ q }: { q: ProfileQuestion }) {
 }
 
 /* ---------- categoria ---------- */
-function Category({ data, busy, error, editing, setEditing, run, category: c }: Shared & { category: ProfileCategory }) {
+function Category({ data, busy, error, editing, open, run, category: c }: Shared & { category: ProfileCategory }) {
   const items = data.items.filter((i) => i.category_id === c.id)
   const menu: Action[] = [
-    { label: 'Renomear categoria', run: () => setEditing('category') },
+    { label: 'Renomear categoria', run: () => open('category') },
     { label: c.hidden ? 'Mostrar na lista' : 'Esconder da lista', run: () => {
       run(call('PATCH', `/profile/categories/${c.id}`, { hidden: !c.hidden }), c.hidden ? 'De volta à lista' : 'Saiu da lista. O agente continua usando os itens.')
     } },
@@ -162,29 +205,35 @@ function Category({ data, busy, error, editing, setEditing, run, category: c }: 
     } }] : []),
   ]
   const trash = async (i: ProfileItem) => {
-    if (await ask({ title: 'Mandar para a lixeira?', body: `“${i.title}” sai do perfil, e o agente deixa de usar. Dá para restaurar por 30 dias em Mais, Lixeira.`, confirm: 'Mandar para a lixeira', danger: true })) run(call('DELETE', `/profile/items/${i.id}`), 'Foi para a lixeira')
+    if (await ask({ title: 'Mandar para a lixeira?', body: `“${i.title}” sai do perfil, e o agente deixa de usar. Dá para restaurar por 30 dias em Mais, Lixeira.`, confirm: 'Mandar para a lixeira', danger: true })) { if (await run(call('DELETE', `/profile/items/${i.id}`), 'Foi para a lixeira')) drafts.delete('item:' + i.id) }
   }
-  const cancel = () => setEditing(null)
+  // Salvar ou cancelar: o rascunho vai embora e o foco volta para o botão que abriu o formulário.
+  const cancel = (key: string, focus: string) => () => { drafts.delete(key); open(null, focus) }
+  const save = async (key: string, p: Promise<unknown>, done: string, focus: string) => { if (await run(p, done, focus)) drafts.delete(key) }
+  const add = '[data-add]', edit = (id: string) => `[data-edit="${id}"]`
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={menu} />
-    <Failure text={error} />
+    {!editing && <Failure text={error} />}
     {editing === 'category'
-      ? <CategoryForm title="Renomear categoria" category={c} busy={busy} submit="Salvar categoria" onCancel={cancel} onSave={(body) => run(call('PATCH', `/profile/categories/${c.id}`, body), 'Categoria salva')} />
+      ? <CategoryForm title="Renomear categoria" draft={'name:' + c.id} category={c} busy={busy} error={error} submit="Salvar categoria" onCancel={cancel('name:' + c.id, '.read h1')}
+        onSave={(body) => save('name:' + c.id, call('PATCH', `/profile/categories/${c.id}`, body), 'Categoria salva', '.read h1')} />
       : (
         <header className="title">
-          <h1>{c.name}</h1>
+          <h1 tabIndex={-1}>{c.name}</h1>
           {c.description && <p>{c.description}</p>}
           {c.hidden && <p>Escondida da sua lista. O agente continua usando os itens.</p>}
-          {editing !== 'new' && <button className="btn dark" onClick={() => setEditing('new')}><Icon name="plus" size={18} />Adicionar item</button>}
+          {editing !== 'new' && <button className="btn dark" data-add onClick={() => open('new')}><Icon name="plus" size={18} />{drafts.has('new:' + c.id) ? 'Continuar o item novo' : 'Adicionar item'}</button>}
         </header>
       )}
-    {editing === 'new' && <ItemForm category={c} categories={data.categories} busy={busy} onCancel={cancel} onSave={(body) => run(call('POST', '/profile/items', body), 'Item guardado')} />}
+    {editing === 'new' && <ItemForm category={c} categories={data.categories} busy={busy} error={error} onCancel={cancel('new:' + c.id, add)}
+      onSave={(body) => save('new:' + c.id, call('POST', '/profile/items', body), 'Item guardado', add)} />}
     <ul className="facts">
       {items.map((i) => (
         <li key={i.id}>{editing === i.id
-          ? <ItemForm item={i} category={c} categories={data.categories} busy={busy} onCancel={cancel} onTrash={() => trash(i)} onSave={(body) => run(call('PATCH', `/profile/items/${i.id}`, body), 'Item salvo')} />
+          ? <ItemForm item={i} category={c} categories={data.categories} busy={busy} error={error} onCancel={cancel('item:' + i.id, edit(i.id))} onTrash={() => trash(i)}
+            onSave={(body) => save('item:' + i.id, call('PATCH', `/profile/items/${i.id}`, body), 'Item salvo', edit(i.id))} />
           : (<>
-            <div className="sh"><h2>{i.title}</h2><button className="ghost" aria-label={`Editar ${i.title}`} onClick={() => setEditing(i.id)}>Editar</button></div>
+            <div className="sh"><h2>{i.title}</h2><button className="ghost" data-edit={i.id} aria-label={`Editar ${i.title}`} onClick={() => open(i.id)}>{drafts.has('item:' + i.id) ? 'Continuar edição' : 'Editar'}</button></div>
             {i.body && <p className="long">{i.body}</p>}
             <p className="meta">
               <span className={i.visibility === 'interno' ? 'tag inner' : 'tag'}>{places[i.visibility]}</span>
@@ -199,30 +248,35 @@ function Category({ data, busy, error, editing, setEditing, run, category: c }: 
   </>)
 }
 
-function ItemForm({ item, category, categories, busy, onSave, onCancel, onTrash }: {
-  item?: ProfileItem; category: ProfileCategory; categories: ProfileCategory[]; busy: boolean
+function ItemForm({ item, category, categories, busy, error, onSave, onCancel, onTrash }: {
+  item?: ProfileItem; category: ProfileCategory; categories: ProfileCategory[]; busy: boolean; error: string
   onSave: (body: Record<string, string>) => void; onCancel: () => void; onTrash?: () => void
 }) {
   const [history, setHistory] = useState<ItemChange[]>([])
   const id = item?.id
   useEffect(() => { if (id) call<{ history: ItemChange[] }>('GET', `/profile/items/${id}/history`).then((r) => setHistory(r.history ?? [])).catch(() => undefined) }, [id])
+  const key = item ? 'item:' + item.id : 'new:' + category.id
+  const [draft] = useState(() => drafts.get(key))
+  const [visibility, setVisibility] = useState(draft?.visibility ?? item?.visibility ?? 'interno')
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const body = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)]))
-    onSave(body)
+    onSave(values(e.currentTarget))
   }
   const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>)
   return (
-    <form className="form" onSubmit={save}>
-      <label className="f">Título<input name="title" required maxLength={300} autoFocus defaultValue={item?.title} /></label>
-      <label className="f">Texto<textarea name="body" rows={5} maxLength={20000} defaultValue={item?.body} /></label>
-      <label className="f">O que prova isso<textarea name="proof" rows={2} maxLength={2000} defaultValue={item?.proof} placeholder="Link, certificado, medição, quem viu" /></label>
+    <form className="form" onSubmit={save} onInput={(e) => drafts.set(key, values(e.currentTarget))}>
+      {draft && <p className="help">Isto é o que você digitou e ainda não salvou.</p>}
+      <label className="f">Título<input name="title" required pattern=".*\S.*" title="O título não pode ficar em branco" maxLength={300} autoFocus defaultValue={draft?.title ?? item?.title} /></label>
+      <label className="f">Texto<textarea name="body" rows={5} maxLength={20000} defaultValue={draft?.body ?? item?.body} /></label>
+      <label className="f">O que prova isso<textarea name="proof" rows={2} maxLength={2000} defaultValue={draft?.proof ?? item?.proof} placeholder="Link, certificado, medição, quem viu" /></label>
       <div className="inline">
-        <label className="f">Situação<select name="status" defaultValue={item?.status ?? 'confirmado'}>{options(statuses)}</select></label>
-        <label className="f">Onde pode aparecer<select name="visibility" defaultValue={item?.visibility ?? 'interno'}>{options(places)}</select></label>
+        <label className="f">Situação<select name="status" defaultValue={draft?.status ?? item?.status ?? 'confirmado'}>{options(statuses)}</select></label>
+        <label className="f">Onde pode aparecer<select name="visibility" value={visibility} onChange={(e) => setVisibility(e.target.value)}>{options(places)}</select></label>
       </div>
-      {item ? <label className="f">Categoria<select name="category_id" defaultValue={item.category_id}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      {visibility === 'interno' && <p className="help">{internalHelp}</p>}
+      {item ? <label className="f">Categoria<select name="category_id" defaultValue={draft?.category_id ?? item.category_id}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         : <input type="hidden" name="category_id" value={category.id} />}
+      <FormError text={error} />
       <div className="acts">
         <button className="btn dark" disabled={busy}>Salvar item</button>
         <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
@@ -234,7 +288,7 @@ function ItemForm({ item, category, categories, busy, onSave, onCancel, onTrash 
           <ul className="tl">{history.map((h) => (
             <li key={h.id}><time dateTime={h.at}>{dayMonth(h.at)}</time>
               <div><b>{actions[h.action] ?? h.action}{h.action === 'criado' || h.action === 'editado' ? (h.actor === 'agente' ? ' pelo agente' : ' por você') : ''}</b>
-                <p>{h.title}. {places[h.visibility]}.</p>{h.body && <p className="long">{h.body}</p>}</div></li>
+                <p>{h.title}. {places[h.visibility]}. {statuses[h.status]}.</p>{h.body && <p className="long">{h.body}</p>}{h.proof && <p>Prova: {h.proof}</p>}</div></li>
           ))}</ul>
         </details>
       )}
@@ -242,14 +296,17 @@ function ItemForm({ item, category, categories, busy, onSave, onCancel, onTrash 
   )
 }
 
-function CategoryForm({ title, category, busy, submit, onSave, onCancel }: {
-  title: string; category?: ProfileCategory; busy: boolean; submit: string; onSave: (body: { name: string; description: string }) => void; onCancel: () => void
+function CategoryForm({ title, draft: key, category, busy, error, submit, onSave, onCancel }: {
+  title: string; draft: string; category?: ProfileCategory; busy: boolean; error: string; submit: string; onSave: (body: { name: string; description: string }) => void; onCancel: () => void
 }) {
+  const [draft] = useState(() => drafts.get(key))
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); onSave({ name: String(f.get('name')), description: String(f.get('description')) }) }}>
+    <form className="form" onInput={(e) => drafts.set(key, values(e.currentTarget))}
+      onSubmit={(e) => { e.preventDefault(); const f = values(e.currentTarget); onSave({ name: f.name, description: f.description }) }}>
       <h1>{title}</h1>
-      <label className="f">Nome da categoria<input name="name" required maxLength={60} autoFocus autoComplete="off" defaultValue={category?.name} /></label>
-      <label className="f">O que entra aqui<input name="description" maxLength={300} autoComplete="off" defaultValue={category?.description} placeholder="Ajuda o agente a escolher o lugar certo" /></label>
+      <label className="f">Nome da categoria<input name="name" required pattern=".*\S.*" title="O nome não pode ficar em branco" maxLength={60} autoFocus autoComplete="off" defaultValue={draft?.name ?? category?.name} /></label>
+      <label className="f">O que entra aqui<input name="description" maxLength={300} autoComplete="off" defaultValue={draft?.description ?? category?.description} placeholder="Ajuda o agente a escolher o lugar certo" /></label>
+      <FormError text={error} />
       <div className="acts"><button className="btn dark" disabled={busy}>{submit}</button><button type="button" className="btn" onClick={onCancel}>Cancelar</button></div>
     </form>
   )
@@ -259,11 +316,10 @@ function NewCategory({ busy, error, run }: Shared) {
   const made = useRef('')
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={[]} />
-    <Failure text={error} />
-    <CategoryForm title="Nova categoria" busy={busy} submit="Criar categoria" onCancel={() => closeItem('perfil')}
+    <CategoryForm title="Nova categoria" draft="category" busy={busy} error={error} submit="Criar categoria" onCancel={() => { drafts.delete('category'); closeItem('perfil') }}
       onSave={async (body) => {
         const p = call<ProfileCategory>('POST', '/profile/categories', body).then((c) => { made.current = c.slug })
-        if (await run(p, 'Categoria criada')) openItem('perfil', made.current, NEW)
+        if (await run(p, 'Categoria criada')) { drafts.delete('category'); openItem('perfil', made.current, NEW) }
       }} />
   </>)
 }

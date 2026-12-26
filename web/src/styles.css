@@ -136,6 +136,7 @@ h1:focus { outline: none; }
 .meta b { color: var(--caramel); }
 .tag { padding: 3px 10px; border-radius: 6px; background: var(--paper); color: var(--espresso); font-weight: 600; }
 .tag.inner { background: var(--cream); }
+@media (min-width: 1001px) { .scroll > .alert { margin-right: 52px; } }
 .changes { display: grid; gap: 14px; }
 .changes > div { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .changes dt { flex: 1 0 100%; font-weight: 600; font-size: 14px; }
