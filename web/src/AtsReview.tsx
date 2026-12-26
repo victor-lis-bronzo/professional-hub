@@ -63,11 +63,12 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
 }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const accept = (criterion: string, term: string, accepted: boolean) => {
+  const accept = (criterion: string, term: string, detail: string, accepted: boolean) => {
     setBusy(true)
-    call('PUT', `/applications/${appId}/review/gaps`, { criterion, term, accepted })
-      .then(() => { setError(''); onChange() }).catch((e: Error) => setError(e.message)).finally(() => setBusy(false))
+    call('PUT', `/applications/${appId}/review/gaps`, { criterion, term, detail, accepted })
+      .then(() => { setError(''); onChange() }).catch((e: Error) => { setError(e.message); onChange() }).finally(() => setBusy(false))
   }
+  const failed = v.criteria.some((c) => c.status === 'corrigir' && ['texto', 'pagina', 'contato'].includes(c.key))
   const agent = v.state === 'sem_revisao' || v.state === 'desatualizada'
   const accepted = v.criteria.reduce((n, c) => n + (c.gaps?.filter((g) => g.accepted).length ?? 0), 0)
   const head: { mark: number | IconName; title: string; text: string } =
@@ -91,7 +92,7 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
         {v.state === 'corrigir' && <AskAgent path={`/applications/${appId}/context?for=fix`} label="Corrigir com o agente" />}
       </div>
       {checking && <div className="loading" role="status"><progress aria-label="Conferindo o PDF" />Conferindo o PDF. Na primeira vez o compilador é baixado, cerca de 10 MB.</div>}
-      {!checking && !v.has_file && <div><button className="btn" onClick={onCheck}>Conferir o PDF</button></div>}
+      {!checking && (!v.has_file || failed) && <div><button className="btn" onClick={onCheck}>{v.has_file ? 'Conferir o PDF de novo' : 'Conferir o PDF'}</button></div>}
       <Failure text={fileError || error} />
       {groups.map((g) => (
         <div className="g" key={g.title}>
@@ -114,8 +115,8 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
                         <div className={f.accepted ? 'item done' : 'item'} key={f.term}>
                           <div><b>{f.term}</b><p>{f.detail}</p></div>
                           {f.accepted
-                            ? <><small>Aceita por você</small><button className="ghost" disabled={busy} aria-label={`Desfazer: ${f.term}`} onClick={() => accept(key, f.term, false)}>Desfazer</button></>
-                            : <button className="btn" disabled={busy} aria-label={`Aceitar lacuna: ${f.term}`} onClick={() => accept(key, f.term, true)}>Aceitar lacuna</button>}
+                            ? <><small>Aceita por você</small><button className="ghost" disabled={busy} aria-label={`Desfazer: ${f.term}`} onClick={() => accept(key, f.term, f.detail, false)}>Desfazer</button></>
+                            : <button className="btn" disabled={busy} aria-label={`Aceitar lacuna: ${f.term}`} onClick={() => accept(key, f.term, f.detail, true)}>Aceitar lacuna</button>}
                         </div>
                       ))}
                     </div>

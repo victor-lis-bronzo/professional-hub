@@ -33,12 +33,13 @@ func (a *API) setGapAccepted(w http.ResponseWriter, r *http.Request, repo *store
 		Criterion string `json:"criterion"`
 		Term      string `json:"term"`
 		Accepted  bool   `json:"accepted"`
+		Detail    string `json:"detail"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&b); err != nil {
 		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
 		return
 	}
-	v, err := repo.SetGapAccepted(r.Context(), r.PathValue("id"), b.Criterion, b.Term, b.Accepted)
+	v, err := repo.SetGapAccepted(r.Context(), r.PathValue("id"), b.Criterion, b.Term, b.Accepted, b.Detail)
 	if err != nil {
 		fail(w, err)
 		return

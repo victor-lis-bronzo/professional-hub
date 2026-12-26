@@ -442,7 +442,8 @@ func (s *Server) register(m *mcp.Server) {
 			if err != nil {
 				return nil, err
 			}
-			return res, markAuthor(ctx, r, &res)
+			logAuthor(markAuthor(ctx, r, &res))
+			return res, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "editar_candidatura", Annotations: write("Editar currículo da candidatura"),
@@ -456,7 +457,8 @@ func (s *Server) register(m *mcp.Server) {
 			if err != nil {
 				return nil, err
 			}
-			return res, markAuthor(ctx, r, &res)
+			logAuthor(markAuthor(ctx, r, &res))
+			return res, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),

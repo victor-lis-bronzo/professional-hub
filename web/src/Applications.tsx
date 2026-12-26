@@ -51,7 +51,7 @@ function banner(d: ApplicationDetail): { title: string; text: string } | null {
     const v = a.ats_review
     if (v && v.state !== 'apto') return {
       title: v.state === 'corrigir' ? 'Currículo reprovado na revisão' : v.state === 'lacunas' ? 'Quase pronto para enviar'
-        : v.state === 'desatualizada' ? 'Falta revisar de novo' : 'Currículo montado, falta revisar',
+        : v.state === 'desatualizada' ? 'Falta revisar de novo' : v.state === 'falta_arquivo' ? 'Falta conferir o PDF' : 'Currículo montado, falta revisar',
       text: `Antes de enviar, falta: ${pending(v)}.`,
     }
     return { title: 'Currículo aprovado, falta enviar', text: 'Confira o PDF, envie pelo anúncio e marque como enviada.' }
@@ -81,6 +81,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [fileError, setFileError] = useState('')
   // versão já conferida nesta visita: uma falha não vira repetição sem fim
   const tried = useRef('')
+  // só a última conferência mostra resultado ou erro
+  const runs = useRef(0)
   // Número da compilação em curso: trocar de candidatura ou editar o currículo descarta o resultado anterior.
   const compilation = useRef(0)
   const preview = useRef<HTMLDivElement>(null)
@@ -141,6 +143,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     const version = a.ats_review?.cv_version
     if (!version) return
     tried.current = version
+    const run = ++runs.current
+    const current = () => run === runs.current && openId.current === a.id
     setChecking(true); setFileError('')
     try {
       const tpl = await call<{ source: string }>('GET', `/cv-template?version=${encodeURIComponent(a.cv_template_version)}`)
@@ -151,8 +155,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
       await refresh(a.id)
       load()
     } catch (e) {
-      if (openId.current === a.id) setFileError(`Não deu para conferir o PDF: ${(e as Error).message}`)
-    } finally { if (openId.current === a.id) setChecking(false) }
+      if (current()) setFileError(`Não deu para conferir o PDF: ${(e as Error).message}`)
+    } finally { if (current()) setChecking(false) }
   }
   const open = detail?.application
   const unchecked = open?.id === focusId && open?.ats_review && !open.ats_review.has_file ? open.ats_review.cv_version : ''
@@ -160,6 +164,15 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     if (open && unchecked && tried.current !== unchecked) checkPdf(open)
     // só a versão sem conferência dispara
   }, [unchecked]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A revisão é gravada pelo agente em outro lugar: ao voltar para a aba, relê.
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === 'visible' && openId.current) { refresh(openId.current); load() }
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }) // sem lista: refresh e load mudam a cada desenho
 
   async function sendWithoutApproval(a: Application) {
     const f = await ask({

@@ -62,6 +62,9 @@ func TestRevisaoDerivaSituacaoDoQueFoiAchado(t *testing.T) {
 	if v, err = r.SetGapAccepted(ctx, a.ID, CritKeywords, "Kubernetes", false); err != nil || v.State != ReviewGaps {
 		t.Fatalf("desfazer: %+v %v", v, err)
 	}
+	if _, err = r.SetGapAccepted(ctx, a.ID, CritKeywords, "Kubernetes", true, "outra justificativa"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("justificativa que mudou: %v", err)
+	}
 	if _, err = r.SetGapAccepted(ctx, a.ID, CritKeywords, "Inventada", true); !errors.Is(err, ErrNotFound) {
 		t.Errorf("lacuna que a revisão não apontou: %v", err)
 	}
