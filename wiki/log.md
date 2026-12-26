@@ -246,3 +246,7 @@ type: log
 
 ## [2026-12-26] feature | Login OAuth no MCP para o Gemini (#54)
 - Criada [[oauth-no-mcp]]. Atualizados: [[2026-12-21-autenticacao-cognito]], [[contencao-de-dano]]. O hub emite client ID, segredo e tokens; o Cognito segue fazendo o login. O token de API fixo continua. Falta conectar o Gemini de verdade.
+
+## [2026-12-26] update | Exceção na BR-007 e ajustes da revisão do OAuth
+- [[br-007-agente-so-envia-vagas-que-cumprem-criterio]]: vaga com informação ausente pode ser enviada com "A confirmar". Corrige a entrada do roteiro de busca, que dizia que nenhuma regra mudou.
+- Autorizar um cliente OAuth deixa de contar como falha de login no alerta. `docs/deploy.md` avisa que "Revogar tudo" em versão anterior à `v0.4.0` não alcança os clientes OAuth.
