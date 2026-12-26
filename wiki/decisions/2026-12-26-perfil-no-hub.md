@@ -20,7 +20,7 @@ O dossiê ficava só em um repositório privado, lido pelo Claude na máquina do
 - Dez categorias prontas; o usuário cria, renomeia e esconde ([[br-028-usuario-define-categorias-do-perfil]]).
 - Cada item tem texto, prova, situação e visibilidade: **público**, **só em currículo** ou **interno**.
 - O agente lê, edita, importa e exporta o perfil inteiro, **sem liberação nem prazo** ([[br-025-agente-acessa-o-perfil-inteiro]]). A primeira proposta pedia MFA e valia 15 minutos; o usuário dispensou.
-- O agente grava direto e só pergunta no que está na [[br-026-agente-pergunta-antes-de-mudar-o-perfil]]. Uma importação é desfeita de uma vez.
+- O agente grava direto e só pergunta nos casos da [[br-026-agente-pergunta-antes-de-mudar-o-perfil]] e da [[br-027-perfil-nao-guarda-conteudo-sigiloso]]. Uma importação é desfeita de uma vez.
 - Contratos, notas fiscais e nomes sob sigilo não entram ([[br-027-perfil-nao-guarda-conteudo-sigiloso]]). Na dúvida, o agente pergunta **na conversa**: uma dúvida gravada no hub já seria o vazamento.
 
 ## Alternativas consideradas

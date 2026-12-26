@@ -18,7 +18,7 @@ Repo privado `victor-lis-bronzo/victor-lis-bronzo-linkedin-skill`: fonte única 
 - Regras de publicação ([[regras-de-publicacao]]).
 
 ## Onde vive
-Repo privado. Desde 2026-12-26 o dossiê é importado para a aba Perfil do hub, onde passa a ser editado; este repo é a origem da importação e o destino da exportação ([[2026-12-26-perfil-no-hub]]). Antes (2026-12-21) nada dele entrava no banco. **Continua valendo:** nenhum dado do dossiê entra no repositório do hub.
+Repo privado. Decidido em 2026-12-26: o dossiê passa a ser editado na aba Perfil do hub ([[2026-12-26-perfil-no-hub]]). Até a importação, este repo continua sendo a fonte; depois, é a origem da importação e o destino da exportação. Antes (2026-12-21) nada dele entrava no banco. **Continua valendo:** nenhum dado do dossiê entra no repositório do hub.
 
 ## Interfaces e dependências
 - É usado por: [[my-job-search]] e por qualquer agente ao gerar CV: o dossiê diz **o que** escrever; o template do hub diz **como** montar ([[2026-12-21-template-de-cv-no-mcp]]).

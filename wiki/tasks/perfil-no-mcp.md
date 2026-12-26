@@ -23,5 +23,6 @@ Ferramentas do agente para o perfil. Decisão: [[2026-12-26-perfil-no-hub]].
 - [ ] Salvar vários itens por chamada
 - [ ] Mandar para a lixeira, nunca apagar de vez
 - [ ] Orientação de importação, exportação e sigilo na resposta da ferramenta
+- [ ] Instruções do servidor deixam de dizer que o hub não guarda o dossiê
 - [ ] Currículo montado a partir do perfil
 - [ ] Teste de ida e volta sem diferença

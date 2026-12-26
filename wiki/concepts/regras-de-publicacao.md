@@ -16,7 +16,7 @@ updated: 2026-12-26
 O dossiê define o que nunca pode ser publicado. O agente lê essas regras no dossiê antes de gerar o CV e de enviar a candidatura ao hub.
 
 ## O que esta página não guarda
-Os detalhes das regras (valores cobrados, identificação de clientes, prazos de sigilo, situação do emprego atual e afins) ficam **somente no perfil e no dossiê**, que são privados. Esta wiki só aponta para ele, para que nada sensível seja versionado aqui (schema, R1).
+Os detalhes das regras (valores cobrados, prazos, situação do emprego atual e afins) ficam **somente no perfil e no dossiê**, que são privados. Nomes sob sigilo não entram no perfil ([[br-027-perfil-nao-guarda-conteudo-sigiloso]]). Esta wiki só aponta para eles, para que nada sensível seja versionado aqui (schema, R1).
 
 ## Como funciona no projeto
 - As regras ficam na categoria "Regras de publicação" do perfil, no banco do hub ([[2026-12-26-perfil-no-hub]]). Até a importação, valem as do [[dossie-linkedin-skill]].

@@ -27,7 +27,7 @@ As categorias são a organização do usuário. O agente pode sugerir uma nova q
 - **Processos:** transversal (vale em todos)
 
 ## Exceções
-- O agente pode criar a categoria que o usuário confirmou na conversa.
+- Nenhuma. O agente só sugere; a categoria passa a existir quando o usuário aceita.
 
 ## Exemplos
 
