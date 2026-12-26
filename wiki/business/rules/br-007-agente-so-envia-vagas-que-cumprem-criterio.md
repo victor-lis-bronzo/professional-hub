@@ -9,7 +9,7 @@ sources:
   - raw/2026-12-21-pivot-claude-como-cerebro.md
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # BR-007 — O agente deve enviar ao hub apenas vagas que cumprem o critério de busca ativo
@@ -22,13 +22,14 @@ O usuário só quer revisar o que realmente vale a pena.
 
 ## Origem
 - Conversa com o usuário em 2026-12-21 (`raw/2026-12-21-pivot-claude-como-cerebro.md`)
+- Exceção aprovada pelo usuário em 2026-12-26
 
 ## Aplica-se a
 - **Atores:** [[agente-de-ia]]
 - **Processos:** [[curadoria-de-vagas]]
 
 ## Exceções
-- Nenhuma.
+- **Informação ausente:** se o anúncio não informa contrato, porte ou local, nem a página da empresa, e o resto cumpre o critério, o agente envia a vaga com "A confirmar: ..." no começo da descrição. Um dado conhecido que contraria o critério continua impedindo o envio.
 
 ## Exemplos
 
@@ -41,3 +42,8 @@ O usuário só quer revisar o que realmente vale a pena.
 - **Dado** que a vaga é remota e júnior, mas é contrato PJ
 - **Quando** o agente avalia a vaga
 - **Então** ele não a envia.
+
+### Exemplo 3 — informação ausente
+- **Dado** que a vaga é remota e júnior, e nem o anúncio nem a página da empresa dizem o contrato
+- **Quando** o agente avalia a vaga
+- **Então** ele a envia com "A confirmar: contrato" no começo da descrição.

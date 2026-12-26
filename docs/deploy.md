@@ -36,6 +36,10 @@ daquele commit. Só tags a partir da `v0.3.0` têm o workflow.
 O banco **não** volta junto: se uma versão mais nova migrou o esquema e a antiga não funciona
 com ele, restaure um backup ([deploy/README.md](../deploy/README.md)).
 
+Versões anteriores à `v0.4.0` não conhecem os clientes OAuth (ex.: Gemini): enquanto uma delas
+roda, eles ficam sem acesso, mas o **Revogar tudo** feito nela não os revoga. Se você o usou,
+clique de novo em **Mais > Acesso do MCP > Revogar tudo** depois de voltar à versão nova.
+
 ## O que o deploy troca
 
 Só o binário. Antes de trocar, o `hub-deploy` para o hub e copia o banco; se a versão nova não
