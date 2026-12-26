@@ -8,6 +8,12 @@
       "Resource": "arn:aws:s3:::NOME-DO-BUCKET/backups/*"
     },
     {
+      "Sid": "LerPacotesDeDeploy",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::NOME-DO-BUCKET/releases/*"
+    },
+    {
       "Sid": "PublicarAlertas",
       "Effect": "Allow",
       "Action": "sns:Publish",

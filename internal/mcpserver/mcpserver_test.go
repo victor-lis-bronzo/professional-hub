@@ -115,6 +115,33 @@ func TestSemCredencialRecusa(t *testing.T) {
 }
 
 // BR-020: o agente não tem como apagar em definitivo nem exportar tudo.
+// Em produção o Caddy repassa a chamada por 127.0.0.1 com o Host público.
+func TestAceitaHostPublicoAtrasDoProxy(t *testing.T) {
+	e := setup(t)
+	for _, c := range []struct {
+		token string
+		want  int
+	}{{"segredo", http.StatusOK}, {"errado", http.StatusUnauthorized}} {
+		body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`
+		req, err := http.NewRequest("POST", e.url+"/mcp", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "hub.example.com"
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != c.want {
+			t.Errorf("token %q com Host público = %d, quer %d", c.token, resp.StatusCode, c.want)
+		}
+	}
+}
+
 func TestFerramentasDisponiveis(t *testing.T) {
 	e := setup(t)
 	res, err := e.session.ListTools(ctx, nil)
@@ -155,6 +182,24 @@ func TestCriterioAtivo(t *testing.T) {
 	for _, c := range cs {
 		if str(c.(map[string]any), "id") == hidden.ID {
 			t.Error("critério oculto não pode vir para o agente")
+		}
+	}
+	// o roteiro de busca vem junto, para não depender das Instructions
+	proto := str(out, "protocolo_de_busca")
+	for _, need := range []string{"12 consultas", "ao menos 5", "30 anúncios", "Parada:", "Relatório"} {
+		if !strings.Contains(proto, need) {
+			t.Errorf("protocolo de busca sem %q", need)
+		}
+	}
+}
+
+// Há clientes que cortam as Instructions perto de 2.000 caracteres: a busca e a
+// curadoria inteiras precisam caber antes disso.
+func TestInstrucoesDeBuscaCabemNoCorte(t *testing.T) {
+	head := string([]rune(Instructions)[:2000])
+	for _, need := range []string{"protocolo_de_busca", "relatório de cobertura", "checar_vaga", "avaliar_vaga", "sugerir_descarte_vaga"} {
+		if !strings.Contains(head, need) {
+			t.Errorf("%q ficou depois do corte", need)
 		}
 	}
 }

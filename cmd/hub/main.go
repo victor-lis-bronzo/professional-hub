@@ -29,7 +29,8 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/web"
 )
 
-const version = "0.2.0"
+// version é gravada na compilação (ver Makefile).
+var version = "dev"
 
 func main() {
 	if err := run(); err != nil {
@@ -62,6 +63,7 @@ func run() error {
 	st := store.New(database)
 	aud := auditlog.New(st)
 	var loginHandler http.Handler
+	var publicURL string
 	settings := identity.Settings{Issuer: cfg.CognitoIssuer, ClientID: cfg.CognitoClientID, ClientSecret: cfg.CognitoClientSecret,
 		RedirectURL: cfg.CognitoRedirectURL, AllowedEmail: cfg.CognitoAllowedEmail}
 	if settings.Empty() {
@@ -73,12 +75,14 @@ func run() error {
 			return err
 		}
 		loginHandler = api.NewLogin(st, idp, cfg.OwnerID, aud.LoginFailed)
+		publicURL = api.PublicURL(idp)
 	}
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
 			Resolve:      st.ResolveToken,
 			Login:        loginHandler,
+			PublicURL:    publicURL,
 			LoginLimiter: ratelimit.New(30, 0, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
 			MCP:          mcpserver.New(version, st, aud),

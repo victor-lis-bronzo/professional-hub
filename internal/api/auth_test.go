@@ -51,7 +51,7 @@ func authSetup(t *testing.T) *authEnv {
 	idp := fakeIdP{&url.URL{Scheme: "http", Host: ts.Listener.Addr().String(), Path: "/auth/callback"}}
 	ts.Config.Handler = httpserver.New(httpserver.Options{
 		Resolve: st.ResolveToken, MCP: mcpserver.New("t", st, nil), API: New(st, nil),
-		Login: NewLogin(st, idp, "dono", nil), LoginLimiter: ratelimit.New(100, 0, time.Minute),
+		Login: NewLogin(st, idp, "dono", nil), PublicURL: PublicURL(idp), LoginLimiter: ratelimit.New(100, 0, time.Minute),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	})
 	ts.Start()

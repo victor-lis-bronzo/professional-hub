@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Índice
 
-> Última atualização: 2026-12-25 · 74 páginas · 10 fontes
+> Última atualização: 2026-12-26 · 77 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -67,10 +67,12 @@ updated: 2026-12-25
 - [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1
 - [[2026-12-21-go-e-spa-react]] — Backend em Go; front-end React como SPA estática; sem Node em produção · fontes: 1
 - [[2026-12-21-cv-em-typst]] — CV em Typst, com verificação de extração de texto para ATS · fontes: 1
-- [[2026-12-21-autenticacao-cognito]] — Cognito na UI, token de API no MCP · fontes: 3
+- [[2026-12-21-autenticacao-cognito]] — Cognito na UI; no MCP, token de API ou login OAuth emitido pelo hub · fontes: 3
 - [[2026-12-21-template-de-cv-no-mcp]] — Hub guarda só os dados do CV (JSON); PDF compilado no navegador; template adaptável a campos vazios · fontes: 3
 - [[2026-12-21-claude-como-cerebro-hub-como-mcp]] — Claude é o agente; hub é plataforma MCP 24/7; só vagas · fontes: 1
 - [[2026-12-21-hospedar-em-ec2]] — EC2 t4g.nano com SQLite (~US$ 9/mês); sobe se faltar memória · fontes: 3
+- [[2026-12-25-deploy-por-tag]] — Tag publica a versão por GitHub Actions com OIDC e documento SSM fixo · fontes: 1
+- [[2026-12-25-design-balcao]] — Interface no desenho Balcão (opção A de cinco): fila de decisões, uma vaga por vez · fontes: 1
 
 ## UI Specs
 
@@ -80,6 +82,7 @@ updated: 2026-12-25
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
 - [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: completed · issue: #8
 - [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: in-progress · issue: #18
+- [[oauth-no-mcp]] — Login OAuth no MCP para o app do Gemini · vertical: integracoes · status: in-progress · issue: #54
 - [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: completed · issue: #13
 - [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: completed · issue: #14
 - [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: completed · issue: #15
@@ -101,6 +104,9 @@ updated: 2026-12-25
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 
 ## Fontes
+> A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
+
+- raw/2026-12-25-escolha-do-design-balcao.md — escolha da opção A entre cinco desenhos de interface.
 - raw/2026-12-12-grill-professional-hub.md — respostas do usuário no grill (parte superada em 2026-12-21).
 - raw/2026-12-12-pedido-inicial.md — pedido inicial do usuário (ditado).
 - raw/2026-12-21-sqlite-e-seguranca-multiusuario.md — SQLite no início e RLS adiado.
@@ -113,7 +119,7 @@ updated: 2026-12-25
 - raw/2026-12-21-pivot-claude-como-cerebro.md — mudança de rumo: Claude como agente, hub como plataforma MCP 24/7.
 
 ## Lacunas
-- Memória em repouso medida em dev: ~14 MiB RSS (task [[scaffold-projeto]]). Falta medir sob carga e na t4g.nano com SQLite; subir para micro se o swap ficar em uso constante.
+- Memória medida em dev: 18 MiB RSS em repouso e pico de 33 MiB sob carga (2026-12-25). Falta medir na t4g.micro.
 - Backup diário leve do SQLite (usuário aceita o risco); avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
 - SDK de MCP em Go ainda instável: fixar a versão e validar o comportamento com Claude, Codex e Gemini.
 - Perguntas abertas de domínio: ver [[modelo-de-dominio]].

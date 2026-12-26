@@ -36,7 +36,7 @@ flowchart LR
 
 ## Limites
 
-O grupo de segurança não filtra o que chega pelas portas abertas. Na 443, a proteção é o login, os tokens do MCP e o limite de requisições.
+O grupo de segurança não filtra o que chega pelas portas abertas. Na 443, a proteção é o login, os tokens do MCP (fixos ou de OAuth) e o limite de requisições.
 
 ## Cabeçalhos do site
 

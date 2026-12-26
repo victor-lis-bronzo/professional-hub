@@ -1,0 +1,38 @@
+# Testes em PRs e na main. Sem segredos e sem AWS: seguro para PR de fork.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Scripts de deploy
+        run: |
+          shellcheck deploy/*.sh
+          make test-deploy
+      - name: Go
+        run: go vet ./... && make test
+      - name: Pacote ARM64
+        run: make bundle
+      - name: Lint da interface
+        run: cd web && npm run lint
+      - name: Decisão repetida no Chrome
+        run: cd web && npm run check

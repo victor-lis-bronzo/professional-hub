@@ -226,3 +226,23 @@ type: log
 
 ## [2026-12-25] feature | Cabeçalhos de segurança do site (#25)
 - [[contencao-de-dano]], [[limitar-estrago-invasao]]: política de conteúdo e bloqueio de clickjacking em toda resposta. `'unsafe-eval'` fica liberado só porque o compilador do currículo (typst.ts) precisa dele.
+
+## [2026-12-25] implement | Deploy automático por tag (#19, #25)
+- [[2026-12-25-deploy-por-tag]]: workflows, `hub-deploy`, documento SSM e modelos IAM; guia do console em `docs/deploy-aws.md`. Falta configurar a AWS e o GitHub e publicar a `v0.3.0`.
+
+## [2026-12-25] decision | Interface no desenho Balcão (opção A)
+- Criados: raw/2026-12-25-escolha-do-design-balcao.md, [[2026-12-25-design-balcao]] e `docs/design.md`, com as telas de referência em `docs/design/`. Capturas de `docs/ui` refeitas com dados inventados.
+- Atualizados: [[ui-celular-navegacao]], [[ui-celular-lista-e-detalhe]], [[ui-revisao-de-vagas]], [[ui-acompanhamento-candidaturas]]. Nenhuma regra de negócio, rota da API ou tabela mudou. Falta conferir no aparelho o ícone, a tela de abertura e o PDF.
+
+## [2026-12-25] update | README de portfólio e repositório público
+- README refeito com banner (`docs/banner.png`, fonte em `docs/design/banner.html`), telas fictícias, arquitetura e medição: 18 MiB de RSS em repouso e pico de 33 MiB sob carga, em notebook limitado a 2 CPUs. Falta medir na t4g.micro.
+- Projeto migrado para um repositório novo, com o histórico, as issues e os PRs. `raw/` ficou só no arquivo privado.
+
+## [2026-12-25] update | Regra contra vazamentos no CLAUDE.md
+- O `CLAUDE.md` passa a dizer o que nunca pode ser publicado e o que conferir antes de cada commit, issue ou PR.
+
+## [2026-12-26] feature | Roteiro de busca de vagas para o agente
+- [[integracoes-e-mcp]], [[pipeline-de-vagas]], [[curadoria-de-vagas]]: o hub passa a dizer como buscar (fontes, cotas de esforço, regra de parada e relatório de cobertura). O agente parava cedo porque as instruções só tratavam da vaga já encontrada. Nenhuma regra de negócio mudou.
+
+## [2026-12-26] feature | Login OAuth no MCP para o Gemini (#54)
+- Criada [[oauth-no-mcp]]. Atualizados: [[2026-12-21-autenticacao-cognito]], [[contencao-de-dano]]. O hub emite client ID, segredo e tokens; o Cognito segue fazendo o login. O token de API fixo continua. Falta conectar o Gemini de verdade.

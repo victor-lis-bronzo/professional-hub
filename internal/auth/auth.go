@@ -10,6 +10,7 @@ import (
 // Tipos de credencial.
 const (
 	KindAPI     = "api"      // token de um cliente MCP (Claude, Codex, Gemini)
+	KindOAuth   = "oauth"    // token de acesso obtido por login OAuth: vale só no MCP
 	KindSession = "sessao"   // sessão da UI, depois de senha e MFA
 	KindStatic  = "estatico" // só em testes e desenvolvimento: acesso total
 )

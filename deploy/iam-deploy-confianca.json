@@ -1,0 +1,22 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SoTagsDesteRepositorio",
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::ID-DA-CONTA:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:job_workflow_ref": "victor-lis-bronzo/professional-hub/.github/workflows/deploy.yml@refs/heads/main"
+        },
+        "StringLike": {
+          "token.actions.githubusercontent.com:sub": "repo:victor-lis-bronzo@ID-DO-DONO/professional-hub@ID-DO-REPOSITORIO:ref:refs/tags/v*"
+        }
+      }
+    }
+  ]
+}
