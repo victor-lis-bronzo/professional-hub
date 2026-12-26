@@ -293,8 +293,21 @@ func (r *Repo) MarkSent(ctx context.Context, id, actor string) (a Application, e
 }
 
 // TransitionApplication muda a situação da candidatura e registra o evento.
-// Ir para "enviada" congela o currículo.
+// Ir para "enviada" exige a revisão de ATS aprovada (BR-029) e congela o currículo.
 func (r *Repo) TransitionApplication(ctx context.Context, id, to, actor, note string) (a Application, err error) {
+	return r.transition(ctx, id, to, actor, note, false)
+}
+
+// SendWithoutApproval registra um envio já feito sem a revisão aprovada. Só a
+// interface chama, a pedido do usuário e com o motivo.
+func (r *Repo) SendWithoutApproval(ctx context.Context, id, reason string) (Application, error) {
+	if norm.IsEmpty(reason) {
+		return Application{}, invalid("informe o motivo do envio sem aprovação")
+	}
+	return r.transition(ctx, id, AppSent, ActorUser, "Sem aprovação na revisão de ATS. Motivo: "+norm.Text(reason), true)
+}
+
+func (r *Repo) transition(ctx context.Context, id, to, actor, note string, force bool) (a Application, err error) {
 	if !validAppStatus(to) {
 		return Application{}, invalid("situação de candidatura %q desconhecida", to)
 	}
@@ -312,6 +325,9 @@ func (r *Repo) TransitionApplication(ctx context.Context, id, to, actor, note st
 		}
 		if !allowed(appTransitions, cur.Status, to) {
 			return fmt.Errorf("%w: candidatura %s não pode ir de %q para %q", ErrTransition, id, cur.Status, to)
+		}
+		if to == AppSent && !force && (cur.Review == nil || cur.Review.State != ReviewReady) {
+			return notApproved(cur.Review)
 		}
 		now := r.ts()
 		if to == AppSent {

@@ -45,6 +45,20 @@ const (
 // ErrNotApproved recusa o envio de um currículo sem revisão aprovada (BR-029).
 var ErrNotApproved = errors.New("a revisão de ATS não está aprovada")
 
+func notApproved(v *Review) error {
+	why := "falta a revisão"
+	if v != nil {
+		why = map[string]string{
+			ReviewNone:     "falta a revisão do agente (revisar_curriculo_ats)",
+			ReviewOutdated: "o currículo mudou depois da revisão; revise a versão atual",
+			ReviewNoFile:   "falta conferir o PDF: o usuário precisa abrir a candidatura no hub",
+			ReviewFix:      fmt.Sprintf("há %d ponto(s) para corrigir", v.Fixes),
+			ReviewGaps:     fmt.Sprintf("há %d lacuna(s) para o usuário aceitar na tela do hub", v.Gaps),
+		}[v.State]
+	}
+	return fmt.Errorf("%w: %s. Se o usuário já enviou mesmo assim, ele registra isso na tela do hub", ErrNotApproved, why)
+}
+
 // Finding é um termo ou ponto achado na revisão.
 type Finding struct {
 	Term     string `json:"term" jsonschema:"o termo, exigência ou afirmação"`
@@ -126,6 +140,9 @@ var dateShapes = []dateShape{
 	{"só o ano", regexp.MustCompile(`^\d{4}$`)},
 }
 
+// ongoing é o fim de um cargo que continua: não tem formato a comparar.
+var ongoing = regexp.MustCompile(`(?i)^(até o momento|o momento|atual(mente)?|presente?|current|now)$`)
+
 // checkDates confere se as datas dos cargos seguem um formato só.
 func checkDates(data []byte) FileCheck {
 	var cvData struct {
@@ -137,7 +154,7 @@ func checkDates(data []byte) FileCheck {
 	for _, e := range cvData.Experience {
 		for _, k := range []string{"start", "end"} {
 			v := strings.TrimSpace(fmt.Sprint(e[k]))
-			if e[k] == nil || v == "" || (k == "end" && e["current"] == true) {
+			if e[k] == nil || v == "" || (k == "end" && (e["current"] == true || ongoing.MatchString(v))) {
 				continue
 			}
 			i := slices.IndexFunc(dateShapes, func(s dateShape) bool { return s.re.MatchString(v) })
@@ -410,7 +427,7 @@ func (r *Repo) SaveFileReview(ctx context.Context, id, version string, in FileRe
 
 // SetGapAccepted aceita ou desfaz uma lacuna apontada na revisão atual. Só a
 // interface chama: o agente justifica, quem aceita é o usuário (BR-030).
-func (r *Repo) SetGapAccepted(ctx context.Context, id, criterion, term string, accept bool) (v Review, err error) {
+func (r *Repo) SetGapAccepted(ctx context.Context, id, criterion, term string, accept bool, seen ...string) (v Review, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		a, e := r.getApplication(ctx, q, id)
 		if e != nil {
@@ -429,6 +446,12 @@ func (r *Repo) SetGapAccepted(ctx context.Context, id, criterion, term string, a
 		})
 		if !found {
 			return fmt.Errorf("%w: lacuna %q na revisão atual", ErrNotFound, term)
+		}
+		// a justificativa que estava na tela precisa ser a de agora
+		if accept && len(seen) > 0 && !slices.ContainsFunc(cur.Criteria, func(c Criterion) bool {
+			return c.Key == criterion && slices.ContainsFunc(c.Gaps, func(g Finding) bool { return termKey(g.Term) == key && g.Detail == seen[0] })
+		}) {
+			return invalid("a revisão mudou: leia a lacuna de novo antes de aceitar")
 		}
 		if accept {
 			_, e = q.ExecContext(ctx, `INSERT OR IGNORE INTO ats_accepted_gaps (owner_id, application_id, criterion, term_key, accepted_at)

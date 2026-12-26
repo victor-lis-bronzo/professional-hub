@@ -37,7 +37,8 @@ flowchart TD
   A[Usuário gostou da vaga] --> B[Agente monta o currículo]
   B --> C[Agente registra a candidatura: vaga e empresa criadas se não existirem]
   C --> D[Candidatura pendente]
-  D --> E[Usuário envia à empresa]
+  D --> R[Revisão de ATS aprovada]
+  R --> E[Usuário envia à empresa]
   E --> F[Agente ou usuário marca como enviada]
 ```
 
@@ -47,8 +48,9 @@ flowchart TD
 | 1 | Montar o currículo | [[agente-de-ia]] | [[montagem-do-curriculo]] |
 | 2 | Registrar a candidatura, criando a vaga e a empresa se faltarem | [[agente-de-ia]] | [[br-001-candidatura-sempre-tem-vaga]], [[br-004-candidatura-cria-vaga-desconhecida]], [[br-005-empresa-igual-por-nome-site-links]] |
 | 3 | Candidatura começa pendente | hub | [[br-013-candidatura-nova-comeca-pendente]] |
-| 4 | Enviar à empresa | [[usuario]] | — |
-| 5 | Marcar como enviada | [[agente-de-ia]] ou [[usuario]] | [[br-010-agente-marca-candidatura-enviada]] |
+| 4 | Revisar o currículo e aceitar as lacunas | [[agente-de-ia]] e [[usuario]] | [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]], [[br-030-so-o-usuario-aceita-lacuna]], [[br-031-curriculo-alterado-perde-a-revisao]] |
+| 5 | Enviar à empresa | [[usuario]] | — |
+| 6 | Marcar como enviada | [[agente-de-ia]] ou [[usuario]] | [[br-010-agente-marca-candidatura-enviada]] |
 
 ## Exceções
 | Situação | O que deve acontecer | Regra |

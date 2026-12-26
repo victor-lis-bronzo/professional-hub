@@ -28,7 +28,7 @@ Poupa o usuário de abrir o hub só para atualizar a situação.
 - **Processos:** [[acompanhamento-de-candidaturas]], [[candidatura-direta]]
 
 ## Exceções
-- Nenhuma.
+- Sem a revisão do currículo aprovada o agente não marca ([[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]]).
 
 ## Exemplos
 

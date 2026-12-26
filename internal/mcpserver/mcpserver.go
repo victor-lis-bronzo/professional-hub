@@ -448,7 +448,8 @@ func (s *Server) register(m *mcp.Server) {
 			if err != nil {
 				return nil, err
 			}
-			return res, markAuthor(ctx, r, &res)
+			logAuthor(markAuthor(ctx, r, &res))
+			return res, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "editar_candidatura", Annotations: write("Editar currículo da candidatura"),
@@ -462,11 +463,12 @@ func (s *Server) register(m *mcp.Server) {
 			if err != nil {
 				return nil, err
 			}
-			return res, markAuthor(ctx, r, &res)
+			logAuthor(markAuthor(ctx, r, &res))
+			return res, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),
-		Description: "Marca a candidatura como enviada quando o usuário disser que a enviou. Congela o currículo. Repetir é inofensivo."},
+		Description: "Marca a candidatura como enviada quando o usuário disser que a enviou. Só funciona com a revisão de ATS aprovada (ats_review.state = apto). Congela o currículo. Repetir é inofensivo."},
 		handle(s, func(ctx context.Context, r *store.Repo, in candidaturaIDIn) (any, error) {
 			return r.MarkSent(ctx, in.ID, store.ActorAgent)
 		}))
@@ -545,7 +547,7 @@ func friendly(err error) error {
 	switch {
 	case errors.As(err, &missing), errors.As(err, &invalidCV),
 		errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition),
-		errors.Is(err, store.ErrFrozen), errors.Is(err, store.ErrCompanyRequired):
+		errors.Is(err, store.ErrFrozen), errors.Is(err, store.ErrCompanyRequired), errors.Is(err, store.ErrNotApproved):
 		return err
 	}
 	log.Printf("mcp: erro interno: %v", err)

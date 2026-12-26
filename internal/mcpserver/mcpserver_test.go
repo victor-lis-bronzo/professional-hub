@@ -312,6 +312,10 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 	if str(edited, "application", "cv_data", "summary") != "Resumo novo" || str(edited, "application", "status") != "pendente" {
 		t.Errorf("editar_candidatura: %v", edited)
 	}
+	if _, msg := e.call(t, "marcar_candidatura_enviada", map[string]any{"id": id}); !strings.Contains(msg, "revisão de ATS") {
+		t.Errorf("sem revisão deveria recusar: %q", msg)
+	}
+	approve(t, e.st, "dono-1", id)
 	sent := e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": id})
 	if _, msg := e.call(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2}); !strings.Contains(msg, "congelado") {
 		t.Errorf("enviada deveria recusar: %q", msg)
@@ -516,5 +520,25 @@ func TestProjetosDoCurriculoChegamInteiros(t *testing.T) {
 	got, _ := data["projects"].([]any)
 	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Errorf("projects = %v, quer %v", got, want)
+	}
+}
+
+// approve registra uma revisão sem pendências da versão atual (BR-029).
+func approve(t *testing.T, st *store.Store, owner, id string) {
+	t.Helper()
+	r := st.ForOwner(owner)
+	d, err := r.GetApplication(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in store.AgentReview
+	json.Unmarshal([]byte(`{"language":{"ok":true,"detail":"pt"},"keywords":{"present":["Go"]},"knockout":{"detail":"ok"},"faithful":{"detail":"ok"}}`), &in)
+	ver := d.Application.Review.CVVersion
+	if _, err = r.SaveAgentReview(context.Background(), id, ver, "revisor", in); err != nil {
+		t.Fatal(err)
+	}
+	ok := store.FileCheck{OK: true}
+	if _, err = r.SaveFileReview(context.Background(), id, ver, store.FileReview{Text: ok, Page: ok, Contact: ok}); err != nil {
+		t.Fatal(err)
 	}
 }

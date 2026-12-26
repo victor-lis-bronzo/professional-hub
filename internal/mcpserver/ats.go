@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"log"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -49,6 +50,13 @@ func markAuthor(ctx context.Context, r *store.Repo, res *store.ApplicationResult
 		return err
 	}
 	return r.SetCVAuthor(ctx, res.Application.ID, who)
+}
+
+// logAuthor só registra a falha: o currículo já foi gravado, e devolver erro faria o agente repetir.
+func logAuthor(err error) {
+	if err != nil {
+		log.Printf("mcp: autor do currículo não registrado: %v", err)
+	}
 }
 
 func addATSTools(m *mcp.Server, s *Server) {
