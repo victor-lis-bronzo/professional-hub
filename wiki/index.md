@@ -113,7 +113,7 @@ updated: 2026-12-26
 - [[ui-celular-lista-e-detalhe]] — Lista e detalhe em telas separadas no celular · vertical: base · status: completed · issue: #38
 - [[ui-celular-toques-e-textos]] — Toques, cartões, formulários e textos longos · vertical: base · status: completed · issue: #39
 - [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: in-progress · issue: #40
-- [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: planned · issue: #61
+- [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: done · issue: #61
 - [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: planned · issue: #62
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: planned · issue: #63
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
