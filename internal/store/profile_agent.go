@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
@@ -33,8 +35,11 @@ type ProfileAgentItem struct {
 	Category string `json:"category,omitempty"` // slug ou nome
 	Reason   string `json:"reason,omitempty"`   // por que a mudança, para mostrar na dúvida
 	// Confirmed diz que o usuário aprovou esta mudança na conversa (exceção da BR-026).
-	Confirmed bool            `json:"-"`
-	Fields    ProfileItemEdit `json:"fields"`
+	Confirmed bool `json:"-"`
+	// Fields.CategoryID é ignorado: a categoria vem em Category.
+	Fields ProfileItemEdit `json:"fields"`
+
+	ImportID string `json:"import_id,omitempty"` // só em proposta guardada
 }
 
 // ProfileAgentResult é o que aconteceu com um item.
@@ -121,8 +126,9 @@ func (r *Repo) SaveProfileItems(ctx context.Context, importID, label string, ite
 				return e
 			}
 		}
+		seen := map[string]bool{}
 		for _, in := range items {
-			res, e := r.saveAgentItem(ctx, q, imp.ID, in)
+			res, e := r.saveAgentItem(ctx, q, imp.ID, in, seen)
 			if errors.Is(e, ErrInvalid) || errors.Is(e, ErrNotFound) {
 				res.Result, res.Detail = ProfileFailed, e.Error()
 			} else if e != nil {
@@ -134,6 +140,7 @@ func (r *Repo) SaveProfileItems(ctx context.Context, importID, label string, ite
 			if res.Ref == "" {
 				res.Ref = in.Ref
 			}
+			seen[res.Ref] = true
 			out = append(out, res)
 		}
 		return q.QueryRowContext(ctx, `SELECT COUNT(DISTINCT item_id) FROM profile_item_history WHERE owner_id = ? AND import_id = ?`, r.owner, imp.ID).Scan(&imp.Items)
@@ -145,10 +152,11 @@ func (r *Repo) SaveProfileItems(ctx context.Context, importID, label string, ite
 }
 
 // saveAgentItem aplica a BR-026 e a BR-028 a um item. Só grava depois de validar,
-// para um item inválido não deixar nada pela metade.
-func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in ProfileAgentItem) (res ProfileAgentResult, err error) {
-	in.Ref, in.Reason = norm.Text(in.Ref), cleanBlock(in.Reason)
-	if len([]rune(in.Reason)) > 1000 {
+// para um item inválido não deixar nada pela metade. seen são as referências já
+// tratadas neste lote.
+func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in ProfileAgentItem, seen map[string]bool) (res ProfileAgentResult, err error) {
+	in.Ref, in.Reason, in.ImportID, in.Fields.CategoryID = norm.Text(in.Ref), cleanBlock(in.Reason), "", nil
+	if utf8.RuneCountInString(in.Reason) > 1000 {
 		return res, invalid("o motivo passa de 1000 caracteres")
 	}
 	cs, err := r.profileCategories(ctx, q)
@@ -160,45 +168,48 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 		cat = findCategory(cs, in.Category)
 	}
 
+	loose := in.ID == "" && in.Ref == "" // só o título diz qual item é
 	cur, found, err := r.matchAgentItem(ctx, q, in, cat)
 	if err != nil {
 		return res, err
 	}
+	autoRef := cur.autoRef
 	if found {
+		in.Ref = cur.Ref
 		res.ID, res.Ref, res.Title = cur.ID, cur.Ref, cur.Title
 		if cur.deleted && !cur.undone {
 			res.Result, res.Detail = ProfileInTrash, "o item está na lixeira do hub; só o usuário o restaura"
 			return res, nil
 		}
-	} else {
-		if in.Ref == "" && cat != nil && in.Fields.Title != nil {
-			in.Ref = titleRef(cat.Slug, *in.Fields.Title)
+	} else if cat != nil && in.Fields.Title != nil {
+		// a referência sai do título: enviar de novo cai no mesmo item, mesmo recusado ou apagado
+		derived := titleRef(cat.Slug, *in.Fields.Title)
+		if autoRef = in.Ref == ""; autoRef {
+			in.Ref = derived
 		}
 		var n int
-		if err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM profile_discarded WHERE owner_id = ? AND ref_hash = ?`, r.owner, hashOf(in.Ref)).Scan(&n); err != nil {
+		if err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM profile_discarded WHERE owner_id = ? AND ref_hash IN (?, ?)`,
+			r.owner, hashOf(in.Ref), hashOf(derived)).Scan(&n); err != nil {
 			return res, err
 		}
-		if n > 0 {
-			res.Result, res.Detail = ProfileInTrash, "o usuário já apagou este item"
+		if n > 0 && !in.Confirmed {
+			res.Result, res.Detail = ProfileInTrash, "o usuário já apagou este item; se ele quiser de volta, envie com confirmado_pelo_usuario"
 			return res, nil
 		}
 	}
 
 	base := cur
-	if !found || cur.deleted { // novo, ou voltando de uma importação desfeita
+	fresh := !found || cur.deleted // novo, ou voltando de uma importação desfeita
+	if fresh {
 		base = ProfileItem{ID: cur.ID, Ref: in.Ref, Status: ProfileUnconfirmed, Visibility: VisibilityInternal, CreatedAt: cur.CreatedAt}
-		if found {
-			base.Ref = cur.Ref
-		}
 	}
-	fresh := base.Origin == ""
+	base.autoRef = autoRef
 
 	if in.Category != "" && cat == nil {
 		if e := checkCategoryName(cs, "", in.Category); e != nil {
 			return res, e
 		}
-		probe := in.Fields.apply(base)
-		if e := checkProfileItem(probe); e != nil {
+		if e := checkProfileItem(in.Fields.apply(base)); e != nil {
 			return res, e
 		}
 		return r.askCategory(ctx, q, importID, in, res)
@@ -206,10 +217,7 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 	if cat != nil {
 		in.Fields.CategoryID = &cat.ID
 	}
-	next := in.Fields.apply(base)
-	if next.Proof == "" { // o agente não apaga uma prova que já existe
-		next.Proof = base.Proof
-	}
+	next := in.Fields.merge(base)
 	if next.CategoryID == "" {
 		return res, invalid("informe a categoria do item")
 	}
@@ -221,6 +229,17 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 		return res, nil
 	}
 	res.Ref, res.Title = next.Ref, next.Title
+	if loose {
+		// sem ref, dois itens de mesmo título (ex.: o mesmo cargo em duas empresas) se atropelariam
+		var n int
+		if err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM profile_item_history WHERE owner_id = ? AND item_id = ? AND import_id = ?`,
+			r.owner, cur.ID, importID).Scan(&n); err != nil {
+			return res, err
+		}
+		if n > 0 || seen[next.Ref] {
+			return res, invalid("esta importação já tem outro item com este título: dê uma ref diferente a cada um")
+		}
+	}
 
 	fp := hashOf("item", next.Ref, str(in.Fields.CategoryID), str(in.Fields.Title), str(in.Fields.Body), str(in.Fields.Proof),
 		str(in.Fields.Status), str(in.Fields.Visibility))
@@ -237,24 +256,53 @@ func (r *Repo) saveAgentItem(ctx context.Context, q querier, importID string, in
 			kind = "conflito"
 		case !fresh && visibilityRank[next.Visibility] > visibilityRank[base.Visibility]:
 			kind = "visibilidade"
-		case slug != ProfileRules && next.Proof == "" && newNumbers(base, next):
+		case slug != ProfileRules && in.Fields.unproven() && newNumbers(base, next):
 			kind = "numero"
 		}
 	}
 	if kind != "" {
 		in.Category = ""
 		in.Ref = next.Ref
-		return r.ask(ctx, q, ask{kind: kind, subject: next.Ref, fingerprint: fp, itemID: liveID(base, fresh), importID: importID, reason: in.Reason,
+		itemID := ""
+		if !fresh {
+			itemID = base.ID
+			in.Fields = in.Fields.changed(base) // o que o usuário editar enquanto isso não volta atrás
+		}
+		return r.ask(ctx, q, ask{kind: kind, subject: next.Ref, fingerprint: fp, itemID: itemID, importID: importID, reason: in.Reason,
 			proposal: profileProposal{Item: &in}}, res)
 	}
 	return r.applyAgentItem(ctx, q, importID, next, fresh, res)
 }
 
-func liveID(base ProfileItem, fresh bool) string {
-	if fresh {
-		return ""
+// merge aplica a proposta do agente, que não apaga uma prova que já existe.
+func (e ProfileItemEdit) merge(base ProfileItem) ProfileItem {
+	next := e.apply(base)
+	if next.Proof == "" {
+		next.Proof = base.Proof
 	}
-	return base.ID
+	return next
+}
+
+// changed deixa na proposta só os campos que mudam o item.
+func (e ProfileItemEdit) changed(base ProfileItem) ProfileItemEdit {
+	next := e.merge(base)
+	pick := func(v *string, from, to string) *string {
+		if from == to {
+			return nil
+		}
+		return v
+	}
+	return ProfileItemEdit{CategoryID: pick(e.CategoryID, base.CategoryID, next.CategoryID), Title: pick(e.Title, base.Title, next.Title),
+		Body: pick(e.Body, base.Body, next.Body), Proof: pick(e.Proof, base.Proof, next.Proof), Source: pick(e.Source, base.Source, next.Source),
+		Status: pick(e.Status, base.Status, next.Status), Visibility: pick(e.Visibility, base.Visibility, next.Visibility)}
+}
+
+const confirmedByUser = "Confirmado por você em "
+
+// unproven diz se a proposta não traz prova própria. A confirmação de um número
+// anterior não prova um número novo.
+func (e ProfileItemEdit) unproven() bool {
+	return e.Proof == nil || cleanBlock(*e.Proof) == "" || strings.HasPrefix(cleanBlock(*e.Proof), confirmedByUser)
 }
 
 func (r *Repo) applyAgentItem(ctx context.Context, q querier, importID string, next ProfileItem, fresh bool, res ProfileAgentResult) (ProfileAgentResult, error) {
@@ -268,10 +316,7 @@ func (r *Repo) applyAgentItem(ctx context.Context, q querier, importID string, n
 		return res, err
 	}
 	res.ID = saved.ID
-	// a dúvida aberta sobre o mesmo item perdeu o sentido
-	_, err = q.ExecContext(ctx, `UPDATE profile_questions SET state = 'cancelada', answered_at = ? WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
-		r.ts(), r.owner, next.Ref)
-	return res, err
+	return res, r.closeQuestions(ctx, q, "cancelada", `subject = ?`, next.Ref) // a dúvida aberta perdeu o sentido
 }
 
 func str(p *string) string {
@@ -281,8 +326,10 @@ func str(p *string) string {
 	return norm.Text(*p)
 }
 
-// matchAgentItem acha o item de que o agente fala: por id, por referência ou pelo título na categoria.
-func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentItem, cat *ProfileCategory) (ProfileItem, bool, error) {
+// matchAgentItem acha o item de que o agente fala: por id, por referência ou pelo
+// título na categoria. Com uma ref nova, o título só vale para um item que ainda
+// não tem ref própria; ele passa a ter esta.
+func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentItem, cat *ProfileCategory) (none ProfileItem, found bool, err error) {
 	if in.ID != "" {
 		i, err := r.profileItem(ctx, q, "id", in.ID)
 		return i, err == nil, err
@@ -293,35 +340,60 @@ func (r *Repo) matchAgentItem(ctx context.Context, q querier, in ProfileAgentIte
 			return i, err == nil, err
 		}
 	}
-	if cat == nil || in.Fields.Title == nil {
-		return ProfileItem{}, false, nil
+	if cat == nil || in.Fields.Title == nil || itemKey(*in.Fields.Title) == "" {
+		return none, false, nil
 	}
-	key := norm.TitleKey(*in.Fields.Title)
-	rows, err := q.QueryContext(ctx, `SELECT `+profileItemCols+` FROM profile_items WHERE owner_id = ? AND category_id = ?
-		ORDER BY deleted_at IS NOT NULL, id`, r.owner, cat.ID)
+	same, err := r.sameTitle(ctx, q, cat.ID, itemKey(*in.Fields.Title), in.Ref != "")
 	if err != nil {
-		return ProfileItem{}, false, err
+		return none, false, err
+	}
+	if len(same) == 0 {
+		// o usuário pode ter trocado o título: a referência tirada dele continua a mesma
+		i, err := r.profileItem(ctx, q, "ref", titleRef(cat.Slug, *in.Fields.Title))
+		if errors.Is(err, ErrNotFound) || err == nil && !i.autoRef {
+			return none, false, nil
+		}
+		if err != nil {
+			return none, false, err
+		}
+		same = []ProfileItem{i}
+	}
+	if len(same) > 1 && !same[1].deleted {
+		return none, false, invalid("há mais de um item com este título: informe a ref ou o id")
+	}
+	i := same[0]
+	if in.Ref != "" {
+		if _, err := q.ExecContext(ctx, `UPDATE profile_items SET ref = ?, ref_hash = ?, auto_ref = 0 WHERE owner_id = ? AND id = ?`,
+			in.Ref, hashOf(in.Ref), r.owner, i.ID); err != nil {
+			return none, false, err
+		}
+		if _, err := q.ExecContext(ctx, `UPDATE profile_questions SET subject = ? WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
+			in.Ref, r.owner, i.Ref); err != nil {
+			return none, false, err
+		}
+		i.Ref, i.autoRef = in.Ref, false
+	}
+	return i, true, nil
+}
+
+// sameTitle devolve os itens da categoria com o mesmo título, os da lixeira por último.
+func (r *Repo) sameTitle(ctx context.Context, q querier, categoryID, key string, onlyAuto bool) (out []ProfileItem, err error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+profileItemCols+` FROM profile_items WHERE owner_id = ? AND category_id = ?
+		ORDER BY deleted_at IS NOT NULL, id`, r.owner, categoryID)
+	if err != nil {
+		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		i, err := scanProfileItem(rows)
 		if err != nil {
-			return ProfileItem{}, false, err
+			return nil, err
 		}
-		if key != "" && norm.TitleKey(i.Title) == key {
-			return i, true, nil
+		if itemKey(i.Title) == key && (i.autoRef || !onlyAuto) {
+			out = append(out, i)
 		}
 	}
-	if err := rows.Err(); err != nil || key == "" || in.Ref != "" {
-		return ProfileItem{}, false, err
-	}
-	rows.Close()
-	// o usuário pode ter trocado o título: a referência continua a mesma
-	i, err := r.profileItem(ctx, q, "ref", titleRef(cat.Slug, *in.Fields.Title))
-	if errors.Is(err, ErrNotFound) {
-		return ProfileItem{}, false, nil
-	}
-	return i, err == nil, err
+	return out, rows.Err()
 }
 
 var (
@@ -358,6 +430,14 @@ type ask struct {
 	proposal                                             profileProposal
 }
 
+// closeQuestions encerra dúvidas abertas e apaga o conteúdo delas; fica só a
+// marca (fingerprint) que impede a mesma proposta de voltar.
+func (r *Repo) closeQuestions(ctx context.Context, q querier, state, where string, args ...any) error {
+	_, err := q.ExecContext(ctx, `UPDATE profile_questions SET state = ?, answered_at = ?, subject = '', reason = '', proposal = ''
+		WHERE owner_id = ? AND state = 'aberta' AND `+where, append([]any{state, r.ts(), r.owner}, args...)...)
+	return err
+}
+
 // ask guarda a dúvida. A mesma proposta já respondida não volta; uma proposta
 // diferente sobre o mesmo item troca a que estava aberta.
 func (r *Repo) ask(ctx context.Context, q querier, a ask, res ProfileAgentResult) (ProfileAgentResult, error) {
@@ -367,7 +447,7 @@ func (r *Repo) ask(ctx context.Context, q querier, a ask, res ProfileAgentResult
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return res, err
 	}
-	if state == "aceita" || state == "recusada" {
+	if state == "recusada" || state == "aceita" && a.kind != "categoria" { // uma categoria aceita pode ter sido apagada depois
 		res.Result, res.QuestionID, res.Detail = ProfileAnswered, id, "o usuário já respondeu a esta proposta ("+state+"); não insista"
 		return res, nil
 	}
@@ -378,16 +458,18 @@ func (r *Repo) ask(ctx context.Context, q querier, a ask, res ProfileAgentResult
 		"numero":       "há número sem prova: diga em \"prova\" de onde ele vem, ou espere o usuário confirmar",
 		"categoria":    "a categoria não existe: só o usuário cria",
 	}[a.kind]
-	if state == "aberta" && a.kind != "categoria" {
-		res.QuestionID = id
-		return res, nil
-	}
 	raw, err := json.Marshal(a.proposal)
 	if err != nil {
 		return res, err
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE profile_questions SET state = 'cancelada', answered_at = ? WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
-		r.ts(), r.owner, a.subject); err != nil {
+	if state == "aberta" {
+		res.QuestionID = id
+		if a.kind == "categoria" { // junta o item novo aos que já esperavam
+			_, err = q.ExecContext(ctx, `UPDATE profile_questions SET proposal = ? WHERE owner_id = ? AND id = ?`, string(raw), r.owner, id)
+		}
+		return res, err
+	}
+	if err := r.closeQuestions(ctx, q, "cancelada", `subject = ?`, a.subject); err != nil {
 		return res, err
 	}
 	res.QuestionID = r.newID()
@@ -401,9 +483,10 @@ func (r *Repo) ask(ctx context.Context, q querier, a ask, res ProfileAgentResult
 func (r *Repo) askCategory(ctx context.Context, q querier, importID string, in ProfileAgentItem, res ProfileAgentResult) (ProfileAgentResult, error) {
 	key := norm.TitleKey(in.Category)
 	p := profileProposal{Category: in.Category}
+	in.ImportID = importID
 	var raw string
-	err := q.QueryRowContext(ctx, `SELECT proposal, import_id FROM profile_questions WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
-		r.owner, "categoria:"+key).Scan(&raw, &importID)
+	err := q.QueryRowContext(ctx, `SELECT proposal FROM profile_questions WHERE owner_id = ? AND subject = ? AND state = 'aberta'`,
+		r.owner, "categoria:"+key).Scan(&raw)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return res, err
 	}
@@ -413,7 +496,7 @@ func (r *Repo) askCategory(ctx context.Context, q querier, importID string, in P
 		}
 	}
 	same := func(a ProfileAgentItem) bool {
-		return a.ID == in.ID && a.Ref == in.Ref && (in.ID != "" || in.Ref != "" || norm.TitleKey(str(a.Fields.Title)) == norm.TitleKey(str(in.Fields.Title)))
+		return a.ID == in.ID && a.Ref == in.Ref && (in.ID != "" || in.Ref != "" || itemKey(str(a.Fields.Title)) == itemKey(str(in.Fields.Title)))
 	}
 	kept := p.Items[:0]
 	for _, i := range p.Items {
@@ -425,18 +508,17 @@ func (r *Repo) askCategory(ctx context.Context, q querier, importID string, in P
 	if len(p.Items) > 4*MaxProfileBatch {
 		return res, invalid("há itens demais esperando a categoria %q: aguarde a resposta do usuário", in.Category)
 	}
-	return r.ask(ctx, q, ask{kind: "categoria", subject: "categoria:" + key, fingerprint: hashOf("categoria", key), importID: importID,
+	return r.ask(ctx, q, ask{kind: "categoria", subject: "categoria:" + key, fingerprint: hashOf("categoria", key),
 		reason: in.Reason, proposal: p}, res)
 }
 
 type profileQuestionRow struct {
 	ProfileQuestion
-	importID string
 	proposal profileProposal
 }
 
 func (r *Repo) openQuestions(ctx context.Context, q querier, where string, args ...any) ([]profileQuestionRow, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, kind, reason, item_id, import_id, proposal, created_at FROM profile_questions
+	rows, err := q.QueryContext(ctx, `SELECT id, kind, reason, item_id, proposal, created_at FROM profile_questions
 		WHERE owner_id = ? AND state = 'aberta' `+where+` ORDER BY id`, append([]any{r.owner}, args...)...)
 	if err != nil {
 		return nil, err
@@ -447,7 +529,7 @@ func (r *Repo) openQuestions(ctx context.Context, q querier, where string, args 
 		var p profileQuestionRow
 		var item sql.NullString
 		var raw string
-		if err := rows.Scan(&p.ID, &p.Kind, &p.Reason, &item, &p.importID, &raw, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Kind, &p.Reason, &item, &raw, &p.CreatedAt); err != nil {
 			return nil, err
 		}
 		p.ItemID = item.String
@@ -488,9 +570,12 @@ func (r *Repo) profileQuestions(ctx context.Context, q querier, items []ProfileI
 			continue
 		}
 		cur := byID[p.ItemID]
-		next := row.proposal.Item.Fields.apply(cur)
+		if p.ItemID == "" {
+			cur.Status, cur.Visibility = ProfileUnconfirmed, VisibilityInternal
+		}
+		next := row.proposal.Item.Fields.merge(cur)
 		p.Title = next.Title
-		p.Changes = fieldChanges(cur, next, cs)
+		p.Changes = fieldChanges(cur, next, cs, p.ItemID == "")
 		switch p.Kind {
 		case "conflito":
 			p.Question = fmt.Sprintf("Trocar o que você escreveu em “%s”?", cur.Title)
@@ -510,16 +595,20 @@ func (r *Repo) profileQuestions(ctx context.Context, q querier, items []ProfileI
 	return out, nil
 }
 
-func fieldChanges(cur, next ProfileItem, cs []ProfileCategory) (out []ProfileFieldChange) {
+// fieldChanges mostra o que muda; em item novo, tudo o que ele traz.
+func fieldChanges(cur, next ProfileItem, cs []ProfileCategory, fresh bool) (out []ProfileFieldChange) {
 	name := func(id string) string {
 		if c := findCategory(cs, id); id != "" && c != nil {
 			return c.Name
 		}
 		return ""
 	}
-	for _, f := range []ProfileFieldChange{{"title", cur.Title, next.Title}, {"body", cur.Body, next.Body}, {"proof", cur.Proof, next.Proof},
+	for _, f := range []ProfileFieldChange{{"title", cur.Title, next.Title}, {"body", cur.Body, next.Body}, {"proof", cur.Proof, next.Proof}, {"source", cur.Source, next.Source},
 		{"category", name(cur.CategoryID), name(next.CategoryID)}, {"status", cur.Status, next.Status}, {"visibility", cur.Visibility, next.Visibility}} {
-		if f.From != f.To && f.To != "" {
+		if fresh {
+			f.From = ""
+		}
+		if f.From != f.To {
 			out = append(out, f)
 		}
 	}
@@ -542,7 +631,7 @@ func (r *Repo) AnswerProfileQuestion(ctx context.Context, id string, accept bool
 		if accept {
 			state = "aceita"
 		}
-		if _, e := q.ExecContext(ctx, `UPDATE profile_questions SET state = ?, answered_at = ? WHERE owner_id = ? AND id = ?`, state, r.ts(), r.owner, id); e != nil {
+		if e := r.closeQuestions(ctx, q, state, `id = ?`, id); e != nil {
 			return e
 		}
 		if !accept {
@@ -561,14 +650,16 @@ func (r *Repo) AnswerProfileQuestion(ctx context.Context, id string, accept bool
 				}
 				c = &n
 			}
+			seen := map[string]bool{}
 			for _, in := range p.proposal.Items {
 				in.Category = c.ID
-				res, e := r.saveAgentItem(ctx, q, p.importID, in) // o resto das regras continua valendo
+				res, e := r.saveAgentItem(ctx, q, in.ImportID, in, seen) // o resto das regras continua valendo
 				if errors.Is(e, ErrInvalid) || errors.Is(e, ErrNotFound) {
 					res.Result, res.Detail = ProfileFailed, e.Error()
 				} else if e != nil {
 					return e
 				}
+				seen[res.Ref] = true
 				out = append(out, res)
 			}
 			return nil
@@ -590,23 +681,27 @@ func (r *Repo) acceptProposal(ctx context.Context, q querier, p profileQuestionR
 	in := p.proposal.Item
 	base := ProfileItem{Ref: in.Ref, Status: ProfileUnconfirmed, Visibility: VisibilityInternal, Origin: ActorAgent}
 	action, result := "criado", ProfileCreated
-	cur, err := r.profileItem(ctx, q, "ref", in.Ref)
+	var cur ProfileItem
+	if p.ItemID != "" {
+		cur, err = r.profileItem(ctx, q, "id", p.ItemID)
+	} else {
+		cur, err = r.profileItem(ctx, q, "ref", in.Ref)
+	}
 	switch {
 	case err == nil && cur.deleted && !cur.undone:
 		return res, invalid("o item está na lixeira: restaure-o antes")
 	case err == nil && cur.deleted: // de uma importação desfeita: volta com a proposta
 		base.ID, base.CreatedAt = cur.ID, cur.CreatedAt
+	case err == nil && p.ItemID == "":
+		return res, invalid("este item já existe no perfil: peça ao agente para comparar de novo")
 	case err == nil:
 		base, action, result = cur, "editado", ProfileUpdated
 	case !errors.Is(err, ErrNotFound):
 		return res, err
 	}
-	next := in.Fields.apply(base)
-	if next.Proof == "" {
-		next.Proof = base.Proof
-	}
-	if p.Kind == "numero" && next.Proof == "" { // o usuário é a origem
-		next.Proof = "Confirmado por você em " + r.s.now().Format("02/01/2006") + "."
+	next := in.Fields.merge(base)
+	if p.Kind == "numero" && in.Fields.unproven() { // o usuário é a origem
+		next.Proof = confirmedByUser + r.s.now().Format("02/01/2006") + "."
 		if next.Status == ProfileUnconfirmed {
 			next.Status = ProfileConfirmed
 		}
@@ -639,12 +734,14 @@ func (r *Repo) profileImports(ctx context.Context, q querier) ([]ProfileImport, 
 
 // ProfileUndo resume o que mudou ao desfazer uma importação.
 type ProfileUndo struct {
-	Removed  int `json:"removed"`  // criados por ela: foram para a lixeira
-	Reverted int `json:"reverted"` // mudados por ela: voltaram a como estavam
+	Removed  int `json:"removed"`  // só existiam por causa dela: foram para a lixeira
+	Reverted int `json:"reverted"` // voltaram a como estavam
 	Kept     int `json:"kept"`     // mudaram depois: ficaram como estão
 }
 
-// UndoProfileImport desfaz uma importação inteira, sem mexer no que mudou depois dela.
+// UndoProfileImport desfaz uma importação inteira. Cada item volta à última
+// versão que não veio de uma importação desfeita: a edição do usuário e a de
+// outra importação ficam.
 func (r *Repo) UndoProfileImport(ctx context.Context, id string) (u ProfileUndo, err error) {
 	err = r.profileTx(ctx, func(q querier) error {
 		res, e := q.ExecContext(ctx, `UPDATE profile_imports SET undone_at = ? WHERE owner_id = ? AND id = ? AND undone_at IS NULL`, r.ts(), r.owner, id)
@@ -654,57 +751,51 @@ func (r *Repo) UndoProfileImport(ctx context.Context, id string) (u ProfileUndo,
 		if n, _ := res.RowsAffected(); n == 0 {
 			return fmt.Errorf("%w: importação %s (pode já ter sido desfeita)", ErrNotFound, id)
 		}
-		if _, e := q.ExecContext(ctx, `UPDATE profile_questions SET state = 'cancelada', answered_at = ? WHERE owner_id = ? AND import_id = ? AND state = 'aberta'`,
-			r.ts(), r.owner, id); e != nil {
+		if e := r.dropImportQuestions(ctx, q, id); e != nil {
 			return e
 		}
-		// por item: o primeiro registro da importação e o último de todos
-		rows, e := q.QueryContext(ctx, `SELECT h.item_id, MIN(h.id),
-				(SELECT l.import_id FROM profile_item_history l WHERE l.owner_id = h.owner_id AND l.item_id = h.item_id ORDER BY l.id DESC LIMIT 1),
-				(SELECT f.action FROM profile_item_history f WHERE f.owner_id = h.owner_id AND f.item_id = h.item_id AND f.import_id = h.import_id ORDER BY f.id LIMIT 1)
-			FROM profile_item_history h WHERE h.owner_id = ? AND h.import_id = ? GROUP BY h.owner_id, h.item_id, h.import_id`, r.owner, id)
+		cs, e := r.profileCategories(ctx, q)
 		if e != nil {
 			return e
 		}
-		type touched struct{ item, first, last, action string }
-		var all []touched
-		for rows.Next() {
-			var t touched
-			if e := rows.Scan(&t.item, &t.first, &t.last, &t.action); e != nil {
-				rows.Close()
-				return e
-			}
-			all = append(all, t)
-		}
-		rows.Close()
-		if e := rows.Err(); e != nil {
+		items, e := r.importedItems(ctx, q, id)
+		if e != nil {
 			return e
 		}
-		for _, t := range all {
-			if t.last != id {
-				u.Kept++
-				continue
-			}
-			cur, e := r.profileItem(ctx, q, "id", t.item)
+		for _, itemID := range items {
+			cur, e := r.profileItem(ctx, q, "id", itemID)
 			if e != nil {
 				return e
 			}
-			e = q.QueryRowContext(ctx, `SELECT category_id, title, body, proof, source, status, visibility, origin FROM profile_item_history
-				WHERE owner_id = ? AND item_id = ? AND id < ? ORDER BY id DESC LIMIT 1`, r.owner, t.item, t.first).
-				Scan(&cur.CategoryID, &cur.Title, &cur.Body, &cur.Proof, &cur.Source, &cur.Status, &cur.Visibility, &cur.Origin)
-			if created := t.action == "criado"; !created && e != nil {
-				return e
-			} else if created {
-				if e := r.trashProfileItem(ctx, q, t.item, ActorUser, "desfeito"); e != nil {
+			old := cur
+			e = q.QueryRowContext(ctx, `SELECT category_id, title, body, proof, source, status, visibility, origin FROM profile_item_history h
+				WHERE owner_id = ? AND item_id = ? AND action <> 'desfeito'
+					AND NOT EXISTS (SELECT 1 FROM profile_imports m WHERE m.owner_id = h.owner_id AND m.id = h.import_id AND m.undone_at IS NOT NULL)
+				ORDER BY id DESC LIMIT 1`, r.owner, itemID).
+				Scan(&old.CategoryID, &old.Title, &old.Body, &old.Proof, &old.Source, &old.Status, &old.Visibility, &old.Origin)
+			switch {
+			case errors.Is(e, sql.ErrNoRows) && cur.deleted:
+				u.Kept++
+			case errors.Is(e, sql.ErrNoRows):
+				if e := r.trashProfileItem(ctx, q, itemID, ActorUser, "desfeito"); e != nil {
 					return e
 				}
 				u.Removed++
-				continue
-			}
-			if _, e := r.writeProfileItem(ctx, q, cur, ActorUser, "", "desfeito"); e != nil {
+			case e != nil:
 				return e
+			default:
+				if findCategory(cs, old.CategoryID) == nil { // o usuário apagou a categoria antiga
+					old.CategoryID = cur.CategoryID
+				}
+				if cur.deleted || sameProfileContent(cur, old) {
+					u.Kept++
+					continue
+				}
+				if _, e := r.writeProfileItem(ctx, q, old, ActorUser, "", "desfeito"); e != nil {
+					return e
+				}
+				u.Reverted++
 			}
-			u.Reverted++
 		}
 		return nil
 	})
@@ -712,4 +803,59 @@ func (r *Repo) UndoProfileImport(ctx context.Context, id string) (u ProfileUndo,
 		return ProfileUndo{}, err
 	}
 	return
+}
+
+func (r *Repo) importedItems(ctx context.Context, q querier, importID string) (out []string, err error) {
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT item_id FROM profile_item_history WHERE owner_id = ? AND import_id = ? ORDER BY item_id`, r.owner, importID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// dropImportQuestions tira as propostas da importação, inclusive as que esperam
+// uma categoria junto com as de outra.
+func (r *Repo) dropImportQuestions(ctx context.Context, q querier, importID string) error {
+	if err := r.closeQuestions(ctx, q, "cancelada", `import_id = ?`, importID); err != nil {
+		return err
+	}
+	qs, err := r.openQuestions(ctx, q, `AND kind = 'categoria'`)
+	if err != nil {
+		return err
+	}
+	for _, p := range qs {
+		all := len(p.proposal.Items)
+		kept := p.proposal.Items[:0]
+		for _, i := range p.proposal.Items {
+			if i.ImportID != importID {
+				kept = append(kept, i)
+			}
+		}
+		if len(kept) == all {
+			continue
+		}
+		if len(kept) == 0 {
+			if err := r.closeQuestions(ctx, q, "cancelada", `id = ?`, p.ID); err != nil {
+				return err
+			}
+			continue
+		}
+		p.proposal.Items = kept
+		raw, err := json.Marshal(p.proposal)
+		if err != nil {
+			return err
+		}
+		if _, err := q.ExecContext(ctx, `UPDATE profile_questions SET proposal = ? WHERE owner_id = ? AND id = ?`, string(raw), r.owner, p.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }

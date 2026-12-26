@@ -65,6 +65,14 @@ func (r *Repo) RestoreFromTrash(ctx context.Context, kind, id string) error {
 			if _, e := q.ExecContext(ctx, `UPDATE profile_items SET undone = 0 WHERE owner_id = ? AND id = ?`, r.owner, id); e != nil {
 				return e
 			}
+			i, e := r.profileItem(ctx, q, "id", id)
+			if e != nil {
+				return e
+			}
+			// proposta de criar o que acabou de voltar
+			if e := r.closeQuestions(ctx, q, "cancelada", `subject = ?`, i.Ref); e != nil {
+				return e
+			}
 			return r.profileHistory(ctx, q, id, ActorUser, "", "restaurado")
 		}
 		return nil

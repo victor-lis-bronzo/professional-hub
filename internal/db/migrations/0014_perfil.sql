@@ -31,6 +31,7 @@ CREATE TABLE profile_items (
     category_id TEXT NOT NULL,
     ref         TEXT NOT NULL, -- identificação estável: importar de novo não duplica
     ref_hash    TEXT NOT NULL,
+    auto_ref    INTEGER NOT NULL DEFAULT 0 CHECK (auto_ref IN (0, 1)), -- a referência saiu do título
     title       TEXT NOT NULL,
     body        TEXT NOT NULL DEFAULT '',
     proof       TEXT NOT NULL DEFAULT '',
@@ -80,7 +81,7 @@ CREATE TABLE profile_questions (
     item_id     TEXT,
     import_id   TEXT NOT NULL DEFAULT '',
     reason      TEXT NOT NULL DEFAULT '',
-    proposal    TEXT NOT NULL,
+    proposal    TEXT NOT NULL, -- esvaziada ao responder: só a marca fica
     state       TEXT NOT NULL CHECK (state IN ('aberta', 'aceita', 'recusada', 'cancelada')),
     created_at  TEXT NOT NULL,
     answered_at TEXT,

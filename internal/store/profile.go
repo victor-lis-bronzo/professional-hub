@@ -78,7 +78,7 @@ type ProfileItem struct {
 	CreatedAt  string `json:"created_at"`
 	UpdatedAt  string `json:"updated_at"`
 
-	deleted, undone bool
+	deleted, undone, autoRef bool
 }
 
 // ProfileItemEdit cria ou altera um item; ponteiro nulo não muda o campo.
@@ -183,8 +183,13 @@ func findCategory(cs []ProfileCategory, s string) *ProfileCategory {
 			return &cs[i]
 		}
 	}
+	for i := range cs { // o nome com que foi criada, antes de renomear
+		if key != "" && cs[i].Slug == slugOf(s) {
+			return &cs[i]
+		}
+	}
 	for _, d := range defaultProfileCategories {
-		if norm.TitleKey(d.name) == key || norm.TitleKey(d.slug) == key {
+		if norm.TitleKey(d.name) == key {
 			return findCategory(cs, d.slug)
 		}
 	}
@@ -310,6 +315,17 @@ func (r *Repo) DeleteProfileCategory(ctx context.Context, id string) error {
 		case trashed > 0:
 			return invalid("a categoria ainda tem itens na lixeira: restaure-os e mova-os, ou espere a lixeira esvaziar")
 		}
+		qs, err := r.openQuestions(ctx, q, "")
+		if err != nil {
+			return err
+		}
+		for _, p := range qs { // uma proposta para esta categoria não teria mais onde entrar
+			if i := p.proposal.Item; i != nil && i.Fields.CategoryID != nil && *i.Fields.CategoryID == id {
+				if err := r.closeQuestions(ctx, q, "cancelada", `id = ?`, p.ID); err != nil {
+					return err
+				}
+			}
+		}
 		_, err = q.ExecContext(ctx, `DELETE FROM profile_categories WHERE owner_id = ? AND id = ?`, r.owner, id)
 		return err
 	})
@@ -317,13 +333,13 @@ func (r *Repo) DeleteProfileCategory(ctx context.Context, id string) error {
 
 // ---------- itens ----------
 
-const profileItemCols = `id, category_id, ref, title, body, proof, source, status, visibility, origin, created_at, updated_at, deleted_at IS NOT NULL, undone`
+const profileItemCols = `id, category_id, ref, title, body, proof, source, status, visibility, origin, created_at, updated_at, deleted_at IS NOT NULL, undone, auto_ref`
 
 func scanProfileItem(s rowScanner) (i ProfileItem, err error) {
-	var deleted, undone int
+	var deleted, undone, autoRef int
 	err = s.Scan(&i.ID, &i.CategoryID, &i.Ref, &i.Title, &i.Body, &i.Proof, &i.Source, &i.Status, &i.Visibility, &i.Origin,
-		&i.CreatedAt, &i.UpdatedAt, &deleted, &undone)
-	i.deleted, i.undone = deleted == 1, undone == 1
+		&i.CreatedAt, &i.UpdatedAt, &deleted, &undone, &autoRef)
+	i.deleted, i.undone, i.autoRef = deleted == 1, undone == 1, autoRef == 1
 	return
 }
 
@@ -383,7 +399,7 @@ func (e ProfileItemEdit) apply(i ProfileItem) ProfileItem {
 func cleanBlock(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n")) }
 
 func checkProfileItem(i ProfileItem) error {
-	if norm.TitleKey(i.Title) == "" {
+	if itemKey(i.Title) == "" {
 		return invalid("o item precisa de um título")
 	}
 	for _, f := range []struct {
@@ -412,9 +428,20 @@ func sameProfileContent(a, b ProfileItem) bool {
 }
 
 // titleRef é a referência de um item que não trouxe a sua.
-func titleRef(categorySlug, title string) string { return categorySlug + "/" + slugOf(title) }
+func titleRef(categorySlug, title string) string {
+	slug := slugOf(title)
+	if len(slug) > 120 {
+		slug = slug[:100] + "-" + hashOf(slug)[:12]
+	}
+	return categorySlug + "/" + slug
+}
 
-func slugOf(s string) string { return strings.ReplaceAll(norm.TitleKey(s), " ", "-") }
+// itemKey compara títulos sem juntar "C", "C++" e "C#", que só diferem no sinal.
+func itemKey(s string) string {
+	return norm.TitleKey(strings.NewReplacer("+", " plus ", "#", " sharp ").Replace(s))
+}
+
+func slugOf(s string) string { return strings.ReplaceAll(itemKey(s), " ", "-") }
 
 func hashOf(parts ...string) string {
 	h := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
@@ -434,11 +461,15 @@ func (r *Repo) writeProfileItem(ctx context.Context, q querier, i ProfileItem, a
 		return i, invalid("escolha uma categoria do perfil")
 	}
 	i.UpdatedAt = r.ts()
+	autoRef := 0
+	if i.autoRef {
+		autoRef = 1
+	}
 	var err error
 	if i.ID == "" {
 		i.ID, i.CreatedAt = r.newID(), i.UpdatedAt
-		_, err = q.ExecContext(ctx, `INSERT INTO profile_items (id, owner_id, category_id, ref, ref_hash, title, body, proof, source, status, visibility, origin, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.ID, r.owner, i.CategoryID, i.Ref, hashOf(i.Ref), i.Title, i.Body, i.Proof, i.Source,
+		_, err = q.ExecContext(ctx, `INSERT INTO profile_items (id, owner_id, category_id, ref, ref_hash, auto_ref, title, body, proof, source, status, visibility, origin, created_at, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.ID, r.owner, i.CategoryID, i.Ref, hashOf(i.Ref), autoRef, i.Title, i.Body, i.Proof, i.Source,
 			i.Status, i.Visibility, i.Origin, i.CreatedAt, i.UpdatedAt)
 	} else {
 		_, err = q.ExecContext(ctx, `UPDATE profile_items SET category_id = ?, title = ?, body = ?, proof = ?, source = ?, status = ?, visibility = ?,
@@ -489,8 +520,12 @@ func (r *Repo) CreateProfileItem(ctx context.Context, in ProfileItemEdit) (i Pro
 		if n.Ref, e = r.freeRef(ctx, q, c.Slug, n.Title); e != nil {
 			return e
 		}
-		i, e = r.writeProfileItem(ctx, q, n, ActorUser, "", "criado")
-		return e
+		n.autoRef = true
+		if i, e = r.writeProfileItem(ctx, q, n, ActorUser, "", "criado"); e != nil {
+			return e
+		}
+		// o agente esperava para criar este mesmo item: agora seria trocar o que o usuário escreveu
+		return r.closeQuestions(ctx, q, "cancelada", `subject = ?`, n.Ref)
 	})
 	return
 }
@@ -534,8 +569,7 @@ func (r *Repo) trashProfileItem(ctx context.Context, q querier, id, actor, actio
 	if _, err := q.ExecContext(ctx, `UPDATE profile_items SET deleted_at = ?, undone = ? WHERE owner_id = ? AND id = ?`, r.ts(), undone, r.owner, id); err != nil {
 		return err
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE profile_questions SET state = 'cancelada', answered_at = ? WHERE owner_id = ? AND item_id = ? AND state = 'aberta'`,
-		r.ts(), r.owner, id); err != nil {
+	if err := r.closeQuestions(ctx, q, "cancelada", `item_id = ?`, id); err != nil {
 		return err
 	}
 	return r.profileHistory(ctx, q, id, actor, "", action)
