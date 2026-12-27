@@ -293,3 +293,6 @@ type: log
 ## [2026-12-27] grill-business | BR-032 no lugar da BR-019
 - Corrige o rótulo da entrada anterior: criar [[br-032-conteudo-do-curriculo-enviado-nao-muda]] e aposentar [[br-019-curriculo-enviado-nao-muda]] é uma operação de negócio, não `decision`. Nenhuma regra mudou agora.
 - A interface passa a dizer que o que fica guardado é o conteúdo do currículo enviado.
+
+## [2026-12-27] update | Testes do modelo de currículo rodam por inteiro no CI
+- Atualizado: [[agente-ve-o-pdf]], [[index]]. O `pypdf` faltava no `ci.yml`, e o `deploy.yml` não instalava nenhum dos programas; os testes eram pulados sem aviso.

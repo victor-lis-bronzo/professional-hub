@@ -23,3 +23,4 @@ updated: 2026-12-26
 ## Entrega
 - `internal/render` (compila e lê), `internal/cv/filecheck.go` (critérios, mesmas regras de `web/src/atsFile.ts`) e `ver_pdf_curriculo` (escopo `candidaturas:escrever`).
 - Depois de publicar, é preciso rodar o `install.sh` uma vez no servidor.
+- Os testes de `templates/cv` falham no CI (`CI=true`) se faltar Typst, poppler, Python ou `pypdf`; na máquina local são pulados. `ci.yml` e `deploy.yml` instalam os mesmos programas em um passo repetido: ao mudar um, mude o outro.
