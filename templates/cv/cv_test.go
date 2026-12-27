@@ -445,11 +445,18 @@ func TestLinhaFicaAcimaDoTitulo(t *testing.T) {
 				t.Fatalf("%s, passo %d: %d linhas horizontais, quer uma por seção (%d)", version, fit, len(rules), len(headings))
 			}
 			n := 0
-			for i, l := range ls {
+			for _, l := range ls {
 				if n == len(headings) || l.text != headings[n] {
 					continue
 				}
-				prev, rule := ls[i-1], rules[n]
+				// a ordem do pdftotext nem sempre é a vertical: vale a linha mais baixa acima do título
+				var prev textLine
+				for _, o := range ls {
+					if o.top < l.top && o.bot > prev.bot {
+						prev = o
+					}
+				}
+				rule := rules[n]
 				n++
 				if rule <= prev.bot || rule >= l.top {
 					t.Errorf("%s, passo %d: a linha de %q (y=%.1f) deveria ficar entre %q (fim %.1f) e o título (início %.1f)", version, fit, l.text, rule, prev.text, prev.bot, l.top)
