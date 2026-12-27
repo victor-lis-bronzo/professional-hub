@@ -25,8 +25,8 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 
 ## O que faz
 
-1. **Busca.** O agente lê os critérios ativos, checa se a vaga já está no hub, registra as novas e dá duas notas: compatibilidade e qualidade da empresa, cada uma com justificativa.
-2. **Decisão.** As vagas entram em uma fila. Eu aprovo ou descarto uma por vez, no computador ou no celular.
+1. **Busca.** O agente lê os critérios ativos, checa se a vaga já está no hub, registra as novas e dá as notas, cada uma com justificativa: compatibilidade e três da empresa (horário, benefícios e reputação). Cada ponto da empresa tem uma nota mínima, sem média: um abaixo dela e a vaga não entra.
+2. **Decisão.** As vagas entram em uma fila, com as empresas do tamanho que prefiro primeiro. Cada uma mostra por que entrou. Eu aprovo ou descarto uma por vez, no computador ou no celular.
 3. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
 4. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador; o agente também pode pedir para vê-lo.
 5. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, dá uma nota de leitura de 0 a 100, e o agente compara o conteúdo com o anúncio: o que deveria estar, o que poderia estar e o que é lacuna. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
@@ -36,7 +36,7 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 
 | Decidir vagas | Acompanhar candidaturas |
 |---|---|
-| ![Fila de vagas com notas de compatibilidade e de qualidade da empresa](docs/ui/02-decidir.png) | ![Candidatura com entrevista marcada e linha do tempo](docs/ui/05-candidaturas.png) |
+| ![Fila de vagas em grupos, com as três notas da empresa e a compatibilidade](docs/ui/02-decidir.png) | ![Candidatura com entrevista marcada e linha do tempo](docs/ui/05-candidaturas.png) |
 | **Currículo em PDF, gerado no navegador** | **Descarte sugerido pelo agente, com motivo** |
 | ![Currículo fictício compilado na tela](docs/ui/06-candidatura-pdf.png) | ![Vaga com sugestão de descarte à espera de confirmação](docs/ui/03-descarte-sugerido.png) |
 
@@ -100,13 +100,13 @@ sequenceDiagram
 
 | Assunto | Ferramentas |
 |---|---|
-| Critérios | `ler_criterio_ativo` |
+| Critérios | `ler_criterio_ativo`, `consultar_criterios`, `salvar_criterio` |
 | Vagas | `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa` |
 | Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats`, `ver_pdf_curriculo` |
 | Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada` |
 | Perfil | `ler_perfil`, `salvar_no_perfil`, `responder_duvida_do_perfil`, `descartar_item_do_perfil` |
 
-Cada credencial recebe só os escopos de que precisa (`vagas`, `candidaturas` e `perfil`, cada um com `ler` e `escrever`). O agente não apaga nada de vez: ele sugere o descarte de uma vaga, ou manda um item do perfil para a lixeira quando eu peço.
+Cada credencial recebe só os escopos de que precisa (`vagas`, `candidaturas` e `perfil`, cada um com `ler` e `escrever`). Mudar os critérios de busca é um escopo à parte e opcional (`criterios:escrever`): o agente só muda a meu pedido, e eu posso desfazer. O agente não apaga nada de vez: ele sugere o descarte de uma vaga, ou manda um item do perfil para a lixeira quando eu peço.
 
 ## Feito para caber em 1 GiB
 

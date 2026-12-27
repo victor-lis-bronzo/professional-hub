@@ -1,27 +1,25 @@
 import { useState } from 'react'
-import { call, type Job } from './api'
-import { Failure, Icon, ask } from './ui'
+import { call, type Job, type PointKey } from './api'
+import { Failure, Icon, ask, plural } from './ui'
+import { isBelow } from './Why'
 
-export type RatingKind = 'compatibilidade' | 'qualidade' | 'minha'
-const info: Record<RatingKind, { title: string; help: string; ph: string }> = {
-  compatibilidade: {
-    title: 'Compatibilidade',
-    help: 'O quanto a vaga bate com o seu perfil e o seu critério de busca. O agente ainda não avaliou.',
-    ph: 'Em que se baseou (stack, nível, local, critério...)',
-  },
-  qualidade: {
-    title: 'Qualidade da empresa',
-    help: 'Como a empresa parece ser, só com base em evidência. O agente ainda não avaliou.',
-    ph: 'Cite as fontes e o que viu (ex.: Glassdoor 3,9/5 em 112 avaliações)',
-  },
-  minha: { title: 'Minha nota', help: '', ph: '' },
+export type RatingKind = 'compatibilidade' | PointKey | 'minha'
+const info: Record<RatingKind, { title: string; ph: string }> = {
+  compatibilidade: { title: 'Compatibilidade', ph: 'Em que se baseou (stack, nível, local, critério...)' },
+  horario: { title: 'Horário', ph: 'O que se sabe do horário e de onde veio' },
+  beneficios: { title: 'Benefícios', ph: 'Quais são e de onde veio' },
+  qualidade: { title: 'Reputação', ph: 'Cite as fontes e o que viu (ex.: 3,9 de 5 em 112 avaliações)' },
+  minha: { title: 'Minha nota', ph: '' },
 }
+const company = ['horario', 'beneficios', 'qualidade'] as const
 
 // A partir daqui a nota aparece em caramelo. É só cor: não muda ordem nem decisão.
 const HIGH = 8
 
 function values(job: Job, kind: RatingKind) {
   if (kind === 'compatibilidade') return { score: job.compat_score, note: job.compat_note, origin: job.compat_origin }
+  if (kind === 'horario') return { score: job.hours_score, note: job.hours_note, origin: job.hours_origin }
+  if (kind === 'beneficios') return { score: job.benefits_score, note: job.benefits_note, origin: job.benefits_origin }
   if (kind === 'qualidade') return { score: job.quality_score, note: job.quality_note, origin: job.quality_origin }
   return { score: job.my_score, note: job.my_note, origin: 'usuario' }
 }
@@ -54,25 +52,69 @@ function RatingForm({ job, kind, onDone, onCancel }: { job: Job; kind: RatingKin
 
 type Props = { job: Job; editing: RatingKind | null; onEdit: (k: RatingKind | null) => void; onChange: () => void }
 
-// Parecer do agente: o número grande e a frase que o justifica, no topo da vaga.
-export function Ratings({ job, editing, onEdit, onChange }: Props) {
+// Resumo do cartão da empresa, pela regra de hoje.
+function summary(job: Job) {
+  const held = (job.fit?.points ?? []).filter((p) => p.min != null)
+  const low = held.filter(isBelow).length, blank = held.filter((p) => p.score == null).length
+  if (!held.length) return ''
+  if (low) return `${plural(low, 'ponto', 'pontos')} abaixo do mínimo de hoje`
+  if (blank) return `Falta confirmar ${plural(blank, 'ponto', 'pontos')}`
+  return held.length === 3 ? 'Passou nos três pontos' : 'Passou nos pontos exigidos'
+}
+
+type CompanyProps = Props & { why: boolean; onWhy: () => void; onSources: () => void }
+
+// A empresa no topo da vaga: as três notas sempre, com o texto, inclusive quando são 10.
+export function CompanyCard({ job, editing, onEdit, onChange, why, onWhy, onSources }: CompanyProps) {
+  const fixing = company.find((k) => k === editing)
   return (
-    <div className="ratings">
-      {(['compatibilidade', 'qualidade'] as const).map((kind) => {
-        const { score, note, origin } = values(job, kind)
+    <section className="company" aria-labelledby="company-title">
+      <div className="sum"><h2 id="company-title">A empresa</h2><span>{summary(job)}</span></div>
+      <dl>{company.map((k) => {
+        const { score, note, origin } = values(job, k)
+        const p = job.fit?.points.find((x) => x.key === k)
         return (
-          <section key={kind} className="rating">
-            <div className={score == null ? 'big none' : kind === 'compatibilidade' && score >= HIGH ? 'big high' : 'big'}>{score ?? 'sem nota'}</div>
-            <div className="why">
-              <h2>{info[kind].title}</h2>
-              {editing === kind ? <RatingForm job={job} kind={kind} onDone={onChange} onCancel={() => onEdit(null)} />
-                : score != null ? <><p>{note}</p>{origin !== 'agente' && <small>Ajustada por você</small>}</>
-                : <><p className="help">{info[kind].help}</p><button className="ghost flush" onClick={() => onEdit(kind)}><Icon name="plus" size={18} />Dar esta nota</button></>}
-            </div>
-          </section>
+          <div key={k}>
+            <dt>{info[k].title}</dt>
+            <dd>
+              <b className={score == null ? 'grade none' : score >= HIGH ? 'grade high' : 'grade'}>{score ?? 'Sem dado'}</b>
+              <span>{note || 'O agente ainda não avaliou.'}</span>
+              {p && isBelow(p) && <b className="flag">Abaixo do mínimo de hoje, {p.min}</b>}
+              {p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
+              {origin === 'usuario' && <small>Corrigida por você</small>}
+            </dd>
+          </div>
         )
-      })}
-    </div>
+      })}</dl>
+      {fixing ? (
+        <div className="fix">
+          <label className="f">Nota a corrigir<select value={fixing} onChange={(e) => onEdit(e.target.value as PointKey)}>{company.map((k) => <option key={k} value={k}>{info[k].title}</option>)}</select></label>
+          <RatingForm key={fixing} job={job} kind={fixing} onDone={onChange} onCancel={() => onEdit(null)} />
+        </div>
+      ) : (
+        <div className="links-row">
+          <button className="ghost flush" aria-expanded={why} aria-controls={why ? 'por-que-entrou' : undefined} onClick={onWhy}>{why ? 'Fechar explicação' : 'Por que entrou?'}</button>
+          <button className="ghost flush" onClick={onSources}>Ver as fontes</button>
+          <button className="ghost flush" onClick={() => onEdit('horario')}>Corrigir uma nota</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// Parecer do agente: o número grande e a frase que o justifica.
+export function Compat({ job, editing, onEdit, onChange }: Props) {
+  const { score, note, origin } = values(job, 'compatibilidade')
+  return (
+    <section className="rating">
+      <div className={score == null ? 'big none' : score >= HIGH ? 'big high' : 'big'}>{score ?? 'sem nota'}</div>
+      <div className="why">
+        <h2>Compatibilidade</h2>
+        {editing === 'compatibilidade' ? <RatingForm job={job} kind="compatibilidade" onDone={onChange} onCancel={() => onEdit(null)} />
+          : score != null ? <><p>{note}</p>{origin !== 'agente' && <small>Ajustada por você</small>}</>
+          : <><p className="help">O quanto a vaga bate com o seu perfil e os seus critérios. O agente ainda não avaliou.</p><button className="ghost flush" onClick={() => onEdit('compatibilidade')}><Icon name="plus" size={18} />Dar esta nota</button></>}
+      </div>
+    </section>
   )
 }
 
@@ -89,7 +131,7 @@ export function MyRating({ job, editing, onEdit, onChange }: Props) {
 
 // Justificativas das notas, para telas em que só o resumo aparece.
 export function RatingNotes({ job }: { job: Job }) {
-  const rows = (['compatibilidade', 'qualidade', 'minha'] as const).map((k) => ({ k, ...values(job, k) })).filter((r) => r.score != null)
+  const rows = (['compatibilidade', ...company, 'minha'] as const).map((k) => ({ k, ...values(job, k) })).filter((r) => r.score != null)
   if (!rows.length) return null
   return (
     <details className="more">

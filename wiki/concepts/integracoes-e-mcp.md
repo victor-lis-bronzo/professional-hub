@@ -6,14 +6,14 @@ tags: [integracoes, mcp]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Integrações e MCP
 
 ## Servidor MCP do hub
 O hub expõe um MCP que qualquer Claude (desktop, celular, remoto, terminal) usa. Operações de negócio:
-- ler o **critério de busca** ativo;
+- ler os **critérios de busca** em uso e, com permissão separada, criar, editar, ligar e ocultar critérios a pedido do usuário ([[br-035-agente-muda-criterio-so-a-pedido]]);
 - cadastrar e consultar **vagas** e **empresas**, com link e anexos/links de pesquisa;
 - sugerir descarte de vaga, com motivo (o usuário confirma no hub);
 - obter o **template, as regras de ATS e as instruções** de CV;
@@ -30,6 +30,10 @@ Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `regi
 
 ## Roteiro de busca (2026-12-26)
 `ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
+
+## Critérios e notas (2026-12-27)
+- `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, com histórico; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. Esta última pede o escopo `criterios:escrever`, que é opcional.
+- `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta confirmar". O agente não troca nota corrigida pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
 
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub não chama o Gmail nem modelos de linguagem.

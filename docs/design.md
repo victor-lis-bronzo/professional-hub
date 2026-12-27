@@ -60,7 +60,10 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 |---|---|---|
 | Topo da fila | um número grande e o que ele quer dizer | `Head` em `ui.tsx` |
 | Grupo | título com contagem; os já decididos começam fechados | `Group` em `ui.tsx` |
-| Linha da fila | título, empresa, local, data e nota; "sem nota" quando falta | `Jobs.tsx`, `RowScore` |
+| Linha da fila | título, empresa, local, data e nota; "sem nota" quando falta; em caramelo, o que falta saber ou o que ficou abaixo do mínimo | `Jobs.tsx`, `RowScore` |
+| A empresa | no topo da vaga: horário, benefícios e reputação, sempre com nota e texto | `CompanyCard` em `Ratings.tsx` |
+| Por que entrou? | fechado por padrão, dentro da vaga: uma frase e três passos, com as notas e os mínimos do dia da entrada | `Why.tsx` |
+| Fluxo dos critérios | só mostra, não simula; até 1240 px vira lista vertical, que é também a versão para leitor de tela | `CriteriaFlow.tsx` |
 | Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
 | Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
 | Revisão de ATS | duas etapas: o que está escrito e o que o ATS consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
@@ -73,7 +76,8 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 
 Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do MCP e sair). O servidor só aparece quando está fora do ar.
 
-- **Fila:** maior compatibilidade primeiro, sem nota depois e descartes sugeridos no fim. No computador, a primeira já vem aberta.
+- **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta.
+- **Critérios:** "Lista" para editar e "Fluxo" (`#/criterio/fluxo`) para ver a relação entre eles. O fluxo usa o resumo da regra que o hub calcula, o mesmo da fila.
 - **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.
 - **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. `npm run check`, em `web/`, confere isso no Chrome com rede lenta.
 - **Atalhos no computador:** `A` aprova e `D` descarta, fora de campos de texto e com o menu "⋯" fechado.
@@ -85,6 +89,10 @@ Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfi
 | Fila | Vaga | Candidaturas |
 |---|---|---|
 | ![Fila no celular](ui/12-celular-decidir.png) | ![Vaga no celular](ui/13-celular-vaga.png) | ![Candidaturas no celular](ui/14-celular-candidaturas.png) |
+
+| Fluxo dos critérios | Por que a vaga entrou |
+|---|---|
+| ![Fluxo dos critérios em uso](ui/22-criterios-fluxo.png) | ![Explicação da entrada da vaga](ui/23-por-que-entrou.png) |
 
 ## Aplicativo instalado
 

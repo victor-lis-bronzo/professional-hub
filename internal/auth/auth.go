@@ -23,11 +23,16 @@ const (
 	ScopeCandWrite   = "candidaturas:escrever"
 	ScopePerfilRead  = "perfil:ler"
 	ScopePerfilWrite = "perfil:escrever"
+	ScopeCritWrite   = "criterios:escrever" // opcional: o usuário liga por agente (BR-035)
 	ScopeAll         = "*"
 )
 
 // AllScopes lista os escopos que um token de API pode ter.
-var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite, ScopePerfilRead, ScopePerfilWrite}
+var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite, ScopePerfilRead, ScopePerfilWrite, ScopeCritWrite}
+
+// DefaultScopes são os que um token recebe quando ninguém escolhe: todos, menos o de mudar
+// critérios, que precisa ser pedido pelo nome.
+var DefaultScopes = AllScopes[:len(AllScopes)-1]
 
 // Principal é quem fez a chamada, já verificado.
 type Principal struct {

@@ -164,8 +164,8 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_vaga,consultar_vagas,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
-		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo,ver_pdf_curriculo"
+	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_criterios,consultar_vaga,consultar_vagas,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
+		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -215,6 +215,7 @@ func TestFluxoDeCuradoria(t *testing.T) {
 	e := setup(t)
 	vaga := map[string]any{"title": "Analista Júnior", "url": "https://careers.exemplo.com/vaga/1",
 		"company_name": "Empresa Exemplo Ltda", "description": "CLT, remoto",
+		"hours_score": 9, "hours_note": "Cobrança só no prazo, em duas fontes", "benefits_note": "A página da vaga não lista benefícios", "quality_note": "Sem avaliações publicadas",
 		"research_links": []any{map[string]any{"label": "Glassdoor", "url": "https://www.glassdoor.com.br/exemplo"}}}
 
 	out := e.mustCall(t, "checar_vaga", map[string]any{"url": vaga["url"]})
@@ -450,7 +451,7 @@ func TestFerramentaInexistenteNaoVirouErroDePermissao(t *testing.T) {
 
 func TestCandidaturaPorEnderecoComVagaDuplicadaAvisaDaAmbiguidade(t *testing.T) {
 	e := setup(t)
-	vaga := map[string]any{"url": "https://careers.acme-exemplo.test/vaga/1", "title": "Dev Go", "company_name": "Acme Exemplo"}
+	vaga := map[string]any{"hours_note": "sem dado", "benefits_note": "sem dado", "quality_note": "sem dado", "url": "https://careers.acme-exemplo.test/vaga/1", "title": "Dev Go", "company_name": "Acme Exemplo"}
 	e.mustCall(t, "registrar_vaga", vaga)
 	e.mustCall(t, "registrar_vaga", vaga) // repetição aceita, com aviso
 	out := e.mustCall(t, "registrar_candidatura", map[string]any{

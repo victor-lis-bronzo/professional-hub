@@ -9,7 +9,7 @@ sources:
   - raw/2026-12-21-criterios-em-uso.md
 related: ["[[catalog]]", "[[br-008-um-criterio-ativo-por-vez]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-27
 ---
 
 # BR-022 — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos
@@ -29,6 +29,7 @@ O usuário separa o que quer em critérios distintos (por exemplo, o tipo de vag
 - **Processos:** [[curadoria-de-vagas]]
 
 ## Exceções
+- **Tamanho da empresa:** critérios de tamanho são alternativas entre si. A empresa não precisa ser grande e média ao mesmo tempo, e o tamanho só ordena ([[br-034-tamanho-so-ordena]]). "Todos juntos" vale para os critérios obrigatórios.
 - Se todos os critérios estiverem ocultos, o agente não busca: ele avisa que não há critério em uso e pede ao usuário que ligue um.
 
 ## Exemplos

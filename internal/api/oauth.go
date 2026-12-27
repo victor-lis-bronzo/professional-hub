@@ -48,6 +48,7 @@ var scopeLabels = map[string]string{
 	auth.ScopeCandWrite:   "Registrar e editar candidaturas",
 	auth.ScopePerfilRead:  "Ler e exportar o perfil profissional inteiro, com os itens internos",
 	auth.ScopePerfilWrite: "Importar e editar o perfil profissional",
+	auth.ScopeCritWrite:   "Criar, editar, ligar e ocultar critérios de busca, quando você pedir",
 }
 
 // PublicURL é o endereço público do hub. Vem da configuração do login, nunca do

@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Glossário de negócio
@@ -25,13 +25,17 @@ updated: 2026-12-26
 | Dossiê | Fonte única dos fatos profissionais do usuário (experiências, projetos, formação). Fica guardado no perfil. | Perfil (onde o dossiê é guardado) | Os fatos do currículo vêm do dossiê. |
 | Dúvida do agente | Pergunta que o agente deixa para o usuário quando não deve mudar o perfil sozinho. | — | "O fechamento caiu para 5 ou para 8 minutos?" |
 | Empresa | Organização que oferece uma ou mais vagas. | ~~empregador~~ | Empresa Exemplo Ltda. |
+| Falta confirmar | Grupo das vagas em que falta saber um dado: contrato, nível, local, tamanho da empresa ou um dos três pontos. Fica depois das que passaram. | Descarte sugerido | A vaga está em "Falta confirmar" porque ninguém fala do horário. |
 | Hub | O produto: o lugar onde o usuário guarda e acompanha vagas, empresas e candidaturas. | — | O usuário revisa as vagas no hub. |
 | Item do perfil | Um fato, ponto de vista ou regra do usuário, com prova, situação e visibilidade: **público**, **só em currículo** ou **interno**. | — | "Inglês avançado" é um item público. |
+| Nota mínima | A menor nota, de 0 a 10, que a empresa precisa ter em um ponto (horário, benefícios ou reputação). Cada ponto tem a sua, e não há média. | ~~média~~ | O mínimo de horário é 7. |
 | Pesquisa da empresa | Material reunido sobre a empresa (avaliações de funcionários, notícias, anotações) para decidir se ela é boa. | — | Um link de avaliações e uma nota sobre a cultura da empresa. |
 | Perfil | O lugar do hub que guarda o dossiê, organizado em categorias. | Critério de busca | O usuário adicionou um projeto ao perfil. |
 | Repetição | Vaga, empresa ou candidatura que parece já existir. | ~~duplicata~~ | A vaga "Analista Júnior" da Empresa Exemplo já estava no hub. |
 | Situação da vaga | Etapa da vaga na curadoria: **para revisar**, **aprovada**, **descartada** ou **candidatada**. | Situação da candidatura | A vaga está aprovada. |
 | Situação da candidatura | Etapa da candidatura: **pendente** (currículo pronto, ainda não enviado), **enviada**, **entrevista**, **oferta**, **reprovada** ou **arquivada**. | Situação da vaga | A candidatura está enviada. |
+| Tamanho da empresa | Porte e alcance da empresa (ex.: grande e internacional). Só ordena as vagas. | Critério obrigatório | Empresa grande e internacional aparece primeiro. |
+| Três pontos | Horário, benefícios e reputação da empresa, cada um com nota, texto e fonte. | Compatibilidade (o quanto a vaga combina com o usuário) | Os três pontos da Empresa Exemplo Ltda: 8, 7 e 9. |
 | Triagem automática | Programa que muitas empresas usam para ler e filtrar currículos antes de uma pessoa vê-los (sigla ATS). | ~~robô de RH~~ | O currículo precisa ser lido corretamente pela triagem automática. |
 | Usuário | A pessoa dona dos dados e das decisões no hub. | Agente | O usuário aprova a vaga. |
 | Vaga | Oportunidade de trabalho em uma empresa, com endereço de divulgação. Pode existir sem candidatura. | ~~oportunidade~~ | Vaga de Analista Júnior, CLT, remota. |

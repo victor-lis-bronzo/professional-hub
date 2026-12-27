@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md, raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md]
 related: ["[[glossary]]"]
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Catálogo de negócio — Professional Hub
@@ -19,7 +19,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 ## Escopo
 ### Dentro do escopo
 - Vagas, empresas e candidaturas, com situação e histórico.
-- Critério de busca editável pelo usuário.
+- Critério de busca editável pelo usuário e, a pedido dele, pelo agente.
 - Pesquisa sobre a empresa guardada com a vaga.
 - Currículo montado por qualquer agente a partir de um modelo único.
 - Perfil profissional do usuário, editável por ele e pelo agente.
@@ -78,17 +78,20 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-030 | [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário pode aceitar uma lacuna apontada na revisão do currículo. | constraint | active |
 | BR-031 | [[br-031-curriculo-alterado-perde-a-revisao]] — Uma revisão de currículo deve valer só para a versão revisada. | constraint | active |
 | BR-032 | [[br-032-conteudo-do-curriculo-enviado-nao-muda]] — O conteúdo do currículo de uma candidatura já enviada não pode mudar. | constraint | active |
+| BR-033 | [[br-033-nota-minima-em-cada-ponto]] — O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação. | constraint | active |
+| BR-034 | [[br-034-tamanho-so-ordena]] — O tamanho da empresa deve apenas ordenar as vagas que passaram. | constraint | active |
+| BR-035 | [[br-035-agente-muda-criterio-so-a-pedido]] — O agente só pode mudar um critério de busca quando o usuário pede na conversa. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
 |---|---|---|---|---|
-| REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006 | active |
+| REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006, BR-033, BR-034 | active |
 | REQ-002 | [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado | must | BR-001, BR-003, BR-010, BR-013 | active |
-| REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022 | active |
+| REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022, BR-035 | active |
 | REQ-004 | [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas | should | BR-002, BR-005 | active |
 | REQ-005 | [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub | must | BR-001, BR-004, BR-005, BR-006 | active |
 | REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-023, BR-024, BR-032 | active |
-| REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021 | active |
+| REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021, BR-035 | active |
 | REQ-008 | [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora | must | BR-017, BR-025, BR-026, BR-027, BR-028 | active |
 | REQ-009 | [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou por uma revisão de triagem automática | must | BR-029, BR-030, BR-031 | active |
 
