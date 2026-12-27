@@ -50,7 +50,15 @@ export async function withPage(api, body) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
       return r.result.value
     }
-    const until = async (expression) => { for (let i = 0; i < 500; i++) { if (await run(expression)) return; await sleep(10) } throw new Error('não aconteceu: ' + expression) }
+    // a página pode trocar de endereço no meio da pergunta: aí ainda não aconteceu, e pergunta de novo
+    const moving = /navigated or closed|context was destroyed|Cannot find.*context/
+    const until = async (expression) => {
+      for (let i = 0; i < 500; i++) {
+        if (await run(expression).catch((e) => { if (!moving.test(e.message)) throw e })) return
+        await sleep(10)
+      }
+      throw new Error('não aconteceu: ' + expression)
+    }
     const button = (text) => `[...document.querySelectorAll('button')].filter((b) => b.innerText.startsWith('${text}')).at(-1)`
     const click = async (text) => {
       const at = await run(`(() => { const r = ${button(text)}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
