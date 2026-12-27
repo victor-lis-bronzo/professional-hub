@@ -4,7 +4,7 @@ type: requirement
 id: REQ-006
 priority: must
 status: active
-rules: ["[[br-014-curriculo-exige-informacoes-minimas]]", "[[br-015-agente-nao-inventa-informacao]]", "[[br-016-curriculo-sem-titulo-vazio]]", "[[br-017-curriculo-so-com-fatos-do-dossie]]", "[[br-018-curriculo-legivel-por-triagem-automatica]]", "[[br-019-curriculo-enviado-nao-muda]]", "[[br-023-idioma-do-curriculo-segue-a-vaga]]", "[[br-024-curriculo-destaca-o-que-a-vaga-pede]]"]
+rules: ["[[br-014-curriculo-exige-informacoes-minimas]]", "[[br-015-agente-nao-inventa-informacao]]", "[[br-016-curriculo-sem-titulo-vazio]]", "[[br-017-curriculo-so-com-fatos-do-dossie]]", "[[br-018-curriculo-legivel-por-triagem-automatica]]", "[[br-023-idioma-do-curriculo-segue-a-vaga]]", "[[br-024-curriculo-destaca-o-que-a-vaga-pede]]", "[[br-032-conteudo-do-curriculo-enviado-nao-muda]]"]
 tags: [business]
 sources:
   - raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md
@@ -27,9 +27,9 @@ updated: 2026-12-26
 - [[br-016-curriculo-sem-titulo-vazio]] — O currículo não pode mostrar título, rótulo ou marcador de uma informação sem conteúdo.
 - [[br-017-curriculo-so-com-fatos-do-dossie]] — O currículo deve conter apenas fatos do dossiê e respeitar as regras de publicação do dossiê.
 - [[br-018-curriculo-legivel-por-triagem-automatica]] — O currículo deve ser organizado de forma que a triagem automática o leia por inteiro e na ordem certa.
-- [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo.
 - [[br-023-idioma-do-curriculo-segue-a-vaga]] — O currículo deve ser escrito em inglês quando o anúncio está em inglês ou pede inglês, e em português nos outros casos.
 - [[br-024-curriculo-destaca-o-que-a-vaga-pede]] — O currículo deve destacar o que a vaga pede e o dossiê comprova.
+- [[br-032-conteudo-do-curriculo-enviado-nao-muda]] — O conteúdo do currículo de uma candidatura já enviada não pode mudar.
 
 ## Critérios de aceite
 

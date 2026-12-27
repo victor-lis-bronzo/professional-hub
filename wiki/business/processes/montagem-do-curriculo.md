@@ -48,7 +48,7 @@ flowchart TD
 | 5 | Perguntar em vez de inventar | [[agente-de-ia]] | [[br-015-agente-nao-inventa-informacao]] |
 | 6 | Omitir o que não tem conteúdo | hub | [[br-016-curriculo-sem-titulo-vazio]] |
 | 7 | Manter o formato lido pela triagem automática | hub | [[br-018-curriculo-legivel-por-triagem-automatica]] |
-| 8 | Congelar o currículo ao enviar | hub | [[br-019-curriculo-enviado-nao-muda]] |
+| 8 | Congelar o conteúdo do currículo ao enviar | hub | [[br-032-conteudo-do-curriculo-enviado-nao-muda]] |
 
 ## Exceções
 | Situação | O que deve acontecer | Regra |

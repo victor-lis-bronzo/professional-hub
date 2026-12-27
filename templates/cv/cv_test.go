@@ -3,7 +3,9 @@ package cvtemplate
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -318,11 +320,12 @@ func TestPeriodoDoCargoNaoQuebra(t *testing.T) {
 	}
 }
 
-// BR-019: a v1 desenha currículos já enviados. Mudança visual entra em versão nova.
-func TestV1NaoMuda(t *testing.T) {
+// A v1 desenha currículos já enviados. Um ajuste visual nela é permitido (BR-032), mas
+// aparece em todos eles: só com decisão do usuário, atualizando o hash.
+func TestV1NaoMudaPorAcidente(t *testing.T) {
 	src, _ := Source("v1")
-	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(src))); got != "6b279ec1f292f259e7b48141fe2332b0669f54471aaf8254cf106535e26ae4c9" {
-		t.Errorf("templates/cv/v1/cv.typ mudou (%s); crie uma versão nova em vez de editar a v1", got)
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(src))); got != "e1562bfe373f0249b687e2d6f3ab716ea64914ab2f276fbdb2f6d09ff699c3a2" {
+		t.Errorf("templates/cv/v1/cv.typ mudou (%s) e afeta currículos já enviados; se o usuário decidiu isso, atualize o hash", got)
 	}
 	if _, ok := Source("v0"); ok {
 		t.Error("versão desconhecida aceita")
@@ -360,6 +363,116 @@ func TestTituloNaoEncostaNoPrimeiroItem(t *testing.T) {
 		}
 		if gap := (wordTop(t, pdf, "Primeira") - wordTop(t, pdf, "Titulo")) / size; gap < 0.95 {
 			t.Errorf("passo %d: linhas a %.2f em de distância; as letras se tocam", fit, gap)
+		}
+	}
+}
+
+// textLine é uma linha de texto do PDF, com a posição vertical em pontos.
+type textLine struct {
+	text     string
+	top, bot float64
+}
+
+func textLines(t *testing.T, pdf string) []textLine {
+	t.Helper()
+	need(t, "pdftotext")
+	b, err := exec.Command("pdftotext", "-bbox-layout", pdf, "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	num := func(s string) float64 {
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	word := regexp.MustCompile(`<word[^>]*>([^<]*)</word>`)
+	var out []textLine
+	for _, m := range regexp.MustCompile(`(?s)<line [^>]*yMin="([\d.]+)"[^>]*yMax="([\d.]+)">(.*?)</line>`).FindAllStringSubmatch(string(b), -1) {
+		var ws []string
+		for _, w := range word.FindAllStringSubmatch(m[3], -1) {
+			ws = append(ws, w[1])
+		}
+		out = append(out, textLine{strings.Join(ws, " "), num(m[1]), num(m[2])})
+	}
+	return out
+}
+
+// ruleYs devolve a altura de cada linha horizontal, somando os deslocamentos dos
+// grupos do SVG gerado do mesmo cv.typ. A página do SVG usa os mesmos pontos do PDF.
+func ruleYs(t *testing.T, pdf string) []float64 {
+	t.Helper()
+	dir := filepath.Dir(pdf)
+	svg := filepath.Join(dir, "cv.svg")
+	if b, err := exec.Command("typst", "compile", "--root", dir, "--ignore-system-fonts", filepath.Join(dir, "cv.typ"), svg).CombinedOutput(); err != nil {
+		t.Fatalf("typst falhou: %v\n%s", err, b)
+	}
+	f, err := os.Open(svg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var ys []float64
+	stack := []float64{0}
+	for d := xml.NewDecoder(f); ; {
+		tok, err := d.Token()
+		if err == io.EOF {
+			return ys
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch e := tok.(type) {
+		case xml.StartElement:
+			y, stroke := stack[len(stack)-1], false
+			for _, a := range e.Attr {
+				var dx, dy float64
+				if n, _ := fmt.Sscanf(a.Value, "translate(%g %g)", &dx, &dy); a.Name.Local == "transform" && n == 2 {
+					y += dy
+				}
+				stroke = stroke || a.Name.Local == "stroke"
+			}
+			if e.Name.Local == "path" && stroke {
+				ys = append(ys, y)
+			}
+			stack = append(stack, y)
+		case xml.EndElement:
+			stack = stack[:len(stack)-1]
+		}
+	}
+}
+
+// A linha separa as seções e fica acima do título. Embaixo dele, o título parecia
+// fazer parte da seção anterior.
+func TestLinhaFicaAcimaDoTitulo(t *testing.T) {
+	for _, version := range []string{"v1", "v2"} {
+		src, ok := Source(version)
+		if !ok {
+			t.Fatalf("versão %s não encontrada", version)
+		}
+		for fit := 0; fit <= 3; fit++ {
+			pdf := compileSource(t, src, "completo", fit)
+			ls, rules := textLines(t, pdf), ruleYs(t, pdf)
+			if len(rules) != len(headings) {
+				t.Fatalf("%s, passo %d: %d linhas horizontais, quer uma por seção (%d)", version, fit, len(rules), len(headings))
+			}
+			n := 0
+			for i, l := range ls {
+				if n == len(headings) || l.text != headings[n] {
+					continue
+				}
+				prev, rule := ls[i-1], rules[n]
+				n++
+				if rule <= prev.bot || rule >= l.top {
+					t.Errorf("%s, passo %d: a linha de %q (y=%.1f) deveria ficar entre %q (fim %.1f) e o título (início %.1f)", version, fit, l.text, rule, prev.text, prev.bot, l.top)
+				} else if rule-prev.bot <= l.top-rule {
+					t.Errorf("%s, passo %d: a linha de %q está mais perto da seção anterior (%.1f pt) que do título (%.1f pt)", version, fit, l.text, rule-prev.bot, l.top-rule)
+				}
+			}
+			if n != len(headings) {
+				t.Errorf("%s, passo %d: só %d de %d títulos encontrados", version, fit, n, len(headings))
+			}
 		}
 	}
 }

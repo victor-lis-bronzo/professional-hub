@@ -54,4 +54,4 @@ O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidat
 
 ## Contradições e incertezas
 > [!CAUTION] Ambiguidade a confirmar: "um perfil por fase" foi entendido como um perfil de critério ativo por vez.
-> Abertos: ver [[modelo-de-dominio]]. Depois de `enviada`, o CV fica congelado na versão do template ([[2026-12-21-template-de-cv-no-mcp]]).
+> Abertos: ver [[modelo-de-dominio]]. Depois de `enviada`, o conteúdo do CV fica congelado; a aparência acompanha o template ([[2026-12-21-template-de-cv-no-mcp]]).

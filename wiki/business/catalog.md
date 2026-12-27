@@ -64,7 +64,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-016 | [[br-016-curriculo-sem-titulo-vazio]] — O currículo não pode mostrar título, rótulo ou marcador de uma informação sem conteúdo. | constraint | active |
 | BR-017 | [[br-017-curriculo-so-com-fatos-do-dossie]] — O currículo deve conter apenas fatos do dossiê e respeitar as regras de publicação do dossiê. | constraint | active |
 | BR-018 | [[br-018-curriculo-legivel-por-triagem-automatica]] — O currículo deve ser organizado de forma que a triagem automática o leia por inteiro e na ordem certa. | constraint | active |
-| BR-019 | [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo. | constraint | draft |
+| BR-019 | [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo. | constraint | deprecated (substituída pela BR-032) |
 | BR-020 | [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada. | constraint | active |
 | BR-021 | [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou. | constraint | active |
 | BR-022 | [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos. | constraint | active |
@@ -77,6 +77,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-029 | [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]] — Uma candidatura só deve ser marcada como enviada quando a revisão de triagem automática do currículo atual estiver aprovada. | constraint | active |
 | BR-030 | [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário pode aceitar uma lacuna apontada na revisão do currículo. | constraint | active |
 | BR-031 | [[br-031-curriculo-alterado-perde-a-revisao]] — Uma revisão de currículo deve valer só para a versão revisada. | constraint | active |
+| BR-032 | [[br-032-conteudo-do-curriculo-enviado-nao-muda]] — O conteúdo do currículo de uma candidatura já enviada não pode mudar. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
@@ -86,7 +87,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022 | active |
 | REQ-004 | [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas | should | BR-002, BR-005 | active |
 | REQ-005 | [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub | must | BR-001, BR-004, BR-005, BR-006 | active |
-| REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-019, BR-023, BR-024 | active |
+| REQ-006 | [[req-006-gerar-curriculo-adequado-a-triagem]] — Ter um currículo bem lido pela triagem automática, montado por qualquer agente | must | BR-014, BR-015, BR-016, BR-017, BR-018, BR-023, BR-024, BR-032 | active |
 | REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021 | active |
 | REQ-008 | [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora | must | BR-017, BR-025, BR-026, BR-027, BR-028 | active |
 | REQ-009 | [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou por uma revisão de triagem automática | must | BR-029, BR-030, BR-031 | active |
@@ -94,4 +95,3 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 ## Perguntas em aberto
 - [ ] Reenviar o mesmo currículo cria uma nova versão ou mantém a anterior? — dono: usuário
 - [ ] Quão parecido deve ser o nome de duas empresas para o hub considerá-las a mesma? — dono: usuário
-- [ ] Confirmar que o currículo enviado nunca muda sem pedido do usuário ([[br-019-curriculo-enviado-nao-muda]]) — dono: usuário

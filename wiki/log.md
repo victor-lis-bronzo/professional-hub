@@ -285,3 +285,7 @@ type: log
 
 ## [2026-12-26] implement | Revisão de ATS em duas etapas, com nota de leitura
 - Criadas: [[2026-12-26-nota-de-leitura-ats]], [[nota-de-leitura-ats]]. Atualizados: [[req-009-so-enviar-curriculo-revisado]], [[integracoes-e-mcp]], [[index]]. Capturas 18 e 20 refeitas, com dados inventados.
+
+## [2026-12-26] decision | Linha acima do título no currículo e aparência dos enviados
+- Criada [[br-032-conteudo-do-curriculo-enviado-nao-muda]], que substitui a [[br-019-curriculo-enviado-nao-muda]]: o usuário aceitou que a aparência dos currículos já enviados acompanhe o modelo. O conteúdo continua congelado. A linha mudou na v1 e na v2 do modelo.
+- Atualizados: [[2026-12-21-template-de-cv-no-mcp]], [[catalog]], [[montagem-do-curriculo]], [[req-006-gerar-curriculo-adequado-a-triagem]], [[pipeline-de-vagas]], [[servir-template-cv-mcp]], [[2026-12-26-agente-ve-o-pdf]], [[agente-ve-o-pdf]], [[index]].

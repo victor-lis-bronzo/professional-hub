@@ -3,16 +3,20 @@ title: "O currículo de uma candidatura já enviada não pode mudar de aparênci
 type: business-rule
 id: BR-019
 rule_type: constraint
-status: draft
+status: deprecated
+superseded_by: BR-032
 tags: [business]
 sources:
   - raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # BR-019 — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo
+
+> [!NOTE] Regra substituída
+> Em 2026-12-26 o usuário aceitou que a aparência dos currículos já enviados acompanhe o modelo atual. Passou a valer [[br-032-conteudo-do-curriculo-enviado-nao-muda]], que protege só o conteúdo. Esta página fica como histórico.
 
 ## Enunciado
 **O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo.**
@@ -41,6 +45,3 @@ O usuário precisa poder ver, depois, exatamente o que a empresa recebeu.
 - **Dado** que o usuário quer usar o modelo novo
 - **Quando** ele pede a atualização
 - **Então** o currículo muda só por pedido explícito dele.
-
-> [!WARNING] Não verificado
-> Proposta do agente, aceita implicitamente ao adotar o novo modo de gerar o currículo. Confirmar com o usuário.

@@ -5,7 +5,7 @@ status: completed
 vertical: "integracoes"
 priority: high
 depends_on: ["[[cv-typst-ats]]", "[[servidor-mcp-hub]]"]
-implements: [BR-014, BR-015, BR-016, BR-019, REQ-006]
+implements: [BR-014, BR-015, BR-016, BR-032, REQ-006]
 github_issue: 26
 sources: [raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md]
 related: ["[[2026-12-21-template-de-cv-no-mcp]]", "[[integracoes-e-mcp]]"]
