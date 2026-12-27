@@ -12,7 +12,7 @@ const toInput = (s: string) => s.length === 10 ? s : new Date(s).toLocaleDateStr
 const reached: Record<string, string> = {
   pendente: 'Pendente', enviada: 'Enviada', entrevista: 'Passou para entrevista', oferta: 'Recebeu oferta', reprovada: 'Reprovada', arquivada: 'Arquivada',
 }
-const about: Record<string, string> = { pendente: 'Currículo montado.', enviada: 'O currículo enviado ficou guardado como foi.' }
+const about: Record<string, string> = { pendente: 'Currículo montado.', enviada: 'O conteúdo do currículo enviado ficou guardado como foi.' }
 
 // "Andamento": linha do tempo, do mais novo ao mais antigo, com o histórico de
 // situações e as anotações de cada etapa, e o formulário das anotações.
