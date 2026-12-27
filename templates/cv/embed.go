@@ -7,7 +7,8 @@ package cvtemplate
 import _ "embed"
 
 // Versões com que o template foi validado. Cada candidatura guarda estes
-// valores; ao marcar "enviada" eles ficam congelados.
+// valores; ao marcar "enviada" eles ficam congelados. Ajuste visual feito dentro da
+// mesma versão aparece também nos currículos já enviados (BR-032).
 const (
 	// Version é a versão do template usada em currículo novo ou editado.
 	Version = "v2"
@@ -25,8 +26,8 @@ var v1 string
 //go:embed v2/cv.typ
 var Current string
 
-// Source devolve o código-fonte de uma versão. As antigas ficam: o currículo já
-// enviado não muda de aparência (BR-019).
+// Source devolve o código-fonte de uma versão. As antigas ficam, para o currículo já
+// enviado continuar abrindo na versão dele.
 func Source(version string) (string, bool) {
 	switch version {
 	case "v1":

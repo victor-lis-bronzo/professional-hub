@@ -318,11 +318,12 @@ func TestPeriodoDoCargoNaoQuebra(t *testing.T) {
 	}
 }
 
-// BR-019: a v1 desenha currículos já enviados. Mudança visual entra em versão nova.
-func TestV1NaoMuda(t *testing.T) {
+// A v1 desenha currículos já enviados. Um ajuste visual nela é permitido (BR-032), mas
+// aparece em todos eles: só com decisão do usuário, atualizando o hash.
+func TestV1NaoMudaPorAcidente(t *testing.T) {
 	src, _ := Source("v1")
-	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(src))); got != "6b279ec1f292f259e7b48141fe2332b0669f54471aaf8254cf106535e26ae4c9" {
-		t.Errorf("templates/cv/v1/cv.typ mudou (%s); crie uma versão nova em vez de editar a v1", got)
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(src))); got != "e1562bfe373f0249b687e2d6f3ab716ea64914ab2f276fbdb2f6d09ff699c3a2" {
+		t.Errorf("templates/cv/v1/cv.typ mudou (%s) e afeta currículos já enviados; se o usuário decidiu isso, atualize o hash", got)
 	}
 	if _, ok := Source("v0"); ok {
 		t.Error("versão desconhecida aceita")
@@ -360,6 +361,105 @@ func TestTituloNaoEncostaNoPrimeiroItem(t *testing.T) {
 		}
 		if gap := (wordTop(t, pdf, "Primeira") - wordTop(t, pdf, "Titulo")) / size; gap < 0.95 {
 			t.Errorf("passo %d: linhas a %.2f em de distância; as letras se tocam", fit, gap)
+		}
+	}
+}
+
+// textLine é uma linha de texto do PDF, com a posição vertical em pontos.
+type textLine struct {
+	text     string
+	top, bot float64
+}
+
+func textLines(t *testing.T, pdf string) []textLine {
+	t.Helper()
+	need(t, "pdftotext")
+	b, err := exec.Command("pdftotext", "-bbox-layout", pdf, "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	num := func(s string) float64 {
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	word := regexp.MustCompile(`<word[^>]*>([^<]*)</word>`)
+	var out []textLine
+	for _, m := range regexp.MustCompile(`(?s)<line [^>]*yMin="([\d.]+)"[^>]*yMax="([\d.]+)">(.*?)</line>`).FindAllStringSubmatch(string(b), -1) {
+		var ws []string
+		for _, w := range word.FindAllStringSubmatch(m[3], -1) {
+			ws = append(ws, w[1])
+		}
+		out = append(out, textLine{strings.Join(ws, " "), num(m[1]), num(m[2])})
+	}
+	return out
+}
+
+// ruleYs devolve a altura (pt) de cada linha horizontal, procurando na imagem da
+// página as faixas escuras em quase toda a largura. Não depende da versão do Typst.
+func ruleYs(t *testing.T, pdf string) []float64 {
+	t.Helper()
+	need(t, "pdftoppm")
+	const dpi = 144
+	b, err := exec.Command("pdftoppm", "-r", strconv.Itoa(dpi), "-gray", "-singlefile", pdf).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w, h, depth int
+	if _, err := fmt.Sscanf(string(b[:min(len(b), 64)]), "P5\n%d %d\n%d\n", &w, &h, &depth); err != nil || len(b) < w*h {
+		t.Fatalf("imagem inesperada do pdftoppm: %v", err)
+	}
+	pix := b[len(b)-w*h:]
+	var ys []float64
+	inRule := false
+	for y := range h {
+		dark := 0
+		for _, p := range pix[y*w : (y+1)*w] {
+			if p < 200 {
+				dark++
+			}
+		}
+		full := dark > w*7/10
+		if full && !inRule {
+			ys = append(ys, float64(y)*72/dpi)
+		}
+		inRule = full
+	}
+	return ys
+}
+
+// A linha separa as seções e fica acima do título. Embaixo dele, o título parecia
+// fazer parte da seção anterior.
+func TestLinhaFicaAcimaDoTitulo(t *testing.T) {
+	for _, version := range []string{"v1", "v2"} {
+		src, ok := Source(version)
+		if !ok {
+			t.Fatalf("versão %s não encontrada", version)
+		}
+		for fit := 0; fit <= 3; fit++ {
+			pdf := compileSource(t, src, "completo", fit)
+			ls, rules := textLines(t, pdf), ruleYs(t, pdf)
+			if len(rules) != len(headings) {
+				t.Fatalf("%s, passo %d: %d linhas horizontais, quer uma por seção (%d)", version, fit, len(rules), len(headings))
+			}
+			n := 0
+			for i, l := range ls {
+				if n == len(headings) || l.text != headings[n] {
+					continue
+				}
+				prev, rule := ls[i-1], rules[n]
+				n++
+				if rule <= prev.bot || rule >= l.top {
+					t.Errorf("%s, passo %d: a linha de %q (y=%.1f) deveria ficar entre %q (fim %.1f) e o título (início %.1f)", version, fit, l.text, rule, prev.text, prev.bot, l.top)
+				} else if rule-prev.bot <= l.top-rule {
+					t.Errorf("%s, passo %d: a linha de %q está mais perto da seção anterior (%.1f pt) que do título (%.1f pt)", version, fit, l.text, rule-prev.bot, l.top-rule)
+				}
+			}
+			if n != len(headings) {
+				t.Errorf("%s, passo %d: só %d de %d títulos encontrados", version, fit, n, len(headings))
+			}
 		}
 	}
 }

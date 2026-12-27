@@ -30,9 +30,11 @@ O usuário quer um template de CV perfeito para ATS, usado por qualquer agente (
 3. **Avisos e checagem.** O hub devolve avisos na validação (ex.: "sem resumo profissional") para o agente mostrar ao usuário antes de a candidatura virar `pendente`. A checagem de texto com `pdftotext` roda nos **testes do template** (CI), com três conjuntos de dados: completo, mínimo e patológico.
 
 ## Reprodutibilidade
-Cada candidatura guarda a versão do template e a versão do compilador (typst.ts fixado). Ao marcar `enviada`, o hub congela essas versões e grava o hash do JSON. O PDF pode diferir em bytes entre execuções (metadados), então o hash do PDF não é usado. Trocar para um template novo é uma ação explícita.
+Cada candidatura guarda a versão do template e a versão do compilador (typst.ts fixado). Ao marcar `enviada`, o hub congela essas versões e grava o hash do JSON. O PDF pode diferir em bytes entre execuções (metadados), então o hash do PDF não é usado. Trocar para outra versão do template é uma ação explícita.
 
-Em 2026-12-26 a v1 ganhou a seção opcional de projetos. Sem o campo `projects`, o currículo sai igual ao de antes, então os já enviados não mudam ([[br-019-curriculo-enviado-nao-muda]]). A resposta de `obter_template_cv` também passou a dizer como adaptar o currículo à vaga ([[br-023-idioma-do-curriculo-segue-a-vaga]], [[br-024-curriculo-destaca-o-que-a-vaga-pede]]).
+Em 2026-12-26 a v1 ganhou a seção opcional de projetos. Sem o campo `projects`, o currículo sai igual ao de antes, então os já enviados não mudaram. A resposta de `obter_template_cv` também passou a dizer como adaptar o currículo à vaga ([[br-023-idioma-do-curriculo-segue-a-vaga]], [[br-024-curriculo-destaca-o-que-a-vaga-pede]]).
+
+Também em 2026-12-26, a linha de cada seção passou para cima do título, porque embaixo ela fazia o título parecer parte da seção anterior. A mudança foi feita na v1 e na v2: os currículos já enviados passam a aparecer no layout novo e podem diferir do arquivo que a empresa recebeu. O usuário aceitou isso, porque a empresa já recebeu o arquivo. O que continua congelado é o conteúdo ([[br-032-conteudo-do-curriculo-enviado-nao-muda]]).
 
 > [!NOTE] Ajustada em 2026-12-26
 > O servidor também compila, mas só quando um agente pede para ver o PDF: [[2026-12-26-agente-ve-o-pdf]]. O navegador continua compilando para o usuário.
