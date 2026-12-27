@@ -64,6 +64,12 @@ func compileSource(t *testing.T, source, fixture string, fit int, extra ...strin
 	}
 	os.WriteFile(filepath.Join(dir, "data.json"), data, 0o600)
 	os.WriteFile(filepath.Join(dir, "cv.typ"), []byte(source), 0o600)
+	return typst(t, dir, extra...)
+}
+
+// typst compila o cv.typ de dir, que lê o data.json ao lado.
+func typst(t *testing.T, dir string, extra ...string) string {
+	t.Helper()
 	out := filepath.Join(dir, "cv.pdf")
 	args := append([]string{"compile", "--root", dir, "--ignore-system-fonts"}, extra...)
 	args = append(args, filepath.Join(dir, "cv.typ"), out)

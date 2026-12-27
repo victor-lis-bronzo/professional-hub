@@ -57,6 +57,20 @@ func notApproved(v *Review) error {
 			ReviewGaps:     fmt.Sprintf("há %d lacuna(s) para o usuário aceitar na tela do hub", v.Gaps),
 		}[v.State]
 	}
+	if v != nil && v.State == ReviewFix {
+		var terms []string
+		for _, c := range v.Criteria {
+			if c.Status == CritFix && len(c.Fixes) == 0 {
+				terms = append(terms, norm.Text(c.Detail))
+			}
+			for _, f := range c.Fixes {
+				terms = append(terms, norm.Text(f.Term))
+			}
+		}
+		if len(terms) > 0 {
+			why += " (" + strings.Join(terms, "; ") + ")"
+		}
+	}
 	return fmt.Errorf("%w: %s. Se o usuário já enviou mesmo assim, ele registra isso na tela do hub", ErrNotApproved, why)
 }
 

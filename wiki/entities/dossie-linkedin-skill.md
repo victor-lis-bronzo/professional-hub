@@ -6,7 +6,7 @@ tags: [fonte-de-dados, privado]
 sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [regras-de-publicacao, my-job-search]
 created: 2026-12-12
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Dossiê linkedin-skill
@@ -22,3 +22,6 @@ Repo privado. Decidido em 2026-12-26: o dossiê passa a ser editado na aba Perfi
 
 ## Interfaces e dependências
 - É usado por: [[my-job-search]] e por qualquer agente ao gerar CV: o dossiê diz **o que** escrever; o template do hub diz **como** montar ([[2026-12-21-template-de-cv-no-mcp]]).
+
+## Testes esperados
+Não testável: descreve um repositório externo; o que o hub faz com o dossiê é provado em [[req-008-manter-meu-perfil-no-hub]].

@@ -1,4 +1,5 @@
-# Testes em PRs e na main. Sem segredos e sem AWS: seguro para PR de fork.
+# Testes em PRs e na main, em camadas: base, hub e telas, pacote. O merge depende só do job
+# "Testes aprovados" (regra da main no GitHub): se mudar o nome dele, mude a regra. Sem segredos e sem AWS: seguro para PR de fork.
 name: ci
 
 on:
@@ -10,7 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  base:
+    name: 1. Base
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,10 +26,31 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
+      - name: Toda regra da wiki tem teste
+        run: node scripts/rastreabilidade.mjs
+      - name: Análise do código Go
+        run: go vet ./...
       - name: Scripts de deploy
-        run: |
-          shellcheck deploy/*.sh
-          make test-deploy
+        run: shellcheck deploy/*.sh
+      - name: Lint da interface
+        run: cd web && npm ci && npm run lint
+
+  hub:
+    name: 2. Hub
+    needs: base
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
       # os testes do PDF falham no CI sem estes programas. Typst na versão do navegador e do
       # servidor (embed.go, install.sh). Passo repetido em deploy.yml: mude os dois juntos.
       - name: Typst, poppler e pypdf
@@ -41,11 +64,62 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
           echo "pypdf==6.20.1 --hash=sha256:aa5a55ddcffdc5e5ab291d5decb23f6383f4e56f8e3263dc39af41fff03885ad" >"$RUNNER_TEMP/pypdf.txt"
           sudo python3 -m pip install -q --break-system-packages --no-deps --only-binary :all: --require-hashes -r "$RUNNER_TEMP/pypdf.txt"
-      - name: Go
-        run: go vet ./... && make test
+      - name: Testes do hub
+        shell: bash
+        run: go test -v ./... >"$RUNNER_TEMP/go.log" 2>&1 || { grep -v -e '=== ' -e '--- PASS' "$RUNNER_TEMP/go.log"; exit 1; }
+      - name: As regras da wiki rodaram e passaram
+        run: node scripts/rastreabilidade.mjs "$RUNNER_TEMP/go.log"
+
+  telas:
+    name: 2. Telas
+    needs: base
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Compilar a interface
+        run: make web
+      - name: Telas no Chrome
+        shell: bash
+        run: cd web && npm run check | tee "$RUNNER_TEMP/telas.log"
+      - name: As regras da wiki rodaram e passaram
+        run: node scripts/rastreabilidade.mjs "$RUNNER_TEMP/telas.log"
+
+  pacote:
+    name: 3. Pacote
+    needs: [hub, telas]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Teste do deploy
+        run: make test-deploy
       - name: Pacote ARM64
         run: make bundle
-      - name: Lint da interface
-        run: cd web && npm run lint
-      - name: Telas no Chrome
-        run: cd web && npm run check
+
+  # Resultado único: falha também quando uma camada foi pulada ou cancelada.
+  aprovado:
+    name: Testes aprovados
+    if: always()
+    needs: [base, hub, telas, pacote]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success success" ]

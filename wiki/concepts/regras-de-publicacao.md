@@ -6,7 +6,7 @@ tags: [vagas, seguranca]
 sources: [raw/2026-12-12-grill-professional-hub.md]
 related: [pipeline-de-vagas, dossie-linkedin-skill]
 created: 2026-12-12
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Regras de publicação (CV e candidaturas)
@@ -26,3 +26,6 @@ Os detalhes das regras (valores cobrados, prazos, situação do emprego atual e 
 
 ## Contradições e incertezas
 > [!CAUTION] As regras do dossiê mudam com o tempo (inclusive prazos). O agente deve reler o dossiê a cada uso, nunca confiar em memória.
+
+## Testes esperados
+- T1: Dado um número sem prova, quando o agente o guarda no perfil, então vira dúvida e não chega a quem monta o currículo.
