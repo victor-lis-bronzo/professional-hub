@@ -45,6 +45,21 @@ jobs:
           node-version: 26
           package-manager-cache: false
 
+      # os testes do PDF falham no CI sem estes programas. Typst na versão do navegador e do
+      # servidor (embed.go, install.sh). Passo repetido em ci.yml: mude os dois juntos.
+      # Fica aqui, e não num script do repositório, porque uma tag antiga não teria o script.
+      - name: Typst, poppler e pypdf
+        run: |
+          dir=typst-x86_64-unknown-linux-musl
+          curl -fsSLO --proto '=https' "https://github.com/typst/typst/releases/download/v0.14.2/$dir.tar.xz"
+          echo "a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d  $dir.tar.xz" | sha256sum -c -
+          tar -xJf "$dir.tar.xz" "$dir/typst"
+          sudo install -m 0755 "$dir/typst" /usr/local/bin/typst
+          rm -r "$dir" "$dir.tar.xz"
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          echo "pypdf==6.20.1 --hash=sha256:aa5a55ddcffdc5e5ab291d5decb23f6383f4e56f8e3263dc39af41fff03885ad" >"$RUNNER_TEMP/pypdf.txt"
+          sudo python3 -m pip install -q --break-system-packages --no-deps --only-binary :all: --require-hashes -r "$RUNNER_TEMP/pypdf.txt"
+
       - name: Testar
         run: make test test-deploy
 

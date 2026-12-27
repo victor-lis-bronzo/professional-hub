@@ -285,3 +285,6 @@ type: log
 
 ## [2026-12-26] implement | Revisão de ATS em duas etapas, com nota de leitura
 - Criadas: [[2026-12-26-nota-de-leitura-ats]], [[nota-de-leitura-ats]]. Atualizados: [[req-009-so-enviar-curriculo-revisado]], [[integracoes-e-mcp]], [[index]]. Capturas 18 e 20 refeitas, com dados inventados.
+
+## [2026-12-26] update | Testes do modelo de currículo rodam por inteiro no CI
+- Atualizado: [[agente-ve-o-pdf]]. O `pypdf` faltava no `ci.yml`, e o `deploy.yml` não instalava nenhum dos programas; os testes eram pulados sem aviso.

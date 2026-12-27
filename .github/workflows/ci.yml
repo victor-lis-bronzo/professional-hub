@@ -28,8 +28,9 @@ jobs:
         run: |
           shellcheck deploy/*.sh
           make test-deploy
-      # sem estes programas os testes do PDF são pulados; mesma versão do install.sh
-      - name: Typst e poppler
+      # os testes do PDF falham no CI sem estes programas. Typst na versão do navegador e do
+      # servidor (embed.go, install.sh). Passo repetido em deploy.yml: mude os dois juntos.
+      - name: Typst, poppler e pypdf
         run: |
           dir=typst-x86_64-unknown-linux-musl
           curl -fsSLO --proto '=https' "https://github.com/typst/typst/releases/download/v0.14.2/$dir.tar.xz"
@@ -38,6 +39,8 @@ jobs:
           sudo install -m 0755 "$dir/typst" /usr/local/bin/typst
           rm -r "$dir" "$dir.tar.xz"
           sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          echo "pypdf==6.20.1 --hash=sha256:aa5a55ddcffdc5e5ab291d5decb23f6383f4e56f8e3263dc39af41fff03885ad" >"$RUNNER_TEMP/pypdf.txt"
+          sudo python3 -m pip install -q --break-system-packages --no-deps --only-binary :all: --require-hashes -r "$RUNNER_TEMP/pypdf.txt"
       - name: Go
         run: go vet ./... && make test
       - name: Pacote ARM64

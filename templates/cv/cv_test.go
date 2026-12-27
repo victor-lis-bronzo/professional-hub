@@ -19,8 +19,18 @@ var headings = []string{"Resumo Profissional", "Experiência Profissional", "Pro
 func need(t *testing.T, bin string) {
 	t.Helper()
 	if _, err := exec.LookPath(bin); err != nil {
-		t.Skipf("%s não instalado", bin)
+		missing(t, bin)
 	}
+}
+
+// missing pula o teste na máquina local e falha no CI, onde um teste pulado
+// passaria despercebido.
+func missing(t *testing.T, tool string) {
+	t.Helper()
+	if os.Getenv("CI") == "true" {
+		t.Fatalf("%s não instalado", tool)
+	}
+	t.Skipf("%s não instalado", tool)
 }
 
 // compile gera o PDF de uma fixture usando só as fontes embutidas do Typst.
@@ -229,7 +239,7 @@ func TestPDFTemTagsEPassaUA1(t *testing.T) {
 func TestSegundoExtratorConcorda(t *testing.T) {
 	need(t, "python3")
 	if exec.Command("python3", "-I", "-c", "import pypdf").Run() != nil {
-		t.Skip("pypdf não instalado")
+		missing(t, "pypdf")
 	}
 	for _, f := range []string{"completo", "ingles", "minimo", "patologico"} {
 		pdf := compile(t, f)
