@@ -3,9 +3,7 @@ package cvtemplate
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -399,48 +397,37 @@ func textLines(t *testing.T, pdf string) []textLine {
 	return out
 }
 
-// ruleYs devolve a altura de cada linha horizontal, somando os deslocamentos dos
-// grupos do SVG gerado do mesmo cv.typ. A página do SVG usa os mesmos pontos do PDF.
+// ruleYs devolve a altura (pt) de cada linha horizontal, procurando na imagem da
+// página as faixas escuras em quase toda a largura. Não depende da versão do Typst.
 func ruleYs(t *testing.T, pdf string) []float64 {
 	t.Helper()
-	dir := filepath.Dir(pdf)
-	svg := filepath.Join(dir, "cv.svg")
-	if b, err := exec.Command("typst", "compile", "--root", dir, "--ignore-system-fonts", filepath.Join(dir, "cv.typ"), svg).CombinedOutput(); err != nil {
-		t.Fatalf("typst falhou: %v\n%s", err, b)
-	}
-	f, err := os.Open(svg)
+	need(t, "pdftoppm")
+	const dpi = 144
+	b, err := exec.Command("pdftoppm", "-r", strconv.Itoa(dpi), "-gray", "-singlefile", pdf).Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	var ys []float64
-	stack := []float64{0}
-	for d := xml.NewDecoder(f); ; {
-		tok, err := d.Token()
-		if err == io.EOF {
-			return ys
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		switch e := tok.(type) {
-		case xml.StartElement:
-			y, stroke := stack[len(stack)-1], false
-			for _, a := range e.Attr {
-				var dx, dy float64
-				if n, _ := fmt.Sscanf(a.Value, "translate(%g %g)", &dx, &dy); a.Name.Local == "transform" && n == 2 {
-					y += dy
-				}
-				stroke = stroke || a.Name.Local == "stroke"
-			}
-			if e.Name.Local == "path" && stroke {
-				ys = append(ys, y)
-			}
-			stack = append(stack, y)
-		case xml.EndElement:
-			stack = stack[:len(stack)-1]
-		}
+	var w, h, depth int
+	if _, err := fmt.Sscanf(string(b[:min(len(b), 64)]), "P5\n%d %d\n%d\n", &w, &h, &depth); err != nil || len(b) < w*h {
+		t.Fatalf("imagem inesperada do pdftoppm: %v", err)
 	}
+	pix := b[len(b)-w*h:]
+	var ys []float64
+	inRule := false
+	for y := range h {
+		dark := 0
+		for _, p := range pix[y*w : (y+1)*w] {
+			if p < 200 {
+				dark++
+			}
+		}
+		full := dark > w*7/10
+		if full && !inRule {
+			ys = append(ys, float64(y)*72/dpi)
+		}
+		inRule = full
+	}
+	return ys
 }
 
 // A linha separa as seções e fica acima do título. Embaixo dele, o título parecia
