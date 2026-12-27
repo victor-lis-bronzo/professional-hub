@@ -216,7 +216,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
           sub={!loaded ? 'Carregando…' : queue.length === 0 ? 'Fila em dia' : (<>
-            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Empresa grande primeiro, depois a nota' : 'Maior compatibilidade primeiro'}</span>
+            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
             <span className="only-compact">{plural(fresh.length, 'vaga nova', 'vagas novas')}, {plural(suggested.length, 'descarte', 'descartes')}</span>
           </>)} />
         {!focusId && <Failure text={error} />}

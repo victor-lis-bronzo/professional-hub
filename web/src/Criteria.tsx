@@ -55,6 +55,9 @@ function changeText(h: Change, before?: Change) {
   return `${who} ${did.length ? list(did) : 'salvou o critério sem mudar nada'}`
 }
 
+// O critério sem a situação e as datas, para saber se o conteúdo mudou.
+const content = (c: Criteria) => JSON.stringify([c.name, c.description, c.params ?? {}, c.role, c.minimums, c.shows_first])
+
 export default function CriteriaPage({ view }: { view?: string }) {
   const [items, setItems] = useState<Criteria[]>([])
   const [rules, setRules] = useState<Rules | null>(null)
@@ -92,8 +95,14 @@ export default function CriteriaPage({ view }: { view?: string }) {
   async function toggle(c: Criteria, on: boolean) {
     try {
       const now = await call<Criteria>('POST', `/criteria/${c.id}/${on ? 'activate' : 'deactivate'}`)
-      // o texto que está sendo editado fica; só a versão conhecida avança
-      if (editing?.id === c.id) { setEditing({ ...editing, active: now.active, updated_at: now.updated_at }); loadHistory(c.id) }
+      if (editing?.id === c.id) {
+        // o texto em edição fica. A versão conhecida só avança se nada além de ligar ou ocultar
+        // mudou: senão salvar apagaria, sem aviso, a mudança feita em outro lugar.
+        const same = content(now) === content(editing)
+        setEditing({ ...editing, active: now.active, updated_at: same ? now.updated_at : editing.updated_at })
+        if (!same) setFormError('Este critério mudou em outro lugar depois que você o abriu. Abra-o de novo antes de editar.')
+        loadHistory(c.id)
+      }
       await load()
     } catch (e) { setError((e as Error).message) }
   }

@@ -383,7 +383,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "avaliar_vaga", Annotations: write("Avaliar vaga"),
-		Description: "Completa ou corrige as notas de 0 a 10 de uma vaga que já está no hub: horário, benefícios e reputação da empresa (só com evidência vista, citando as fontes) e compatibilidade. Cada nota exige texto; sem evidência, mande só o texto (fica \"sem dado\"). Envie só o que quer gravar. Nota corrigida pelo usuário não muda: vem um aviso em warnings."},
+		Description: "Completa ou corrige as notas de 0 a 10 de uma vaga que já está no hub: horário, benefícios e reputação da empresa (só com evidência vista, citando as fontes) e compatibilidade. Cada nota exige texto; sem evidência, mande só o texto (fica \"sem dado\"). Envie só o que quer gravar. Nota ou tamanho corrigido pelo usuário não muda: vem um aviso em warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in avaliarVagaIn) (any, error) {
 			ratings := in.ratings()
 			if len(ratings) == 0 && in.CompanySize == nil {

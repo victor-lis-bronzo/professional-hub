@@ -29,6 +29,7 @@ O usuário não quer entrar em uma empresa ruim só porque ela é grande ou bem 
 ## Exceções
 - **Ponto sem dado:** quando nenhuma fonte fala do ponto, o agente envia a vaga sem nota nele e diz o que procurou. Ela fica no grupo "Falta confirmar", depois das que passaram. O agente nunca inventa a nota.
 - **Ponto sem nota mínima em uso:** não impede o envio.
+- **Vaga que entra junto com uma candidatura:** o usuário já decidiu se candidatar, então a nota mínima não impede.
 - **Vaga que já estava no hub:** se a nota ou o mínimo mudar, a vaga vai para o grupo "Abaixo do mínimo", e quem descarta é o usuário.
 
 ## Exemplos

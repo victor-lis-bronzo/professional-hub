@@ -304,3 +304,7 @@ type: log
 ## [2026-12-27] implement | Critérios com nota mínima, fluxo e explicação da entrada
 - Concluída: [[criterios-em-fluxo]]. Migração 0017, regra no hub, `consultar_criterios` e `salvar_criterio` no MCP, telas de Critérios (lista e fluxo) e Decidir.
 - Atualizados: [[integracoes-e-mcp]], [[modelo-de-dominio]], [[index]].
+
+## [2026-12-27] update | Revisão dos critérios com nota mínima
+- Condições da vaga e nota mínima ficam em critérios separados; o agente não troca o tamanho corrigido; ligar ou ocultar com o critério aberto não esconde mais uma mudança feita em outro lugar.
+- Atualizados: [[2026-12-27-criterios-por-nota-minima]], [[br-033-nota-minima-em-cada-ponto]], [[integracoes-e-mcp]], [[criterios-em-fluxo]].

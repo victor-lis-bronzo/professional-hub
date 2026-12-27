@@ -26,4 +26,4 @@ updated: 2026-12-27
 ## Resultado
 - O resumo da regra que o fluxo desenha vem do hub (`GET /criteria`, campo `rules`), do mesmo código que agrupa a fila.
 - A tela "Por que entrou?" fica em `web/src/Why.tsx`; o fluxo, em `web/src/CriteriaFlow.tsx`.
-- Limite conhecido: em celular de 360 × 640 com dois dados a confirmar, a explicação passa da tela e precisa rolar. O botão de fechar continua visível.
+- Limite conhecido: em celular de 360 × 640, com dois dados a confirmar ou com o aviso "Pela regra de hoje, não entraria", a explicação passa da tela e precisa rolar. O botão de fechar continua visível.

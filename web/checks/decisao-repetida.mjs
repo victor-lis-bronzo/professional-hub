@@ -1,4 +1,5 @@
 // Um toque, clique ou tecla repetido decide só a vaga que estava na tela, mesmo com rede lenta.
+// E um critério aberto na tela não passa por cima de uma mudança feita em outro lugar.
 // Abre web/dist no Chrome com uma API falsa e atrasada. Uso, depois do build: npm run check
 // (CHROME=/caminho/do/chrome se ele não estiver no PATH).
 import { spawn, spawnSync } from 'node:child_process'
@@ -22,12 +23,26 @@ function reset() {
     origin: 'manual', status: 'para_revisar', created_at: '2026-01-01T12:00:00Z', ...(i > 5 && { discard_suggested_reason: 'motivo' }),
   }))
 }
+// Um critério, com a versão em updated_at, como no hub.
+let crit
+const change = (over) => { crit = { ...crit, ...over, updated_at: `t${+crit.updated_at.slice(1) + 1}` } }
+const resetCrit = () => { crit = { id: 'c1', name: 'Empresa boa', description: 'x', params: {}, role: 'obrigatorio', minimums: { hours: 6, benefits: 7, reputation: 7 }, shows_first: false, active: true, updated_at: 't1' } }
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
   const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)) }
   if (url.pathname === '/healthz') return send(200, {})
   if (url.pathname.startsWith('/api/')) {
     await sleep(LATENCY)
+    if (url.pathname.startsWith('/api/criteria')) {
+      if (url.pathname.endsWith('/history')) return send(200, { history: [] })
+      if (req.method === 'GET') return send(200, { criteria: [crit], rules: { must: [], minimums: crit.minimums, by_size: false, first: [], later: [] } })
+      if (req.method === 'POST') { change({ active: url.pathname.endsWith('/activate') }); return send(200, crit) }
+      let body = ''
+      for await (const part of req) body += part
+      const { seen, minimums } = JSON.parse(body)
+      if (seen !== crit.updated_at) return send(422, { error: 'versão velha' })
+      change({ minimums }); return send(200, crit)
+    }
     const [, id, action] = url.pathname.match(/^\/api\/jobs\/(\w+)(?:\/(.+))?$/) ?? []
     const job = jobs.find((j) => j.id === id)
     if (req.method === 'POST' && job) {
@@ -123,6 +138,29 @@ try {
   await until(`${title} && ${title} !== 'Vaga 6'`)
   await sleep(LATENCY * 3)
   check(await run(`[...document.querySelectorAll('[role=alert]')].some((e) => e.innerText.includes('falha simulada'))`), 'falha no meio do descarte em lote continua visível')
+
+  const hours = `document.querySelector('.stepper output')?.innerText`
+  const edit = async () => {
+    resetCrit()
+    await cdp('Page.navigate', { url: 'about:blank' })
+    await cdp('Page.navigate', { url: base + '#/criterio' })
+    await until(`!!${button('Editar')}`)
+    await run(`${button('Editar')}.click()`)
+    await until(`${hours} === '6'`)
+  }
+  const toggle = async () => { const v = crit.updated_at; await run(`document.querySelector('[role=switch]').click()`); await until(`document.querySelector('.switch').innerText.trim() === 'Oculto'`); return crit.updated_at !== v }
+  await edit()
+  change({ minimums: { hours: 9, benefits: 7, reputation: 7 } }) // o agente muda enquanto a tela está aberta
+  await toggle()
+  await run(`${button('Só salvar')}.click()`)
+  await sleep(LATENCY * 3)
+  check(crit.minimums.hours === 9 && await run(`!!document.querySelector('form [role=alert]')`), 'ligar ou ocultar não libera salvar por cima da mudança do agente')
+  await edit()
+  await toggle()
+  await run(`document.querySelector('[aria-label="Aumentar o mínimo de horário"]').click()`)
+  await run(`${button('Só salvar')}.click()`)
+  await until(`document.querySelector('.title h1')?.innerText === 'Novo critério'`)
+  check(crit.minimums.hours === 7 && !crit.active, 'sem mudança de fora, ocultar e salvar funciona')
 } finally {
   browser.removeAllListeners('exit')
   const closed = new Promise((ok) => browser.once('exit', ok))

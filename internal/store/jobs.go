@@ -168,7 +168,7 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 				}
 			}
 		}
-		if e = r.setCompanySize(ctx, q, id, in.CompanySize); e != nil {
+		if _, e = r.setCompanySize(ctx, q, id, in.CompanySize, ActorAgent); e != nil {
 			return e
 		}
 		if res.Job, e = r.getJob(ctx, q, id); e != nil {
@@ -624,7 +624,7 @@ func (r *Repo) UpdateJob(ctx context.Context, id string, in JobEdit) (res JobRes
 			return e
 		}
 		if in.CompanySize != nil {
-			if e = r.setCompanySize(ctx, q, id, *in.CompanySize); e != nil {
+			if _, e = r.setCompanySize(ctx, q, id, *in.CompanySize, ActorUser); e != nil {
 				return e
 			}
 		}
@@ -677,8 +677,12 @@ func (r *Repo) RateJobMany(ctx context.Context, id string, ratings map[string]Ra
 			}
 		}
 		if size != nil {
-			if e := r.setCompanySize(ctx, q, id, *size); e != nil {
+			kept, e := r.setCompanySize(ctx, q, id, *size, actor)
+			if e != nil {
 				return e
+			}
+			if kept {
+				warns = append(warns, Warning{Code: "tamanho_do_usuario", Message: "o tamanho da empresa foi corrigido pelo usuário e continua valendo"})
 			}
 		}
 		var e error
@@ -726,18 +730,32 @@ func (r *Repo) rate(ctx context.Context, q querier, id, kind string, v Rating, a
 }
 
 // setCompanySize liga a vaga a um critério de tamanho ("outro" = nenhum deles; vazio = não se sabe).
-func (r *Repo) setCompanySize(ctx context.Context, q querier, id, size string) error {
+// Diz se manteve o tamanho que o usuário tinha corrigido: o agente não o troca.
+func (r *Repo) setCompanySize(ctx context.Context, q querier, id, size, actor string) (kept bool, err error) {
 	if size != "" && size != SizeOther {
 		c, err := r.getCriteria(ctx, q, `AND id = ?`, size)
 		if err != nil && !errors.Is(err, ErrNotFound) {
-			return err
+			return false, err
 		}
 		if err != nil || c.Role != RoleSize {
-			return invalid("tamanho da empresa %q desconhecido: use o id de um critério de tamanho, %q ou vazio", size, SizeOther)
+			return false, invalid("tamanho da empresa %q desconhecido: use o id de um critério de tamanho, %q ou vazio", size, SizeOther)
 		}
 	}
-	_, err := q.ExecContext(ctx, `UPDATE jobs SET company_size = ?, updated_at = ? WHERE owner_id = ? AND id = ?`, size, r.ts(), r.owner, id)
-	return err
+	var cur, origin string
+	if err = q.QueryRowContext(ctx, `SELECT company_size, company_size_origin FROM jobs WHERE owner_id = ? AND id = ?`, r.owner, id).Scan(&cur, &origin); err != nil {
+		return false, err
+	}
+	if cur == size { // o formulário de editar vaga sempre manda o tamanho: igual não é correção
+		return false, nil
+	}
+	if actor == ActorAgent && origin == ActorUser {
+		return true, nil
+	}
+	if size == "" {
+		actor = ""
+	}
+	_, err = q.ExecContext(ctx, `UPDATE jobs SET company_size = ?, company_size_origin = ?, updated_at = ? WHERE owner_id = ? AND id = ?`, size, actor, r.ts(), r.owner, id)
+	return false, err
 }
 
 // RateMine grava (ou, com score nulo, apaga) a nota própria do usuário sobre a vaga.

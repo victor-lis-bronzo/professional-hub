@@ -32,8 +32,8 @@ Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `regi
 `ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
 
 ## Critérios e notas (2026-12-27)
-- `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, com histórico; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. Esta última pede o escopo `criterios:escrever`, que é opcional.
-- `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta confirmar". O agente não troca nota corrigida pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
+- `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, inclusive os ocultos; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. As duas pedem o escopo `criterios:escrever`, que é opcional.
+- `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta confirmar". O agente não troca nota nem tamanho corrigido pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
 
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub não chama o Gmail nem modelos de linguagem.

@@ -118,6 +118,7 @@ func (r *Repo) loadRules(ctx context.Context, q querier) (ru rules, err error) {
 // toConfirm lê o "A confirmar: ..." que o agente põe no começo da descrição (BR-007).
 func toConfirm(description string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(description), "\n")
+	line = strings.TrimLeft(strings.NewReplacer("*", "", "_", "").Replace(line), "-•#> ") // marcação de Markdown
 	const mark = "a confirmar:"
 	if len(line) < len(mark) || !strings.EqualFold(line[:len(mark)], mark) {
 		return ""

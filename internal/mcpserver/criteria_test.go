@@ -17,17 +17,25 @@ func TestAgenteEditaCriterioComMotivoESemApagarOResto(t *testing.T) {
 	if _, msg := e.call(t, "salvar_criterio", map[string]any{"name": "x", "description": "y", "motivo": " "}); !strings.Contains(msg, "motivo") {
 		t.Errorf("sem motivo: %q", msg)
 	}
-	out := e.mustCall(t, "salvar_criterio", map[string]any{"name": "Empresa boa", "description": "respeita o horário", "min_hours": 6, "min_benefits": 7,
-		"params": map[string]any{"nivel": "junior", "remoto": true}, "motivo": "pediu um critério de empresa"})
+	out := e.mustCall(t, "salvar_criterio", map[string]any{"name": "Empresa boa", "description": "respeita o horário", "min_hours": 6, "min_benefits": 7, "motivo": "pediu um critério de empresa"})
 	id := str(out, "criterio", "id")
 	if out["criterio"].(map[string]any)["active"] != false {
 		t.Errorf("critério novo começa oculto: %v", out)
 	}
-	out = e.mustCall(t, "salvar_criterio", map[string]any{"id": id, "min_hours": 7, "active": true, "params": map[string]any{"nivel": "pleno"}, "motivo": "quer mais rigor com horário"})
+	out = e.mustCall(t, "salvar_criterio", map[string]any{"id": id, "min_hours": 7, "active": true, "motivo": "quer mais rigor com horário"})
 	c := out["criterio"].(map[string]any)
-	m, p := c["minimums"].(map[string]any), c["params"].(map[string]any)
-	if m["hours"] != 7.0 || m["benefits"] != 7.0 || m["reputation"] != nil || c["active"] != true || c["description"] != "respeita o horário" || p["nivel"] != "pleno" || p["remoto"] != true {
+	m := c["minimums"].(map[string]any)
+	if m["hours"] != 7.0 || m["benefits"] != 7.0 || m["reputation"] != nil || c["active"] != true || c["description"] != "respeita o horário" {
 		t.Errorf("edição parcial = %v", c)
+	}
+	// params é mesclado, e condição da vaga não se mistura com nota mínima
+	vagaID := str(e.mustCall(t, "salvar_criterio", map[string]any{"name": "Vaga", "description": "CLT", "params": map[string]any{"nivel": "junior", "remoto": true}, "motivo": "pediu"}), "criterio", "id")
+	p := e.mustCall(t, "salvar_criterio", map[string]any{"id": vagaID, "params": map[string]any{"nivel": "pleno"}, "motivo": "pediu"})["criterio"].(map[string]any)["params"].(map[string]any)
+	if p["nivel"] != "pleno" || p["remoto"] != true {
+		t.Errorf("params = %v", p)
+	}
+	if _, msg := e.call(t, "salvar_criterio", map[string]any{"id": vagaID, "min_hours": 7, "motivo": "quer horário 7"}); !strings.Contains(msg, "critérios separados") {
+		t.Errorf("critério misto: %q", msg)
 	}
 	h, _ := e.st.ForOwner("dono-1").CriteriaHistory(ctx, id)
 	if len(h) != 2 || h[0].Actor != store.ActorAgent || h[0].Reason != "quer mais rigor com horário" {
@@ -36,7 +44,7 @@ func TestAgenteEditaCriterioComMotivoESemApagarOResto(t *testing.T) {
 	if out = e.mustCall(t, "ler_criterio_ativo", nil); !strings.Contains(str(out, "como_decidir"), "Não há média") {
 		t.Errorf("ler_criterio_ativo sem a regra: %v", out)
 	}
-	if cs := e.mustCall(t, "consultar_criterios", nil)["criterios"].([]any); len(cs) != 1 {
+	if cs := e.mustCall(t, "consultar_criterios", nil)["criterios"].([]any); len(cs) != 2 {
 		t.Errorf("critérios = %v", cs)
 	}
 

@@ -47,5 +47,6 @@ ALTER TABLE jobs ADD COLUMN benefits_note TEXT NOT NULL DEFAULT '';
 ALTER TABLE jobs ADD COLUMN benefits_origin TEXT NOT NULL DEFAULT '';
 -- Critério de tamanho em que a empresa se encaixa: id do critério, 'outro' ou '' (não se sabe).
 ALTER TABLE jobs ADD COLUMN company_size TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN company_size_origin TEXT NOT NULL DEFAULT ''; -- quem informou
 -- Notas e mínimos do dia em que a vaga entrou (JSON). Gravado uma vez, nunca reescrito.
 ALTER TABLE jobs ADD COLUMN entry_decision TEXT NOT NULL DEFAULT '';

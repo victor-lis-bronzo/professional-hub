@@ -140,6 +140,11 @@ func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, 
 		if e := c.apply(in); e != nil {
 			return e
 		}
+		// o critério da vaga também pode trazer condições só no texto: o agente não o transforma
+		// em critério da empresa, senão o hub deixaria de contar o que ele exige da vaga
+		if !creating && in.Actor == ActorAgent && before.Minimums == (Minimums{}) && c.Minimums != (Minimums{}) {
+			return invalid("este critério não é de nota mínima. Crie outro critério só com as notas mínimas da empresa, ou peça ao usuário para mudar este no hub")
+		}
 		c.UpdatedAt = now
 		if creating {
 			if _, e := q.ExecContext(ctx, `INSERT INTO search_criteria (`+criteriaCols+`, owner_id) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?)`,
@@ -226,14 +231,49 @@ func (c *Criteria) apply(in CriteriaInput) error {
 	}
 	// cada papel tem os seus campos: tamanho não barra, e obrigatório não ordena
 	if c.Role == RoleSize {
+		if in.Minimums != nil && *in.Minimums != (Minimums{}) {
+			return invalid("critério de tamanho só ordena: não aceita nota mínima")
+		}
 		c.Minimums = Minimums{}
 	} else {
+		if c.Minimums != (Minimums{}) && hasConditions(c.Params) {
+			return invalid("condições da vaga (contrato, nível, home office, stack) e notas mínimas da empresa ficam em critérios separados: crie outro critério para as notas")
+		}
+		if in.ShowsFirst != nil && *in.ShowsFirst {
+			return invalid("\"aparece primeiro\" só vale em critério de tamanho")
+		}
 		c.ShowsFirst = false
 	}
 	if in.Active != nil {
 		c.Active = *in.Active
 	}
 	return nil
+}
+
+// hasConditions diz se params pede algo da vaga; valor vazio quer dizer "qualquer".
+func hasConditions(params json.RawMessage) bool {
+	var m map[string]any
+	json.Unmarshal(params, &m)
+	for _, v := range m {
+		switch v := v.(type) {
+		case nil:
+		case bool:
+			if v {
+				return true
+			}
+		case string:
+			if !norm.IsEmpty(v) {
+				return true
+			}
+		case []any:
+			if len(v) > 0 {
+				return true
+			}
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 func orKeep(v, kept *int) *int {

@@ -151,7 +151,7 @@ func TestVagaAntigaNaoTemMotivoDeEntrada(t *testing.T) {
 func TestAbaAntigaNaoApagaOsMinimos(t *testing.T) {
 	s := newScene(t)
 	// a aba antiga não conhece papel, mínimos nem "aparece primeiro"
-	c := saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "Empresa boa", Description: "novo texto", Params: json.RawMessage(`{"nivel":"junior"}`)})
+	c := saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "Empresa boa", Description: "novo texto", Params: json.RawMessage(`{"contrato":"","remoto":false,"nivel":"","stack":[]}`)})
 	if !reflect.DeepEqual(c.Minimums, *mins(7, 7, 7)) || !c.Active {
 		t.Errorf("mínimos = %+v", c)
 	}
@@ -220,5 +220,64 @@ func TestDesfazerDevolveOCriterioComoEra(t *testing.T) {
 	same("religar", s.big, back)
 	if _, err = s.r.s.ForOwner("u2").UndoCriteria(ctx, s.big.ID, h[0].ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("isolamento: %v", err)
+	}
+}
+
+// Se um critério misturasse condição da vaga e nota mínima, o hub diria que nada era exigido da vaga.
+func TestCondicaoDaVagaENotaMinimaNaoSeMisturam(t *testing.T) {
+	s := newScene(t)
+	conds := json.RawMessage(`{"contrato":"CLT","remoto":true}`)
+	yes := true
+	for name, in := range map[string]CriteriaInput{
+		"criar misto":                      {Name: "x", Description: "x", Params: conds, Minimums: mins(7, 7, 7)},
+		"condição no critério da empresa":  {ID: s.good.ID, Partial: true, Params: conds},
+		"agente põe mínimo no texto livre": {ID: s.must.ID, Partial: true, Minimums: mins(7, 7, 7), Actor: ActorAgent, Reason: "pediu"},
+		"mínimo em critério de tamanho":    {ID: s.big.ID, Partial: true, Minimums: mins(7, 7, 7)},
+		"aparece primeiro em obrigatório":  {ID: s.good.ID, Partial: true, ShowsFirst: &yes},
+	} {
+		if _, err := s.r.SaveCriteria(ctx, in); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if ru, _ := s.r.ActiveRules(ctx); !reflect.DeepEqual(ru.Must, []string{"Júnior, CLT e remoto"}) || *ru.Minimums.Hours != 7 {
+		t.Errorf("regra = %+v", ru)
+	}
+	// valor vazio quer dizer "qualquer": é o que a tela antiga manda em critério sem condições
+	saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "Empresa boa", Description: "x", Params: json.RawMessage(`{"contrato":"","remoto":false,"stack":[]}`)})
+}
+
+func TestAgenteNaoTrocaOTamanhoCorrigidoPeloUsuario(t *testing.T) {
+	s := newScene(t)
+	j, err := s.register(s.big.ID, n(9), n(9), n(9), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit := func(size string) {
+		if _, err := s.r.UpdateJob(ctx, j.ID, JobEdit{CompanySize: &size}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agent := func(size string) (string, int) {
+		got, warns, err := s.r.RateJobMany(ctx, j.ID, nil, &size, ActorAgent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.CompanySize, len(warns)
+	}
+	edit(s.big.ID) // salvar a vaga sem mexer no tamanho não é correção
+	if size, w := agent(s.mid.ID); size != s.mid.ID || w != 0 {
+		t.Errorf("agente sobre o próprio tamanho: %q, %d avisos", size, w)
+	}
+	edit(SizeOther)
+	if size, w := agent(s.big.ID); size != SizeOther || w != 1 {
+		t.Errorf("agente sobre a correção: %q, %d avisos", size, w)
+	}
+}
+
+func TestAConfirmarComMarcacao(t *testing.T) {
+	for in, want := range map[string]string{"A confirmar: contrato. Vaga boa.": "contrato", "**A confirmar:** contrato": "contrato", "- a confirmar: nível e local.\nx": "nível e local", "Nada a confirmar: ok": ""} {
+		if got := toConfirm(in); got != want {
+			t.Errorf("%q = %q, quer %q", in, got, want)
+		}
 	}
 }
