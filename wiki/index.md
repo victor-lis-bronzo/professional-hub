@@ -53,6 +53,9 @@ updated: 2026-12-27
 - [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário aceita uma lacuna · BR-030 · status: active
 - [[br-031-curriculo-alterado-perde-a-revisao]] — A revisão vale só para a versão revisada · BR-031 · status: active
 - [[br-032-conteudo-do-curriculo-enviado-nao-muda]] — O conteúdo do currículo de uma candidatura já enviada não pode mudar · BR-032 · status: active
+- [[br-033-nota-minima-em-cada-ponto]] — O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação · BR-033 · status: active
+- [[br-034-tamanho-so-ordena]] — O tamanho da empresa deve apenas ordenar as vagas que passaram · BR-034 · status: active
+- [[br-035-agente-muda-criterio-so-a-pedido]] — O agente só pode mudar um critério de busca quando o usuário pede na conversa · BR-035 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -88,6 +91,7 @@ updated: 2026-12-27
 - [[2026-12-26-perfil-no-hub]] — O hub guarda o perfil; o agente lê, edita, importa e exporta sem prazo · fontes: conversa
 - [[2026-12-26-nota-de-leitura-ats]] — Revisão de ATS em duas etapas; o hub calcula a nota de leitura e ela não bloqueia · fontes: conversa
 - [[2026-12-26-agente-ve-o-pdf]] — O servidor compila o PDF só quando um agente pede para ver; modelo v2 do currículo · fontes: conversa
+- [[2026-12-27-criterios-por-nota-minima]] — Nota mínima por ponto, tamanho só ordena, encaixe calculado pelo hub · fontes: conversa
 
 ## UI Specs
 
@@ -121,6 +125,7 @@ updated: 2026-12-27
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: done · issue: #63
 - [[revisao-ats-interface]] — Mostrar a revisão de ATS e travar o envio · vertical: base · status: completed · issue: #69
 - [[nota-de-leitura-ats]] — Revisão de ATS em duas etapas, com nota de leitura · vertical: integracoes · status: completed
+- [[criterios-em-fluxo]] — Critérios com nota mínima, fluxo e explicação da entrada · vertical: vagas · status: completed
 - [[agente-ve-o-pdf]] — Mostrar o PDF do currículo ao agente · vertical: integracoes · status: completed
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67

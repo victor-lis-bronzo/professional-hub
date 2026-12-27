@@ -53,13 +53,26 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 }
 
 export type Params = { contrato?: string; remoto?: boolean; nivel?: string; stack?: string[]; outros?: string }
-export type Criteria = { id: string; name: string; description: string; params?: Params; active: boolean; updated_at: string }
-export type Change = { id: string; action: string; name: string; description: string; at: string }
+export type Minimums = { hours: number | null; benefits: number | null; reputation: number | null }
+type Rule = { name: string; description: string; params?: Params; role: 'obrigatorio' | 'tamanho'; minimums: Minimums; shows_first: boolean }
+export type Criteria = Rule & { id: string; active: boolean; updated_at: string }
+export type Change = Rule & { id: string; action: string; active?: boolean; actor: string; reason?: string; at: string; can_undo?: boolean }
+// Resumo da regra em uso, calculado pelo hub: a mesma que monta a fila de vagas.
+export type Rules = { must: string[]; minimums: Minimums; by_size: boolean; first: string[]; later: string[] }
+
+export type PointKey = 'horario' | 'beneficios' | 'qualidade'
+export type Point = { key: PointKey; score: number | null; min: number | null }
+export type Fit = { group: 'primeiro' | 'depois' | 'unico' | 'confirmar' | 'abaixo'; points: Point[]; missing?: string[]; required?: string; size_name?: string }
+// Por que a vaga entrou: notas e mínimos do dia do registro, que nunca mudam.
+export type Entry = Fit & { must?: string[]; compat?: number; at: string }
 
 export type Job = {
   id: string; company_id: string; company_name: string; title: string; url: string; description?: string; location?: string
   compat_score?: number; compat_note?: string; compat_origin?: string
   quality_score?: number; quality_note?: string; quality_origin?: string
+  hours_score?: number; hours_note?: string; hours_origin?: string
+  benefits_score?: number; benefits_note?: string; benefits_origin?: string
+  company_size?: string; fit?: Fit
   my_score?: number; my_note?: string
   origin: string; status: string; discard_suggested_reason?: string; discard_reason?: string; created_at: string
 }
@@ -67,6 +80,7 @@ export type Link = { id: string; label: string; url: string; purpose: string; or
 export type FileItem = { id: string; label: string; filename: string; mime_type: string; size_bytes: number; origin: string; created_at: string }
 export type JobDetail = {
   job: Job
+  entry?: Entry
   company: { id: string; name: string; website?: string; notes?: string; links?: Link[]; files?: FileItem[] }
   applications?: { id: string; status: string }[]
   duplicates?: Job[]
@@ -120,6 +134,7 @@ const scopeNames: Record<string, string> = {
   'vagas:ler': 'Ler vagas e critérios', 'vagas:escrever': 'Registrar e avaliar vagas',
   'candidaturas:ler': 'Ler candidaturas e currículos', 'candidaturas:escrever': 'Registrar e editar candidaturas',
   'perfil:ler': 'Ler e exportar o perfil inteiro', 'perfil:escrever': 'Importar e editar o perfil',
+  'criterios:escrever': 'Mudar critérios de busca, a seu pedido (opcional)',
 }
 export const scopeName = (s: string) => scopeNames[s] ?? s
 

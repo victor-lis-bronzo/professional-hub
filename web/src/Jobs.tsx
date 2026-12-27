@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { call, type Job, type JobDetail, type Link } from './api'
+import { call, type Criteria, type Job, type JobDetail, type Link } from './api'
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
-import { MyRating, Ratings, RowScore, type RatingKind } from './Ratings'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dialogOpen, hour, menuOpen, place, plural, type Action } from './ui'
+import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
+import { Why, isBelow, pointName } from './Why'
+import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
 
 const decided = [
   { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
 ] as const
 type Lists = Record<string, Job[]>
+// Grupos de quem espera decisão, na ordem da fila. O hub diz o grupo de cada vaga (fit).
+const groups = [
+  { key: 'unico', label: 'Vagas novas' }, { key: 'primeiro', label: 'Primeiro' }, { key: 'depois', label: 'Depois' },
+  { key: 'confirmar', label: 'Falta confirmar' }, { key: 'abaixo', label: 'Abaixo do mínimo' },
+] as const
+const groupOf = (j: Job) => j.fit?.group ?? 'unico'
 
 // Depois de uma decisão a próxima vaga abre no mesmo lugar: por este tempo (ms), um
 // segundo toque ou tecla ainda é da vaga anterior e não decide nada.
@@ -38,6 +45,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const [editing, setEditing] = useState(false)
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [said, setSaid] = useState('')
+  const [why, setWhy] = useState(false)
+  const [sizes, setSizes] = useState<Criteria[]>([])
   const title = useRef<HTMLHeadingElement>(null)
   const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão: leva o foco para ela
   const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu
@@ -59,10 +68,14 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     } catch (e) { if (run === round.current) setError((e as Error).message) }
   }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => { if (editing) call<{ criteria: Criteria[] }>('GET', '/criteria').then((d) => setSizes(d.criteria.filter((c) => c.role === 'tamanho'))).catch(() => undefined) }, [editing])
+
+  const reveal = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  useEffect(() => { if (why) reveal('por-que-entrou') }, [why])
 
   // A vaga aberta vem do endereço (#/vagas/ID).
   useEffect(() => {
-    setEditing(false); setRating(null); setFailed('')
+    setEditing(false); setRating(null); setFailed(''); setWhy(false)
     if (!keepError.current) setError('')
     keepError.current = false
     setDetail((d) => (d?.job.id === focusId ? d : null))
@@ -75,7 +88,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now(); title.current?.focus({ preventScroll: true }) }
   }, [detail])
 
-  const fresh = lists.novas ?? [], suggested = lists.sugeridas ?? []
+  const fresh = groups.flatMap((g) => (lists.novas ?? []).filter((j) => groupOf(j) === g.key)), suggested = lists.sugeridas ?? []
   const queue = [...fresh, ...suggested]
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
@@ -156,7 +169,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     e.preventDefault()
     if (!detail) return
     const f = new FormData(e.currentTarget)
-    const body = { title: String(f.get('title')), url: String(f.get('url')), location: String(f.get('location')), description: String(f.get('description')) }
+    const body = { title: String(f.get('title')), url: String(f.get('url')), location: String(f.get('location')), description: String(f.get('description')), company_size: f.get('company_size') ?? undefined }
     call('PATCH', `/jobs/${detail.job.id}`, body)
       .then(() => { setError(''); refresh(detail.job.id); load() }).catch((err: Error) => setError(err.message))
   }
@@ -184,6 +197,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
       <span className="tt">{j.title}</span>
       <RowScore score={j.compat_score} />
+      {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'confirmar' && <span className="need">Falta saber: {list(j.fit.missing ?? [])}</span>}
+      {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'abaixo' && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
       <span className="me">{j.discard_suggested_reason ? `${j.company_name}. ${j.discard_suggested_reason}` : [j.company_name, place(j.location), day(j.created_at)].filter(Boolean).join(', ')}</span>
     </button>
   )
@@ -191,7 +206,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const actions: Action[] = !job ? [] : [
     { label: 'Editar vaga', run: () => setEditing(true) },
     { label: job.compat_score != null ? 'Ajustar compatibilidade' : 'Dar nota de compatibilidade', run: () => setRating('compatibilidade') },
-    { label: job.quality_score != null ? 'Ajustar qualidade da empresa' : 'Dar nota de qualidade', run: () => setRating('qualidade') },
+    { label: 'Corrigir uma nota da empresa', run: () => setRating('horario') },
     { label: 'Apagar vaga', run: () => remove(job), danger: true },
   ]
   const apps = detail?.applications ?? []
@@ -201,11 +216,15 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
           sub={!loaded ? 'Carregando…' : queue.length === 0 ? 'Fila em dia' : (<>
-            <span className="only-wide">Maior compatibilidade primeiro</span>
+            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
             <span className="only-compact">{plural(fresh.length, 'vaga nova', 'vagas novas')}, {plural(suggested.length, 'descarte', 'descartes')}</span>
           </>)} />
         {!focusId && <Failure text={error} />}
-        <Group title="Vagas novas" count={count(fresh)}>{fresh.map(row)}</Group>
+        {groups.map((g) => {
+          const items = fresh.filter((j) => groupOf(j) === g.key)
+          const names = g.key === 'primeiro' || g.key === 'depois' ? [...new Set(items.map((j) => j.fit?.size_name || 'Outro tamanho'))] : []
+          return <Group key={g.key} title={g.label} sub={list(names)} count={count(items)}>{items.map(row)}</Group>
+        })}
         <Group title="O agente sugere descartar" count={count(suggested)}
           action={<button className="ghost" onClick={confirmAll}>{suggested.length === 1 ? 'Confirmar' : `Confirmar os ${suggested.length}`}</button>}>{suggested.map(row)}</Group>
         {loaded && queue.length === 0 && <p className="empty">Nenhuma vaga espera por você. Quando o agente trouxer novas, elas aparecem aqui.</p>}
@@ -228,6 +247,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 <label className="f">Título<input name="title" defaultValue={job.title} required /></label>
                 <label className="f">Endereço da vaga<input name="url" defaultValue={job.url} required /></label>
                 <label className="f">Local<input name="location" defaultValue={job.location ?? ''} placeholder="Cidade/UF ou Remoto" /></label>
+                {sizes.length > 0 && <label className="f">Tamanho da empresa<select name="company_size" defaultValue={job.company_size ?? ''}>
+                  <option value="">Não sei</option>{sizes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="outro">Outro tamanho</option></select></label>}
                 <label className="f">Descrição<textarea name="description" rows={10} defaultValue={job.description ?? ''} /></label>
                 <div className="acts">
                   <button className="btn dark" type="submit">Salvar</button>
@@ -236,7 +257,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               </form>
             ) : (<>
               <header className="title">
-                <p>{detail.company.name}{job.location ? `, ${place(job.location)}` : ''}. Chegou {/^\d/.test(day(job.created_at)) ? 'em ' : ''}{day(job.created_at)}</p>
+                <p>{detail.company.name}{job.location ? `, ${place(job.location)}` : ''}. {job.fit?.size_name ? `${job.fit.size_name}. ` : ''}Chegou {/^\d/.test(day(job.created_at)) ? 'em ' : ''}{day(job.created_at)}</p>
                 <h1 ref={title} tabIndex={-1}>{job.title}</h1>
                 <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir anúncio</span></a>
               </header>
@@ -254,7 +275,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 </div>
               )}
               {job.status === 'descartada' && <div className="note"><div><b>Vaga descartada</b><p>{job.discard_reason || 'Sem motivo registrado.'}</p></div></div>}
-              <Ratings job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
+              <CompanyCard job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} why={why} onWhy={() => setWhy(!why)} onSources={() => reveal('fontes')} />
+              {why && <Why job={job} entry={detail.entry} />}
+              <Compat job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
               {(detail.duplicates ?? []).length > 0 && (
                 <div className="note"><div><b>Possível repetição</b><p>{detail.duplicates!.map((d, i) => <span key={d.id}>{i > 0 && ', '}<a href={`#/vagas/${d.id}`}>{d.title}</a> ({d.status.replace('_', ' ')})</span>)}. A vaga foi registrada mesmo assim.</p></div></div>
               )}
@@ -264,7 +287,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                   <p className="long">{job.description || 'Sem descrição. Abra o anúncio para ler.'}</p>
                   {apps.length > 0 && <p>{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
                 </section>
-                <section>
+                <section id="fontes">
                   <h2>Pesquisa da empresa</h2>
                   {detail.company.notes && <p className="long">{detail.company.notes}</p>}
                   <ul className="links">

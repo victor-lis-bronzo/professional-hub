@@ -27,6 +27,7 @@ func New(s *store.Store, files Blobs) http.Handler {
 	mux.HandleFunc("POST /criteria/{id}/activate", a.repo(a.setCriteriaActive(true)))
 	mux.HandleFunc("POST /criteria/{id}/deactivate", a.repo(a.setCriteriaActive(false)))
 	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
+	mux.HandleFunc("POST /criteria/{id}/undo", a.repo(a.undoCriteria))
 	a.profileRoutes(mux)
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
@@ -96,7 +97,7 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		httpserver.WriteError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition), errors.Is(err, store.ErrCompanyRequired):
+	case errors.Is(err, store.ErrInvalid), errors.Is(err, store.ErrTransition), errors.Is(err, store.ErrStale), errors.Is(err, store.ErrCompanyRequired), errors.Is(err, store.ErrBelowMinimum):
 		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, store.ErrFrozen), errors.Is(err, store.ErrNotApproved):
 		httpserver.WriteError(w, http.StatusConflict, err.Error())
@@ -124,7 +125,12 @@ func (a *API) listCriteria(w http.ResponseWriter, r *http.Request, repo *store.R
 	if cs == nil {
 		cs = []store.Criteria{}
 	}
-	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"criteria": cs})
+	rules, err := repo.ActiveRules(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"criteria": cs, "rules": rules})
 }
 
 type criteriaBody struct {
@@ -132,6 +138,11 @@ type criteriaBody struct {
 	Description string          `json:"description"`
 	Params      json.RawMessage `json:"params"`
 	Activate    bool            `json:"activate"`
+	// Os campos abaixo faltam em abas antigas: ausente mantém o valor guardado.
+	Role       string          `json:"role"`
+	Minimums   *store.Minimums `json:"minimums"`
+	ShowsFirst *bool           `json:"shows_first"`
+	Seen       string          `json:"seen"` // updated_at que estava na tela
 }
 
 func (a *API) saveCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
@@ -141,7 +152,8 @@ func (a *API) saveCriteria(w http.ResponseWriter, r *http.Request, repo *store.R
 		return
 	}
 	c, err := repo.SaveCriteria(r.Context(), store.CriteriaInput{
-		ID: r.PathValue("id"), Name: b.Name, Description: b.Description, Params: b.Params, Activate: b.Activate})
+		ID: r.PathValue("id"), Name: b.Name, Description: b.Description, Params: b.Params, Activate: b.Activate,
+		Role: b.Role, Minimums: b.Minimums, ShowsFirst: b.ShowsFirst, Seen: b.Seen})
 	if err != nil {
 		fail(w, err)
 		return
@@ -180,6 +192,23 @@ func (a *API) setCriteriaActive(on bool) func(http.ResponseWriter, *http.Request
 		}
 		fail(w, store.ErrNotFound)
 	}
+}
+
+// undoCriteria desfaz a última mudança do critério; change_id é a que estava na tela.
+func (a *API) undoCriteria(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		ChangeID string `json:"change_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	c, err := repo.UndoCriteria(r.Context(), r.PathValue("id"), b.ChangeID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, c)
 }
 
 func (a *API) criteriaHistory(w http.ResponseWriter, r *http.Request, repo *store.Repo) {

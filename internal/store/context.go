@@ -90,8 +90,14 @@ func renderContext(job Job, company Company, app *Application, events []Event, n
 	if job.CompatScore != nil {
 		line("- Nota de compatibilidade: %d/10 (%s): %s", *job.CompatScore, job.CompatOrigin, job.CompatNote)
 	}
+	if job.HoursScore != nil {
+		line("- Nota de horário da empresa: %d/10 (%s): %s", *job.HoursScore, job.HoursOrigin, job.HoursNote)
+	}
+	if job.BenefitsScore != nil {
+		line("- Nota de benefícios da empresa: %d/10 (%s): %s", *job.BenefitsScore, job.BenefitsOrigin, job.BenefitsNote)
+	}
 	if job.QualityScore != nil {
-		line("- Nota de qualidade da empresa: %d/10 (%s): %s", *job.QualityScore, job.QualityOrigin, job.QualityNote)
+		line("- Nota de reputação da empresa: %d/10 (%s): %s", *job.QualityScore, job.QualityOrigin, job.QualityNote)
 	}
 	if job.MyScore != nil {
 		line("- Minha nota (do usuário): %d/10 %s", *job.MyScore, job.MyNote)

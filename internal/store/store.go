@@ -19,6 +19,7 @@ var (
 	ErrNotFound        = errors.New("não encontrado")
 	ErrInvalid         = errors.New("dados inválidos")
 	ErrTransition      = errors.New("mudança de situação não permitida")
+	ErrStale           = errors.New("a mudança não foi feita")
 	ErrFrozen          = errors.New("currículo congelado: a candidatura já foi enviada")
 	ErrCompanyRequired = errors.New("não foi possível deduzir a empresa a partir do endereço da vaga; informe o nome da empresa")
 )

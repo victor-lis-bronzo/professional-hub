@@ -296,3 +296,21 @@ type: log
 
 ## [2026-12-27] update | Testes do modelo de currículo rodam por inteiro no CI
 - Atualizado: [[agente-ve-o-pdf]], [[index]]. O `pypdf` faltava no `ci.yml`, e o `deploy.yml` não instalava nenhum dos programas; os testes eram pulados sem aviso.
+
+## [2026-12-27] grill-business | Nota mínima por ponto, tamanho só ordena, agente edita critérios
+- Criadas: [[br-033-nota-minima-em-cada-ponto]], [[br-034-tamanho-so-ordena]], [[br-035-agente-muda-criterio-so-a-pedido]], [[2026-12-27-criterios-por-nota-minima]], [[criterios-em-fluxo]].
+- Atualizados: [[br-007-agente-so-envia-vagas-que-cumprem-criterio]], [[br-022-criterios-em-uso-ligados-ou-ocultos]], [[req-001-revisar-vagas-encontradas]], [[req-003-manter-criterio-de-busca]], [[req-007-proteger-meus-dados-e-limitar-o-agente]], [[curadoria-de-vagas]], [[catalog]], [[glossary]], [[index]].
+
+## [2026-12-27] implement | Critérios com nota mínima, fluxo e explicação da entrada
+- Concluída: [[criterios-em-fluxo]]. Migração 0017, regra no hub, `consultar_criterios` e `salvar_criterio` no MCP, telas de Critérios (lista e fluxo) e Decidir.
+- Atualizados: [[integracoes-e-mcp]], [[modelo-de-dominio]], [[index]].
+
+## [2026-12-27] update | Revisão dos critérios com nota mínima
+- Condições da vaga e nota mínima ficam em critérios separados; o agente não troca o tamanho corrigido; ligar ou ocultar com o critério aberto não esconde mais uma mudança feita em outro lugar.
+- Atualizados: [[2026-12-27-criterios-por-nota-minima]], [[br-033-nota-minima-em-cada-ponto]], [[integracoes-e-mcp]], [[criterios-em-fluxo]].
+
+## [2026-12-27] ticket:tdd | criterios-em-fluxo
+- Testes dos pontos da revisão escritos contra o código antigo: oito falharam pelo motivo esperado (RED). [[criterios-em-fluxo]] ganhou a tabela de rastreabilidade.
+
+## [2026-12-27] ticket:code | criterios-em-fluxo
+- Correções aplicadas e todos os testes passando (GREEN) em [[criterios-em-fluxo]]. Atualizada: [[2026-12-27-criterios-por-nota-minima]].

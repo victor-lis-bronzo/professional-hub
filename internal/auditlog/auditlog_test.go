@@ -53,7 +53,7 @@ func TestAuditaMCPeMudancasSemSegredos(t *testing.T) {
 	}
 	defer sess.Close()
 	if _, err := sess.CallTool(ctx, &mcp.CallToolParams{Name: "registrar_vaga",
-		Arguments: map[string]any{"url": "https://x.exemplo.com/j/1", "title": "TÍTULO-CONFIDENCIAL", "description": "DESCRIÇÃO-CONFIDENCIAL"}}); err != nil {
+		Arguments: map[string]any{"hours_note": "sem dado", "benefits_note": "sem dado", "quality_note": "sem dado", "url": "https://x.exemplo.com/j/1", "title": "TÍTULO-CONFIDENCIAL", "description": "DESCRIÇÃO-CONFIDENCIAL"}}); err != nil {
 		t.Fatal(err)
 	}
 	req, _ := http.NewRequest("POST", ts.URL+"/api/criteria", strings.NewReader(`{"name":"CRITÉRIO-CONFIDENCIAL","description":"d"}`))

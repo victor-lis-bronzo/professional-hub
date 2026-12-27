@@ -4,14 +4,14 @@ type: requirement
 id: REQ-001
 priority: must
 status: active
-rules: ["[[br-007-agente-so-envia-vagas-que-cumprem-criterio]]", "[[br-009-agente-confere-se-vaga-ja-existe]]", "[[br-011-descarte-sugerido-exige-motivo-e-confirmacao]]", "[[br-012-vaga-nova-comeca-para-revisar]]", "[[br-006-repeticao-so-avisa]]"]
+rules: ["[[br-007-agente-so-envia-vagas-que-cumprem-criterio]]", "[[br-009-agente-confere-se-vaga-ja-existe]]", "[[br-011-descarte-sugerido-exige-motivo-e-confirmacao]]", "[[br-012-vaga-nova-comeca-para-revisar]]", "[[br-006-repeticao-so-avisa]]", "[[br-033-nota-minima-em-cada-ponto]]", "[[br-034-tamanho-so-ordena]]"]
 tags: [business]
 sources:
   - raw/2026-12-21-pivot-claude-como-cerebro.md
   - raw/2026-12-21-respostas-dominio-e-seguranca.md
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-27
 ---
 
 # REQ-001 — Revisar com facilidade as vagas que o agente encontrou
@@ -25,6 +25,8 @@ updated: 2026-12-21
 - [[br-011-descarte-sugerido-exige-motivo-e-confirmacao]] — O agente que sugere o descarte de uma vaga deve informar o motivo, e o descarte só vale depois da confirmação do usuário.
 - [[br-012-vaga-nova-comeca-para-revisar]] — Toda vaga enviada pelo agente deve começar na situação "para revisar".
 - [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar.
+- [[br-033-nota-minima-em-cada-ponto]] — O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação.
+- [[br-034-tamanho-so-ordena]] — O tamanho da empresa deve apenas ordenar as vagas que passaram.
 
 ## Critérios de aceite
 
@@ -37,6 +39,16 @@ updated: 2026-12-21
 - **Dado** que o agente sugeriu descartar uma vaga
 - **Quando** o usuário vê a sugestão
 - **Então** ele vê o motivo e pode confirmar ou recusar.
+
+### Critério 3
+- **Dado** que uma vaga entrou com horário 7, benefícios 8 e reputação 9
+- **Quando** o usuário a abre, mesmo já aprovada ou descartada
+- **Então** ele vê as três notas, com o texto e a fonte de cada uma.
+
+### Critério 4
+- **Dado** que uma vaga entrou quando o mínimo de horário era 5, e hoje ele é 7
+- **Quando** o usuário pergunta por que ela entrou
+- **Então** ele vê as notas e os mínimos do dia da entrada e o aviso de que hoje ela não entraria.
 
 ## Fora de escopo
 - Nada além do descrito acima por ora.

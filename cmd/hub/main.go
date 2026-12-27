@@ -135,7 +135,7 @@ func command(cfg config.Config, name string, args []string) error {
 	case "token":
 		fl := flag.NewFlagSet("token", flag.ContinueOnError)
 		tname := fl.String("name", "", "nome do cliente (ex.: claude, codex, gemini)")
-		scopes := fl.String("scopes", strings.Join(auth.AllScopes, ","), "escopos separados por vírgula")
+		scopes := fl.String("scopes", strings.Join(auth.DefaultScopes, ","), "escopos separados por vírgula ("+auth.ScopeCritWrite+" só entra se pedido)")
 		days := fl.Int("days", 30, "validade em dias (máximo 90)")
 		if err := fl.Parse(args); err != nil {
 			return err

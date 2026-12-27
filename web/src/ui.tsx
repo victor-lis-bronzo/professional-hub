@@ -10,6 +10,7 @@ const paths = {
   link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
   copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', plus: 'M12 5v14M5 12h14',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  ask: 'M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.2M12 17.6h.01', enter: 'M5 12h13M12.5 6l6 6-6 6',
   key: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l8-8M16 7l3 3', out: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
 }
 export type IconName = keyof typeof paths
@@ -41,6 +42,8 @@ export function day(s: string) {
   if (n === 1) return 'ontem'
   return toDate(s).getFullYear() === new Date().getFullYear() ? dayMonth(s) : toDate(s).toLocaleDateString('pt-BR')
 }
+// "a", "a e b", "a, b e c".
+export const list = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0] ?? ''
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 // "Remoto" no meio da frase fica em minúscula; nome de cidade continua como veio.
@@ -123,7 +126,7 @@ export function Head({ n, title, sub }: { n?: number | string; title: string; su
 }
 
 // Grupo com contagem. Com `id`, começa fechado e lembra a escolha durante a sessão.
-export function Group({ title, count, action, id, force, children }: { title: string; count: number | string; action?: ReactNode; id?: string; force?: boolean; children: ReactNode }) {
+export function Group({ title, sub, count, action, id, force, children }: { title: string; sub?: string; count: number | string; action?: ReactNode; id?: string; force?: boolean; children: ReactNode }) {
   const key = 'hub-grupo-' + id
   const [open, setOpen] = useState(() => !id || sessionStorage.getItem(key) === '1')
   const shown = open || !!force
@@ -131,7 +134,7 @@ export function Group({ title, count, action, id, force, children }: { title: st
   const toggle = () => { sessionStorage.setItem(key, shown ? '' : '1'); setOpen(!shown) }
   return (
     <section className="group">
-      <div className="gh"><h2>{title}, {count}</h2>{action}{id && !force && <button className="ghost" aria-expanded={shown} aria-label={`${shown ? 'Ocultar' : 'Mostrar'} ${title.toLowerCase()}`} onClick={toggle}>{shown ? 'Ocultar' : 'Mostrar'}</button>}</div>
+      <div className="gh"><div><h2>{title}, {count}</h2>{sub && <p>{sub}</p>}</div>{action}{id && !force && <button className="ghost" aria-expanded={shown} aria-label={`${shown ? 'Ocultar' : 'Mostrar'} ${title.toLowerCase()}`} onClick={toggle}>{shown ? 'Ocultar' : 'Mostrar'}</button>}</div>
       {shown && children}
     </section>
   )

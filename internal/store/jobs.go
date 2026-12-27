@@ -40,6 +40,13 @@ type Job struct {
 	QualityScore           *int   `json:"quality_score,omitempty"`
 	QualityNote            string `json:"quality_note,omitempty"`
 	QualityOrigin          string `json:"quality_origin,omitempty"`
+	HoursScore             *int   `json:"hours_score,omitempty"`
+	HoursNote              string `json:"hours_note,omitempty"`
+	HoursOrigin            string `json:"hours_origin,omitempty"`
+	BenefitsScore          *int   `json:"benefits_score,omitempty"`
+	BenefitsNote           string `json:"benefits_note,omitempty"`
+	BenefitsOrigin         string `json:"benefits_origin,omitempty"`
+	CompanySize            string `json:"company_size,omitempty"` // critério de tamanho, "outro" ou vazio
 	MyScore                *int   `json:"my_score,omitempty"`
 	MyNote                 string `json:"my_note,omitempty"`
 	Origin                 string `json:"origin"`
@@ -49,10 +56,12 @@ type Job struct {
 	DiscardReason          string `json:"discard_reason,omitempty"`
 	CreatedAt              string `json:"created_at"`
 	UpdatedAt              string `json:"updated_at"`
+	Fit                    *Fit   `json:"fit,omitempty"` // encaixe nos critérios em uso, calculado na leitura
 }
 
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
-	j.quality_score, j.quality_note, j.quality_origin, j.my_score, j.my_note, j.origin, j.status,
+	j.quality_score, j.quality_note, j.quality_origin, j.hours_score, j.hours_note, j.hours_origin,
+	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, j.my_score, j.my_note, j.origin, j.status,
 	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at`
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
@@ -61,7 +70,8 @@ type rowScanner interface{ Scan(dest ...any) error }
 func scanJob(s rowScanner) (Job, error) {
 	var j Job
 	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.CompatScore, &j.CompatNote, &j.CompatOrigin,
-		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.MyScore, &j.MyNote, &j.Origin, &j.Status,
+		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.HoursScore, &j.HoursNote, &j.HoursOrigin,
+		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.MyScore, &j.MyNote, &j.Origin, &j.Status,
 		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
 }
@@ -103,6 +113,17 @@ type JobInput struct {
 	CompanyName    string
 	CompanyWebsite string
 	ResearchLinks  []LinkInput
+	CompanySize    string
+	// Ratings são as notas dadas no registro. Com elas o hub confere os mínimos e guarda por
+	// que a vaga entrou; nulo (testes e candidatura direta) registra sem conferir.
+	Ratings map[string]Rating
+}
+
+// Rating é uma nota com a justificativa. Nos pontos da empresa, sem nota e com texto quer
+// dizer "sem dado": o texto conta o que foi procurado.
+type Rating struct {
+	Score *int
+	Note  string
 }
 
 // LinkInput é um link de pesquisa a guardar junto da empresa.
@@ -130,7 +151,36 @@ type CompanyRef struct {
 // CreateJob cadastra uma vaga. Repetição nunca bloqueia: devolve avisos (BR-006).
 // Vaga enviada pelo agente começa "para revisar" (BR-012).
 func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err error) {
-	err = r.tx(ctx, func(q querier) (e error) { res, e = r.createJob(ctx, q, in, ActorAgent); return })
+	err = r.tx(ctx, func(q querier) (e error) {
+		if res, e = r.createJob(ctx, q, in, ActorAgent); e != nil {
+			return e
+		}
+		id := res.Job.ID
+		if in.Ratings != nil {
+			for _, k := range []string{RatingHours, RatingBenefits, RatingQuality} {
+				if norm.IsEmpty(in.Ratings[k].Note) {
+					return invalid("falta %s: toda vaga entra com horário, benefícios e reputação, cada um com nota e texto com a fonte. Sem evidência, mande só o texto dizendo o que procurou (fica \"sem dado\"); nunca invente nota", pointNames[k])
+				}
+			}
+			for k, v := range in.Ratings {
+				if _, e = r.rate(ctx, q, id, k, v, ActorAgent); e != nil {
+					return e
+				}
+			}
+		}
+		if _, e = r.setCompanySize(ctx, q, id, in.CompanySize, ActorAgent); e != nil {
+			return e
+		}
+		if res.Job, e = r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		if in.Ratings != nil {
+			if e = r.admit(ctx, q, res.Job); e != nil {
+				return e
+			}
+		}
+		return r.withFit(ctx, q, &res.Job)
+	})
 	return
 }
 
@@ -316,13 +366,23 @@ func (r *Repo) ListJobs(ctx context.Context, f JobFilter) (out []Job, err error)
 	}
 	where += "ORDER BY j.id DESC LIMIT ?"
 	args = append(args, limit)
-	err = r.read(ctx, func(q querier) (e error) { out, e = r.queryJobs(ctx, q, where, args...); return })
+	err = r.read(ctx, func(q querier) (e error) {
+		if out, e = r.queryJobs(ctx, q, where, args...); e != nil {
+			return e
+		}
+		ps := make([]*Job, len(out))
+		for i := range out {
+			ps[i] = &out[i]
+		}
+		return r.withFit(ctx, q, ps...)
+	})
 	return
 }
 
 // JobDetail é a vaga com a empresa, as candidaturas e o histórico.
 type JobDetail struct {
 	Job          Job           `json:"job"`
+	Entry        *Entry        `json:"entry,omitempty"` // por que a vaga entrou (notas e mínimos do dia)
 	Company      Company       `json:"company"`
 	Applications []Application `json:"applications,omitempty"`
 	Duplicates   []Job         `json:"duplicates,omitempty"` // possíveis repetições (BR-006)
@@ -333,6 +393,12 @@ type JobDetail struct {
 func (r *Repo) GetJob(ctx context.Context, id string) (d JobDetail, err error) {
 	err = r.read(ctx, func(q querier) error {
 		if d.Job, err = r.getJob(ctx, q, id); err != nil {
+			return err
+		}
+		if err = r.withFit(ctx, q, &d.Job); err != nil {
+			return err
+		}
+		if d.Entry, err = r.entry(ctx, q, id); err != nil {
 			return err
 		}
 		if d.Company, err = r.getCompany(ctx, q, d.Job.CompanyID); err != nil {
@@ -514,6 +580,7 @@ type JobEdit struct {
 	URL         *string `json:"url"`
 	Description *string `json:"description"`
 	Location    *string `json:"location"`
+	CompanySize *string `json:"company_size"` // id do critério de tamanho, "outro" ou vazio
 }
 
 // UpdateJob corrige título, endereço, descrição e local de uma vaga. A situação e a
@@ -556,7 +623,15 @@ func (r *Repo) UpdateJob(ctx context.Context, id string, in JobEdit) (res JobRes
 			WHERE owner_id = ? AND id = ?`, title, norm.TitleKey(title), rawURL, urlKey, norm.PublishAddress(rawURL), desc, loc, r.ts(), r.owner, id); e != nil {
 			return e
 		}
+		if in.CompanySize != nil {
+			if _, e = r.setCompanySize(ctx, q, id, *in.CompanySize, ActorUser); e != nil {
+				return e
+			}
+		}
 		job, e := r.getJob(ctx, q, id)
+		if e == nil {
+			e = r.withFit(ctx, q, &job)
+		}
 		if warns == nil {
 			warns = []Warning{}
 		}
@@ -566,49 +641,121 @@ func (r *Repo) UpdateJob(ctx context.Context, id string, in JobEdit) (res JobRes
 	return
 }
 
-// Tipos de nota da vaga.
+// Tipos de nota da vaga. A de qualidade é a reputação da empresa.
 const (
-	RatingCompat  = "compatibilidade"
-	RatingQuality = "qualidade"
+	RatingCompat   = "compatibilidade"
+	RatingQuality  = "qualidade"
+	RatingHours    = "horario"
+	RatingBenefits = "beneficios"
 )
 
-// RateJob grava (ou, com score nulo, apaga) uma das notas da vaga. A nota vai de 0 a 10
-// e exige justificativa: sem ela o número não diz de onde veio. Quem dá a nota fica
-// registrado (agente ou usuário).
-func (r *Repo) RateJob(ctx context.Context, id, kind string, score *int, note, actor string) (j Job, err error) {
-	var col string
-	switch kind {
-	case RatingCompat:
-		col = "compat"
-	case RatingQuality:
-		col = "quality"
-	default:
-		return Job{}, invalid("tipo de nota %q desconhecido (use %q ou %q)", kind, RatingCompat, RatingQuality)
+var ratingCols = map[string]string{RatingCompat: "compat", RatingQuality: "quality", RatingHours: "hours", RatingBenefits: "benefits"}
+
+// RateJob grava (ou, com score nulo e sem texto, apaga) uma das notas da vaga.
+func (r *Repo) RateJob(ctx context.Context, id, kind string, score *int, note, actor string) (Job, error) {
+	j, warns, err := r.RateJobMany(ctx, id, map[string]Rating{kind: {score, note}}, nil, actor)
+	if err == nil && len(warns) > 0 {
+		return Job{}, fmt.Errorf("%w: %s", ErrTransition, warns[0].Message)
 	}
-	note = strings.TrimSpace(norm.Text(note))
-	if score != nil {
-		if *score < 0 || *score > 10 {
-			return Job{}, invalid("a nota vai de 0 a 10 (recebi %d)", *score)
-		}
-		if note == "" {
-			return Job{}, invalid("a nota de %s precisa de justificativa: diga em que se baseou (para qualidade, cite as fontes e o que viu nelas)", kind)
-		}
-	} else {
-		note, actor = "", ""
-	}
+	return j, err
+}
+
+// RateJobMany grava várias notas de uma vez (e o tamanho da empresa, se vier): ou todas valem,
+// ou nenhuma. O agente não troca a nota que o usuário corrigiu; ela é mantida, com um aviso.
+func (r *Repo) RateJobMany(ctx context.Context, id string, ratings map[string]Rating, size *string, actor string) (j Job, warns []Warning, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		if _, e := r.getJob(ctx, q, id); e != nil {
 			return e
 		}
-		if _, e := q.ExecContext(ctx, `UPDATE jobs SET `+col+`_score = ?, `+col+`_note = ?, `+col+`_origin = ?, updated_at = ?
-			WHERE owner_id = ? AND id = ?`, score, note, actor, r.ts(), r.owner, id); e != nil {
-			return e
+		for kind, v := range ratings {
+			kept, e := r.rate(ctx, q, id, kind, v, actor)
+			if e != nil {
+				return e
+			}
+			if kept {
+				warns = append(warns, Warning{Code: "nota_do_usuario", Message: "a nota de " + kind + " foi corrigida pelo usuário e continua valendo"})
+			}
+		}
+		if size != nil {
+			kept, e := r.setCompanySize(ctx, q, id, *size, actor)
+			if e != nil {
+				return e
+			}
+			if kept {
+				warns = append(warns, Warning{Code: "tamanho_do_usuario", Message: "o tamanho da empresa foi corrigido pelo usuário e continua valendo"})
+			}
 		}
 		var e error
-		j, e = r.getJob(ctx, q, id)
-		return e
+		if j, e = r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		return r.withFit(ctx, q, &j)
 	})
 	return
+}
+
+// rate grava uma nota de 0 a 10, que exige justificativa: sem ela o número não diz de onde
+// veio. Quem dá a nota fica registrado. Diz se manteve a nota que o usuário tinha corrigido.
+func (r *Repo) rate(ctx context.Context, q querier, id, kind string, v Rating, actor string) (kept bool, err error) {
+	col, ok := ratingCols[kind]
+	if !ok {
+		return false, invalid("tipo de nota %q desconhecido (use %q, %q, %q ou %q)", kind, RatingCompat, RatingHours, RatingBenefits, RatingQuality)
+	}
+	note := strings.TrimSpace(norm.Text(v.Note))
+	if v.Score != nil {
+		if *v.Score < 0 || *v.Score > 10 {
+			return false, invalid("a nota vai de 0 a 10 (recebi %d)", *v.Score)
+		}
+		if note == "" {
+			return false, invalid("a nota de %s precisa de justificativa: diga em que se baseou (nos pontos da empresa, cite as fontes e o que viu nelas)", kind)
+		}
+	} else if kind == RatingCompat {
+		note = ""
+	}
+	if actor == ActorAgent {
+		var origin string
+		if err = q.QueryRowContext(ctx, `SELECT `+col+`_origin FROM jobs WHERE owner_id = ? AND id = ?`, r.owner, id).Scan(&origin); err != nil {
+			return false, err
+		}
+		if origin == ActorUser {
+			return true, nil
+		}
+	}
+	if note == "" {
+		actor = ""
+	}
+	_, err = q.ExecContext(ctx, `UPDATE jobs SET `+col+`_score = ?, `+col+`_note = ?, `+col+`_origin = ?, updated_at = ?
+		WHERE owner_id = ? AND id = ?`, v.Score, note, actor, r.ts(), r.owner, id)
+	return false, err
+}
+
+// setCompanySize liga a vaga a um critério de tamanho ("outro" = nenhum deles; vazio = não se sabe).
+// Diz se manteve o tamanho que o usuário tinha corrigido: o agente não o troca.
+func (r *Repo) setCompanySize(ctx context.Context, q querier, id, size, actor string) (kept bool, err error) {
+	if size != "" && size != SizeOther {
+		c, err := r.getCriteria(ctx, q, `AND id = ?`, size)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return false, err
+		}
+		if err != nil || c.Role != RoleSize {
+			return false, invalid("tamanho da empresa %q desconhecido: use o id de um critério de tamanho, %q ou vazio", size, SizeOther)
+		}
+	}
+	var cur, origin string
+	if err = q.QueryRowContext(ctx, `SELECT company_size, company_size_origin FROM jobs WHERE owner_id = ? AND id = ?`, r.owner, id).Scan(&cur, &origin); err != nil {
+		return false, err
+	}
+	if cur == size { // o formulário de editar vaga sempre manda o tamanho: igual não é correção
+		return false, nil
+	}
+	if actor == ActorAgent && origin == ActorUser {
+		return true, nil
+	}
+	if size == "" {
+		actor = ""
+	}
+	_, err = q.ExecContext(ctx, `UPDATE jobs SET company_size = ?, company_size_origin = ?, updated_at = ? WHERE owner_id = ? AND id = ?`, size, actor, r.ts(), r.owner, id)
+	return false, err
 }
 
 // RateMine grava (ou, com score nulo, apaga) a nota própria do usuário sobre a vaga.
