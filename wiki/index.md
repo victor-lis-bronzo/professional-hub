@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Índice
 
-> Última atualização: 2026-12-26 · 101 páginas · 11 fontes
+> Última atualização: 2026-12-27 · 102 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -39,7 +39,7 @@ updated: 2026-12-26
 - [[br-016-curriculo-sem-titulo-vazio]] — O currículo não pode mostrar título, rótulo ou marcador de uma informação sem conteúdo · BR-016 · status: active
 - [[br-017-curriculo-so-com-fatos-do-dossie]] — O currículo deve conter apenas fatos do dossiê e respeitar as regras de publicação do dossiê · BR-017 · status: active
 - [[br-018-curriculo-legivel-por-triagem-automatica]] — O currículo deve ser organizado de forma que a triagem automática o leia por inteiro e na ordem certa · BR-018 · status: active
-- [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo · BR-019 · status: draft
+- [[br-019-curriculo-enviado-nao-muda]] — O currículo de uma candidatura já enviada não pode mudar de aparência nem de conteúdo · BR-019 · status: deprecated (substituída pela BR-032)
 - [[br-020-agente-nao-apaga-nem-exporta-tudo]] — O agente não pode apagar em definitivo nem exportar todos os dados do usuário; essas ações são do usuário, com confirmação reforçada · BR-020 · status: active
 - [[br-021-so-o-usuario-acessa-seus-dados]] — Os dados do usuário só podem ser vistos por ele e pelos agentes que ele autorizou · BR-021 · status: active
 - [[br-022-criterios-em-uso-ligados-ou-ocultos]] — O usuário deve poder ligar ou ocultar cada critério de busca, e o agente deve considerar todos os ligados juntos · BR-022 · status: active
@@ -52,6 +52,7 @@ updated: 2026-12-26
 - [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]] — Uma candidatura só é enviada com a revisão do currículo aprovada · BR-029 · status: active
 - [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário aceita uma lacuna · BR-030 · status: active
 - [[br-031-curriculo-alterado-perde-a-revisao]] — A revisão vale só para a versão revisada · BR-031 · status: active
+- [[br-032-conteudo-do-curriculo-enviado-nao-muda]] — O conteúdo do currículo de uma candidatura já enviada não pode mudar · BR-032 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active

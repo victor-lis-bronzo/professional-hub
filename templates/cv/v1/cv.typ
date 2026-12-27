@@ -43,11 +43,12 @@
 #set text(font: "Libertinus Serif", size: fit-size, lang: lang)
 #set par(justify: false, leading: 0.55em * fit-gap, spacing: 0.7em * fit-gap)
 #set list(indent: 0.6em, body-indent: 0.5em, spacing: 0.45em * fit-gap)
-#show heading.where(level: 1): it => block(above: 1.1em * fit-gap, below: 0.55em * fit-gap, {
-  text(weight: "bold", size: fit-size + 1pt, it.body)
-  v(-0.45em)
-  line(length: 100%, stroke: 0.5pt)
-})
+// A linha vem acima do título: ela separa as seções, e o título fica junto do
+// próprio conteúdo. `sticky` garante que os dois não se separem na quebra de página.
+#show heading.where(level: 1): it => block(above: 1.1em * fit-gap, below: 0.6em * fit-gap, sticky: true,
+  stack(spacing: 0.6em * fit-gap,
+    line(length: 100%, stroke: 0.5pt),
+    text(weight: "bold", size: fit-size + 1pt, it.body)))
 
 #let section(title, body) = {
   heading(level: 1, title)

@@ -19,7 +19,7 @@ O PDF só existia no navegador do usuário. O agente revisava os dados sem ver o
 - A ferramenta `ver_pdf_curriculo` compila o currículo no servidor e devolve a imagem das páginas, o texto extraído e o número de páginas. Em candidatura pendente, grava os critérios do arquivo.
 - O navegador continua compilando para o usuário. O servidor compila **só a pedido de um agente** e não guarda o PDF.
 - Typst 0.14.2, o mesmo núcleo do typst.ts do navegador, e poppler (`pdftotext`, `pdftoppm`), instalados pelo `install.sh`. Sem eles, a ferramenta diz o que falta e o resto funciona.
-- O modelo **v2** corrige o espaço do título. A v1 fica congelada para os currículos enviados ([[br-019-curriculo-enviado-nao-muda]]). Uma candidatura pendente passa para a v2 quando o currículo é editado.
+- O modelo **v2** corrige o espaço do título. A v1 continua desenhando os currículos enviados; ajustes visuais nela são permitidos ([[br-032-conteudo-do-curriculo-enviado-nao-muda]]). Uma candidatura pendente passa para a v2 quando o currículo é editado.
 
 ## Contenção
 Um PDF por vez, limite de 30 segundos, pasta temporária apagada no fim. Os programas não recebem o ambiente do hub, que tem segredos. O código Typst é sempre o do hub; do agente vêm só dados em JSON.

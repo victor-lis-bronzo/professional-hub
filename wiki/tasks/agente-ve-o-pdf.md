@@ -5,7 +5,7 @@ status: completed
 vertical: "integracoes"
 priority: high
 depends_on: ["[[revisao-ats-mcp]]"]
-implements: [BR-018, BR-019, BR-029, REQ-006, REQ-009]
+implements: [BR-018, BR-029, BR-032, REQ-006, REQ-009]
 related: ["[[2026-12-26-agente-ve-o-pdf]]"]
 created: 2026-12-26
 updated: 2026-12-26
