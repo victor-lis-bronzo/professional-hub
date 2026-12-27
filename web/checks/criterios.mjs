@@ -21,7 +21,8 @@ const job = { id: 'v1', company_id: 'e', company_name: 'Empresa Exemplo', title:
   compat_score: 7, hours_score: 6, hours_note: 'Relatos de reunião no fim do dia.', benefits_score: 6, benefits_note: 'Saúde e VR.', quality_score: 6, quality_note: 'Boa em duas fontes.',
   fit: { group: 'abaixo', points: points(6, 7), size_name: 'Pequena e local' } }
 const entry = { group: 'primeiro', points: points(6, 5), must: ['Júnior, CLT e remoto'], size_name: 'Pequena e local', compat: 7, at: job.created_at }
-const other = { ...job, id: 'v2', title: 'Vaga 2', fit: { group: 'primeiro', points: points(6, 5), size_name: 'Pequena e local' } }
+const other = { ...job, id: 'v2', title: 'Vaga 2', compat_score: 6, fit: { group: 'primeiro', points: points(6, 5), size_name: 'Pequena e local' } }
+const later = { ...other, id: 'v4', title: 'Vaga 4', compat_score: 9, fit: { ...other.fit, group: 'depois', size_name: 'Média' } }
 
 const decided = { ...job, id: 'v3', title: 'Vaga 3', status: 'aprovada' }
 let rules = { must: [], minimums: min(6, 7, 7), by_size: false, first: [], later: [] }
@@ -44,7 +45,7 @@ async function api(req, url, send) {
   if (url.pathname === '/api/criteria') return send(200, { criteria: crits, rules })
   if (url.pathname === '/api/jobs/v1') return send(200, { job, entry, company: { id: 'e', name: 'Empresa Exemplo' }, events: [] })
   if (url.pathname === '/api/jobs/v3') return send(200, { job: decided, entry, company: { id: 'e', name: 'Empresa Exemplo' }, events: [] })
-  return send(200, { jobs: url.searchParams.get('status') === 'para_revisar' ? [other, job] : url.searchParams.get('status') === 'aprovada' ? [decided] : [] })
+  return send(200, { jobs: url.searchParams.get('status') === 'para_revisar' ? [job, later, other] : url.searchParams.get('status') === 'aprovada' ? [decided] : [] })
 }
 
 await withPage(api, async ({ cdp, run, until, button, open, check }) => {
@@ -102,6 +103,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const sub = await run(`document.querySelector('.head').innerText`)
   check(sub.includes('Por tamanho da empresa') && !sub.includes('grande'), 'o subtítulo da fila não supõe que o tamanho preferido é o grande', sub)
 
+  const queue = await run(`document.querySelector('.queue').innerText`)
+  const order = ['Vaga 2', 'Vaga 4', 'Vaga 1'].map((x) => queue.indexOf(x))
+  check(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], 'BR-034/E1: na fila, tamanho preferido com nota 6 vem antes de outro tamanho com nota 9', order.join(', '))
+
   await open('#/vagas/v3'); await until(`${heading} === 'Vaga 3' && !!document.querySelector('.company')`)
   const card = await run(`[...document.querySelectorAll('.company dl > div')].map((d) => d.innerText.replace(/\\s+/g, ' ')).join(' | ')`)
   check(['Horário 6 Relatos de reunião', 'Benefícios 6 Saúde e VR', 'Reputação 6 Boa em duas fontes'].every((x) => card.includes(x)), 'REQ-001/C3: vaga já aprovada mostra as três notas com o texto', card)
@@ -112,13 +117,15 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const parts = ['A vaga CLT, remoto, júnior', 'Horário Nota 5 ou mais', 'Benefícios Nota 6 ou mais', 'Reputação Nota 7 ou mais', 'Tamanho Não barra, só ordena', 'Aparece primeiro Pequena e local', 'Aparece depois Média', 'Não entra Alguma nota abaixo do mínimo', 'Falta confirmar Grupo próprio']
   check(parts.every((x) => flow.includes(x)), 'REQ-003/C3: o fluxo mostra o que barra, o que só ordena e onde fica o dado faltando', parts.filter((x) => !flow.includes(x)).join('; '))
 
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true })
-  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
-  await open('#/vagas/v1'); await until(`!!${button('Por que entrou?')}`)
-  await press('Por que entrou?'); await until(`!!document.querySelector('.why-in .today')`); await sleep(100)
-  const why = await run(`document.querySelector('.why-in').innerText`)
-  check(why.includes('Horário 6, benefícios 6 e reputação 6. Mínimo 5 em cada ponto.') && why.includes('Pela regra de hoje, não entraria.') && why.includes('mínimo atual, 7'), 'REQ-001/C4: a explicação mostra os mínimos do dia da entrada e avisa que hoje não entraria', why)
-  const seen = await run(`(() => { const b = ${button('Fechar explicação')}, r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })()`)
-  await press('Fechar explicação')
-  check(seen && await run(`!document.querySelector('.why-in')`), 'no celular pequeno, o botão de fechar a explicação fica à vista e fecha')
+  for (const [where, width, height, mobile] of [['notebook', 1366, 768, false], ['celular pequeno', 360, 640, true]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+    await open('#/vagas/v1'); await until(`!!${button('Por que entrou?')}`)
+    await press('Por que entrou?'); await until(`!!document.querySelector('.why-in .today')`); await sleep(100)
+    const why = await run(`document.querySelector('.why-in').innerText`)
+    if (mobile) check(why.includes('Horário 6, benefícios 6 e reputação 6. Mínimo 5 em cada ponto.') && why.includes('Pela regra de hoje, não entraria.') && why.includes('mínimo atual, 7'), 'REQ-001/C4: a explicação mostra os mínimos do dia da entrada e avisa que hoje não entraria', why)
+    const seen = await run(`(() => { const b = ${button('Fechar explicação')}, r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })()`)
+    await press('Fechar explicação')
+    check(seen && await run(`!document.querySelector('.why-in')`), `no ${where}, o botão de fechar a explicação fica à vista e fecha`)
+  }
 })

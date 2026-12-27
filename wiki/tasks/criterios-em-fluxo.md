@@ -46,7 +46,7 @@ updated: 2026-12-27
 | `REQ-003/C2` | `internal/mcpserver/regras_test.go` | green |  |
 | `REQ-003/C3` | `web/checks/criterios.mjs` | green |  |
 | `REQ-007/C1` | `internal/auditlog/regras_test.go` | green |  |
-| `REQ-007/C2` | `internal/auditlog/regras_test.go` | green |  |
+| `REQ-007/C2` | `internal/auditlog/regras_test.go` | green | Prova a recusa e o registro; que não existe ferramenta de apagar é provado em `BR-020/E1` |
 
 ## Pontos da revisão, com o teste de cada um
 | Ponto | Teste |

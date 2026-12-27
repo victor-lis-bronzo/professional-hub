@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [my-job-search, integracoes-e-mcp, dossie-linkedin-skill, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Pipeline de vagas
@@ -55,3 +55,7 @@ O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidat
 ## Contradições e incertezas
 > [!CAUTION] Ambiguidade a confirmar: "um perfil por fase" foi entendido como um perfil de critério ativo por vez.
 > Abertos: ver [[modelo-de-dominio]]. Depois de `enviada`, o conteúdo do CV fica congelado; a aparência acompanha o template ([[2026-12-21-template-de-cv-no-mcp]]).
+
+## Testes esperados
+- T1: Dada uma vaga aprovada, quando uma candidatura é registrada nela, então a vaga vira candidatada.
+- T2: Dada uma candidatura pendente, quando alguém tenta passá-la para entrevista, então a mudança é recusada.

@@ -43,3 +43,7 @@ Migração 0017: a vaga guarda nota, texto e origem de horário, benefícios e r
 
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
+
+## Testes esperados
+- T1: Dada uma vaga sem empresa ou uma candidatura sem vaga, quando chega ao banco, então é recusada.
+- T2: Dados dois donos, quando um pede a vaga ou a candidatura do outro, então ela não é encontrada.

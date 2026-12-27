@@ -6,7 +6,7 @@ updated: 2026-12-27
 
 # Índice
 
-> Última atualização: 2026-12-27 · 102 páginas · 11 fontes
+> Última atualização: 2026-12-27 · 103 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -126,6 +126,7 @@ updated: 2026-12-27
 - [[revisao-ats-interface]] — Mostrar a revisão de ATS e travar o envio · vertical: base · status: completed · issue: #69
 - [[nota-de-leitura-ats]] — Revisão de ATS em duas etapas, com nota de leitura · vertical: integracoes · status: completed
 - [[criterios-em-fluxo]] — Critérios com nota mínima, fluxo e explicação da entrada · vertical: vagas · status: completed
+- [[testes-esperados-da-wiki]] — Um teste para cada regra da wiki e camadas de teste no CI · vertical: integracoes · status: completed
 - [[agente-ve-o-pdf]] — Mostrar o PDF do currículo ao agente · vertical: integracoes · status: completed
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67

@@ -6,7 +6,7 @@ tags: [seguranca, integracoes]
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [2026-12-21-autenticacao-cognito, guardrails-de-custo-aws, integracoes-e-mcp, limitar-estrago-invasao]
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Contenção de dano (se alguém invadir)
@@ -34,3 +34,8 @@ Toda resposta leva Content-Security-Policy e cabeçalhos contra clickjacking. Ex
 
 ## Contradições e incertezas
 > Ações destrutivas só pela UI significam que o Claude não consegue apagar vaga sozinho; ele só sugere o descarte, o que já combina com a regra R4.
+
+## Testes esperados
+- T1: Dado um agente com permissão só de leitura, quando ele tenta registrar uma vaga, então o hub recusa.
+- T2: Dado um agente conectado, quando o usuário aciona o interruptor, então a credencial dele para de valer na hora.
+- T3: Dado um login sem confirmação recente, quando alguém tenta apagar uma vaga, então o hub recusa.

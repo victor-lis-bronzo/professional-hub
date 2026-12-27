@@ -314,3 +314,9 @@ type: log
 
 ## [2026-12-27] ticket:code | criterios-em-fluxo
 - Correções aplicadas e todos os testes passando (GREEN) em [[criterios-em-fluxo]]. Atualizada: [[2026-12-27-criterios-por-nota-minima]].
+
+## [2026-12-27] ticket:tdd | testes-esperados-da-wiki
+- Um teste para cada um dos 71 exemplos sem teste ligado. Três falharam por falta no hub (RED): [[br-002-vaga-sempre-tem-empresa]], [[br-009-agente-confere-se-vaga-ja-existe]] e [[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]]. Os outros já estavam implementados.
+
+## [2026-12-27] ticket:code | testes-esperados-da-wiki
+- Três faltas corrigidas e tudo passando (GREEN) em [[testes-esperados-da-wiki]]. Testes esperados declarados em [[contencao-de-dano]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[pipeline-de-vagas]] e [[regras-de-publicacao]]; motivo registrado em [[guardrails-de-custo-aws]], [[dossie-linkedin-skill]] e [[my-job-search]]. O CI passou a rodar em camadas.

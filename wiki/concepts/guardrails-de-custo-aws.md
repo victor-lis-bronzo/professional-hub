@@ -6,7 +6,7 @@ tags: [integracoes, seguranca]
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [2026-12-21-claude-como-cerebro-hub-como-mcp, contencao-de-dano, controles-de-custo-aws]
 created: 2026-12-21
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Controles de custo na AWS
@@ -29,3 +29,6 @@ Medo do usuário: fatura alta e inesperada. A AWS não tem um "teto rígido" que
 Orçamento de US$ 10, alertas e Budget Action configurados à mão pelo usuário (ação ainda não testada; falta excluir créditos do cálculo). Registro público em `docs/seguranca/aws.md`.
 
 - Pendência aberta na #35: os alertas e a ação ainda não disparam, porque o orçamento conta os créditos.
+
+## Testes esperados
+Não testável: configuração feita à mão na conta da AWS; não há código no projeto. A conferência é a revisão mensal.
