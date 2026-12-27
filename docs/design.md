@@ -79,7 +79,7 @@ Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfi
 - **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta.
 - **Critérios:** "Lista" para editar e "Fluxo" (`#/criterio/fluxo`) para ver a relação entre eles. O fluxo usa o resumo da regra que o hub calcula, o mesmo da fila.
 - **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.
-- **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. `npm run check`, em `web/`, confere isso no Chrome com rede lenta.
+- **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. `npm run check`, em `web/`, confere isso no Chrome com rede lenta. O mesmo comando confere que uma resposta atrasada em Critérios não mexe em outro critério aberto.
 - **Atalhos no computador:** `A` aprova e `D` descarta, fora de campos de texto e com o menu "⋯" fechado.
 - **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
 - **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.

@@ -63,6 +63,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
   const [rules, setRules] = useState<Rules | null>(null)
   const [form, setForm] = useState(empty)
   const [editing, setEditing] = useState<Criteria | null>(null)
+  const current = useRef<Criteria | null>(null) // o critério aberto agora, para respostas que chegam depois
   const [history, setHistory] = useState<Change[]>([])
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
@@ -75,10 +76,15 @@ export default function CriteriaPage({ view }: { view?: string }) {
     .then((d) => { setItems(d.criteria); setRules(d.rules); setError('') }).catch((e: Error) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
 
-  const loadHistory = (id: string) => call<{ history: Change[] }>('GET', `/criteria/${id}/history`).then((d) => setHistory(d.history)).catch(() => setHistory([]))
+  const open = (c: Criteria | null) => { current.current = c; setEditing(c) }
+  const loadHistory = (id: string) => {
+    const show = (h: Change[]) => { if (current.current?.id === id) setHistory(h) }
+    return call<{ history: Change[] }>('GET', `/criteria/${id}/history`).then((d) => show(d.history)).catch(() => show([]))
+  }
   function fill(c: Criteria) {
     const p = c.params ?? {}
-    setEditing(c); setFormError('')
+    if (current.current?.id !== c.id) setHistory([])
+    open(c); setFormError('')
     setForm({ kind: kindOf(c), name: c.name, description: c.description, contrato: p.contrato ?? '', remoto: !!p.remoto, nivel: p.nivel ?? '', stack: (p.stack ?? []).join(', '), outros: p.outros ?? '',
       minimums: c.minimums, first: c.shows_first })
     loadHistory(c.id)
@@ -88,18 +94,19 @@ export default function CriteriaPage({ view }: { view?: string }) {
     scrollToIfCompact(formCard.current) // no celular o formulário fica abaixo da lista
   }
   function leave() {
-    setEditing(null); setForm(empty); setHistory([]); setFormError('')
+    open(null); setForm(empty); setHistory([]); setFormError('')
     scrollToIfCompact(top.current)
   }
 
   async function toggle(c: Criteria, on: boolean) {
     try {
       const now = await call<Criteria>('POST', `/criteria/${c.id}/${on ? 'activate' : 'deactivate'}`)
-      if (editing?.id === c.id) {
+      const was = current.current // pode ter mudado enquanto a resposta não chegava
+      if (was?.id === c.id) {
         // o texto em edição fica. A versão conhecida só avança se nada além de ligar ou ocultar
         // mudou: senão salvar apagaria, sem aviso, a mudança feita em outro lugar.
-        const same = content(now) === content(editing)
-        setEditing({ ...editing, active: now.active, updated_at: same ? now.updated_at : editing.updated_at })
+        const same = content(now) === content(was)
+        open({ ...was, active: now.active, updated_at: same ? now.updated_at : was.updated_at })
         if (!same) setFormError('Este critério mudou em outro lugar depois que você o abriu. Abra-o de novo antes de editar.')
         loadHistory(c.id)
       }
@@ -110,6 +117,8 @@ export default function CriteriaPage({ view }: { view?: string }) {
   async function save(activate: boolean) {
     if (busy) return
     setBusy(true)
+    const id = editing?.id
+    const still = () => current.current?.id === id // a pessoa pode ter aberto outro critério durante a espera
     const typed: Params = { contrato: form.contrato, remoto: form.remoto, nivel: form.nivel,
       stack: form.stack.split(',').map((s) => s.trim()).filter(Boolean), outros: form.outros }
     // condições da vaga só existem no critério da vaga; nos outros, o que já havia fica como está
@@ -118,15 +127,21 @@ export default function CriteriaPage({ view }: { view?: string }) {
       minimums: form.kind === 'empresa' ? form.minimums : none, shows_first: form.kind === 'tamanho' && form.first, seen: editing?.updated_at }
     try {
       await (editing ? call('PUT', `/criteria/${editing.id}`, body) : call('POST', '/criteria', body))
-      leave()
+      if (still()) leave()
       await load()
-    } catch (e) { setFormError((e as Error).message) } finally { setBusy(false) }
+    } catch (e) { (still() ? setFormError : setError)((e as Error).message) } finally { setBusy(false) }
   }
 
   async function undo(h: Change) {
     if (!editing || busy) return
     setBusy(true)
-    try { fill(await call<Criteria>('POST', `/criteria/${editing.id}/undo`, { change_id: h.id })); await load() } catch (e) { setFormError((e as Error).message) } finally { setBusy(false) }
+    const id = editing.id
+    const still = () => current.current?.id === id
+    try {
+      const back = await call<Criteria>('POST', `/criteria/${id}/undo`, { change_id: h.id })
+      if (still()) fill(back)
+      await load()
+    } catch (e) { (still() ? setFormError : setError)((e as Error).message) } finally { setBusy(false) }
   }
 
   const set = (k: 'name' | 'description' | 'contrato' | 'nivel' | 'stack' | 'outros') => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })

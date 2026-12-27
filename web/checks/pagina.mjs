@@ -1,0 +1,83 @@
+// O que as conferências de tela têm em comum: serve web/dist com uma API falsa e dirige o Chrome.
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const dist = new URL('../dist/', import.meta.url)
+const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml' }
+
+// api(req, url, send) responde as rotas /api/; body(page) recebe os controles da página.
+export async function withPage(api, body) {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x')
+    const send = (code, data) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)) }
+    if (url.pathname === '/healthz') return send(200, {})
+    if (url.pathname.startsWith('/api/')) return api(req, url, send)
+    try {
+      const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
+      const file = readFileSync(new URL(name, dist))
+      res.writeHead(200, { 'Content-Type': types[name.split('.').pop()] ?? 'application/octet-stream' }); res.end(file)
+    } catch { res.writeHead(404); res.end() }
+  })
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
+  const base = `http://127.0.0.1:${server.address().port}/`
+
+  const chrome = process.env.CHROME ?? ['google-chrome', 'chromium', 'chromium-browser'].find((c) => spawnSync(c, ['--version']).status === 0)
+  if (!chrome) { console.error('Chrome não encontrado: informe CHROME=/caminho'); process.exit(1) }
+  const profile = mkdtempSync(join(tmpdir(), 'hub-check-'))
+  const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1440,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  let failures = 0
+  try {
+    const port = await new Promise((ok, fail) => {
+      let log = ''
+      browser.on('error', fail); browser.on('exit', () => fail(new Error('o Chrome fechou: ' + log)))
+      browser.stderr.on('data', (d) => { log += d; const m = log.match(/127\.0\.0\.1:(\d+)\/devtools/); if (m) ok(m[1]) })
+    })
+    const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page')
+    const ws = new WebSocket(tab.webSocketDebuggerUrl)
+    await new Promise((ok) => ws.addEventListener('open', ok))
+    let seq = 0
+    const waiting = new Map()
+    ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); waiting.get(d.id)?.(d); waiting.delete(d.id) })
+    const cdp = (method, params = {}) => new Promise((ok, fail) => {
+      waiting.set(++seq, (d) => d.error ? fail(new Error(d.error.message)) : ok(d.result)); ws.send(JSON.stringify({ id: seq, method, params }))
+    })
+    const run = async (expression) => {
+      const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+      return r.result.value
+    }
+    const until = async (expression) => { for (let i = 0; i < 500; i++) { if (await run(expression)) return; await sleep(10) } throw new Error('não aconteceu: ' + expression) }
+    const button = (text) => `[...document.querySelectorAll('button')].filter((b) => b.innerText.startsWith('${text}')).at(-1)`
+    const click = async (text) => {
+      const at = await run(`(() => { const r = ${button(text)}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+      const press = async () => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
+      await press()
+      return press // repete no mesmo ponto da tela
+    }
+    const key = async (k) => {
+      const press = async () => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: 'Key' + k.toUpperCase(), windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) }) }
+      await press()
+      return press
+    }
+    // abre a rota do zero, já com o acesso guardado
+    const open = async (hash) => {
+      await cdp('Page.navigate', { url: 'about:blank' })
+      await cdp('Page.navigate', { url: base + hash })
+      await until(`location.origin === '${base.slice(0, -1)}'`)
+      if (!await run(`sessionStorage.getItem('hub-token')`)) { await run(`sessionStorage.setItem('hub-token', 'x')`); await cdp('Page.reload') }
+    }
+    const check = (ok, name, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok   ' : 'FALHA'} ${name}${ok || !detail ? '' : ': ' + detail}`) }
+    await body({ cdp, run, until, button, click, key, open, check })
+  } finally {
+    browser.removeAllListeners('exit')
+    const closed = new Promise((ok) => browser.once('exit', ok))
+    if (browser.exitCode === null && browser.kill()) await closed
+    server.closeAllConnections(); server.close()
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+  process.exit(failures ? 1 : 0)
+}

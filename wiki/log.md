@@ -308,3 +308,9 @@ type: log
 ## [2026-12-27] update | Revisão dos critérios com nota mínima
 - Condições da vaga e nota mínima ficam em critérios separados; o agente não troca o tamanho corrigido; ligar ou ocultar com o critério aberto não esconde mais uma mudança feita em outro lugar.
 - Atualizados: [[2026-12-27-criterios-por-nota-minima]], [[br-033-nota-minima-em-cada-ponto]], [[integracoes-e-mcp]], [[criterios-em-fluxo]].
+
+## [2026-12-27] ticket:tdd | criterios-em-fluxo
+- Testes dos pontos da revisão escritos contra o código antigo: oito falharam pelo motivo esperado (RED). [[criterios-em-fluxo]] ganhou a tabela de rastreabilidade.
+
+## [2026-12-27] ticket:code | criterios-em-fluxo
+- Correções aplicadas e todos os testes passando (GREEN) em [[criterios-em-fluxo]]. Atualizada: [[2026-12-27-criterios-por-nota-minima]].

@@ -37,6 +37,16 @@ func TestAgenteEditaCriterioComMotivoESemApagarOResto(t *testing.T) {
 	if _, msg := e.call(t, "salvar_criterio", map[string]any{"id": vagaID, "min_hours": 7, "motivo": "quer horário 7"}); !strings.Contains(msg, "critérios separados") {
 		t.Errorf("critério misto: %q", msg)
 	}
+	// a ferramenta avisa os limites que o hub não consegue conferir sozinho
+	tools, err := e.session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if tool.Name == "salvar_criterio" && (!strings.Contains(tool.Description, "em params ou na descrição") || !strings.Contains(tool.Description, "não consegue tirar uma nota mínima")) {
+			t.Errorf("descrição da ferramenta: %s", tool.Description)
+		}
+	}
 	h, _ := e.st.ForOwner("dono-1").CriteriaHistory(ctx, id)
 	if len(h) != 2 || h[0].Actor != store.ActorAgent || h[0].Reason != "quer mais rigor com horário" {
 		t.Errorf("histórico = %+v", h)

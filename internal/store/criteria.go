@@ -145,6 +145,9 @@ func (r *Repo) SaveCriteria(ctx context.Context, in CriteriaInput) (c Criteria, 
 		if !creating && in.Actor == ActorAgent && before.Minimums == (Minimums{}) && c.Minimums != (Minimums{}) {
 			return invalid("este critério não é de nota mínima. Crie outro critério só com as notas mínimas da empresa, ou peça ao usuário para mudar este no hub")
 		}
+		if in.Actor == ActorAgent && before.Minimums != (Minimums{}) && c.Role == RoleSize {
+			return invalid("este critério tem nota mínima, e só o usuário pode tirá-la. Crie outro critério para o tamanho da empresa")
+		}
 		c.UpdatedAt = now
 		if creating {
 			if _, e := q.ExecContext(ctx, `INSERT INTO search_criteria (`+criteriaCols+`, owner_id) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?)`,

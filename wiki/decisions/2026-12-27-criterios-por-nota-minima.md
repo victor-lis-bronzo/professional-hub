@@ -17,7 +17,7 @@ O agente recebia todos os critérios como um conjunto só. Não dava para dizer 
 
 ## Decisão
 - **Papel do critério** (`role`): `obrigatorio` ou `tamanho`. O obrigatório pode ter nota mínima de horário, benefícios e reputação; com mais de um em uso, vale o maior mínimo. O de tamanho só ordena (`shows_first`).
-- **Vaga e empresa em critérios separados:** o hub recusa juntar condições da vaga e nota mínima no mesmo critério. Misturados, a tela diria que nada era exigido da vaga. Só o usuário transforma um critério da vaga em critério da empresa, e só ele tira um mínimo.
+- **Vaga e empresa em critérios separados:** o hub recusa juntar condições da vaga e nota mínima no mesmo critério. Misturados, a tela diria que nada era exigido da vaga. Só o usuário transforma um critério da vaga em critério da empresa, e só ele tira um mínimo, inclusive ao mudar o papel do critério.
 - **Um cálculo só** (`internal/store/fit.go`), a cada leitura: mudar um mínimo ou uma nota atualiza a fila na hora. O hub recusa no registro a vaga abaixo do mínimo.
 - **Grupos:** `primeiro`, `depois`, `confirmar`, `abaixo` e `unico` (sem tamanho em uso).
 - **Notas:** reputação usa a nota de qualidade que já existia; horário e benefícios são novas. Sem nota e com texto quer dizer "sem dado". O agente não troca uma nota nem um tamanho que o usuário corrigiu.

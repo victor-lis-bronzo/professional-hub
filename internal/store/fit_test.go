@@ -66,6 +66,9 @@ func TestEncaixeDaVagaNosCriterios(t *testing.T) {
 		{"grande sem dado não vai para o primeiro", s.big.ID, nil, n(9), n(9), "", GroupConfirm, "horário"},
 		{"sem tamanho", "", n(9), n(9), n(9), "", GroupConfirm, "tamanho da empresa"},
 		{"obrigatório a confirmar", s.big.ID, n(9), n(9), n(9), "A confirmar: contrato. Vaga remota.", GroupConfirm, "contrato"},
+		{"a confirmar em negrito", s.big.ID, n(9), n(9), n(9), "**A confirmar:** contrato", GroupConfirm, "contrato"},
+		{"a confirmar em lista", s.big.ID, n(9), n(9), n(9), "- a confirmar: nível e local.\nVaga boa", GroupConfirm, "nível e local"},
+		{"a frase no meio do texto não conta", s.big.ID, n(9), n(9), n(9), "Nada a confirmar: tudo certo", GroupFirst, ""},
 	} {
 		j, err := s.register(c.size, c.h, c.b, c.q, c.desc)
 		if err != nil {
@@ -99,6 +102,11 @@ func TestSemMinimosNemTamanhoAFilaFicaComoAntes(t *testing.T) {
 	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://vagas.example.com/1", CompanyName: "X"}).Job
 	if j.Fit.Group != GroupSingle || len(j.Fit.Missing) != 0 {
 		t.Errorf("encaixe = %+v", j.Fit)
+	}
+	// a exceção: o que o agente marcou como "A confirmar" já vai para o grupo próprio
+	j = mustJob(t, r, JobInput{Title: "Dev", URL: "https://vagas.example.com/2", CompanyName: "X", Description: "A confirmar: contrato."}).Job
+	if j.Fit.Group != GroupConfirm {
+		t.Errorf("a confirmar = %+v", j.Fit)
 	}
 }
 
@@ -190,12 +198,12 @@ func TestDesfazerDevolveOCriterioComoEra(t *testing.T) {
 	if _, err := s.r.SaveCriteria(ctx, CriteriaInput{ID: s.good.ID, Partial: true, Minimums: mins(9, 7, 7), Actor: ActorAgent}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("agente sem motivo: %v", err)
 	}
-	c := saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Partial: true, Name: "Outra", Role: RoleSize, Params: json.RawMessage(`{"nivel":"pleno"}`), Active: &off, Actor: ActorAgent, Reason: "você pediu"})
+	c := saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Partial: true, Name: "Outra", Role: RoleSize, Params: json.RawMessage(`{"nivel":"pleno"}`), Active: &off, Actor: ActorUser, Reason: "mudei de ideia"})
 	if c.Active || c.Role != RoleSize || c.Minimums != (Minimums{}) || c.Description != "x" {
-		t.Fatalf("edição do agente = %+v", c)
+		t.Fatalf("edição = %+v", c)
 	}
 	h, _ := s.r.CriteriaHistory(ctx, c.ID)
-	if h[0].Actor != ActorAgent || h[0].Reason != "você pediu" || !h[0].CanUndo || h[1].CanUndo {
+	if h[0].Actor != ActorUser || h[0].Reason != "mudei de ideia" || !h[0].CanUndo || h[1].CanUndo {
 		t.Errorf("histórico = %+v", h[0])
 	}
 	back, err := s.r.UndoCriteria(ctx, c.ID, h[0].ID)
@@ -246,6 +254,34 @@ func TestCondicaoDaVagaENotaMinimaNaoSeMisturam(t *testing.T) {
 	saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "Empresa boa", Description: "x", Params: json.RawMessage(`{"contrato":"","remoto":false,"stack":[]}`)})
 }
 
+// Só o usuário tira um mínimo: nem campo vazio, nem mudar o papel do critério servem de atalho.
+func TestAgenteNaoTiraNotaMinima(t *testing.T) {
+	s := newScene(t)
+	c := saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Partial: true, Minimums: &Minimums{}, Actor: ActorAgent, Reason: "pediu"})
+	if !reflect.DeepEqual(c.Minimums, *mins(7, 7, 7)) {
+		t.Errorf("mínimos vazios = %+v", c.Minimums)
+	}
+	if _, err := s.r.SaveCriteria(ctx, CriteriaInput{ID: s.good.ID, Partial: true, Role: RoleSize, Actor: ActorAgent, Reason: "pediu"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("papel trocado pelo agente: %v", err)
+	}
+	if c = saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "x", Description: "x", Minimums: &Minimums{}}); c.Minimums != (Minimums{}) {
+		t.Errorf("o usuário pode tirar: %+v", c.Minimums)
+	}
+}
+
+// Exceção da BR-033: quem já decidiu se candidatar não é barrado, e o hub não inventa um motivo de entrada.
+func TestCandidaturaDiretaEntraSemNotaMinima(t *testing.T) {
+	s := newScene(t)
+	res, err := s.r.CreateApplication(ctx, appInput("https://vagas.example.com/direta", "Dev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.r.GetJob(ctx, res.Application.JobID)
+	if err != nil || d.Entry != nil || d.Job.Origin != "candidatura" || d.Job.Fit.Group != GroupConfirm {
+		t.Errorf("vaga da candidatura = %+v, entrada %+v, %v", d.Job, d.Entry, err)
+	}
+}
+
 func TestAgenteNaoTrocaOTamanhoCorrigidoPeloUsuario(t *testing.T) {
 	s := newScene(t)
 	j, err := s.register(s.big.ID, n(9), n(9), n(9), "")
@@ -271,13 +307,5 @@ func TestAgenteNaoTrocaOTamanhoCorrigidoPeloUsuario(t *testing.T) {
 	edit(SizeOther)
 	if size, w := agent(s.big.ID); size != SizeOther || w != 1 {
 		t.Errorf("agente sobre a correção: %q, %d avisos", size, w)
-	}
-}
-
-func TestAConfirmarComMarcacao(t *testing.T) {
-	for in, want := range map[string]string{"A confirmar: contrato. Vaga boa.": "contrato", "**A confirmar:** contrato": "contrato", "- a confirmar: nível e local.\nx": "nível e local", "Nada a confirmar: ok": ""} {
-		if got := toConfirm(in); got != want {
-			t.Errorf("%q = %q, quer %q", in, got, want)
-		}
 	}
 }
