@@ -1,7 +1,7 @@
 ---
 title: "feat(db): add company ratings, company profile fields and data migration"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 85
