@@ -122,7 +122,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   check(headText.includes('4') && headText.includes('empresas') && headText.includes('2 são alvo'), 'cabeçalho mostra contagem de empresas e alvos', headText)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
-  check(JSON.stringify(views) === JSON.stringify(['Empresas', 'Reavaliar 2']), 'nav.views mostra Empresas e Reavaliar 2 (sem Watchlist na etapa 1)', JSON.stringify(views))
+  check(JSON.stringify(views) === JSON.stringify(['Empresas', 'Watchlist', 'Reavaliar 2']), 'nav.views mostra Empresas, Watchlist e Reavaliar 2', JSON.stringify(views))
 
   const groups = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText.trim())`)
   check(JSON.stringify(groups) === JSON.stringify(['Alvo, 2', 'Outras, 2']), 'grupos Alvo e Outras aparecem com contagens', JSON.stringify(groups))
@@ -141,7 +141,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`document.querySelector('.filtro button.ghost').click()`)
   await until(`!!document.querySelector('.filtro ul')`)
   const options = await run(`[...document.querySelectorAll('.filtro ul button')].map((b) => b.innerText.trim())`)
-  check(JSON.stringify(options) === JSON.stringify(['todas', 'só alvos', 'sem nota']), 'menu de filtro tem todas, só alvos e sem nota (sem só observadas)', JSON.stringify(options))
+  check(JSON.stringify(options) === JSON.stringify(['todas', 'só alvos', 'só observadas', 'sem nota']), 'menu de filtro tem todas, só alvos, só observadas e sem nota', JSON.stringify(options))
 
   // Select "só alvos"
   await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só alvos').click()`)

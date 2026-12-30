@@ -1,0 +1,320 @@
+import { useState, type FormEvent } from 'react'
+import { call, type CompanySource, type SourcePlatform, type SourceStatus, type WatchlistCompany, type WatchlistSource, type WatchPriority } from './api'
+import { DetailBar, Failure, capital, dayMonth, daysAgo, plural, toDate } from './ui'
+
+export function platformLabel(p: SourcePlatform): string {
+  if (p === 'greenhouse') return 'Greenhouse'
+  if (p === 'lever') return 'Lever'
+  if (p === 'ashby') return 'Ashby'
+  return 'Página própria'
+}
+
+export function sourceStatusLabel(s: SourceStatus): string {
+  if (s === 'em_dia') return 'em dia'
+  if (s === 'sem_adaptador') return 'sem adaptador'
+  if (s === 'com_erro') return 'com erro'
+  if (s === 'vazia_suspeita') return 'vazia suspeita'
+  if (s === 'vencida') return 'vencida'
+  return 'sem fonte'
+}
+
+export function detectSourcePlatform(raw: string): { platform: SourcePlatform; identifier: string } | null {
+  const clean = raw.trim()
+  let u: URL
+  try {
+    u = new URL(clean)
+  } catch {
+    return null
+  }
+  if (u.protocol !== 'https:' || !u.hostname || !u.hostname.includes('.')) return null
+  const host = u.hostname.toLowerCase()
+  const path = u.pathname.replace(/^\/+|\/+$/g, '')
+  const first = path.split('/')[0] ?? ''
+  if ((host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') && first) {
+    return { platform: 'greenhouse', identifier: first }
+  }
+  if (host === 'jobs.lever.co' && first) {
+    return { platform: 'lever', identifier: first }
+  }
+  if (host === 'jobs.ashbyhq.com' && first) {
+    return { platform: 'ashby', identifier: first }
+  }
+  return { platform: 'pagina', identifier: '' }
+}
+
+function checkTime(s?: string): string {
+  if (!s) return 'nunca verificada'
+  const d = daysAgo(s)
+  if (d === 0) {
+    const t = toDate(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    return `hoje ${t}`
+  }
+  if (d === 1) return 'ontem'
+  if (d > 1 && d < 30) return `há ${d} dias`
+  return dayMonth(s)
+}
+
+function sourceTitle(s: CompanySource): string {
+  if (s.identifier) return `${platformLabel(s.platform)}, ${s.identifier}`
+  if (s.platform === 'pagina') return `${platformLabel(s.platform)}, ${s.url.replace(/^https?:\/\//i, '')}`
+  return platformLabel(s.platform)
+}
+
+function sourceDetailLine(s: WatchlistSource): string {
+  const when = s.last_checked_at ? `${capital(checkTime(s.last_checked_at))}. ` : ''
+  if (!s.active) return 'Fonte inativa.'
+  if (s.status === 'sem_adaptador') return `${when}Sem adaptador: o agente verifica.`
+  if (s.status === 'com_erro') return `${when}${s.error_text ? `Com erro: ${s.error_text}.` : 'Com erro.'}`
+  if (s.status === 'vazia_suspeita') {
+    const usual = s.usual_count > 0 ? ` Costuma ter ${s.usual_count}.` : ''
+    return `${when}0 vagas lidas.${usual}`
+  }
+  if (s.status === 'vencida') return s.last_checked_at ? `${when}Verificação atrasada.` : 'Ainda não verificada.'
+  return `${when}${plural(s.last_count, 'vaga lida', 'vagas lidas')}.`
+}
+
+function primarySource(c: WatchlistCompany): WatchlistSource | undefined {
+  const active = c.sources.filter((s) => s.active)
+  if (!active.length) return undefined
+  return active.find((s) => s.status === c.status) ?? active[0]
+}
+
+export function rowNeedLine(c: WatchlistCompany): string {
+  if (c.status === 'sem_fonte') return 'Sem fonte'
+  const src = primarySource(c)
+  if (!src) return ''
+  if (c.status === 'sem_adaptador') return 'Sem adaptador: o agente verifica'
+  if (c.status === 'com_erro') return src.error_text ? `Com erro: ${src.error_text}` : 'Com erro'
+  if (c.status === 'vazia_suspeita') {
+    return src.usual_count > 0 ? `Vazia suspeita: costuma ter ${src.usual_count}` : 'Vazia suspeita'
+  }
+  if (c.status === 'vencida') return 'Verificação atrasada'
+  return ''
+}
+
+function rowMetaLine(c: WatchlistCompany): string {
+  const src = primarySource(c)
+  if (!src) return 'nenhuma fonte'
+  const parts = [platformLabel(src.platform), checkTime(src.last_checked_at)]
+  if (src.platform !== 'pagina' && src.last_result !== 'erro' && src.last_checked_at) {
+    parts.push(plural(src.last_count, 'vaga', 'vagas'))
+  }
+  return parts.join(', ')
+}
+
+export function WatchlistRow({
+  company,
+  selected,
+  onOpen,
+}: {
+  company: WatchlistCompany
+  selected: boolean
+  onOpen: () => void
+}) {
+  const need = rowNeedLine(company)
+  return (
+    <button className="row" aria-current={selected ? 'true' : undefined} onClick={onOpen}>
+      <span className="tt">{company.name}</span>
+      {need && <span className="need">{need}</span>}
+      <span className="me">{rowMetaLine(company)}</span>
+    </button>
+  )
+}
+
+export function SourceForm({
+  companyId,
+  onSaved,
+}: {
+  companyId: string
+  onSaved: (src: CompanySource) => void
+}) {
+  const [url, setUrl] = useState('')
+  const [detected, setDetected] = useState<{ url: string; platform: SourcePlatform; identifier: string } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleRecognize = (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    const clean = url.trim()
+    const result = detectSourcePlatform(clean)
+    if (!result) {
+      setDetected(null)
+      setError('Use um endereço https completo.')
+      return
+    }
+    setDetected({ url: clean, ...result })
+  }
+
+  const handleSave = () => {
+    if (!detected || saving) return
+    setSaving(true)
+    setError('')
+    call<CompanySource>('POST', `/companies/${companyId}/sources`, { url: detected.url })
+      .then((src) => {
+        setUrl('')
+        setDetected(null)
+        onSaved(src)
+      })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setSaving(false))
+  }
+
+  return (
+    <section className="pair">
+      <div>
+        <h2>Adicionar fonte</h2>
+        <form className="form" onSubmit={handleRecognize}>
+          <label className="f">
+            Endereço da página de vagas
+            <input
+              type="url"
+              value={url}
+              placeholder="https://example.com/carreiras"
+              onChange={(e) => {
+                setUrl(e.target.value)
+                setDetected(null)
+                setError('')
+              }}
+            />
+          </label>
+          <div className="acts">
+            <button type="submit" className="btn dark">Reconhecer</button>
+          </div>
+        </form>
+        <Failure text={error} />
+        {detected && (
+          <div className="note" style={{ marginTop: 16 }}>
+            <div>
+              {detected.platform === 'pagina' ? (
+                <>
+                  <b>Sem coletor para este site</b>
+                  <p>Salve mesmo assim: o agente passa a verificar.</p>
+                </>
+              ) : (
+                <>
+                  <b>Reconhecida: {platformLabel(detected.platform)}</b>
+                  <p>Identificador: {detected.identifier}</p>
+                </>
+              )}
+            </div>
+            <button type="button" className="btn dark" disabled={saving} onClick={handleSave}>
+              {saving ? 'Salvando…' : 'Salvar fonte'}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export function SourcesSection({
+  companyId,
+  watched,
+  priority,
+  sources,
+  onChanged,
+  onBack,
+  isWatchlistView,
+  companyName,
+}: {
+  companyId: string
+  watched: boolean
+  priority: WatchPriority
+  sources: WatchlistSource[]
+  onChanged: (msg?: string) => void
+  onBack?: () => void
+  isWatchlistView?: boolean
+  companyName?: string
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const updateWatch = (nextWatched: boolean, nextPriority: WatchPriority) => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    call('PUT', `/companies/${companyId}/watch`, { watched: nextWatched, priority: nextPriority })
+      .then(() => onChanged(nextWatched ? undefined : 'Empresa removida da watchlist.'))
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setBusy(false))
+  }
+
+  const content = (
+    <>
+      <Failure text={error} />
+      {isWatchlistView && (
+        <header className="title">
+          <p>Watchlist, {priority === 'alta' ? 'prioridade alta' : 'prioridade normal'}</p>
+          <h1>{companyName}</h1>
+        </header>
+      )}
+      <section className="pair">
+        <div>
+          <h2>{isWatchlistView ? 'Fontes' : 'Fontes de vagas'}</h2>
+          {sources.length === 0 ? (
+            <p className="none">Nenhuma fonte cadastrada.</p>
+          ) : (
+            <ul className="records">
+              {sources.map((s) => (
+                <li key={s.id}>
+                  <div>
+                    <b>{sourceTitle(s)}</b>
+                    <p>{sourceDetailLine(s)}</p>
+                  </div>
+                  <span className="tag">{s.active ? sourceStatusLabel(s.status) : 'inativa'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+      <div className="acts">
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={watched}
+            disabled={busy}
+            onChange={(e) => updateWatch(e.target.checked, priority)}
+          />
+          Observar
+        </label>
+        <label className="f" style={{ flex: '0 1 180px' }}>
+          <span className="sr">Prioridade</span>
+          <select
+            aria-label="Prioridade"
+            value={priority}
+            disabled={busy}
+            onChange={(e) => updateWatch(watched, e.target.value as WatchPriority)}
+          >
+            <option value="alta">Prioridade alta</option>
+            <option value="normal">Prioridade normal</option>
+          </select>
+        </label>
+        {watched && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => updateWatch(false, priority)}
+          >
+            Parar de observar
+          </button>
+        )}
+      </div>
+      <SourceForm
+        companyId={companyId}
+        onSaved={() => onChanged('Fonte salva.')}
+      />
+    </>
+  )
+
+  if (!isWatchlistView) return content
+
+  return (
+    <article className="scroll" key={companyId}>
+      <DetailBar onBack={onBack ?? (() => undefined)} position="Fonte" items={[]} />
+      {content}
+    </article>
+  )
+}
