@@ -33,6 +33,19 @@ func Open(path string) (*sql.DB, error) {
 			return nil, fmt.Errorf("banco: restringir permissões de %s: %w", path, err)
 		}
 	}
+	d, err := connect(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := Migrate(d); err != nil {
+		d.Close()
+		return nil, err
+	}
+	return d, nil
+}
+
+// connect abre a conexão já configurada, sem migrar.
+func connect(path string) (*sql.DB, error) {
 	dsn := "file:" + path +
 		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)" +
 		"&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)"
@@ -46,10 +59,6 @@ func Open(path string) (*sql.DB, error) {
 	if err := d.Ping(); err != nil {
 		d.Close()
 		return nil, fmt.Errorf("banco: não foi possível acessar %s: %w", path, err)
-	}
-	if err := Migrate(d); err != nil {
-		d.Close()
-		return nil, err
 	}
 	return d, nil
 }
