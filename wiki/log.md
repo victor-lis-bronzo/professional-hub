@@ -347,3 +347,6 @@ type: log
 
 ## [2026-12-30] orchestrate | watchlist-dados-e-fontes
 - Delivered [[watchlist-dados-e-fontes]] (PR #122, cycle 0, ci_retries 0). Wiki delta: none. UI: na (db/store-only).
+
+## [2026-12-30] orchestrate | watchlist-mcp-leitura-e-registro
+- Delivered [[watchlist-mcp-leitura-e-registro]] (PR #123, cycle 0, ci_retries 0). Wiki delta: none. UI: na (mcp-only).
