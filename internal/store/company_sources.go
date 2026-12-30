@@ -433,3 +433,143 @@ func (r *Repo) RecordSourceCheck(ctx context.Context, id string, ok bool, count 
 	})
 	return
 }
+
+// DeleteCompanySource remove uma fonte de vagas do dono.
+func (r *Repo) DeleteCompanySource(ctx context.Context, id string) error {
+	return r.tx(ctx, func(q querier) error {
+		res, e := q.ExecContext(ctx, `DELETE FROM company_sources WHERE owner_id = ? AND id = ?`, r.owner, id)
+		if e != nil {
+			return e
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: fonte %s", ErrNotFound, id)
+		}
+		return nil
+	})
+}
+
+// WatchlistSource é uma fonte de uma empresa na watchlist com a situação calculada.
+type WatchlistSource struct {
+	CompanySource
+	Status string `json:"status"`
+}
+
+// WatchlistCompany agrupa uma empresa da watchlist e suas fontes de vagas.
+type WatchlistCompany struct {
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	IsTarget      bool              `json:"is_target"`
+	Watched       bool              `json:"watched"`
+	WatchPriority string            `json:"watch_priority"`
+	Status        string            `json:"status"`
+	Sources       []WatchlistSource `json:"sources"`
+}
+
+// WatchlistTotals resume os indicadores da tela de watchlist.
+type WatchlistTotals struct {
+	WatchedCompanies int `json:"watched_companies"`
+	Sources          int `json:"sources"`
+	Problems         int `json:"problems"`
+	WithoutSource    int `json:"without_source"`
+}
+
+// WatchlistOverview reúne as empresas, fontes, situação calculada e totais.
+type WatchlistOverview struct {
+	Companies []WatchlistCompany `json:"companies"`
+	Totals    WatchlistTotals    `json:"totals"`
+}
+
+func isSourceProblem(status string) bool {
+	switch status {
+	case SourceStatusError, SourceStatusSuspiciousEmpty, SourceStatusOverdue:
+		return true
+	default:
+		return false
+	}
+}
+
+// GetWatchlist devolve as empresas observadas (ou com fontes cadastradas),
+// suas fontes com situação calculada e os totais da watchlist.
+func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err error) {
+	out.Companies = []WatchlistCompany{}
+	now := r.s.now().UTC()
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT c.id, c.name, c.is_target, c.watched, c.watch_priority
+			FROM companies c
+			WHERE c.owner_id = ? AND (c.watched = 1 OR EXISTS (
+				SELECT 1 FROM company_sources s WHERE s.owner_id = c.owner_id AND s.company_id = c.id
+			))
+			ORDER BY CASE WHEN c.watched = 1 THEN 0 ELSE 1 END,
+				CASE WHEN c.watch_priority = ? THEN 0 ELSE 1 END,
+				LOWER(c.name) ASC,
+				c.id ASC`, r.owner, WatchPriorityHigh)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		idxByID := map[string]int{}
+		for rows.Next() {
+			var wc WatchlistCompany
+			var isTarget, watched int
+			if e := rows.Scan(&wc.ID, &wc.Name, &isTarget, &watched, &wc.WatchPriority); e != nil {
+				return e
+			}
+			wc.IsTarget = isTarget == 1
+			wc.Watched = watched == 1
+			wc.Sources = []WatchlistSource{}
+			idxByID[wc.ID] = len(out.Companies)
+			out.Companies = append(out.Companies, wc)
+		}
+		if e := rows.Err(); e != nil {
+			return e
+		}
+
+		srows, e := q.QueryContext(ctx, `SELECT `+companySourceCols+`
+			FROM company_sources
+			WHERE owner_id = ?
+			ORDER BY active DESC, created_at ASC, id ASC`, r.owner)
+		if e != nil {
+			return e
+		}
+		defer srows.Close()
+		rawByCompany := map[string][]CompanySource{}
+		for srows.Next() {
+			src, e := scanCompanySource(srows)
+			if e != nil {
+				return e
+			}
+			i, ok := idxByID[src.CompanyID]
+			if !ok {
+				continue
+			}
+			st := SourceStatus(src, out.Companies[i].WatchPriority, now)
+			out.Companies[i].Sources = append(out.Companies[i].Sources, WatchlistSource{
+				CompanySource: src,
+				Status:        st,
+			})
+			rawByCompany[src.CompanyID] = append(rawByCompany[src.CompanyID], src)
+			if src.Active {
+				out.Totals.Sources++
+				if isSourceProblem(st) {
+					out.Totals.Problems++
+				}
+			}
+		}
+		if e := srows.Err(); e != nil {
+			return e
+		}
+
+		for i := range out.Companies {
+			c := &out.Companies[i]
+			c.Status = CompanyWatchStatus(c.Watched, c.WatchPriority, rawByCompany[c.ID], now)
+			if c.Watched {
+				out.Totals.WatchedCompanies++
+				if c.Status == SourceStatusNoSource {
+					out.Totals.WithoutSource++
+				}
+			}
+		}
+		return nil
+	})
+	return
+}
