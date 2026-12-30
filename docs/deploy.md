@@ -19,8 +19,11 @@ flowchart TD
     D -->|PutObject releases/| S[(S3)]
     D -->|SSM: documento professional-hub-deploy<br/>Tag e Sha256| E[servidor: hub-deploy]
     S -->|GetObject releases/| E
-    E -->|/healthz responde| OK[versão no ar]
-    E -->|não responde| V[volta à anterior]
+    E --> P[backup no S3 e ensaio das<br/>migrações numa cópia do banco]
+    P -->|falha| N[deploy recusado, hub segue no ar]
+    P -->|passa| X[troca o binário]
+    X -->|/healthz responde| OK[versão no ar]
+    X -->|não responde| V[volta à anterior]
     OK --> D2[confere o endereço público] --> R
 ```
 
@@ -39,6 +42,25 @@ com ele, restaure um backup ([deploy/README.md](../deploy/README.md)).
 Versões anteriores à `v0.4.0` não conhecem os clientes OAuth (ex.: Gemini): enquanto uma delas
 roda, eles ficam sem acesso, mas o **Revogar tudo** feito nela não os revoga. Se você o usou,
 clique de novo em **Mais > Acesso do MCP > Revogar tudo** depois de voltar à versão nova.
+
+## Antes de trocar a versão
+
+Com o hub ainda no ar, o `hub-deploy` faz duas conferências. Se uma falhar, o deploy é recusado e
+nada muda:
+
+1. **Backup no S3**, do banco e dos anexos, pelo mesmo serviço do backup agendado.
+2. **Ensaio das migrações:** a versão nova migra uma cópia do banco real (`hub migrate-check`) e
+   confere a integridade e as chaves estrangeiras. A cópia fica no servidor e é apagada em seguida.
+
+O log do Actions mostra só o nome de cada migração e o resultado. O detalhe do erro fica no servidor:
+
+```bash
+sudo journalctl -t hub-deploy -u hub-backup -n 30 --no-pager
+```
+
+O ensaio pega a migração que quebra, não a que grava um valor errado sem dar erro: para essa, há o
+backup. Reimplantar o binário já instalado pula as duas conferências, e uma tag sem o comando
+`migrate-check` (até a `v0.10.0`) segue sem o ensaio, com um `AVISO`.
 
 ## O que o deploy troca
 

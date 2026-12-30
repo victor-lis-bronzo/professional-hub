@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Troca o binário do hub por uma versão publicada e desfaz se ela não responder.
+# Antes de parar o hub, envia um backup ao S3 e ensaia as migrações numa cópia do banco.
 # Instalado pelo install.sh em /usr/local/sbin/hub-deploy (root) e chamado só pelo
 # documento SSM professional-hub-deploy.
 # Uso: hub-deploy vX.Y.Z SHA256_DO_PACOTE
@@ -48,6 +49,7 @@ db=$(setting "$env_file" HUB_DB_PATH /var/lib/hub/hub.db)
 addr=$(setting "$env_file" HUB_ADDR 127.0.0.1:8080)
 health=http://127.0.0.1:${addr##*:}/healthz
 snapshot=$db.pre-deploy
+rehearsal=$db.ensaio # pasta: a versão nova e a cópia do banco em que ela migra
 
 # A pasta do banco pertence ao usuário hub: mexer nela como root permitiria que um
 # hub comprometido desviasse a escrita por um link simbólico.
@@ -68,6 +70,30 @@ healthy() {
   return 1
 }
 
+# Migra uma cópia com a versão nova. Roda como hub, na pasta dele (a $work é só do root),
+# e sem hub.env: a versão nova não recebe o caminho do banco real nem os segredos.
+rehearse() {
+  local ok=1
+  as_hub rm -rf "$rehearsal" # sobra de um deploy interrompido
+  as_hub mkdir -m 0700 "$rehearsal"
+  as_hub tee "$rehearsal/hub" <"$work/hub" >/dev/null
+  as_hub chmod 0700 "$rehearsal/hub"
+  as_hub sqlite3 "$db" ".backup '$rehearsal/hub.db'"
+  as_hub env -C "$rehearsal" timeout 120 ./hub migrate-check "$rehearsal/hub.db" \
+    >"$work/check.out" 2>"$work/check.err" || ok=0
+  as_hub rm -rf "$rehearsal"
+  if [ "$ok" = 1 ]; then
+    sed 's/^/deploy: ensaio: /' "$work/check.out"
+  elif grep -q 'comando desconhecido "migrate-check"' "$work/check.err"; then
+    echo "deploy: AVISO, $tag é anterior ao ensaio de migrações; seguindo sem ele"
+  else
+    sed 's/^/deploy: ensaio: /' "$work/check.out" >&2
+    # O detalhe pode citar o banco: fica no servidor, fora do log público.
+    logger -t hub-deploy -f "$work/check.err" || true
+    fail "$tag não passou no ensaio com os dados reais; nada mudou (detalhe: journalctl -t hub-deploy)"
+  fi
+}
+
 work=$(mktemp -d -p "$work_parent" hub-deploy.XXXXXX)
 swapped=0
 stopped=0
@@ -77,6 +103,7 @@ finish() {
   local status=$?
   trap - EXIT
   set +e
+  as_hub rm -rf "$rehearsal"
   if [ "$swapped" = 1 ]; then
     echo "deploy: $tag não ficou saudável; voltando à versão anterior" >&2
     systemctl stop hub
@@ -135,6 +162,11 @@ if same "$work/hub" "$bin"; then
 else
   # A cópia é apagada no fim de todo deploy: se existe, o último parou no meio.
   as_hub test ! -e "$snapshot" || fail "há uma cópia de um deploy interrompido em $snapshot; confira o banco e remova-a"
+  # O serviço é oneshot: espera terminar e devolve a falha. Os limites de tempo deixam folga
+  # para a troca e a volta dentro dos 600 s do documento SSM.
+  timeout 240 systemctl start hub-backup.service || fail "o backup no S3 falhou; nada mudou (detalhe: journalctl -u hub-backup)"
+  echo "deploy: backup enviado ao S3"
+  rehearse
   stopped=1
   systemctl stop hub
   as_hub sqlite3 "$db" ".backup '$snapshot'"
