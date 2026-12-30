@@ -144,7 +144,7 @@ updated: 2026-12-30
 - [[ui-empresa-pagina-e-historico]] — feat(web): add the company page with ratings, history and target toggle · vertical: base · status: completed · issue: #91
 - [[ui-vaga-notas-da-empresa-e-excecao]] — feat(web): show company ratings, history and exceptions on the job screen · vertical: base · status: completed · issue: #92
 - [[ui-reavaliar-vagas-promissoras]] — feat(web): add the Reavaliar screen for refused promising jobs · vertical: base · status: completed · issue: #93
-- [[empresas-mesclar-duplicadas]] — feat(companies): merge duplicate companies · vertical: vagas · status: planned · issue: #94
+- [[empresas-mesclar-duplicadas]] — feat(companies): merge duplicate companies · vertical: vagas · status: in_progress · issue: #94
 - [[docs-empresas-regras-e-modelo]] — docs(companies): update business rules, domain model and tests for company ratings · vertical: vagas · status: completed · issue: #95
 - [[notas-na-empresa]] — Rastreabilidade de testes das regras BR-033, BR-036 a BR-038 · vertical: vagas · status: completed
 - [[watchlist-dados-e-fontes]] — feat(db): add watched companies and job sources · vertical: vagas · status: completed · issue: #97

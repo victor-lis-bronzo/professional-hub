@@ -1,7 +1,7 @@
 ---
 title: "feat(companies): merge duplicate companies"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: low
 github_issue: 94
