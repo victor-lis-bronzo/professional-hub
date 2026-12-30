@@ -326,3 +326,6 @@ type: log
 
 ## [2026-12-30] ticket:new | Backlog de empresas, watchlist, coletor e credenciais
 - Criadas 26 tasks em `wiki/tasks/` ligadas às issues #85–#95, #97–#102, #104–#111 e #113.
+
+## [2026-12-30] orchestrate | empresas-notas-dados-e-migracao
+- Delivered [[empresas-notas-dados-e-migracao]] (PR #116, cycle 0, ci_retries 0). Wiki delta: none. UI: na (db-only).
