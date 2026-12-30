@@ -1,7 +1,7 @@
 ---
 title: "feat(api): manage the watchlist and its sources"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 98
