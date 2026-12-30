@@ -143,7 +143,7 @@ updated: 2026-12-30
 - [[ui-reavaliar-vagas-promissoras]] — feat(web): add the Reavaliar screen for refused promising jobs · vertical: base · status: planned · issue: #93
 - [[empresas-mesclar-duplicadas]] — feat(companies): merge duplicate companies · vertical: vagas · status: planned · issue: #94
 - [[docs-empresas-regras-e-modelo]] — docs(companies): update business rules, domain model and tests for company ratings · vertical: vagas · status: planned · issue: #95
-- [[watchlist-dados-e-fontes]] — feat(db): add watched companies and job sources · vertical: vagas · status: planned · issue: #97
+- [[watchlist-dados-e-fontes]] — feat(db): add watched companies and job sources · vertical: vagas · status: completed · issue: #97
 - [[watchlist-api-e-fontes]] — feat(api): manage the watchlist and its sources · vertical: base · status: planned · issue: #98
 - [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: planned · issue: #99
 - [[watchlist-mcp-leitura-e-registro]] — feat(mcp): give the agent the watchlist and record each check · vertical: integracoes · status: planned · issue: #100

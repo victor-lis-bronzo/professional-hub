@@ -344,3 +344,6 @@ type: log
 
 ## [2026-12-30] orchestrate | ui-vaga-notas-da-empresa-e-excecao
 - Delivered [[ui-vaga-notas-da-empresa-e-excecao]] (PR #121, cycle 1, ci_retries 0). Wiki delta: none. UI: pass.
+
+## [2026-12-30] orchestrate | watchlist-dados-e-fontes
+- Delivered [[watchlist-dados-e-fontes]] (PR #122, cycle 0, ci_retries 0). Wiki delta: none. UI: na (db/store-only).

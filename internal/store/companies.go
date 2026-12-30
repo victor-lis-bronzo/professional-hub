@@ -12,19 +12,21 @@ import (
 
 // Company é uma empresa com a pesquisa guardada.
 type Company struct {
-	ID         string       `json:"id"`
-	Name       string       `json:"name"`
-	Website    string       `json:"website,omitempty"`
-	Notes      string       `json:"notes,omitempty"`
-	Size       string       `json:"size,omitempty"`
-	SizeOrigin string       `json:"size_origin,omitempty"`
-	IsTarget   bool         `json:"is_target"`
-	MyScore    *int         `json:"my_score,omitempty"`
-	MyNote     string       `json:"my_note,omitempty"`
-	Links      []Link       `json:"links,omitempty"`
-	Files      []Attachment `json:"files,omitempty"`
-	CreatedAt  string       `json:"created_at"`
-	UpdatedAt  string       `json:"updated_at"`
+	ID            string       `json:"id"`
+	Name          string       `json:"name"`
+	Website       string       `json:"website,omitempty"`
+	Notes         string       `json:"notes,omitempty"`
+	Size          string       `json:"size,omitempty"`
+	SizeOrigin    string       `json:"size_origin,omitempty"`
+	IsTarget      bool         `json:"is_target"`
+	Watched       bool         `json:"watched"`
+	WatchPriority string       `json:"watch_priority"`
+	MyScore       *int         `json:"my_score,omitempty"`
+	MyNote        string       `json:"my_note,omitempty"`
+	Links         []Link       `json:"links,omitempty"`
+	Files         []Attachment `json:"files,omitempty"`
+	CreatedAt     string       `json:"created_at"`
+	UpdatedAt     string       `json:"updated_at"`
 }
 
 // Link é um link de pesquisa ou de divulgação de vagas da empresa.
@@ -62,10 +64,10 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 
 func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, error) {
 	var c Company
-	var isTarget int
-	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, is_target, my_score, my_note, created_at, updated_at
+	var isTarget, watched int
+	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, is_target, watched, watch_priority, my_score, my_note, created_at, updated_at
 		FROM companies WHERE owner_id = ? AND id = ?`, r.owner, id).
-		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &isTarget, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
+		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &isTarget, &watched, &c.WatchPriority, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Company{}, fmt.Errorf("%w: empresa %s", ErrNotFound, id)
 	}
@@ -73,6 +75,7 @@ func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, e
 		return Company{}, err
 	}
 	c.IsTarget = isTarget == 1
+	c.Watched = watched == 1
 	if c.Links, err = r.companyLinks(ctx, q, id); err != nil {
 		return c, err
 	}
@@ -230,7 +233,7 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 		return c, false, nil, nil
 	}
 	now := r.ts()
-	c = Company{ID: r.newID(), Name: name, Website: website, CreatedAt: now, UpdatedAt: now}
+	c = Company{ID: r.newID(), Name: name, Website: website, WatchPriority: WatchPriorityNormal, CreatedAt: now, UpdatedAt: now}
 	if _, err = q.ExecContext(ctx, `INSERT INTO companies (id, owner_id, name, name_key, website, website_domain, notes, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?)`, c.ID, r.owner, name, inKey, website, inDomain, "", now, now); err != nil {
 		return Company{}, false, nil, err
