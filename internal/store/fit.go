@@ -25,9 +25,12 @@ const SizeOther = "outro"
 
 // Point é um dos três pontos da empresa, com a nota e o mínimo em uso (nulo = sem mínimo).
 type Point struct {
-	Key   string `json:"key"` // horario | beneficios | qualidade (reputação)
-	Score *int   `json:"score"`
-	Min   *int   `json:"min"`
+	Key     string `json:"key"` // horario | beneficios | qualidade (reputação)
+	Score   *int   `json:"score"`
+	Min     *int   `json:"min"`
+	Source  string `json:"source,omitempty"`   // vaga | empresa
+	Scope   string `json:"scope,omitempty"`    // geral | ti | outro_setor | nao_se_sabe
+	RatedAt string `json:"rated_at,omitempty"` // data da nota quando vem da empresa
 }
 
 // Fit é o encaixe da vaga nos critérios em uso. É calculado a cada leitura, então mudar um
@@ -129,8 +132,29 @@ func toConfirm(description string) string {
 
 var pointNames = map[string]string{RatingHours: "horário", RatingBenefits: "benefícios", RatingQuality: "reputação"}
 
-func (ru rules) fit(j Job) Fit {
-	f := Fit{Points: []Point{{RatingHours, j.HoursScore, ru.hours}, {RatingBenefits, j.BenefitsScore, ru.ben}, {RatingQuality, j.QualityScore, ru.qual}}}
+func (ru rules) resolvePoint(key string, jobScore *int, jobNote string, min *int, cr map[string]CompanyRating) Point {
+	p := Point{Key: key, Min: min}
+	if jobScore != nil || jobNote != "" {
+		p.Score = jobScore
+		p.Source = PointSourceJob
+		return p
+	}
+	if c, ok := cr[key]; ok {
+		p.Score = c.Score
+		p.Source = PointSourceCompany
+		p.Scope = c.Scope
+		p.RatedAt = c.CreatedAt
+		return p
+	}
+	return p
+}
+
+func (ru rules) fit(j Job, companyRatings map[string]CompanyRating) Fit {
+	f := Fit{Points: []Point{
+		ru.resolvePoint(RatingHours, j.HoursScore, j.HoursNote, ru.hours, companyRatings),
+		ru.resolvePoint(RatingBenefits, j.BenefitsScore, j.BenefitsNote, ru.ben, companyRatings),
+		ru.resolvePoint(RatingQuality, j.QualityScore, j.QualityNote, ru.qual, companyRatings),
+	}}
 	below := false
 	if f.Required = toConfirm(j.Description); f.Required != "" {
 		f.Missing = append(f.Missing, f.Required)
@@ -144,9 +168,13 @@ func (ru rules) fit(j Job) Fit {
 			below = true
 		}
 	}
-	size, known := ru.sizes[j.CompanySize]
+	effectiveSize := j.companySize
+	if j.CompanySize != "" {
+		effectiveSize = j.CompanySize
+	}
+	size, known := ru.sizes[effectiveSize]
 	f.SizeName = size.Name
-	if ru.bySize && !known && j.CompanySize != SizeOther {
+	if ru.bySize && !known && effectiveSize != SizeOther {
 		f.Missing = append(f.Missing, "tamanho da empresa")
 	}
 	switch {
@@ -183,8 +211,16 @@ func (r *Repo) withFit(ctx context.Context, q querier, js ...*Job) error {
 	if err != nil {
 		return err
 	}
+	companyIDs := make([]string, len(js))
+	for i, j := range js {
+		companyIDs[i] = j.CompanyID
+	}
+	ratingsByCompany, err := r.currentRatings(ctx, q, companyIDs...)
+	if err != nil {
+		return err
+	}
 	for _, j := range js {
-		f := ru.fit(*j)
+		f := ru.fit(*j, ratingsByCompany[j.CompanyID])
 		j.Fit = &f
 	}
 	return nil
@@ -197,7 +233,11 @@ func (r *Repo) admit(ctx context.Context, q querier, j Job) error {
 	if err != nil {
 		return err
 	}
-	f := ru.fit(j)
+	ratingsByCompany, err := r.currentRatings(ctx, q, j.CompanyID)
+	if err != nil {
+		return err
+	}
+	f := ru.fit(j, ratingsByCompany[j.CompanyID])
 	if f.Group == GroupBelow {
 		return fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. Nada foi registrado; conte-a no relatório como rejeitada", ErrBelowMinimum, f.belowText())
 	}
