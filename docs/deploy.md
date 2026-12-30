@@ -55,7 +55,11 @@ nada muda:
 O log do Actions mostra só o nome de cada migração e o resultado. O detalhe do erro fica no servidor:
 
 ```bash
-sudo journalctl -t hub-deploy -u hub-backup -n 30 --no-pager
+sudo journalctl -t hub-deploy -n 30 --no-pager
+```
+
+```bash
+sudo journalctl -u hub-backup -n 30 --no-pager
 ```
 
 O ensaio pega a migração que quebra, não a que grava um valor errado sem dar erro: para essa, há o
