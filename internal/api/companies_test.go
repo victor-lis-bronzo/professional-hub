@@ -360,3 +360,104 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeCompaniesAPI(t *testing.T) {
+	ts, st := srv(t, "alice")
+	alice := st.ForOwner("alice")
+	bob := st.ForOwner("bob")
+
+	keepCo, err := alice.CreateJob(t.Context(), store.JobInput{
+		Title:          "Backend Go",
+		URL:            "https://aurora.example.com/1",
+		CompanyName:    "Empresa Aurora",
+		CompanyWebsite: "https://aurora.example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dropCo, err := alice.CreateJob(t.Context(), store.JobInput{
+		Title:          "Frontend TS",
+		URL:            "https://horizonte.example.org/2",
+		CompanyName:    "Consultoria Horizonte",
+		CompanyWebsite: "https://horizonte.example.org",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := alice.SetCompanyTarget(t.Context(), dropCo.Company.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	bobCo, err := bob.CreateJob(t.Context(), store.JobInput{
+		Title:          "SRE",
+		URL:            "https://boreal.example.com/1",
+		CompanyName:    "Empresa Boreal",
+		CompanyWebsite: "https://boreal.example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 401 sem sessão.
+	if code := doNoAuth(t, ts.URL, "POST", "/api/companies/"+keepCo.Company.ID+"/merge", `{"other_id":"`+dropCo.Company.ID+`"}`); code != 401 {
+		t.Errorf("sem sessão merge: esperava 401, veio %d", code)
+	}
+	// 400 sem other_id.
+	if code, _ := do(t, ts, "POST", "/api/companies/"+keepCo.Company.ID+"/merge", `{}`); code != 400 {
+		t.Errorf("merge sem other_id: esperava 400, veio %d", code)
+	}
+	// 422 consigo mesma.
+	if code, _ := do(t, ts, "POST", "/api/companies/"+keepCo.Company.ID+"/merge", `{"other_id":"`+keepCo.Company.ID+`"}`); code != 422 {
+		t.Errorf("merge consigo mesma: esperava 422, veio %d", code)
+	}
+	// 404 com empresa de outro dono ou inexistente.
+	if code, _ := do(t, ts, "POST", "/api/companies/"+keepCo.Company.ID+"/merge", `{"other_id":"`+bobCo.Company.ID+`"}`); code != 404 {
+		t.Errorf("merge outro dono: esperava 404, veio %d", code)
+	}
+	if code, _ := do(t, ts, "POST", "/api/companies/"+keepCo.Company.ID+"/merge", `{"other_id":"nao-existe"}`); code != 404 {
+		t.Errorf("merge inexistente: esperava 404, veio %d", code)
+	}
+
+	// 200 caminho feliz.
+	code, merged := do(t, ts, "POST", "/api/companies/"+keepCo.Company.ID+"/merge", `{"other_id":"`+dropCo.Company.ID+`"}`)
+	if code != 200 {
+		t.Fatalf("merge válido: %d %v", code, merged)
+	}
+	if merged["id"] != keepCo.Company.ID || merged["is_target"] != true || len(merged["jobs"].([]any)) != 2 {
+		t.Errorf("empresa unida inesperada: %v", merged)
+	}
+	if code, _ := do(t, ts, "GET", "/api/companies/"+dropCo.Company.ID, ""); code != 404 {
+		t.Errorf("empresa removida deveria retornar 404, veio %d", code)
+	}
+}
+
+func TestMergeCompaniesRequiresRecentMFA(t *testing.T) {
+	e := authSetup(t)
+	e.st.SetClock(func() time.Time { return time.Now().Add(-11 * time.Minute) })
+	ses := e.login(t)
+	e.st.SetClock(time.Now)
+	r := e.st.ForOwner("dono")
+
+	c1, err := r.CreateJob(t.Context(), store.JobInput{
+		Title: "Backend", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora", CompanyWebsite: "https://aurora.example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, err := r.CreateJob(t.Context(), store.JobInput{
+		Title: "Frontend", URL: "https://horizonte.example.org/2", CompanyName: "Consultoria Horizonte", CompanyWebsite: "https://horizonte.example.org",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	code, out := e.req(t, ses, "POST", "/api/companies/"+c1.Company.ID+"/merge", `{"other_id":"`+c2.Company.ID+`"}`)
+	if code != 403 || out["code"] != "mfa_recente" {
+		t.Fatalf("merge sem MFA recente: %d %v", code, out)
+	}
+
+	ses = e.login(t)
+	code, out = e.req(t, ses, "POST", "/api/companies/"+c1.Company.ID+"/merge", `{"other_id":"`+c2.Company.ID+`"}`)
+	if code != 200 {
+		t.Fatalf("merge com MFA recente: %d %v", code, out)
+	}
+}

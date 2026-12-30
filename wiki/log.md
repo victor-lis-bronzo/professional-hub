@@ -371,3 +371,6 @@ type: log
 
 ## [2026-12-30] orchestrate | ui-watchlist-e-formulario-de-fonte
 - Delivered [[ui-watchlist-e-formulario-de-fonte]] (PR #130, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.
+
+## [2026-12-30] orchestrate | empresas-mesclar-duplicadas
+- Delivered [[empresas-mesclar-duplicadas]] (PR #131, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.
