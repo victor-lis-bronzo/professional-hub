@@ -6,7 +6,7 @@ tags: [seguranca]
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [deploy-24x7, contencao-de-dano, 2026-12-21-hospedar-em-ec2]
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # Deploy por tag com GitHub Actions, OIDC e documento SSM fixo
@@ -19,6 +19,7 @@ O deploy era manual (`make bundle`, endereço temporário do S3 e Session Manage
 - Credencial temporária por OIDC; a função só aceita tag `v*` e o `deploy.yml` da `main`.
 - A função grava em `releases/` e roda um único documento SSM, com tag e SHA-256 validados.
 - O deploy troca só o binário; nada do pacote roda como root.
+- Desde 2026-12-30, antes de parar o hub: backup no S3 e ensaio das migrações numa cópia do banco real ([[backup-e-ensaio-antes-do-deploy]]). Falha em um dos dois recusa o deploy.
 
 ## Alternativas
 | Opção | Por que não |
@@ -26,6 +27,7 @@ O deploy era manual (`make bundle`, endereço temporário do S3 e Session Manage
 | Access key em segredo do GitHub | Chave longa que pode vazar |
 | `AWS-RunShellScript` | Quem assumir a função roda qualquer comando como root |
 | Ambiente do GitHub na confiança | O `sub` deixa de ter a tag, e a restrição de refs passaria a depender do plano |
+| Ensaiar as migrações num runner do GitHub | Levaria dados pessoais para fora do servidor e exigiria que a função de deploy lesse backups |
 | Rodar o `install.sh` do pacote a cada deploy | Daria root ao conteúdo do pacote |
 
 ## Consequências
