@@ -148,7 +148,7 @@ updated: 2026-12-30
 - [[docs-empresas-regras-e-modelo]] — docs(companies): update business rules, domain model and tests for company ratings · vertical: vagas · status: completed · issue: #95
 - [[notas-na-empresa]] — Rastreabilidade de testes das regras BR-033, BR-036 a BR-038 · vertical: vagas · status: completed
 - [[watchlist-dados-e-fontes]] — feat(db): add watched companies and job sources · vertical: vagas · status: completed · issue: #97
-- [[watchlist-api-e-fontes]] — feat(api): manage the watchlist and its sources · vertical: base · status: in_progress · issue: #98
+- [[watchlist-api-e-fontes]] — feat(api): manage the watchlist and its sources · vertical: base · status: completed · issue: #98
 - [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: planned · issue: #99
 - [[watchlist-mcp-leitura-e-registro]] — feat(mcp): give the agent the watchlist and record each check · vertical: integracoes · status: completed · issue: #100
 - [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: completed · issue: #101

@@ -1,7 +1,7 @@
 ---
 title: "feat(api): manage the watchlist and its sources"
 type: task
-status: in_progress
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 98
@@ -19,5 +19,5 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/98
 HTTP endpoints for the watchlist screen.
 
 ## Critérios de aceite
-- [ ] Route tests with auth and owner isolation.
-- [ ] Non-https URL returns 400.
+- [x] Route tests with auth and owner isolation.
+- [x] Non-https URL returns 400.
