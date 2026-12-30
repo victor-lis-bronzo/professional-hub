@@ -219,9 +219,14 @@ func (r *Repo) withFit(ctx context.Context, q querier, js ...*Job) error {
 	if err != nil {
 		return err
 	}
+	appCounts, err := r.companyAppCounts(ctx, q, companyIDs...)
+	if err != nil {
+		return err
+	}
 	for _, j := range js {
 		f := ru.fit(*j, ratingsByCompany[j.CompanyID])
 		j.Fit = &f
+		j.CompanyApplications = appCounts[j.CompanyID]
 	}
 	return nil
 }

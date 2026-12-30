@@ -61,7 +61,8 @@ export type Change = Rule & { id: string; action: string; active?: boolean; acto
 export type Rules = { must: string[]; minimums: Minimums; by_size: boolean; first: string[]; later: string[] }
 
 export type PointKey = 'horario' | 'beneficios' | 'qualidade'
-export type Point = { key: PointKey; score: number | null; min: number | null }
+export type RatingScope = 'geral' | 'ti' | 'outro_setor' | 'nao_se_sabe'
+export type Point = { key: PointKey; score: number | null; min: number | null; source?: 'vaga' | 'empresa'; scope?: RatingScope; rated_at?: string }
 export type Fit = { group: 'primeiro' | 'depois' | 'unico' | 'confirmar' | 'abaixo'; points: Point[]; missing?: string[]; required?: string; size_name?: string }
 // Por que a vaga entrou: notas e mínimos do dia do registro, que nunca mudam.
 export type Entry = Fit & { must?: string[]; compat?: number; at: string }
@@ -72,10 +73,36 @@ export type Job = {
   quality_score?: number; quality_note?: string; quality_origin?: string
   hours_score?: number; hours_note?: string; hours_origin?: string
   benefits_score?: number; benefits_note?: string; benefits_origin?: string
-  company_size?: string; fit?: Fit
+  company_size?: string; fit?: Fit; company_applications?: number
   my_score?: number; my_note?: string
   origin: string; status: string; discard_suggested_reason?: string; discard_reason?: string; created_at: string
 }
+export type CompanyRating = {
+  id: string; company_id: string; kind: PointKey; score: number | null; note: string
+  origin: 'agente' | 'usuario'; scope: RatingScope; created_at: string
+}
+export type Company = {
+  id: string; name: string; website?: string; notes?: string
+  size?: string; size_origin?: string; is_target: boolean; my_score?: number; my_note?: string
+  links?: Link[]; files?: FileItem[]; created_at: string; updated_at: string
+}
+export type CompanySummary = Company & {
+  ratings: Partial<Record<PointKey, CompanyRating>>
+  job_count: number
+  application_count: number
+}
+export type CompanyDetail = Company & {
+  ratings: Partial<Record<PointKey, CompanyRating>>
+  rating_history: CompanyRating[]
+  jobs: Job[]
+  applications: Application[]
+}
+export type FoundJob = {
+  id: string; company_id: string; company_name: string; title: string; url: string
+  location?: string; description?: string; state: string; reason?: string
+  compat_score?: number; compat_note?: string; job_id?: string; created_at: string; updated_at: string
+}
+
 export type Link = { id: string; label: string; url: string; purpose: string; origin?: string }
 export type FileItem = { id: string; label: string; filename: string; mime_type: string; size_bytes: number; origin: string; created_at: string }
 export type JobDetail = {

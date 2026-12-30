@@ -58,6 +58,7 @@ type Job struct {
 	CreatedAt              string `json:"created_at"`
 	UpdatedAt              string `json:"updated_at"`
 	Fit                    *Fit   `json:"fit,omitempty"` // encaixe nos critérios em uso, calculado na leitura
+	CompanyApplications    int    `json:"company_applications"`
 }
 
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,

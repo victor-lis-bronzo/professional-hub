@@ -21,12 +21,21 @@ const (
 )
 
 // CompanyDetail reúne o que o hub sabe sobre uma empresa: dados, notas atuais,
-// vagas passadas e candidaturas com status.
+// histórico de notas, vagas passadas e candidaturas com status.
 type CompanyDetail struct {
-	Company      Company                  `json:"company"`
-	Ratings      map[string]CompanyRating `json:"ratings"`
-	Jobs         []Job                    `json:"jobs"`
-	Applications []Application            `json:"applications"`
+	Company       Company                  `json:"company"`
+	Ratings       map[string]CompanyRating `json:"ratings"`
+	RatingHistory []CompanyRating          `json:"rating_history"`
+	Jobs          []Job                    `json:"jobs"`
+	Applications  []Application            `json:"applications"`
+}
+
+// CompanySummary resume uma empresa para a listagem da interface.
+type CompanySummary struct {
+	Company
+	Ratings          map[string]CompanyRating `json:"ratings"`
+	JobCount         int                      `json:"job_count"`
+	ApplicationCount int                      `json:"application_count"`
 }
 
 // Origem efetiva de um ponto no encaixe da vaga.
@@ -116,11 +125,10 @@ func (r *Repo) rateCompany(ctx context.Context, q querier, companyID, kind strin
 //     ignora as linhas anteriores do usuário e deixa valer o agente;
 //  2. senão, última linha de origem agente cujo escopo não seja outro_setor;
 //  3. senão, sem dado (ausente do mapa).
-func (r *Repo) currentRatings(ctx context.Context, q querier, companyIDs ...string) (map[string]map[string]CompanyRating, error) {
-	out := map[string]map[string]CompanyRating{}
+func uniqueIDArgs(owner string, companyIDs []string) ([]any, []string) {
 	seen := make(map[string]bool, len(companyIDs))
 	ids := make([]any, 0, len(companyIDs)+1)
-	ids = append(ids, r.owner)
+	ids = append(ids, owner)
 	placeholders := make([]string, 0, len(companyIDs))
 	for _, id := range companyIDs {
 		if id == "" || seen[id] {
@@ -130,6 +138,12 @@ func (r *Repo) currentRatings(ctx context.Context, q querier, companyIDs ...stri
 		ids = append(ids, id)
 		placeholders = append(placeholders, "?")
 	}
+	return ids, placeholders
+}
+
+func (r *Repo) currentRatings(ctx context.Context, q querier, companyIDs ...string) (map[string]map[string]CompanyRating, error) {
+	out := map[string]map[string]CompanyRating{}
+	ids, placeholders := uniqueIDArgs(r.owner, companyIDs)
 	if len(placeholders) == 0 {
 		return out, nil
 	}
@@ -245,6 +259,9 @@ func (r *Repo) loadCompanyDetail(ctx context.Context, q querier, companyID strin
 	if d.Ratings == nil {
 		d.Ratings = map[string]CompanyRating{}
 	}
+	if d.RatingHistory, err = r.companyRatingHistory(ctx, q, companyID); err != nil {
+		return err
+	}
 	d.Jobs, err = r.queryJobs(ctx, q, `AND j.company_id = ? ORDER BY j.id DESC`, companyID)
 	if err != nil {
 		return err
@@ -329,6 +346,170 @@ func (r *Repo) RateCompanyMany(ctx context.Context, companyID string, ratings ma
 			if kept {
 				warns = append(warns, Warning{Code: "tamanho_do_usuario", Message: "o tamanho da empresa foi corrigido pelo usuário e continua valendo"})
 			}
+		}
+		return r.loadCompanyDetail(ctx, q, companyID, &d)
+	})
+	return
+}
+
+func (r *Repo) companyRatingHistory(ctx context.Context, q querier, companyID string) ([]CompanyRating, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, company_id, kind, score, note, origin, scope, created_at
+		FROM company_ratings
+		WHERE owner_id = ? AND company_id = ?
+		ORDER BY created_at DESC, id DESC`, r.owner, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CompanyRating{}
+	for rows.Next() {
+		var cr CompanyRating
+		if err := rows.Scan(&cr.ID, &cr.CompanyID, &cr.Kind, &cr.Score, &cr.Note, &cr.Origin, &cr.Scope, &cr.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, cr)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) companyJobCounts(ctx context.Context, q querier, companyIDs ...string) (map[string]int, error) {
+	out := map[string]int{}
+	ids, placeholders := uniqueIDArgs(r.owner, companyIDs)
+	if len(placeholders) == 0 {
+		return out, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT company_id, COUNT(*)
+		FROM jobs
+		WHERE owner_id = ? AND deleted_at IS NULL AND company_id IN (`+strings.Join(placeholders, ",")+`)
+		GROUP BY company_id`, ids...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) companyAppCounts(ctx context.Context, q querier, companyIDs ...string) (map[string]int, error) {
+	out := map[string]int{}
+	ids, placeholders := uniqueIDArgs(r.owner, companyIDs)
+	if len(placeholders) == 0 {
+		return out, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT j.company_id, COUNT(*)
+		FROM applications a
+		JOIN jobs j ON j.owner_id = a.owner_id AND j.id = a.job_id
+		WHERE a.owner_id = ? AND j.deleted_at IS NULL AND j.company_id IN (`+strings.Join(placeholders, ",")+`)
+		GROUP BY j.company_id`, ids...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
+// ListCompanySummaries devolve as empresas do dono com notas atuais, tamanho,
+// alvo, nota pessoal e contagens de vagas e candidaturas.
+func (r *Repo) ListCompanySummaries(ctx context.Context) (out []CompanySummary, err error) {
+	out = []CompanySummary{}
+	err = r.read(ctx, func(q querier) error {
+		rows, e := r.companyRows(ctx, q)
+		if e != nil {
+			return e
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		ids := make([]string, len(rows))
+		for i, c := range rows {
+			ids[i] = c.ID
+		}
+		ratingsByCompany, e := r.currentRatings(ctx, q, ids...)
+		if e != nil {
+			return e
+		}
+		jobCounts, e := r.companyJobCounts(ctx, q, ids...)
+		if e != nil {
+			return e
+		}
+		appCounts, e := r.companyAppCounts(ctx, q, ids...)
+		if e != nil {
+			return e
+		}
+		for _, row := range rows {
+			full, e2 := r.getCompany(ctx, q, row.ID)
+			if e2 != nil {
+				return e2
+			}
+			ratings := ratingsByCompany[row.ID]
+			if ratings == nil {
+				ratings = map[string]CompanyRating{}
+			}
+			out = append(out, CompanySummary{
+				Company:          full,
+				Ratings:          ratings,
+				JobCount:         jobCounts[row.ID],
+				ApplicationCount: appCounts[row.ID],
+			})
+		}
+		return nil
+	})
+	return
+}
+
+// RateCompanyMine grava (ou, com score nulo, limpa) a nota pessoal do usuário na empresa.
+func (r *Repo) RateCompanyMine(ctx context.Context, companyID string, score *int, note string) (d CompanyDetail, err error) {
+	note = strings.TrimSpace(norm.Text(note))
+	if score != nil {
+		if *score < 0 || *score > 10 {
+			return CompanyDetail{}, invalid("a nota vai de 0 a 10 (recebi %d)", *score)
+		}
+	} else {
+		note = ""
+	}
+	err = r.tx(ctx, func(q querier) error {
+		res, e := q.ExecContext(ctx, `UPDATE companies SET my_score = ?, my_note = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			score, note, r.ts(), r.owner, companyID)
+		if e != nil {
+			return e
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: empresa %s", ErrNotFound, companyID)
+		}
+		return r.loadCompanyDetail(ctx, q, companyID, &d)
+	})
+	return
+}
+
+// SetCompanyTarget marca ou desmarca uma empresa como alvo.
+func (r *Repo) SetCompanyTarget(ctx context.Context, companyID string, target bool) (d CompanyDetail, err error) {
+	flag := 0
+	if target {
+		flag = 1
+	}
+	err = r.tx(ctx, func(q querier) error {
+		res, e := q.ExecContext(ctx, `UPDATE companies SET is_target = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			flag, r.ts(), r.owner, companyID)
+		if e != nil {
+			return e
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: empresa %s", ErrNotFound, companyID)
 		}
 		return r.loadCompanyDetail(ctx, q, companyID, &d)
 	})
