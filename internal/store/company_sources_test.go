@@ -306,4 +306,10 @@ func TestCompanySourcesOwnerIsolation(t *testing.T) {
 	if _, err := other.RecordSourceCheck(ctx, src.ID, true, 10, ""); !errors.Is(err, ErrNotFound) {
 		t.Errorf("other.RecordSourceCheck: got %v, want ErrNotFound", err)
 	}
+	if err := other.DeleteCompanySource(ctx, src.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("other.DeleteCompanySource: got %v, want ErrNotFound", err)
+	}
+	if wl, err := other.GetWatchlist(ctx); err != nil || len(wl.Companies) != 0 {
+		t.Errorf("other.GetWatchlist: got (%+v, %v), want empty", wl, err)
+	}
 }
