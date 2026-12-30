@@ -164,7 +164,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_criterios,consultar_vaga,consultar_vagas,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
+	want := "avaliar_empresa,avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
 		"marcar_candidatura_enviada,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
@@ -242,7 +242,8 @@ func TestFluxoDeCuradoria(t *testing.T) {
 	}
 	av := e.mustCall(t, "avaliar_vaga", map[string]any{"id": id, "compat_score": 8, "compat_note": "casa com o critério e a stack",
 		"quality_score": 6, "quality_note": "Glassdoor 3,5/5 (40 avaliações)"})
-	if str(av, "job", "compat_origin") != "agente" || av["job"].(map[string]any)["quality_score"].(float64) != 6 {
+	qp := fitPoint(t, av["job"].(map[string]any), store.RatingQuality)
+	if str(av, "job", "compat_origin") != "agente" || qp["score"] != 6.0 || str(qp, "source") != store.PointSourceCompany {
 		t.Errorf("avaliar_vaga: %v", av)
 	}
 	if _, msg := e.call(t, "avaliar_vaga", map[string]any{"id": id, "quality_score": 5}); !strings.Contains(msg, "justificativa") {

@@ -67,8 +67,17 @@ func TestExemplosDasRegrasDeVagas(t *testing.T) {
 		}
 	})
 	t.Run("BR-033/E1: notas no mínimo ou acima entram com nota e texto", func(t *testing.T) {
-		if j, msg := vaga(mid, 7, nil); j["hours_score"] != 7.0 || str(j, "hours_note") == "" || str(j, "benefits_note") == "" || str(j, "quality_note") == "" {
+		j, msg := vaga(mid, 7, nil)
+		hp := fitPoint(t, j, store.RatingHours)
+		if hp["score"] != 7.0 || str(hp, "source") != store.PointSourceCompany {
 			t.Errorf("%v %q", j, msg)
+		}
+		emp := e.mustCall(t, "consultar_empresa", map[string]any{"company_id": str(j, "company_id")})
+		ratings, _ := emp["ratings"].(map[string]any)
+		for _, k := range []string{store.RatingHours, store.RatingBenefits, store.RatingQuality} {
+			if str(ratings, k, "note") == "" {
+				t.Errorf("empresa sem texto em %s: %v", k, ratings)
+			}
 		}
 	})
 	t.Run("BR-033/E2: reputação 9 não compensa horário 3", func(t *testing.T) {

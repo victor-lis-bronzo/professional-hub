@@ -15,7 +15,9 @@ const howToDecide = `Como usar os critérios:
 - minimums: nota mínima da empresa em horário (hours), benefícios (benefits) e reputação (reputation). Não há média: um ponto abaixo do mínimo barra a vaga, mesmo que os outros sejam 10 e a empresa seja famosa. O hub recusa o registro.
 - role "tamanho": são alternativas e só ordenam (shows_first aparece antes). Não barram. Informe em company_size o id do critério em que a empresa se encaixa, "outro" se não for nenhum, ou deixe vazio se não souber.
 
-Notas da empresa, de 0 a 10, em toda vaga, sempre com um texto que o usuário vai ler e a fonte:
+Notas da empresa, de 0 a 10, sempre com um texto que o usuário vai ler e a fonte:
+- Antes de pesquisar uma empresa, chame consultar_empresa: pesquise apenas os pontos que faltam. Ao registrar outra vaga de empresa já avaliada, os pontos existentes são opcionais.
+- Escopo (*_scope): geral, ti, outro_setor, nao_se_sabe (padrão) ou esta_vaga. Só esta_vaga grava exceção na vaga; os demais gravam na empresa. Crítica de outro_setor não barra: conta como sem dado.
 - Horário (hours): 9 = relatos de cobrança só no prazo combinado; 7 = em geral respeitado; 4 ou menos = queixas repetidas de mensagem, cobrança ou plantão fora do horário.
 - Benefícios (benefits): 9 = saúde, alimentação e vários extras; 7 = bons; 4 = só o básico da lei. Diga quais são.
 - Reputação (quality): 9 = muito boa em mais de uma fonte; 7 = mais elogios do que queixas; 4 = mais queixas do que elogios.

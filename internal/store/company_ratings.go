@@ -11,12 +11,23 @@ import (
 )
 
 // Escopo de uma avaliação da empresa. Crítica de outro setor não barra (conta como sem dado).
+// ScopeThisJob é usado só no registro/avaliação de vaga para gravar exceção daquele time.
 const (
 	ScopeGeneral   = "geral"
 	ScopeTI        = "ti"
 	ScopeOtherDept = "outro_setor"
 	ScopeUnknown   = "nao_se_sabe"
+	ScopeThisJob   = "esta_vaga"
 )
+
+// CompanyDetail reúne o que o hub sabe sobre uma empresa: dados, notas atuais,
+// vagas passadas e candidaturas com status.
+type CompanyDetail struct {
+	Company      Company                  `json:"company"`
+	Ratings      map[string]CompanyRating `json:"ratings"`
+	Jobs         []Job                    `json:"jobs"`
+	Applications []Application            `json:"applications"`
+}
 
 // Origem efetiva de um ponto no encaixe da vaga.
 const (
@@ -186,4 +197,140 @@ func (r *Repo) currentRatings(ctx context.Context, q querier, companyIDs ...stri
 		out[k.companyID][k.kind] = *pick
 	}
 	return out, nil
+}
+
+func scopeOrDefault(scopes map[string]string, kind string) string {
+	if scopes == nil || scopes[kind] == "" {
+		return ScopeUnknown
+	}
+	return scopes[kind]
+}
+
+// GetCompanyDetail devolve os dados da empresa, notas atuais (com escopo, origem e data),
+// vagas passadas e candidaturas com status. Busca por company_id ou company_name.
+func (r *Repo) GetCompanyDetail(ctx context.Context, id, name string) (d CompanyDetail, err error) {
+	err = r.read(ctx, func(q querier) error {
+		var companyID string
+		switch {
+		case strings.TrimSpace(id) != "":
+			companyID = strings.TrimSpace(id)
+		case !norm.IsEmpty(name):
+			key := norm.NameKey(name)
+			err := q.QueryRowContext(ctx, `SELECT id FROM companies WHERE owner_id = ? AND name_key = ? ORDER BY id LIMIT 1`,
+				r.owner, key).Scan(&companyID)
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("%w: empresa %q", ErrNotFound, norm.Text(name))
+			}
+			if err != nil {
+				return err
+			}
+		default:
+			return invalid("informe company_id ou company_name")
+		}
+		return r.loadCompanyDetail(ctx, q, companyID, &d)
+	})
+	return
+}
+
+func (r *Repo) loadCompanyDetail(ctx context.Context, q querier, companyID string, d *CompanyDetail) error {
+	var err error
+	if d.Company, err = r.getCompany(ctx, q, companyID); err != nil {
+		return err
+	}
+	byCompany, err := r.currentRatings(ctx, q, companyID)
+	if err != nil {
+		return err
+	}
+	d.Ratings = byCompany[companyID]
+	if d.Ratings == nil {
+		d.Ratings = map[string]CompanyRating{}
+	}
+	d.Jobs, err = r.queryJobs(ctx, q, `AND j.company_id = ? ORDER BY j.id DESC`, companyID)
+	if err != nil {
+		return err
+	}
+	if d.Jobs == nil {
+		d.Jobs = []Job{}
+	}
+	ps := make([]*Job, len(d.Jobs))
+	for i := range d.Jobs {
+		ps[i] = &d.Jobs[i]
+	}
+	if err = r.withFit(ctx, q, ps...); err != nil {
+		return err
+	}
+	d.Applications, err = r.queryApplications(ctx, q, false, `AND j.company_id = ? ORDER BY a.id DESC`, companyID)
+	if err != nil {
+		return err
+	}
+	if d.Applications == nil {
+		d.Applications = []Application{}
+	}
+	return nil
+}
+
+// setCompanySizeOnCompany grava o tamanho diretamente na empresa (companies.size).
+// O agente não sobrescreve um tamanho corrigido pelo usuário.
+func (r *Repo) setCompanySizeOnCompany(ctx context.Context, q querier, companyID, size, actor string) (kept bool, err error) {
+	if size != "" && size != SizeOther {
+		c, err := r.getCriteria(ctx, q, `AND id = ?`, size)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return false, err
+		}
+		if err != nil || c.Role != RoleSize {
+			return false, invalid("tamanho da empresa %q desconhecido: use o id de um critério de tamanho, %q ou vazio", size, SizeOther)
+		}
+	}
+	var cur, origin string
+	if err = q.QueryRowContext(ctx, `SELECT size, size_origin FROM companies WHERE owner_id = ? AND id = ?`, r.owner, companyID).Scan(&cur, &origin); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, fmt.Errorf("%w: empresa %s", ErrNotFound, companyID)
+		}
+		return false, err
+	}
+	if cur == size {
+		return false, nil
+	}
+	if actor == ActorAgent && origin == ActorUser {
+		return true, nil
+	}
+	if size == "" {
+		actor = ""
+	}
+	_, err = q.ExecContext(ctx, `UPDATE companies SET size = ?, size_origin = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+		size, actor, r.ts(), r.owner, companyID)
+	return false, err
+}
+
+// RateCompanyMany grava notas da empresa (com escopo) e/ou tamanho da empresa.
+// Salva mesmo abaixo do mínimo. O agente não sobrescreve nota ou tamanho corrigido pelo usuário.
+func (r *Repo) RateCompanyMany(ctx context.Context, companyID string, ratings map[string]Rating, scopes map[string]string, size *string, actor string) (d CompanyDetail, warns []Warning, err error) {
+	if len(ratings) == 0 && size == nil {
+		return CompanyDetail{}, nil, invalid("envie ao menos uma nota (0 a 10) com a justificativa, o texto de um ponto sem dado ou o tamanho da empresa")
+	}
+	err = r.tx(ctx, func(q querier) error {
+		if _, e := r.getCompany(ctx, q, companyID); e != nil {
+			return e
+		}
+		for kind, v := range ratings {
+			w, e := r.rateCompany(ctx, q, companyID, kind, v, scopeOrDefault(scopes, kind), actor)
+			if e != nil {
+				return e
+			}
+			if w != nil {
+				warns = append(warns, *w)
+			}
+		}
+		if size != nil {
+			kept, e := r.setCompanySizeOnCompany(ctx, q, companyID, *size, actor)
+			if e != nil {
+				return e
+			}
+			if kept {
+				warns = append(warns, Warning{Code: "tamanho_do_usuario", Message: "o tamanho da empresa foi corrigido pelo usuário e continua valendo"})
+			}
+		}
+		return r.loadCompanyDetail(ctx, q, companyID, &d)
+	})
+	return
 }
