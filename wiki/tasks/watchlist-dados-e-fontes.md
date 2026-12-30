@@ -1,7 +1,7 @@
 ---
 title: "feat(db): add watched companies and job sources"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 97
