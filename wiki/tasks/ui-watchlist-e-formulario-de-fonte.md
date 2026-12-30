@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the Watchlist view and source form"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 99
