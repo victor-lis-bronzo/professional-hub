@@ -1,7 +1,7 @@
 ---
 title: "docs(companies): update business rules, domain model and tests for company ratings"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: medium
 github_issue: 95
