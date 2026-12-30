@@ -37,24 +37,6 @@ type Blobs interface {
 	Delete(key string) error
 }
 
-func (a *API) listCompanies(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	cs, err := repo.ListCompanies(r.Context())
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"companies": cs})
-}
-
-func (a *API) getCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	c, err := repo.GetCompany(r.Context(), r.PathValue("id"))
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, c)
-}
-
 func (a *API) addLink(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	var b struct {
 		Label   string `json:"label"`

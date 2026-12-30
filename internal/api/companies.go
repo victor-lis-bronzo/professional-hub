@@ -1,0 +1,184 @@
+package api
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+)
+
+// companyDetailResponse achata Company no topo (mantendo links/files acessíveis
+// diretamente) e acrescenta notas atuais, histórico, vagas e candidaturas.
+type companyDetailResponse struct {
+	store.Company
+	Ratings       map[string]store.CompanyRating `json:"ratings"`
+	RatingHistory []store.CompanyRating          `json:"rating_history"`
+	Jobs          []store.Job                    `json:"jobs"`
+	Applications  []store.Application            `json:"applications"`
+}
+
+func toCompanyDetailResponse(d store.CompanyDetail) companyDetailResponse {
+	ratings := d.Ratings
+	if ratings == nil {
+		ratings = map[string]store.CompanyRating{}
+	}
+	history := d.RatingHistory
+	if history == nil {
+		history = []store.CompanyRating{}
+	}
+	jobs := d.Jobs
+	if jobs == nil {
+		jobs = []store.Job{}
+	}
+	apps := d.Applications
+	if apps == nil {
+		apps = []store.Application{}
+	}
+	return companyDetailResponse{
+		Company:       d.Company,
+		Ratings:       ratings,
+		RatingHistory: history,
+		Jobs:          jobs,
+		Applications:  apps,
+	}
+}
+
+func (a *API) listCompanies(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	cs, err := repo.ListCompanySummaries(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if cs == nil {
+		cs = []store.CompanySummary{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"companies": cs})
+}
+
+func (a *API) getCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	d, err := repo.GetCompanyDetail(r.Context(), r.PathValue("id"), "")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
+func (a *API) rateCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Score *int   `json:"score"`
+		Note  string `json:"note"`
+		Scope string `json:"scope"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil || b.Score == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe score (0 a 10) e note (justificativa)")
+		return
+	}
+	kind := r.PathValue("kind")
+	var scopes map[string]string
+	if b.Scope != "" {
+		scopes = map[string]string{kind: b.Scope}
+	}
+	d, _, err := repo.RateCompanyMany(r.Context(), r.PathValue("id"),
+		map[string]store.Rating{kind: {Score: b.Score, Note: b.Note}},
+		scopes, nil, store.ActorUser)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
+func (a *API) clearCompanyRating(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	kind := r.PathValue("kind")
+	d, _, err := repo.RateCompanyMany(r.Context(), r.PathValue("id"),
+		map[string]store.Rating{kind: {Score: nil, Note: ""}},
+		nil, nil, store.ActorUser)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
+func (a *API) rateCompanyMine(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Score *int   `json:"score"`
+		Note  string `json:"note"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil || b.Score == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe score (0 a 10); note é opcional")
+		return
+	}
+	d, err := repo.RateCompanyMine(r.Context(), r.PathValue("id"), b.Score, b.Note)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
+func (a *API) clearCompanyMine(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	d, err := repo.RateCompanyMine(r.Context(), r.PathValue("id"), nil, "")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
+func (a *API) setCompanyTarget(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Target *bool `json:"target"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil || b.Target == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe target (true ou false)")
+		return
+	}
+	d, err := repo.SetCompanyTarget(r.Context(), r.PathValue("id"), *b.Target)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
+func (a *API) listReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	items, err := repo.ListReview(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if items == nil {
+		items = []store.FoundJob{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) releaseReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil || strings.TrimSpace(b.Reason) == "" {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe o motivo para liberar a vaga")
+		return
+	}
+	j, err := repo.Release(r.Context(), r.PathValue("id"), b.Reason)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, j)
+}
+
+func (a *API) keepReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	f, err := repo.KeepBlocked(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, f)
+}

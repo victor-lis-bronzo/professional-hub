@@ -1,0 +1,362 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+)
+
+func intPtr(v int) *int { return &v }
+
+func doNoAuth(t *testing.T, tsURL, method, path, body string) int {
+	t.Helper()
+	req, _ := http.NewRequest(method, tsURL+path, strings.NewReader(body))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+func TestEmpresasListaDetalheNotasEAlvo(t *testing.T) {
+	ts, st := srv(t, "alice")
+	var tick atomic.Int64
+	base := time.Now()
+	st.SetClock(func() time.Time { return base.Add(time.Duration(tick.Add(1)) * time.Millisecond) })
+	r := st.ForOwner("alice")
+
+	// Critério com mínimos para validar fit source/scope/rated_at e reavaliar.
+	if _, err := r.SaveCriteria(t.Context(), store.CriteriaInput{
+		Name:        "Empresa boa",
+		Description: "mínimos",
+		Role:        store.RoleRequired,
+		Minimums:    &store.Minimums{Hours: intPtr(7), Benefits: intPtr(6), Reputation: intPtr(6)},
+		Activate:    true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Cria vaga com notas na empresa (origem agente).
+	res, err := r.CreateJob(t.Context(), store.JobInput{
+		Title:       "Engenheiro Backend",
+		URL:         "https://aurora.example.com/vagas/1",
+		CompanyName: "Empresa Aurora",
+		ResearchLinks: []store.LinkInput{
+			{Label: "Pesquisa", URL: "https://avaliacoes.example.com/aurora"},
+		},
+		Ratings: map[string]store.Rating{
+			store.RatingCompat:   {Score: intPtr(8), Note: "aderente ao stack"},
+			store.RatingHours:    {Score: intPtr(8), Note: "relatos positivos de horário"},
+			store.RatingBenefits: {Score: intPtr(7), Note: "VR e plano de saúde"},
+			store.RatingQuality:  {Score: intPtr(7), Note: "boa reputação"},
+		},
+		RatingScopes: map[string]string{
+			store.RatingHours:    store.ScopeTI,
+			store.RatingBenefits: store.ScopeGeneral,
+			store.RatingQuality:  store.ScopeTI,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cid := res.Company.ID
+	jobID := res.Job.ID
+
+	// Cria candidatura para validar contagens.
+	if _, err := r.TransitionJob(t.Context(), jobID, store.JobApproved, store.ActorUser, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.CreateApplication(t.Context(), store.ApplicationInput{
+		JobID:           jobID,
+		CVData:          json.RawMessage(`{"name":"Maria Exemplo","email":"maria@example.com","experience":[{"role":"Dev"}]}`),
+		TemplateVersion: "v1",
+		CompilerVersion: "c",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// PUT /companies/{id}/ratings/{kind} sem score -> 400.
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+cid+"/ratings/horario", `{"note":"sem nota"}`); code != 400 {
+		t.Errorf("rating sem score: %d", code)
+	}
+	// PUT /companies/{id}/ratings/{kind} grava com origem usuario.
+	code, det := do(t, ts, "PUT", "/api/companies/"+cid+"/ratings/horario", `{"score":9,"note":"confirmado na entrevista","scope":"ti"}`)
+	if code != 200 {
+		t.Fatalf("PUT rating: %d %v", code, det)
+	}
+	hr := det["ratings"].(map[string]any)["horario"].(map[string]any)
+	if hr["score"] != 9.0 || hr["origin"] != store.ActorUser || hr["scope"] != store.ScopeTI {
+		t.Errorf("rating horario: %v", hr)
+	}
+
+	// PUT /companies/{id}/my-rating sem score -> 400; válido -> salva.
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+cid+"/my-rating", `{"note":"sem nota"}`); code != 400 {
+		t.Errorf("my-rating sem score: %d", code)
+	}
+	code, det = do(t, ts, "PUT", "/api/companies/"+cid+"/my-rating", `{"score":10,"note":"primeira opção"}`)
+	if code != 200 || det["my_score"] != 10.0 || det["my_note"] != "primeira opção" {
+		t.Errorf("PUT my-rating: %d %v", code, det)
+	}
+
+	// PUT /companies/{id}/target sem target -> 400; válido -> marca como alvo.
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+cid+"/target", `{}`); code != 400 {
+		t.Errorf("target sem campo: %d", code)
+	}
+	code, det = do(t, ts, "PUT", "/api/companies/"+cid+"/target", `{"target":true}`)
+	if code != 200 || det["is_target"] != true {
+		t.Errorf("PUT target: %d %v", code, det)
+	}
+
+	// GET /companies inclui notas atuais, tamanho, is_target, my_score, job_count, application_count.
+	code, list := do(t, ts, "GET", "/api/companies", "")
+	if code != 200 {
+		t.Fatalf("GET /companies: %d %v", code, list)
+	}
+	cs := list["companies"].([]any)
+	if len(cs) != 1 {
+		t.Fatalf("esperava 1 empresa, veio %d", len(cs))
+	}
+	c0 := cs[0].(map[string]any)
+	if c0["is_target"] != true || c0["my_score"] != 10.0 || c0["job_count"] != 1.0 || c0["application_count"] != 1.0 {
+		t.Errorf("resumo da empresa: %v", c0)
+	}
+	if c0["ratings"].(map[string]any)["horario"].(map[string]any)["score"] != 9.0 {
+		t.Errorf("rating na lista: %v", c0["ratings"])
+	}
+
+	// GET /companies/{id} inclui rating_history, jobs, applications, links.
+	code, full := do(t, ts, "GET", "/api/companies/"+cid, "")
+	if code != 200 {
+		t.Fatalf("GET /companies/{id}: %d %v", code, full)
+	}
+	if len(full["rating_history"].([]any)) != 4 { // 3 do agente + 1 do usuário
+		t.Errorf("rating_history: %v", full["rating_history"])
+	}
+	if len(full["jobs"].([]any)) != 1 || len(full["applications"].([]any)) != 1 || len(full["links"].([]any)) != 1 {
+		t.Errorf("detalhe da empresa incompleto: %v", full)
+	}
+
+	// GET /jobs e GET /jobs/{id} incluem origem/escopo/data do ponto e company_applications.
+	code, jList := do(t, ts, "GET", "/api/jobs", "")
+	if code != 200 {
+		t.Fatalf("GET /jobs: %d %v", code, jList)
+	}
+	j0 := jList["jobs"].([]any)[0].(map[string]any)
+	if j0["company_applications"] != 1.0 {
+		t.Errorf("company_applications em /jobs: %v", j0["company_applications"])
+	}
+	checkPointMeta := func(job map[string]any) {
+		pts := job["fit"].(map[string]any)["points"].([]any)
+		for _, raw := range pts {
+			p := raw.(map[string]any)
+			if p["key"] == "horario" {
+				if p["source"] != store.PointSourceCompany || p["scope"] != store.ScopeTI || p["rated_at"] == "" {
+					t.Errorf("ponto horario sem metadados: %v", p)
+				}
+			}
+		}
+	}
+	checkPointMeta(j0)
+
+	code, jDet := do(t, ts, "GET", "/api/jobs/"+jobID, "")
+	if code != 200 {
+		t.Fatalf("GET /jobs/{id}: %d %v", code, jDet)
+	}
+	jMap := jDet["job"].(map[string]any)
+	if jMap["company_applications"] != 1.0 {
+		t.Errorf("company_applications em /jobs/{id}: %v", jMap["company_applications"])
+	}
+	checkPointMeta(jMap)
+
+	// DELETE /companies/{id}/ratings/{kind} limpa nota do usuário e volta a valer a do agente.
+	code, det = do(t, ts, "DELETE", "/api/companies/"+cid+"/ratings/horario", "")
+	if code != 200 {
+		t.Fatalf("DELETE rating: %d %v", code, det)
+	}
+	hr = det["ratings"].(map[string]any)["horario"].(map[string]any)
+	if hr["score"] != 8.0 || hr["origin"] != store.ActorAgent {
+		t.Errorf("rating após delete: %v", hr)
+	}
+	// Verifica que o limpar ficou registrado com origem usuario no histórico.
+	hist := det["rating_history"].([]any)
+	if hist[0].(map[string]any)["origin"] != store.ActorUser || hist[0].(map[string]any)["score"] != nil {
+		t.Errorf("histórico após limpar: %v", hist[0])
+	}
+
+	// DELETE /companies/{id}/my-rating limpa my_score e my_note.
+	code, det = do(t, ts, "DELETE", "/api/companies/"+cid+"/my-rating", "")
+	if code != 200 || det["my_score"] != nil || det["my_note"] != nil {
+		t.Errorf("DELETE my-rating: %d %v", code, det)
+	}
+}
+
+func TestReavaliarListaLiberarEManter(t *testing.T) {
+	ts, st := srv(t, "alice")
+	r := st.ForOwner("alice")
+
+	if _, err := r.SaveCriteria(t.Context(), store.CriteriaInput{
+		Name:        "Empresa boa",
+		Description: "mínimos",
+		Role:        store.RoleRequired,
+		Minimums:    &store.Minimums{Hours: intPtr(7), Benefits: intPtr(6), Reputation: intPtr(6)},
+		Activate:    true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Duas vagas barradas pela nota da empresa, com compatibilidade >= 7.
+	_, _ = r.CreateJob(t.Context(), store.JobInput{
+		Title:       "Desenvolvedora Go",
+		URL:         "https://boreal.example.com/vagas/1",
+		CompanyName: "Empresa Boreal",
+		Ratings: map[string]store.Rating{
+			store.RatingCompat:   {Score: intPtr(8), Note: "ótima aderência"},
+			store.RatingHours:    {Score: intPtr(4), Note: "relatos de hora extra"},
+			store.RatingBenefits: {Score: intPtr(7), Note: "bons benefícios"},
+			store.RatingQuality:  {Score: intPtr(7), Note: "boa reputação"},
+		},
+	})
+	_, _ = r.CreateJob(t.Context(), store.JobInput{
+		Title:       "Desenvolvedora SRE",
+		URL:         "https://boreal.example.com/vagas/2",
+		CompanyName: "Empresa Boreal",
+		Ratings: map[string]store.Rating{
+			store.RatingCompat:   {Score: intPtr(9), Note: "perfeito para o perfil"},
+			store.RatingHours:    {Score: intPtr(4), Note: "relatos de hora extra"},
+			store.RatingBenefits: {Score: intPtr(7), Note: "bons benefícios"},
+			store.RatingQuality:  {Score: intPtr(7), Note: "boa reputação"},
+		},
+	})
+
+	// GET /review lista as duas vagas barradas.
+	code, rev := do(t, ts, "GET", "/api/review", "")
+	if code != 200 {
+		t.Fatalf("GET /review: %d %v", code, rev)
+	}
+	items := rev["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("esperava 2 itens em /review, veio %d", len(items))
+	}
+	id1 := items[0].(map[string]any)["id"].(string)
+	id2 := items[1].(map[string]any)["id"].(string)
+
+	// POST /review/{id}/release sem motivo -> 400.
+	if code, _ := do(t, ts, "POST", "/api/review/"+id1+"/release", `{}`); code != 400 {
+		t.Errorf("release sem reason: %d", code)
+	}
+	if code, _ := do(t, ts, "POST", "/api/review/"+id1+"/release", `{"reason":"   "}`); code != 400 {
+		t.Errorf("release com reason vazio: %d", code)
+	}
+
+	// POST /review/{id}/release com motivo -> cria vaga com exceção de origem usuario.
+	code, job := do(t, ts, "POST", "/api/review/"+id1+"/release", `{"reason":"quero conversar com o time"}`)
+	if code != 200 {
+		t.Fatalf("POST release: %d %v", code, job)
+	}
+	if job["status"] != store.JobToReview || job["hours_origin"] != store.ActorUser || job["hours_note"] != "quero conversar com o time" {
+		t.Errorf("vaga liberada: %v", job)
+	}
+
+	// POST /review/{id}/keep marca como dispensada.
+	code, kept := do(t, ts, "POST", "/api/review/"+id2+"/keep", ``)
+	if code != 200 || kept["state"] != store.FoundDismissed {
+		t.Errorf("POST keep: %d %v", code, kept)
+	}
+
+	// GET /review agora está vazio.
+	code, rev = do(t, ts, "GET", "/api/review", "")
+	if code != 200 || len(rev["items"].([]any)) != 0 {
+		t.Errorf("review após decisões: %d %v", code, rev)
+	}
+}
+
+func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
+	ts, st := srv(t, "alice")
+	bob := st.ForOwner("bob")
+
+	if _, err := bob.SaveCriteria(t.Context(), store.CriteriaInput{
+		Name:        "Empresa boa",
+		Description: "mínimos",
+		Role:        store.RoleRequired,
+		Minimums:    &store.Minimums{Hours: intPtr(7), Benefits: intPtr(6), Reputation: intPtr(6)},
+		Activate:    true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := bob.CreateJob(t.Context(), store.JobInput{
+		Title:       "Backend",
+		URL:         "https://cerulean.example.com/1",
+		CompanyName: "Empresa Cerulean",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = bob.CreateJob(t.Context(), store.JobInput{
+		Title:       "Infra",
+		URL:         "https://cerulean.example.com/2",
+		CompanyName: "Empresa Cerulean",
+		Ratings: map[string]store.Rating{
+			store.RatingCompat:   {Score: intPtr(8), Note: "compatível"},
+			store.RatingHours:    {Score: intPtr(3), Note: "abaixo do mínimo"},
+			store.RatingBenefits: {Score: intPtr(7), Note: "ok"},
+			store.RatingQuality:  {Score: intPtr(7), Note: "ok"},
+		},
+	})
+	bobReviews, err := bob.ListReview(t.Context())
+	if err != nil || len(bobReviews) != 1 {
+		t.Fatalf("bob review setup: %v %v", bobReviews, err)
+	}
+	cid := res.Company.ID
+	rid := bobReviews[0].ID
+
+	// 401 sem sessão em todas as rotas.
+	cases := []struct{ method, path, body string }{
+		{"GET", "/api/companies", ""},
+		{"GET", "/api/companies/" + cid, ""},
+		{"PUT", "/api/companies/" + cid + "/ratings/horario", `{"score":8,"note":"ok"}`},
+		{"DELETE", "/api/companies/" + cid + "/ratings/horario", ""},
+		{"PUT", "/api/companies/" + cid + "/my-rating", `{"score":8}`},
+		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
+		{"PUT", "/api/companies/" + cid + "/target", `{"target":true}`},
+		{"GET", "/api/review", ""},
+		{"POST", "/api/review/" + rid + "/release", `{"reason":"ok"}`},
+		{"POST", "/api/review/" + rid + "/keep", ""},
+		{"GET", "/api/jobs", ""},
+		{"GET", "/api/jobs/" + res.Job.ID, ""},
+	}
+	for _, tc := range cases {
+		if code := doNoAuth(t, ts.URL, tc.method, tc.path, tc.body); code != 401 {
+			t.Errorf("sem sessão %s %s: esperava 401, veio %d", tc.method, tc.path, code)
+		}
+	}
+
+	// Isolamento por dono: alice não vê nem altera dados de bob.
+	if code, out := do(t, ts, "GET", "/api/companies", ""); code != 200 || len(out["companies"].([]any)) != 0 {
+		t.Errorf("alice viu empresas de bob: %d %v", code, out)
+	}
+	if code, out := do(t, ts, "GET", "/api/review", ""); code != 200 || len(out["items"].([]any)) != 0 {
+		t.Errorf("alice viu review de bob: %d %v", code, out)
+	}
+	isolated := []struct{ method, path, body string }{
+		{"GET", "/api/companies/" + cid, ""},
+		{"PUT", "/api/companies/" + cid + "/ratings/horario", `{"score":8,"note":"ok"}`},
+		{"DELETE", "/api/companies/" + cid + "/ratings/horario", ""},
+		{"PUT", "/api/companies/" + cid + "/my-rating", `{"score":8}`},
+		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
+		{"PUT", "/api/companies/" + cid + "/target", `{"target":true}`},
+		{"POST", "/api/review/" + rid + "/release", `{"reason":"tentativa"}`},
+		{"POST", "/api/review/" + rid + "/keep", ""},
+		{"GET", "/api/jobs/" + res.Job.ID, ""},
+	}
+	for _, tc := range isolated {
+		if code, _ := do(t, ts, tc.method, tc.path, tc.body); code != 404 {
+			t.Errorf("isolamento %s %s: esperava 404, veio %d", tc.method, tc.path, code)
+		}
+	}
+}
