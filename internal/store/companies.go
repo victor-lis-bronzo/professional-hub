@@ -318,3 +318,61 @@ func (r *Repo) SetCompanyNotes(ctx context.Context, companyID, notes string) err
 		return nil
 	})
 }
+
+// MergeCompanies une duas empresas do mesmo dono em uma única transação: move
+// vagas, anexos/links, notas, found_jobs e fontes de dropID para keepID, mantém
+// is_target=true se qualquer uma for alvo, e apaga dropID.
+func (r *Repo) MergeCompanies(ctx context.Context, keepID, dropID string) (d CompanyDetail, err error) {
+	keepID, dropID = strings.TrimSpace(keepID), strings.TrimSpace(dropID)
+	if keepID == "" || dropID == "" {
+		return CompanyDetail{}, invalid("informe keep_id e other_id")
+	}
+	if keepID == dropID {
+		return CompanyDetail{}, invalid("não é possível unir uma empresa com ela mesma")
+	}
+	err = r.tx(ctx, func(q querier) error {
+		keep, e := r.getCompany(ctx, q, keepID)
+		if e != nil {
+			return e
+		}
+		drop, e := r.getCompany(ctx, q, dropID)
+		if e != nil {
+			return e
+		}
+		stmts := []string{
+			`UPDATE jobs SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
+			`UPDATE attachments SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
+			`UPDATE company_ratings SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
+			`UPDATE found_jobs SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
+		}
+		for _, stmt := range stmts {
+			if _, e = q.ExecContext(ctx, stmt, keepID, r.owner, dropID); e != nil {
+				return e
+			}
+		}
+		// Evita violar UNIQUE (owner_id, company_id, url) quando ambas têm a mesma fonte.
+		if _, e = q.ExecContext(ctx, `DELETE FROM company_sources
+			WHERE owner_id = ? AND company_id = ?
+			  AND url IN (SELECT url FROM company_sources WHERE owner_id = ? AND company_id = ?)`,
+			r.owner, dropID, r.owner, keepID); e != nil {
+			return e
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE company_sources SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
+			keepID, r.owner, dropID); e != nil {
+			return e
+		}
+		isTarget := 0
+		if keep.IsTarget || drop.IsTarget {
+			isTarget = 1
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET is_target = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			isTarget, r.ts(), r.owner, keepID); e != nil {
+			return e
+		}
+		if _, e = q.ExecContext(ctx, `DELETE FROM companies WHERE owner_id = ? AND id = ?`, r.owner, dropID); e != nil {
+			return e
+		}
+		return r.loadCompanyDetail(ctx, q, keepID, &d)
+	})
+	return
+}

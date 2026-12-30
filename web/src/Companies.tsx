@@ -4,7 +4,7 @@ import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
-import { DetailBar, Failure, Group, Head, Icon, Toast, capital, dayMonth, list, plural } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, dayMonth, list, plural } from './ui'
 
 type Filter = 'todas' | 'alvos' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -288,6 +288,42 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     else refreshList().catch(() => undefined)
   }
 
+  const mergeDuplicate = async (c: CompanyDetail) => {
+    const others = companies.filter((o) => o.id !== c.id)
+    if (others.length === 0) return
+    const form = await ask({
+      title: 'Unir duplicada',
+      body: (
+        <>
+          <p>Escolha a empresa que vai ser unida a <b>{c.name}</b>. Vagas, candidaturas, notas, links e fontes serão movidos para cá, e o outro registro será apagado.</p>
+          <p>Esta ação não pode ser desfeita.</p>
+          <label className="f">
+            Empresa duplicada
+            <select name="other_id" required defaultValue={others[0].id}>
+              {others.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+            </select>
+          </label>
+        </>
+      ),
+      confirm: 'Unir',
+      danger: true,
+    })
+    if (!form) return
+    const otherId = String(form.get('other_id') ?? '').trim()
+    if (!otherId) return
+    const otherName = others.find((o) => o.id === otherId)?.name ?? 'Empresa'
+    setActionError('')
+    call<CompanyDetail>('POST', `/companies/${c.id}/merge`, { other_id: otherId })
+      .then((merged) => {
+        if (openId.current === c.id) setDetail(merged)
+        setToast(`${otherName} unida a ${c.name}.`)
+        refreshList().catch(() => undefined)
+      })
+      .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
+  }
+
   return (
     <div className={hasItem ? 'split has-item' : 'split'}>
       <section className="queue" aria-label={isReview ? 'Reavaliar' : isWatchlist ? 'Watchlist' : 'Empresas'}>
@@ -426,7 +462,11 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
           )
         ) : currentDetail ? (
           <article className="scroll" key={currentDetail.id}>
-            <DetailBar onBack={() => closeItem('empresas')} position="Empresa" items={[]} />
+            <DetailBar
+              onBack={() => closeItem('empresas')}
+              position="Empresa"
+              items={companies.some((o) => o.id !== currentDetail.id) ? [{ label: 'Unir duplicada', run: () => { void mergeDuplicate(currentDetail) }, danger: true }] : []}
+            />
             <Failure text={actionError} />
             <header className="title">
               {meta && <p>{meta}</p>}

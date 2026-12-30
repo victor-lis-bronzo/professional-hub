@@ -74,6 +74,7 @@ func New(s *store.Store, files Blobs) http.Handler {
 	mux.HandleFunc("DELETE /companies/{id}/my-rating", a.repo(a.clearCompanyMine))
 	mux.HandleFunc("PUT /companies/{id}/target", a.repo(a.setCompanyTarget))
 	mux.HandleFunc("PUT /companies/{id}/watch", a.repo(a.setCompanyWatch))
+	mux.HandleFunc("POST /companies/{id}/merge", a.repo(needMFA(a.mergeCompanies)))
 	mux.HandleFunc("POST /companies/{id}/sources", a.repo(a.addCompanySource))
 	mux.HandleFunc("PATCH /sources/{id}", a.repo(a.updateCompanySource))
 	mux.HandleFunc("DELETE /sources/{id}", a.repo(needMFA(a.deleteCompanySource)))

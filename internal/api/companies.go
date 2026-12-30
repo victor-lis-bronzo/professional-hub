@@ -146,6 +146,22 @@ func (a *API) setCompanyTarget(w http.ResponseWriter, r *http.Request, repo *sto
 	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
 }
 
+func (a *API) mergeCompanies(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		OtherID string `json:"other_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil || strings.TrimSpace(b.OtherID) == "" {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe other_id (id da empresa duplicada)")
+		return
+	}
+	d, err := repo.MergeCompanies(r.Context(), r.PathValue("id"), b.OtherID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
+}
+
 func (a *API) listReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	items, err := repo.ListReview(r.Context())
 	if err != nil {
