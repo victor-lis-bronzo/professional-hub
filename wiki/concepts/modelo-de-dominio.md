@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [pipeline-de-vagas, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-21
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Modelo de domínio
@@ -40,6 +40,9 @@ Implementado em [[modelo-de-vagas]]: tabelas `companies`, `jobs`, `applications`
 
 ## Notas e motivo da entrada (2026-12-27)
 Migração 0017: a vaga guarda nota, texto e origem de horário, benefícios e reputação (colunas `quality_*`), o tamanho da empresa e o `entry_decision`, o motivo da entrada, que não muda. O grupo na fila é calculado na leitura. Ver [[2026-12-27-criterios-por-nota-minima]].
+
+## Notas na empresa e lista para reavaliar (2026-12-30)
+Migrações 0018 e 0019: as notas de horário, benefícios e reputação passaram a morar em `company_ratings` (histórico só de acréscimo, com `scope`: `geral`, `ti`, `outro_setor` ou `nao_se_sabe`, e `origin`: `agente` ou `usuario`). A empresa também guarda `size`, `is_target`, `my_score` e `my_note`. A vaga mantém apenas compatibilidade e, como exceção (`esta_vaga`), nota própria com evidência daquele time. Crítica com `scope = outro_setor` não barra: conta como sem dado. Vagas barradas apenas pela nota da empresa com compatibilidade 7 ou mais vão para `found_jobs` (estado `barrada_promissora`), preservando as notas da empresa; só o usuário pode liberar (criando exceção na vaga com motivo) ou manter barrada. Ver [[2026-12-30-empresas-watchlist-coletor]].
 
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?

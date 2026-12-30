@@ -1,20 +1,20 @@
 ---
-title: "O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação"
+title: "Uma vaga abaixo da nota mínima não entra na fila de revisão"
 type: business-rule
 id: BR-033
 rule_type: constraint
 status: active
 tags: [business]
 sources: []
-related: ["[[catalog]]", "[[br-034-tamanho-so-ordena]]", "[[br-007-agente-so-envia-vagas-que-cumprem-criterio]]"]
+related: ["[[catalog]]", "[[br-034-tamanho-so-ordena]]", "[[br-007-agente-so-envia-vagas-que-cumprem-criterio]]", "[[br-036-nota-da-empresa-e-excecao-da-vaga]]", "[[br-037-critica-de-outro-setor-nao-barra]]", "[[br-038-so-o-usuario-libera-vaga-barrada]]"]
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
-# BR-033 — O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação
+# BR-033 — Uma vaga abaixo da nota mínima não entra na fila de revisão
 
 ## Enunciado
-**O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação.**
+**Uma vaga abaixo da nota mínima não entra na fila de revisão.**
 
 ## Motivo de negócio
 O usuário não quer entrar em uma empresa ruim só porque ela é grande ou bem falada. Por isso não há média: um ponto forte não compensa um ponto fraco.
@@ -48,3 +48,8 @@ O usuário não quer entrar em uma empresa ruim só porque ela é grande ou bem 
 - **Dado** que a empresa é grande, tem benefícios 9 e reputação 8, e nenhuma fonte fala de horário
 - **Quando** o agente envia a vaga
 - **Então** ela aparece em "Falta confirmar", com o aviso "Falta saber: horário", e não entre as primeiras.
+
+### Exemplo 4 — lista para reavaliar
+- **Dado** que o mínimo de horário é 7, a Empresa Aurora tem horário 3 e a vaga tem compatibilidade 8
+- **Quando** o agente tenta enviar a vaga
+- **Então** ela não entra na fila de revisão, as notas da empresa ficam guardadas e a vaga fica na lista para reavaliar.

@@ -25,10 +25,13 @@ updated: 2026-12-27
 | Dossiê | Fonte única dos fatos profissionais do usuário (experiências, projetos, formação). Fica guardado no perfil. | Perfil (onde o dossiê é guardado) | Os fatos do currículo vêm do dossiê. |
 | Dúvida do agente | Pergunta que o agente deixa para o usuário quando não deve mudar o perfil sozinho. | — | "O fechamento caiu para 5 ou para 8 minutos?" |
 | Empresa | Organização que oferece uma ou mais vagas. | ~~empregador~~ | Empresa Exemplo Ltda. |
+| Exceção da vaga | Nota própria de horário, benefícios ou reputação aplicada a uma única vaga, com evidência daquele time, sem mudar a nota da empresa. | Nota da empresa | A vaga do time de plataforma recebeu exceção de horário 9. |
 | Falta confirmar | Grupo das vagas em que falta saber um dado: contrato, nível, local, tamanho da empresa ou um dos três pontos. Fica depois das que passaram. | Descarte sugerido | A vaga está em "Falta confirmar" porque ninguém fala do horário. |
 | Hub | O produto: o lugar onde o usuário guarda e acompanha vagas, empresas e candidaturas. | — | O usuário revisa as vagas no hub. |
 | Item do perfil | Um fato, ponto de vista ou regra do usuário, com prova, situação e visibilidade: **público**, **só em currículo** ou **interno**. | — | "Inglês avançado" é um item público. |
+| Lista para reavaliar | Espaço fora da fila de revisão onde ficam vagas com compatibilidade alta barradas apenas pela nota da empresa, aguardando decisão do usuário. | Fila de revisão | A vaga com compatibilidade 8 ficou na lista para reavaliar porque o horário da empresa é 3. |
 | Nota mínima | A menor nota, de 0 a 10, que a empresa precisa ter em um ponto (horário, benefícios ou reputação). Cada ponto tem a sua, e não há média. | ~~média~~ | O mínimo de horário é 7. |
+| Outro setor | Área da empresa diferente da vaga anunciada; críticas desse escopo contam como sem dado e não barram a vaga. | Área de tecnologia | Uma queixa de outro setor não impediu a vaga de entrar em "Falta confirmar". |
 | Pesquisa da empresa | Material reunido sobre a empresa (avaliações de funcionários, notícias, anotações) para decidir se ela é boa. | — | Um link de avaliações e uma nota sobre a cultura da empresa. |
 | Perfil | O lugar do hub que guarda o dossiê, organizado em categorias. | Critério de busca | O usuário adicionou um projeto ao perfil. |
 | Repetição | Vaga, empresa ou candidatura que parece já existir. | ~~duplicata~~ | A vaga "Analista Júnior" da Empresa Exemplo já estava no hub. |

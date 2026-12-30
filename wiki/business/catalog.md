@@ -78,9 +78,12 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-030 | [[br-030-so-o-usuario-aceita-lacuna]] — Só o usuário pode aceitar uma lacuna apontada na revisão do currículo. | constraint | active |
 | BR-031 | [[br-031-curriculo-alterado-perde-a-revisao]] — Uma revisão de currículo deve valer só para a versão revisada. | constraint | active |
 | BR-032 | [[br-032-conteudo-do-curriculo-enviado-nao-muda]] — O conteúdo do currículo de uma candidatura já enviada não pode mudar. | constraint | active |
-| BR-033 | [[br-033-nota-minima-em-cada-ponto]] — O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação. | constraint | active |
+| BR-033 | [[br-033-nota-minima-em-cada-ponto]] — Uma vaga abaixo da nota mínima não entra na fila de revisão. | constraint | active |
 | BR-034 | [[br-034-tamanho-so-ordena]] — O tamanho da empresa deve apenas ordenar as vagas que passaram. | constraint | active |
 | BR-035 | [[br-035-agente-muda-criterio-so-a-pedido]] — O agente só pode mudar um critério de busca quando o usuário pede na conversa. | constraint | active |
+| BR-036 | [[br-036-nota-da-empresa-e-excecao-da-vaga]] — A nota da empresa deve valer para todas as vagas dela, exceto quando uma vaga tem nota própria para aquele time. | derivation | active |
+| BR-037 | [[br-037-critica-de-outro-setor-nao-barra]] — Uma crítica de outro setor não pode barrar uma vaga. | constraint | active |
+| BR-038 | [[br-038-so-o-usuario-libera-vaga-barrada]] — Só o usuário pode liberar uma vaga barrada pela nota da empresa. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |

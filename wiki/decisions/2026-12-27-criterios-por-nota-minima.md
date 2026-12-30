@@ -35,7 +35,7 @@ O agente recebia todos os critérios como um conjunto só. Não dava para dizer 
 |---|---|
 | Média ponderada dos pontos | Uma reputação alta esconderia um horário ruim |
 | Guardar o encaixe na vaga | Ficaria velho a cada mudança de critério |
-| Notas guardadas na empresa | Fica para depois: a mesma empresa pode ter times diferentes |
+| Notas guardadas na empresa | ~~Fica para depois: a mesma empresa pode ter times diferentes~~ — **Substituída** em [[2026-12-30-empresas-watchlist-coletor]] |
 
 ## Origem
 - Pedido do usuário em 2026-12-27, com o desenho aprovado antes.
