@@ -25,6 +25,24 @@ const (
 	OriginApplication = "candidatura"
 )
 
+// Como a vaga foi encontrada (jobs.found_via).
+const (
+	FoundViaNone        = ""
+	FoundViaCollector   = "coletor"
+	FoundViaWatchlist   = "watchlist"
+	FoundViaOpenSearch  = "busca_aberta"
+	FoundViaManual      = "manual"
+	FoundViaApplication = "candidatura"
+)
+
+func validFoundVia(v string) bool {
+	switch v {
+	case FoundViaNone, FoundViaCollector, FoundViaWatchlist, FoundViaOpenSearch, FoundViaManual, FoundViaApplication:
+		return true
+	}
+	return false
+}
+
 // Job é uma vaga, sempre ligada a uma empresa (BR-002).
 type Job struct {
 	ID                     string `json:"id"`
@@ -51,6 +69,7 @@ type Job struct {
 	MyScore                *int   `json:"my_score,omitempty"`
 	MyNote                 string `json:"my_note,omitempty"`
 	Origin                 string `json:"origin"`
+	FoundVia               string `json:"found_via,omitempty"`
 	Status                 string `json:"status"`
 	DiscardSuggestedReason string `json:"discard_suggested_reason,omitempty"`
 	DiscardSuggestedAt     string `json:"discard_suggested_at,omitempty"`
@@ -63,7 +82,7 @@ type Job struct {
 
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
 	j.quality_score, j.quality_note, j.quality_origin, j.hours_score, j.hours_note, j.hours_origin,
-	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, c.size, j.my_score, j.my_note, j.origin, j.status,
+	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, c.size, j.my_score, j.my_note, j.origin, j.found_via, j.status,
 	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at`
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
@@ -73,7 +92,7 @@ func scanJob(s rowScanner) (Job, error) {
 	var j Job
 	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.CompatScore, &j.CompatNote, &j.CompatOrigin,
 		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.HoursScore, &j.HoursNote, &j.HoursOrigin,
-		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.companySize, &j.MyScore, &j.MyNote, &j.Origin, &j.Status,
+		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.companySize, &j.MyScore, &j.MyNote, &j.Origin, &j.FoundVia, &j.Status,
 		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
 }
@@ -111,6 +130,7 @@ type JobInput struct {
 	Description    string
 	Location       string // local do anúncio (cidade/UF, "Remoto"...); opcional
 	Origin         string // padrão: agente
+	FoundVia       string // opcional: coletor | watchlist | busca_aberta | manual | candidatura
 	CompanyID      string
 	CompanyName    string
 	CompanyWebsite string
@@ -284,6 +304,9 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	if origin != OriginAgent && origin != OriginManual && origin != OriginApplication {
 		return JobResult{}, invalid("origem %q desconhecida", origin)
 	}
+	if !validFoundVia(in.FoundVia) {
+		return JobResult{}, invalid("found_via %q inválido (use coletor, watchlist, busca_aberta, manual ou candidatura)", in.FoundVia)
+	}
 
 	// empresa
 	publish := norm.PublishAddress(in.URL)
@@ -332,9 +355,9 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	now := r.ts()
 	id := r.newID()
 	if _, err = q.ExecContext(ctx, `INSERT INTO jobs
-		(id, owner_id, company_id, title, title_key, url, url_key, publish_address, description, location, origin, status, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, r.owner, company.ID, title, titleKey, norm.Text(in.URL), urlKey, publish, in.Description, norm.Text(in.Location), origin, status, now, now); err != nil {
+		(id, owner_id, company_id, title, title_key, url, url_key, publish_address, description, location, origin, found_via, status, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		id, r.owner, company.ID, title, titleKey, norm.Text(in.URL), urlKey, publish, in.Description, norm.Text(in.Location), origin, in.FoundVia, status, now, now); err != nil {
 		return JobResult{}, err
 	}
 	if err = r.addEvent(ctx, q, "vaga", id, "situacao", "", status, actor, ""); err != nil {
