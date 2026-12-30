@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the Reavaliar screen for refused promising jobs"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 93
