@@ -46,7 +46,8 @@ type Job struct {
 	BenefitsScore          *int   `json:"benefits_score,omitempty"`
 	BenefitsNote           string `json:"benefits_note,omitempty"`
 	BenefitsOrigin         string `json:"benefits_origin,omitempty"`
-	CompanySize            string `json:"company_size,omitempty"` // critério de tamanho, "outro" ou vazio
+	CompanySize            string `json:"company_size,omitempty"` // critério de tamanho (exceção da vaga), "outro" ou vazio
+	companySize            string // companies.size, usado quando CompanySize está vazio
 	MyScore                *int   `json:"my_score,omitempty"`
 	MyNote                 string `json:"my_note,omitempty"`
 	Origin                 string `json:"origin"`
@@ -61,7 +62,7 @@ type Job struct {
 
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
 	j.quality_score, j.quality_note, j.quality_origin, j.hours_score, j.hours_note, j.hours_origin,
-	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, j.my_score, j.my_note, j.origin, j.status,
+	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, c.size, j.my_score, j.my_note, j.origin, j.status,
 	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at`
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
@@ -71,7 +72,7 @@ func scanJob(s rowScanner) (Job, error) {
 	var j Job
 	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.CompatScore, &j.CompatNote, &j.CompatOrigin,
 		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.HoursScore, &j.HoursNote, &j.HoursOrigin,
-		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.MyScore, &j.MyNote, &j.Origin, &j.Status,
+		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.companySize, &j.MyScore, &j.MyNote, &j.Origin, &j.Status,
 		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
 }
