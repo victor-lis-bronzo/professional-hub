@@ -1,7 +1,7 @@
 ---
 title: "feat(mcp): let the agent read and rate companies"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 88
@@ -19,7 +19,7 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/88
 The agent checks what the hub already knows about a company before researching it again.
 
 ## Critérios de aceite
-- [ ] Second job of a rated company can be registered with no rating fields.
-- [ ] `esta_vaga` does not change the company.
-- [ ] Agent cannot override a user rating.
-- [ ] A token without `vagas:escrever` cannot call `avaliar_empresa`.
+- [x] Second job of a rated company can be registered with no rating fields.
+- [x] `esta_vaga` does not change the company.
+- [x] Agent cannot override a user rating.
+- [x] A token without `vagas:escrever` cannot call `avaliar_empresa`.
