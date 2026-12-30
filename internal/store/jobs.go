@@ -150,8 +150,12 @@ type CompanyRef struct {
 }
 
 // CreateJob cadastra uma vaga. Repetição nunca bloqueia: devolve avisos (BR-006).
-// Vaga enviada pelo agente começa "para revisar" (BR-012).
+// Vaga enviada pelo agente começa "para revisar" (BR-012). Quando a empresa fica
+// abaixo do mínimo, a vaga não é criada, mas a empresa e suas notas são guardadas
+// em uma segunda transação; com compatibilidade 7 ou mais, a vaga também fica em
+// found_jobs para o usuário reavaliar.
 func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err error) {
+	var below string
 	err = r.tx(ctx, func(q querier) (e error) {
 		if res, e = r.createJob(ctx, q, in, ActorAgent); e != nil {
 			return e
@@ -176,13 +180,69 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 			return e
 		}
 		if in.Ratings != nil {
-			if e = r.admit(ctx, q, res.Job); e != nil {
+			if below, e = r.admit(ctx, q, res.Job); e != nil {
 				return e
 			}
 		}
 		return r.withFit(ctx, q, &res.Job)
 	})
-	return
+	if !errors.Is(err, ErrBelowMinimum) {
+		return res, err
+	}
+
+	urlKey, kErr := norm.URLKey(in.URL)
+	if kErr != nil {
+		return JobResult{}, err
+	}
+	saved := false
+	preserveErr := r.tx(ctx, func(q querier) error {
+		company, _, _, e := r.resolveCompanyForJob(ctx, q, in)
+		if e != nil {
+			return e
+		}
+		for _, k := range []string{RatingHours, RatingBenefits, RatingQuality} {
+			if v, ok := in.Ratings[k]; ok {
+				if _, e = r.rateCompany(ctx, q, company.ID, k, v, ScopeUnknown, ActorAgent); e != nil {
+					return e
+				}
+			}
+		}
+		if compat, ok := in.Ratings[RatingCompat]; ok && compat.Score != nil && *compat.Score >= 7 {
+			saved, e = r.upsertFoundJobReview(ctx, q, company.ID, in, urlKey, below, compat)
+			if e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+	if preserveErr != nil {
+		return JobResult{}, preserveErr
+	}
+	if saved {
+		return JobResult{}, fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. A vaga não entrou na fila, mas foi guardada para você reavaliar", ErrBelowMinimum, below)
+	}
+	return JobResult{}, err
+}
+
+func (r *Repo) resolveCompanyForJob(ctx context.Context, q querier, in JobInput) (Company, bool, []Warning, error) {
+	if in.CompanyID != "" {
+		c, err := r.getCompany(ctx, q, in.CompanyID)
+		return c, false, nil, err
+	}
+	name, site := norm.Text(in.CompanyName), norm.Text(in.CompanyWebsite)
+	dName, dSite := norm.CompanyFromURL(in.URL)
+	// O domínio do anúncio só vira "site da empresa" quando o agente não disse qual é a empresa:
+	// com o nome informado, o domínio pode ser de um agregador que divulga vagas de várias empresas.
+	if norm.IsEmpty(name) {
+		name = dName
+		if site == "" {
+			site = dSite
+		}
+	}
+	if norm.IsEmpty(name) {
+		return Company{}, false, nil, ErrCompanyRequired
+	}
+	return r.ensureCompany(ctx, q, name, site, norm.PublishAddress(in.URL))
 }
 
 func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor string) (JobResult, error) {
@@ -203,31 +263,10 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	}
 
 	// empresa
-	var company Company
-	var created bool
-	var warns []Warning
 	publish := norm.PublishAddress(in.URL)
-	if in.CompanyID != "" {
-		if company, err = r.getCompany(ctx, q, in.CompanyID); err != nil {
-			return JobResult{}, err
-		}
-	} else {
-		name, site := norm.Text(in.CompanyName), norm.Text(in.CompanyWebsite)
-		dName, dSite := norm.CompanyFromURL(in.URL)
-		// O domínio do anúncio só vira "site da empresa" quando o agente não disse qual é a empresa:
-		// com o nome informado, o domínio pode ser de um agregador que divulga vagas de várias empresas.
-		if norm.IsEmpty(name) {
-			name = dName
-			if site == "" {
-				site = dSite
-			}
-		}
-		if norm.IsEmpty(name) {
-			return JobResult{}, ErrCompanyRequired
-		}
-		if company, created, warns, err = r.ensureCompany(ctx, q, name, site, publish); err != nil {
-			return JobResult{}, err
-		}
+	company, created, warns, err := r.resolveCompanyForJob(ctx, q, in)
+	if err != nil {
+		return JobResult{}, err
 	}
 
 	// repetição: só avisa

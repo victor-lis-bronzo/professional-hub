@@ -1,0 +1,195 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
+)
+
+// Estados de uma vaga encontrada fora da fila (found_jobs).
+const (
+	FoundNew       = "nova"
+	FoundFiltered  = "filtrada"
+	FoundReview    = "reavaliar_empresa"
+	FoundPromoted  = "virou_vaga"
+	FoundDismissed = "dispensada"
+)
+
+// FoundJob é uma vaga guardada fora da fila para revisão ou triagem.
+type FoundJob struct {
+	ID          string `json:"id"`
+	CompanyID   string `json:"company_id"`
+	CompanyName string `json:"company_name"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Location    string `json:"location,omitempty"`
+	Description string `json:"description,omitempty"`
+	State       string `json:"state"`
+	Reason      string `json:"reason,omitempty"`
+	CompatScore *int   `json:"compat_score,omitempty"`
+	CompatNote  string `json:"compat_note,omitempty"`
+	JobID       string `json:"job_id,omitempty"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
+	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), f.created_at, f.updated_at`
+const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id `
+
+func scanFoundJob(s rowScanner) (FoundJob, error) {
+	var f FoundJob
+	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
+		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.CreatedAt, &f.UpdatedAt)
+	return f, err
+}
+
+func (r *Repo) getFoundJob(ctx context.Context, q querier, id string) (FoundJob, error) {
+	f, err := scanFoundJob(q.QueryRowContext(ctx,
+		`SELECT `+foundJobCols+foundJobFrom+`WHERE f.owner_id = ? AND f.id = ?`, r.owner, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return FoundJob{}, fmt.Errorf("%w: vaga guardada %s", ErrNotFound, id)
+	}
+	return f, err
+}
+
+func (r *Repo) upsertFoundJobReview(ctx context.Context, q querier, companyID string, in JobInput, urlKey, reason string, compat Rating) (bool, error) {
+	now := r.ts()
+	res, err := q.ExecContext(ctx, `INSERT INTO found_jobs
+		(id, owner_id, company_id, title, url, url_key, location, description, state, reason, compat_score, compat_note, job_id, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?)
+		ON CONFLICT (owner_id, url_key) DO UPDATE SET
+			company_id = excluded.company_id,
+			title = excluded.title,
+			url = excluded.url,
+			location = excluded.location,
+			description = excluded.description,
+			state = excluded.state,
+			reason = excluded.reason,
+			compat_score = excluded.compat_score,
+			compat_note = excluded.compat_note,
+			updated_at = excluded.updated_at
+		WHERE found_jobs.state NOT IN ('virou_vaga', 'dispensada')`,
+		r.newID(), r.owner, companyID, norm.Text(in.Title), norm.Text(in.URL), urlKey,
+		norm.Text(in.Location), in.Description, FoundReview, reason, compat.Score, norm.Text(compat.Note), now, now)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// ListReview lista as vagas barradas pela nota da empresa que aguardam decisão do usuário.
+func (r *Repo) ListReview(ctx context.Context) (out []FoundJob, err error) {
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx,
+			`SELECT `+foundJobCols+foundJobFrom+`WHERE f.owner_id = ? AND f.state = ? ORDER BY f.updated_at DESC, f.id DESC`,
+			r.owner, FoundReview)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			f, e := scanFoundJob(rows)
+			if e != nil {
+				return e
+			}
+			out = append(out, f)
+		}
+		return rows.Err()
+	})
+	return
+}
+
+// KeepBlocked marca a vaga guardada como dispensada (mantida barrada pelo usuário).
+func (r *Repo) KeepBlocked(ctx context.Context, id string) (out FoundJob, err error) {
+	err = r.tx(ctx, func(q querier) error {
+		cur, e := r.getFoundJob(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if cur.State != FoundReview {
+			return fmt.Errorf("%w: vaga guardada %s está %q e não pode ser dispensada", ErrTransition, id, cur.State)
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			FoundDismissed, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+		out, e = r.getFoundJob(ctx, q, id)
+		return e
+	})
+	return
+}
+
+// Release libera uma vaga barrada pela empresa para a fila (para_revisar),
+// gravando os pontos que barraram como exceção da vaga com o motivo do usuário
+// e origem usuario. Só o usuário pode chamar: não tem ferramenta MCP.
+func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error) {
+	reason = norm.Text(reason)
+	if norm.IsEmpty(reason) {
+		return Job{}, invalid("informe o motivo para liberar a vaga")
+	}
+	err = r.tx(ctx, func(q querier) error {
+		cur, e := r.getFoundJob(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if cur.State != FoundReview {
+			return fmt.Errorf("%w: vaga guardada %s está %q e não pode ser liberada", ErrTransition, id, cur.State)
+		}
+		ru, e := r.loadRules(ctx, q)
+		if e != nil {
+			return e
+		}
+		ratingsByCompany, e := r.currentRatings(ctx, q, cur.CompanyID)
+		if e != nil {
+			return e
+		}
+		fit := ru.fit(Job{CompanyID: cur.CompanyID}, ratingsByCompany[cur.CompanyID])
+
+		res, e := r.createJob(ctx, q, JobInput{
+			Title:       cur.Title,
+			URL:         cur.URL,
+			Description: cur.Description,
+			Location:    cur.Location,
+			Origin:      OriginAgent,
+			CompanyID:   cur.CompanyID,
+		}, ActorUser)
+		if e != nil {
+			return e
+		}
+		jobID := res.Job.ID
+
+		if cur.CompatScore != nil {
+			note := cur.CompatNote
+			if norm.IsEmpty(note) {
+				note = reason
+			}
+			if _, e = r.rate(ctx, q, jobID, RatingCompat, Rating{Score: cur.CompatScore, Note: note}, ActorAgent); e != nil {
+				return e
+			}
+		}
+
+		for _, p := range fit.Points {
+			if p.Min != nil && p.Score != nil && *p.Score < *p.Min {
+				if _, e = r.rate(ctx, q, jobID, p.Key, Rating{Score: p.Score, Note: reason}, ActorUser); e != nil {
+					return e
+				}
+			}
+		}
+
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, job_id = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			FoundPromoted, jobID, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+
+		if j, e = r.getJob(ctx, q, jobID); e != nil {
+			return e
+		}
+		return r.withFit(ctx, q, &j)
+	})
+	return
+}

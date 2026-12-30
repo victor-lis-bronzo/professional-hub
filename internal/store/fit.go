@@ -227,26 +227,27 @@ func (r *Repo) withFit(ctx context.Context, q querier, js ...*Job) error {
 }
 
 // admit confere a vaga que o agente acabou de registrar e grava por que ela entrou.
-// Abaixo do mínimo, recusa: a transação de quem chama desfaz o registro.
-func (r *Repo) admit(ctx context.Context, q querier, j Job) error {
+// Abaixo do mínimo, recusa: a transação de quem chama desfaz o registro e usa o texto retornado.
+func (r *Repo) admit(ctx context.Context, q querier, j Job) (string, error) {
 	ru, err := r.loadRules(ctx, q)
 	if err != nil {
-		return err
+		return "", err
 	}
 	ratingsByCompany, err := r.currentRatings(ctx, q, j.CompanyID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	f := ru.fit(j, ratingsByCompany[j.CompanyID])
 	if f.Group == GroupBelow {
-		return fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. Nada foi registrado; conte-a no relatório como rejeitada", ErrBelowMinimum, f.belowText())
+		below := f.belowText()
+		return below, fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. Nada foi registrado; conte-a no relatório como rejeitada", ErrBelowMinimum, below)
 	}
 	b, err := json.Marshal(Entry{Fit: f, Must: ru.must, Compat: j.CompatScore, At: r.ts()})
 	if err != nil {
-		return err
+		return "", err
 	}
 	_, err = q.ExecContext(ctx, `UPDATE jobs SET entry_decision = ? WHERE owner_id = ? AND id = ?`, string(b), r.owner, j.ID)
-	return err
+	return "", err
 }
 
 // entry lê por que a vaga entrou; nulo se ela entrou antes de o hub guardar isso.

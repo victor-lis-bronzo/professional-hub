@@ -1,0 +1,255 @@
+package store
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func ratingsWithCompat(h, b, q, c *int, cNote string) map[string]Rating {
+	m := ratings(h, b, q)
+	if c != nil {
+		m[RatingCompat] = Rating{Score: c, Note: cNote}
+	}
+	return m
+}
+
+func TestRefusedJobCompat8SavesFoundJobAndCompanyRatings(t *testing.T) {
+	s := newScene(t)
+	_, err := s.r.CreateJob(ctx, JobInput{
+		Title:       "Dev Backend Go",
+		URL:         "https://vagas.example.com/aurora/dev-go",
+		CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID,
+		Location:    "Remoto",
+		Description: "Vaga de backend em Go",
+		Ratings:     ratingsWithCompat(n(3), n(8), n(9), n(8), "ótimo encaixe técnico"),
+	})
+	if !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("expected ErrBelowMinimum, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "horário 3, mínimo 7") {
+		t.Errorf("expected blocking reason in error, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "guardada para você reavaliar") {
+		t.Errorf("expected saved-for-review message in error, got %v", err)
+	}
+
+	jobs, err := s.r.ListJobs(ctx, JobFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 0 {
+		t.Fatalf("expected 0 jobs, got %d", len(jobs))
+	}
+
+	review, err := s.r.ListReview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(review) != 1 {
+		t.Fatalf("expected 1 found_job in review, got %d", len(review))
+	}
+	fj := review[0]
+	if fj.State != FoundReview || fj.Reason != "horário 3, mínimo 7" || fj.CompatScore == nil || *fj.CompatScore != 8 || fj.CompanyName != "Empresa Aurora" {
+		t.Errorf("unexpected found_job: %+v", fj)
+	}
+
+	var cur map[string]map[string]CompanyRating
+	if err := s.r.read(ctx, func(q querier) error {
+		var e error
+		cur, e = s.r.currentRatings(ctx, q, fj.CompanyID)
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cr := cur[fj.CompanyID]
+	if cr[RatingHours].Score == nil || *cr[RatingHours].Score != 3 ||
+		cr[RatingBenefits].Score == nil || *cr[RatingBenefits].Score != 8 ||
+		cr[RatingQuality].Score == nil || *cr[RatingQuality].Score != 9 {
+		t.Errorf("expected company ratings (3,8,9), got %+v", cr)
+	}
+}
+
+func TestRefusedJobCompat6SavesCompanyRatingsOnly(t *testing.T) {
+	s := newScene(t)
+	_, err := s.r.CreateJob(ctx, JobInput{
+		Title:       "Dev Junior",
+		URL:         "https://vagas.example.com/aurora/dev-jr",
+		CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID,
+		Ratings:     ratingsWithCompat(n(4), n(8), n(8), n(6), "encaixe mediano"),
+	})
+	if !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("expected ErrBelowMinimum, got %v", err)
+	}
+	if strings.Contains(err.Error(), "guardada para você reavaliar") {
+		t.Errorf("did not expect saved-for-review message for compat 6, got %v", err)
+	}
+
+	if jobs, err := s.r.ListJobs(ctx, JobFilter{}); err != nil || len(jobs) != 0 {
+		t.Fatalf("expected 0 jobs, got %d (err=%v)", len(jobs), err)
+	}
+	if review, err := s.r.ListReview(ctx); err != nil || len(review) != 0 {
+		t.Fatalf("expected 0 found_jobs, got %d (err=%v)", len(review), err)
+	}
+
+	companies, err := s.r.ListCompanies(ctx)
+	if err != nil || len(companies) != 1 {
+		t.Fatalf("expected 1 company preserved, got %d (err=%v)", len(companies), err)
+	}
+	var cur map[string]map[string]CompanyRating
+	if err := s.r.read(ctx, func(q querier) error {
+		var e error
+		cur, e = s.r.currentRatings(ctx, q, companies[0].ID)
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cr := cur[companies[0].ID]
+	if cr[RatingHours].Score == nil || *cr[RatingHours].Score != 4 ||
+		cr[RatingBenefits].Score == nil || *cr[RatingBenefits].Score != 8 ||
+		cr[RatingQuality].Score == nil || *cr[RatingQuality].Score != 8 {
+		t.Errorf("expected company ratings (4,8,8), got %+v", cr)
+	}
+}
+
+func TestRefusedJobSameURLDoesNotDuplicate(t *testing.T) {
+	s := newScene(t)
+	in := JobInput{
+		Title:       "Dev Backend",
+		URL:         "https://vagas.example.com/aurora/unica?utm_source=abc",
+		CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID,
+		Ratings:     ratingsWithCompat(n(3), n(8), n(8), n(8), "bom encaixe"),
+	}
+	if _, err := s.r.CreateJob(ctx, in); !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("first call: expected ErrBelowMinimum, got %v", err)
+	}
+	in.URL = "https://vagas.example.com/aurora/unica/"
+	in.Ratings = ratingsWithCompat(n(4), n(8), n(8), n(9), "excelente encaixe")
+	if _, err := s.r.CreateJob(ctx, in); !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("second call: expected ErrBelowMinimum, got %v", err)
+	}
+
+	review, err := s.r.ListReview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(review) != 1 {
+		t.Fatalf("expected 1 found_job (no duplicate), got %d", len(review))
+	}
+	if *review[0].CompatScore != 9 || review[0].Reason != "horário 4, mínimo 7" {
+		t.Errorf("expected updated found_job, got %+v", review[0])
+	}
+}
+
+func TestReleaseAndKeepBlocked(t *testing.T) {
+	s := newScene(t)
+	_, err := s.r.CreateJob(ctx, JobInput{
+		Title:       "Dev Plataforma",
+		URL:         "https://vagas.example.com/aurora/plataforma",
+		CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID,
+		Location:    "Remoto",
+		Ratings:     ratingsWithCompat(n(3), n(5), n(9), n(9), "vaga dos sonhos"),
+	})
+	if !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("expected ErrBelowMinimum, got %v", err)
+	}
+
+	review, err := s.r.ListReview(ctx)
+	if err != nil || len(review) != 1 {
+		t.Fatalf("expected 1 found_job, got %d (err=%v)", len(review), err)
+	}
+	id := review[0].ID
+
+	// Liberar sem motivo é inválido.
+	if _, err := s.r.Release(ctx, id, "   "); !errors.Is(err, ErrInvalid) {
+		t.Errorf("expected ErrInvalid for empty reason, got %v", err)
+	}
+
+	// Liberar com motivo cria vaga para_revisar com exceções nos pontos que barraram.
+	reason := "time de plataforma trabalha em horário flexível"
+	job, err := s.r.Release(ctx, id, reason)
+	if err != nil {
+		t.Fatalf("Release: %v", err)
+	}
+	if job.Status != JobToReview {
+		t.Errorf("expected status %q, got %q", JobToReview, job.Status)
+	}
+	if job.HoursOrigin != ActorUser || job.HoursNote != reason || job.HoursScore == nil || *job.HoursScore != 3 {
+		t.Errorf("expected hours exception with user reason, got origin=%q note=%q score=%v", job.HoursOrigin, job.HoursNote, job.HoursScore)
+	}
+	if job.BenefitsOrigin != ActorUser || job.BenefitsNote != reason || job.BenefitsScore == nil || *job.BenefitsScore != 5 {
+		t.Errorf("expected benefits exception with user reason, got origin=%q note=%q score=%v", job.BenefitsOrigin, job.BenefitsNote, job.BenefitsScore)
+	}
+	if job.QualityOrigin != "" || job.QualityScore != nil {
+		t.Errorf("did not expect exception on passing quality point, got origin=%q score=%v", job.QualityOrigin, job.QualityScore)
+	}
+	if job.CompatScore == nil || *job.CompatScore != 9 {
+		t.Errorf("expected compat score 9, got %v", job.CompatScore)
+	}
+
+	// Não aparece mais em ListReview e não pode ser liberada de novo.
+	if review, _ = s.r.ListReview(ctx); len(review) != 0 {
+		t.Errorf("expected empty review list after release, got %d", len(review))
+	}
+	if _, err := s.r.Release(ctx, id, "de novo"); !errors.Is(err, ErrTransition) {
+		t.Errorf("expected ErrTransition releasing promoted found_job, got %v", err)
+	}
+
+	// Testar KeepBlocked em outra vaga recusada.
+	_, _ = s.r.CreateJob(ctx, JobInput{
+		Title:       "Dev Mobile",
+		URL:         "https://vagas.example.com/aurora/mobile",
+		CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID,
+		Ratings:     ratingsWithCompat(n(3), n(8), n(9), n(8), "bom encaixe"),
+	})
+	review, err = s.r.ListReview(ctx)
+	if err != nil || len(review) != 1 {
+		t.Fatalf("expected 1 found_job for KeepBlocked, got %d (err=%v)", len(review), err)
+	}
+	kept, err := s.r.KeepBlocked(ctx, review[0].ID)
+	if err != nil {
+		t.Fatalf("KeepBlocked: %v", err)
+	}
+	if kept.State != FoundDismissed {
+		t.Errorf("expected state %q, got %q", FoundDismissed, kept.State)
+	}
+	if review, _ = s.r.ListReview(ctx); len(review) != 0 {
+		t.Errorf("expected empty review list after KeepBlocked, got %d", len(review))
+	}
+}
+
+func TestFoundJobsOwnerIsolation(t *testing.T) {
+	s := newScene(t)
+	_, err := s.r.CreateJob(ctx, JobInput{
+		Title:       "Dev Go",
+		URL:         "https://vagas.example.com/aurora/isolamento",
+		CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID,
+		Ratings:     ratingsWithCompat(n(3), n(8), n(8), n(8), "bom encaixe"),
+	})
+	if !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("expected ErrBelowMinimum, got %v", err)
+	}
+
+	review, err := s.r.ListReview(ctx)
+	if err != nil || len(review) != 1 {
+		t.Fatalf("expected 1 found_job for u1, got %d (err=%v)", len(review), err)
+	}
+	u1ID := review[0].ID
+
+	other := s.r.s.ForOwner("u2")
+	if otherList, err := other.ListReview(ctx); err != nil || len(otherList) != 0 {
+		t.Errorf("expected 0 found_jobs for u2, got %d (err=%v)", len(otherList), err)
+	}
+	if _, err := other.KeepBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound for cross-owner KeepBlocked, got %v", err)
+	}
+	if _, err := other.Release(ctx, u1ID, "tentativa indevida"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound for cross-owner Release, got %v", err)
+	}
+}
