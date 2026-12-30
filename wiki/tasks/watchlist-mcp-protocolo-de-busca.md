@@ -1,7 +1,7 @@
 ---
 title: "feat(mcp): change the search protocol to start at the watchlist"
 type: task
-status: planned
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 101
@@ -19,5 +19,5 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/101
 Agents check watched sources before open search.
 
 ## Critérios de aceite
-- [ ] Test asserts the protocol text names the three tools and the quotas.
-- [ ] Wiki rule about the protocol updated with an example and test.
+- [x] Test asserts the protocol text names the three tools and the quotas.
+- [x] Wiki rule about the protocol updated with an example and test.
