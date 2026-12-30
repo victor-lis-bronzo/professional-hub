@@ -353,3 +353,6 @@ type: log
 
 ## [2026-12-30] orchestrate | watchlist-mcp-protocolo-de-busca
 - Delivered [[watchlist-mcp-protocolo-de-busca]] (PR #124, cycle 0, ci_retries 0). Wiki delta: [[integracoes-e-mcp]], [[pipeline-de-vagas]]. UI: na (mcp-only).
+
+## [2026-12-30] orchestrate | ui-empresas-lista-e-navegacao
+- Delivered [[ui-empresas-lista-e-navegacao]] (PR #125, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.
