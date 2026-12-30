@@ -7,7 +7,7 @@ sources: [raw/2026-12-21-sqlite-e-seguranca-multiusuario.md]
 related: [2026-12-21-hospedar-em-ec2, 2026-12-21-go-e-spa-react, contencao-de-dano, isolamento-por-dono]
 supersedes: ""
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-30
 ---
 
 # Começar com SQLite e migrar para Postgres só se houver mais usuários
@@ -19,7 +19,7 @@ O hub é de um usuário só e roda na menor máquina possível. O Postgres ocupa
 - Banco **SQLite** embutido no binário Go (driver em Go puro, sem CGO), em modo WAL, em volume EBS criptografado.
 - **Isolamento por dono na camada de dados:** toda tabela de negócio tem `owner_id` desde o primeiro dia, e todo acesso passa por uma camada única que filtra por dono, com teste automático de que um usuário não lê dados de outro ([[isolamento-por-dono]]). **RLS fica adiado** para o dia em que houver migração para Postgres.
 - **Preparar a migração desde já**, para ela ser barata (ver abaixo).
-- **Backup leve e diário**: cópia consistente do arquivo (`VACUUM INTO` ou `.backup`) compactada para S3 versionado e criptografado, por tarefa agendada, sem processo residente (centavos por mês). O usuário aceita o risco de perder até um dia. Backup contínuo (ex.: Litestream, não verificado) só se for medido como leve na t4g.nano. Cortar o backup por completo foi desaconselhado: ele protege contra erro humano e migração ruim, não só contra falha de disco.
+- **Backup leve, a cada 6 horas** (diário até 2026-12-30): cópia consistente do arquivo (`VACUUM INTO` ou `.backup`) compactada para S3 versionado e criptografado, por tarefa agendada, sem processo residente (centavos por mês). O usuário aceita o risco de perder até cerca de 6 horas. As cópias expiram após 30 dias por regra de ciclo de vida do S3, para a instância não precisar de permissão de apagar. Backup contínuo (ex.: Litestream, não verificado) só se for medido como leve na t4g.nano. Cortar o backup por completo foi desaconselhado: ele protege contra erro humano e migração ruim, não só contra falha de disco.
 
 ## Migrar SQLite para Postgres depois: dá, com cuidados
 Não é de graça, mas é um trabalho de dias, não de semanas, se o esquema nascer portável. Existem ferramentas de importação (ex.: pgloader aceita SQLite como origem; a confirmar), ou um script em Go que lê de um e grava no outro.
@@ -38,6 +38,9 @@ Pontos de atrito, a evitar desde o início:
 
 ## Estado real (2026-12-21)
 Implementado com `modernc.org/sqlite` v1.64.0 (Go puro), WAL, `foreign_keys` ligadas, uma conexão e migrações SQL embutidas ([[scaffold-projeto]]). O arquivo do banco (e `-wal`/`-shm`) é criado com permissão 0600. Isolamento por dono: chaves estrangeiras compostas `(owner_id, id)` e camada `store.Repo` ([[modelo-de-vagas]]).
+
+## Backup (2026-12-30)
+O usuário trocou o backup diário por um a cada 6 horas e escolheu guardar as cópias por 30 dias. Descartado o prazo de 7 dias: o hub sobrescreve e apaga dados (edições, união de empresas, lixeira), e um backup parado sem aviso levaria todas as cópias em uma semana. Regra em `docs/deploy-aws.md`, passo 5. A restauração foi testada em 2026-12-30, fora da produção: banco íntegro, aberto pela v0.9.0 e migrado até a 0021. Anexos em arquivo não foram testados, porque o backup não tinha nenhum.
 
 ## Segurança com SQLite
 - ✅ Sem serviço de banco na rede: some uma porta e uma credencial de banco. O arquivo fica com permissão `0600`, dono único, em disco criptografado.

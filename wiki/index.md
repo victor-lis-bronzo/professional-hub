@@ -180,6 +180,6 @@ updated: 2026-12-30
 
 ## Lacunas
 - Memória medida em dev: 18 MiB RSS em repouso e pico de 33 MiB sob carga (2026-12-25). Falta medir na t4g.micro.
-- Backup diário leve do SQLite (usuário aceita o risco); avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
+- Backup do SQLite a cada 6 horas, guardado por 30 dias; restauração testada em 2026-12-30, menos a de anexos em arquivo; avaliar backup contínuo (Litestream, não verificado) só se for leve. Confirmar pgloader para a migração futura.
 - SDK de MCP em Go ainda instável: fixar a versão e validar o comportamento com Claude, Codex e Gemini.
 - Perguntas abertas de domínio: ver [[modelo-de-dominio]].

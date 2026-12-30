@@ -82,7 +82,7 @@ flowchart LR
     U -.->|login, só o navegador| K[Amazon Cognito]
     H -->|confere o login| K
     H --> DB[(SQLite e anexos)]
-    DB -->|backup diário| S[(S3)]
+    DB -->|backup a cada 6 h| S[(S3)]
 ```
 
 Portas e instância: [seguranca/rede.md](seguranca/rede.md).

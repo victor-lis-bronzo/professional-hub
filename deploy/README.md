@@ -15,7 +15,7 @@ Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 | `hub.service`, `caddy.service` | Sobem o hub e o HTTPS, e reiniciam após falha ou reboot |
 | `hub.env.example` | Modelo de `/etc/hub/hub.env` (root, 0600) |
 | `Caddyfile` | HTTPS sem load balancer |
-| `backup.sh`, `hub-backup.*` | Backup diário do banco e dos anexos no S3 |
+| `backup.sh`, `hub-backup.*` | Backup do banco e dos anexos no S3 a cada 6 horas; o S3 apaga os antigos ([regra](../docs/deploy-aws.md#5-expirar-pacotes-e-backups-antigos)) |
 | `hub-deploy.sh`, `test-hub-deploy.sh` | Troca o binário no servidor e desfaz se falhar; testes |
 | `ssm-deploy-document.json` | Documento SSM `professional-hub-deploy` |
 | `iam-deploy-confianca.json`, `iam-deploy-permissoes.json` | Função assumida pelo GitHub Actions |
@@ -37,6 +37,11 @@ git pull --ff-only && make bundle
 ```
 
 Anote o SHA-256 que aparece no fim.
+
+O pacote leva também o binário do hub, e o `install.sh` o instala: rodado a partir da `main`, ele
+põe em produção o que ainda não tem versão, com as migrações do banco e sem a volta automática do
+`hub-deploy`. Para mudar só serviços ou backup, publique antes a tag que traz a mudança e gere o
+pacote nela. Para mudar só o horário do backup, veja abaixo.
 
 ```bash
 aws s3 cp bin/hub-deploy.tar.gz s3://NOME-DO-BUCKET/deploy/hub-deploy.tar.gz --profile PERFIL
@@ -95,11 +100,31 @@ Para atualizar depois, repita os passos 1, 2 e 5: sem o `restart`, a versão ant
 sudo journalctl -u hub -u caddy -n 30 --no-pager
 ```
 
+Confira o horário do próximo backup:
+
+```bash
+systemctl list-timers hub-backup.timer
+```
+
 Token do MCP:
 
 ```bash
 sudo systemd-run --wait --pipe -p User=hub -p WorkingDirectory=/var/lib/hub -p EnvironmentFile=/etc/hub/hub.env /usr/local/bin/hub token -name claude
 ```
+
+## Mudar só o horário do backup
+
+No servidor, sem tocar no hub. O horário deve ser o mesmo de `hub-backup.timer`:
+
+```bash
+sudo sed -i 's|^OnCalendar=.*|OnCalendar=*-*-* 00/6:00:00 UTC|' /etc/systemd/system/hub-backup.timer
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl restart hub-backup.timer && systemctl list-timers hub-backup.timer
+```
+
+O próximo deploy ainda avisa que os arquivos `hub-backup.*` diferem, até você rodar o `install.sh`.
 
 ## Restaurar um backup
 
@@ -111,8 +136,9 @@ temporário, como no passo 1. No servidor: pare o hub, extraia em uma pasta vazi
 ## Antes de dar como pronto
 
 - [ ] Entrar em `https://hub.victorlisbronzo.dev` pelo celular.
-- [ ] Rodar o backup à mão (`sudo systemctl start hub-backup`) e **restaurar** uma vez,
-      com o usuário administrador (a instância não lê o bucket).
+- [x] Rodar o backup à mão (`sudo systemctl start hub-backup`) e **restaurar** uma vez,
+      com o usuário administrador (a instância não lê o bucket). Feito em 2026-12-30, fora da
+      produção; o backup ainda não tinha anexos em arquivo, então essa parte não foi testada.
 - [ ] Reiniciar a instância e ver o hub voltar.
 - [ ] Apagar `deploy/hub-deploy.tar.gz` do bucket.
 - [ ] Medir memória (`free -m`).

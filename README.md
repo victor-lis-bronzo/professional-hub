@@ -66,7 +66,7 @@ flowchart LR
     end
     U -.->|login com MFA| K[Amazon Cognito]
     H -.->|confere o login| K
-    DB -->|backup diário| S[(S3)]
+    DB -->|backup a cada 6 h| S[(S3)]
     G[GitHub Actions] -->|OIDC, S3 e SSM| EC2
 ```
 
@@ -139,7 +139,7 @@ Medido em 25/12/2026 no meu notebook (Intel Core Ultra 7 255H), com o processo l
 | Cognito | Login com senha ou passkey e MFA obrigatório |
 | IAM | Permissões mínimas para a instância e para o deploy |
 | Systems Manager | Acesso administrativo sem SSH e deploy por um documento fixo |
-| S3 | Pacotes de versão e backup diário |
+| S3 | Pacotes de versão e backup a cada 6 horas |
 | Budgets | Alertas de gasto e ação que bloqueia a criação de recursos caros |
 
 - **Deploy:** uma tag `vX.Y.Z` testa, empacota e publica. A credencial é temporária (OIDC), e a versão anterior volta se a nova não responder. [Como funciona](docs/deploy.md)

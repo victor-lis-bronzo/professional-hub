@@ -1,5 +1,5 @@
 [Unit]
-Description=Backup diário do Professional Hub para o S3
+Description=Backup do Professional Hub para o S3
 After=network-online.target
 Wants=network-online.target
 

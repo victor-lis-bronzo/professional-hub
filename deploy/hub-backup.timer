@@ -1,8 +1,9 @@
 [Unit]
-Description=Roda o backup do Professional Hub todo dia
+Description=Roda o backup do Professional Hub a cada 6 horas
 
 [Timer]
-OnCalendar=daily
+# 21h, 3h, 9h e 15h em Brasília.
+OnCalendar=*-*-* 00/6:00:00 UTC
 RandomizedDelaySec=30min
 Persistent=true
 
