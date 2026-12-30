@@ -136,8 +136,9 @@ temporário, como no passo 1. No servidor: pare o hub, extraia em uma pasta vazi
 ## Antes de dar como pronto
 
 - [ ] Entrar em `https://hub.victorlisbronzo.dev` pelo celular.
-- [ ] Rodar o backup à mão (`sudo systemctl start hub-backup`) e **restaurar** uma vez,
-      com o usuário administrador (a instância não lê o bucket).
+- [x] Rodar o backup à mão (`sudo systemctl start hub-backup`) e **restaurar** uma vez,
+      com o usuário administrador (a instância não lê o bucket). Feito em 2026-12-30, fora da
+      produção; o backup ainda não tinha anexos em arquivo, então essa parte não foi testada.
 - [ ] Reiniciar a instância e ver o hub voltar.
 - [ ] Apagar `deploy/hub-deploy.tar.gz` do bucket.
 - [ ] Medir memória (`free -m`).

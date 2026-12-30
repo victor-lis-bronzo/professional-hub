@@ -43,4 +43,5 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 - Ver [[2026-12-25-deploy-por-tag]]. Código, modelos IAM e documento SSM prontos; configuração na AWS e no GitHub e a primeira tag ainda pendentes (`docs/deploy-aws.md`).
 
 ## Backup a cada 6 horas (2026-12-30)
-- Timer no repositório passa de diário para cada 6 horas; cópias expiram após 30 dias no S3 ([[2026-12-21-sqlite-no-inicio]]). Pendente: aplicar o timer no servidor (o deploy por tag não o aplica), criar a regra no console e testar a restauração.
+- Timer no repositório passa de diário para cada 6 horas; cópias expiram após 30 dias no S3 ([[2026-12-21-sqlite-no-inicio]]). O deploy por tag não aplica o timer; ele é aplicado à mão no servidor.
+- Restauração testada em 2026-12-30, fora da produção, com a v0.9.0 e com as migrações até a 0021. Falta testar anexos em arquivo, que o backup ainda não tinha.

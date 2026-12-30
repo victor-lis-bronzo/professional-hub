@@ -377,3 +377,4 @@ type: log
 
 ## [2026-12-30] increment | backup a cada 6 horas
 - Backup passa de diário para cada 6 horas; cópias guardadas por 30 dias, com limpeza pelo S3. Atualizadas [[2026-12-21-sqlite-no-inicio]] e [[deploy-24x7]]. Aplicar no servidor e no console é manual.
+- Restauração testada fora da produção, inclusive as migrações até a 0021; anexos em arquivo não foram testados, por não haver nenhum.

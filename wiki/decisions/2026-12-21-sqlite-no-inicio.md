@@ -40,7 +40,7 @@ Pontos de atrito, a evitar desde o início:
 Implementado com `modernc.org/sqlite` v1.64.0 (Go puro), WAL, `foreign_keys` ligadas, uma conexão e migrações SQL embutidas ([[scaffold-projeto]]). O arquivo do banco (e `-wal`/`-shm`) é criado com permissão 0600. Isolamento por dono: chaves estrangeiras compostas `(owner_id, id)` e camada `store.Repo` ([[modelo-de-vagas]]).
 
 ## Backup (2026-12-30)
-O usuário trocou o backup diário por um a cada 6 horas e escolheu guardar as cópias por 30 dias. Descartado o prazo de 7 dias: o hub sobrescreve e apaga dados (edições, união de empresas, lixeira), e um backup parado sem aviso levaria todas as cópias em uma semana. Regra em `docs/deploy-aws.md`, passo 5. Falta aplicar o timer no servidor e criar a regra no console.
+O usuário trocou o backup diário por um a cada 6 horas e escolheu guardar as cópias por 30 dias. Descartado o prazo de 7 dias: o hub sobrescreve e apaga dados (edições, união de empresas, lixeira), e um backup parado sem aviso levaria todas as cópias em uma semana. Regra em `docs/deploy-aws.md`, passo 5. A restauração foi testada em 2026-12-30, fora da produção: banco íntegro, aberto pela v0.9.0 e migrado até a 0021. Anexos em arquivo não foram testados, porque o backup não tinha nenhum.
 
 ## Segurança com SQLite
 - ✅ Sem serviço de banco na rede: some uma porta e uma credencial de banco. O arquivo fica com permissão `0600`, dono único, em disco criptografado.
