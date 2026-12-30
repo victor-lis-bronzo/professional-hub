@@ -1,7 +1,7 @@
 ---
 title: "feat(api): expose company list, detail, ratings, target and review endpoints"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: high
 github_issue: 89
