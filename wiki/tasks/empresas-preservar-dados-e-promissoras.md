@@ -1,7 +1,7 @@
 ---
 title: "feat(companies): keep company data and promising jobs when a job is refused"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 87

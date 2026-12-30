@@ -134,7 +134,7 @@ updated: 2026-12-30
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 - [[empresas-notas-dados-e-migracao]] — feat(db): add company ratings, company profile fields and data migration · vertical: vagas · status: completed · issue: #85
 - [[empresas-encaixe-por-nota-da-empresa]] — feat(companies): resolve job fit from company ratings with per-job exceptions · vertical: vagas · status: completed · issue: #86
-- [[empresas-preservar-dados-e-promissoras]] — feat(companies): keep company data and promising jobs when a job is refused · vertical: vagas · status: planned · issue: #87
+- [[empresas-preservar-dados-e-promissoras]] — feat(companies): keep company data and promising jobs when a job is refused · vertical: vagas · status: in_progress · issue: #87
 - [[empresas-mcp-ler-e-avaliar]] — feat(mcp): let the agent read and rate companies · vertical: integracoes · status: planned · issue: #88
 - [[empresas-api-lista-detalhe-e-reavaliar]] — feat(api): expose company list, detail, ratings, target and review endpoints · vertical: base · status: planned · issue: #89
 - [[ui-empresas-lista-e-navegacao]] — feat(web): add the Empresas section with list, filter and navigation · vertical: base · status: planned · issue: #90
