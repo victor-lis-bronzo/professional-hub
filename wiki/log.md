@@ -338,3 +338,6 @@ type: log
 
 ## [2026-12-30] orchestrate | empresas-mcp-ler-e-avaliar
 - Delivered [[empresas-mcp-ler-e-avaliar]] (PR #119, cycle 0, ci_retries 0). Wiki delta: none. UI: na (mcp-only).
+
+## [2026-12-30] orchestrate | empresas-api-lista-detalhe-e-reavaliar
+- Delivered [[empresas-api-lista-detalhe-e-reavaliar]] (PR #120, cycle 0, ci_retries 0). Wiki delta: none. UI: na (api/types-only).

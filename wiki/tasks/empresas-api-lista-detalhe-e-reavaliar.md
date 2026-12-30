@@ -1,7 +1,7 @@
 ---
 title: "feat(api): expose company list, detail, ratings, target and review endpoints"
 type: task
-status: in_progress
+status: completed
 vertical: "base"
 priority: high
 github_issue: 89
@@ -19,6 +19,6 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/89
 HTTP endpoints the web app needs.
 
 ## Critérios de aceite
-- [ ] Each route has a test in `internal/api`, including 401 without session and owner isolation.
-- [ ] User writes are stored with origin `usuario`.
-- [ ] Release without reason returns 400.
+- [x] Each route has a test in `internal/api`, including 401 without session and owner isolation.
+- [x] User writes are stored with origin `usuario`.
+- [x] Release without reason returns 400.
