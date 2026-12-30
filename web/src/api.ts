@@ -108,7 +108,7 @@ export type FileItem = { id: string; label: string; filename: string; mime_type:
 export type JobDetail = {
   job: Job
   entry?: Entry
-  company: { id: string; name: string; website?: string; notes?: string; links?: Link[]; files?: FileItem[] }
+  company: { id: string; name: string; website?: string; notes?: string; is_target?: boolean; links?: Link[]; files?: FileItem[] }
   applications?: { id: string; status: string }[]
   duplicates?: Job[]
   events: { id: string; kind: string; from?: string; to: string; actor: string; note?: string; at: string }[]

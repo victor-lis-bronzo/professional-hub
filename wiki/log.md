@@ -341,3 +341,6 @@ type: log
 
 ## [2026-12-30] orchestrate | empresas-api-lista-detalhe-e-reavaliar
 - Delivered [[empresas-api-lista-detalhe-e-reavaliar]] (PR #120, cycle 0, ci_retries 0). Wiki delta: none. UI: na (api/types-only).
+
+## [2026-12-30] orchestrate | ui-vaga-notas-da-empresa-e-excecao
+- Delivered [[ui-vaga-notas-da-empresa-e-excecao]] (PR #121, cycle 1, ci_retries 0). Wiki delta: none. UI: pass.
