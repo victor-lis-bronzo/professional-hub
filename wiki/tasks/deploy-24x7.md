@@ -9,7 +9,7 @@ github_issue: 19
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: ["[[2026-12-21-claude-como-cerebro-hub-como-mcp]]"]
 created: 2026-12-21
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # Publicar o hub em EC2 rodando 24/7
@@ -24,7 +24,7 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 - [ ] HTTPS com Caddy e certificado gratuito, sem load balancer
 - [ ] Acesso administrativo por SSM, sem SSH aberto; função IAM mínima
 - [ ] Controles de custo ativos antes de subir ([[controles-de-custo-aws]])
-- [ ] Backup leve e diário do SQLite (tarefa agendada, sem processo residente) para S3 versionado e criptografado, com restauração testada uma vez; contínuo só se medido como leve
+- [ ] Backup leve do SQLite a cada 6 horas (tarefa agendada, sem processo residente) para S3 versionado e criptografado, com restauração testada uma vez; contínuo só se medido como leve
 - [ ] Reinício automático após falha ou reboot
 - [ ] Região escolhida e registrada na decisão
 
@@ -41,3 +41,6 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 
 ## Deploy por tag (2026-12-25)
 - Ver [[2026-12-25-deploy-por-tag]]. Código, modelos IAM e documento SSM prontos; configuração na AWS e no GitHub e a primeira tag ainda pendentes (`docs/deploy-aws.md`).
+
+## Backup a cada 6 horas (2026-12-30)
+- Timer no repositório passa de diário para cada 6 horas; cópias expiram após 30 dias no S3 ([[2026-12-21-sqlite-no-inicio]]). Pendente: aplicar o timer no servidor (o deploy por tag não o aplica), criar a regra no console e testar a restauração.

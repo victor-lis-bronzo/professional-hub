@@ -68,13 +68,28 @@ IAM → Roles → `professional-hub-servidor` → política `professional-hub-ba
 
 Só `releases/`: a instância continua sem ler os backups.
 
-## 5. Expirar pacotes antigos
+## 5. Expirar pacotes e backups antigos
 
-S3 → bucket → **Management** → **Create lifecycle rule**.
+S3 → bucket → **Management** → **Create lifecycle rule**, uma regra para cada linha:
 
-- Nome `expirar-pacotes`, filtro por prefixo `releases/`
-- **Expire current versions**: 30 dias
-- **Permanently delete noncurrent versions**: 30 dias
+| Nome | Prefixo | Expire current versions | Permanently delete noncurrent versions |
+|---|---|---|---|
+| `expirar-pacotes` | `releases/` | 30 dias | 30 dias |
+| `expirar-backups` | `backups/hub-` | 30 dias | 7 dias |
+
+Confira o prefixo antes de salvar: sem ele, a regra vale para o bucket inteiro. `backups/hub-` pega
+só os arquivos que o `backup.sh` envia.
+
+Com versionamento, expirar só esconde o arquivo; quem apaga de vez é a segunda opção. Um backup
+some, então, uns 37 dias depois de criado. Os 7 dias extras permitem recuperar um backup apagado
+ou sobrescrito por engano.
+
+*Por que 30 dias:* o hub não só acumula dados. Edições sobrescrevem, unir empresas apaga uma delas
+e a lixeira é esvaziada após 30 dias. O S3 apaga pela idade, mesmo que não haja backup novo: se o
+backup parar, o prazo é o tempo para perceber antes de perder a última cópia.
+
+*Por que no S3 e não no servidor:* assim a instância continua sem permissão de ler, listar ou
+apagar backups, e quem a invadir não os destrói.
 
 ## 6. Segredos e variável no GitHub
 
