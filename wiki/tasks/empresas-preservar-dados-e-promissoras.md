@@ -1,7 +1,7 @@
 ---
 title: "feat(companies): keep company data and promising jobs when a job is refused"
 type: task
-status: planned
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 87
@@ -19,8 +19,8 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/87
 Today `CreateJob` rolls back everything when the company is below the minimum, so the research is lost. Keep the company and its ratings, and keep promising jobs for review.
 
 ## Critérios de aceite
-- [ ] Refused job with compat 8: no row in `jobs`, one in `found_jobs`, ratings stored on the company.
-- [ ] Refused job with compat 6: ratings stored, no `found_jobs` row.
-- [ ] Sending the same URL twice does not duplicate.
-- [ ] Released job appears in `para_revisar` with an exception and the reason.
-- [ ] Owner isolation test.
+- [x] Refused job with compat 8: no row in `jobs`, one in `found_jobs`, ratings stored on the company.
+- [x] Refused job with compat 6: ratings stored, no `found_jobs` row.
+- [x] Sending the same URL twice does not duplicate.
+- [x] Released job appears in `para_revisar` with an exception and the reason.
+- [x] Owner isolation test.

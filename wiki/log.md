@@ -332,3 +332,6 @@ type: log
 
 ## [2026-12-30] orchestrate | empresas-encaixe-por-nota-da-empresa
 - Delivered [[empresas-encaixe-por-nota-da-empresa]] (PR #117, cycle 0, ci_retries 0). Wiki delta: none. UI: na (store-only).
+
+## [2026-12-30] orchestrate | empresas-preservar-dados-e-promissoras
+- Delivered [[empresas-preservar-dados-e-promissoras]] (PR #118, cycle 0, ci_retries 0). Wiki delta: none. UI: na (store/migration-only).
