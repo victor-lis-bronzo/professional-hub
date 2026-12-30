@@ -368,3 +368,6 @@ type: log
 
 ## [2026-12-30] orchestrate | watchlist-api-e-fontes
 - Delivered [[watchlist-api-e-fontes]] (PR #129, cycle 0, ci_retries 0). Wiki delta: none. UI: na (api/types-only).
+
+## [2026-12-30] orchestrate | ui-watchlist-e-formulario-de-fonte
+- Delivered [[ui-watchlist-e-formulario-de-fonte]] (PR #130, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.
