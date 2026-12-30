@@ -362,3 +362,6 @@ type: log
 
 ## [2026-12-30] orchestrate | ui-reavaliar-vagas-promissoras
 - Delivered [[ui-reavaliar-vagas-promissoras]] (PR #127, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.
+
+## [2026-12-30] orchestrate | docs-empresas-regras-e-modelo
+- Delivered [[docs-empresas-regras-e-modelo]] (PR #128, cycle 1, ci_retries 0). Wiki delta: [[br-033-nota-minima-em-cada-ponto]], [[br-036-nota-da-empresa-e-excecao-da-vaga]], [[br-037-critica-de-outro-setor-nao-barra]], [[br-038-so-o-usuario-libera-vaga-barrada]], [[modelo-de-dominio]], [[notas-na-empresa]]. UI: na (docs/tests).
