@@ -1,7 +1,7 @@
 ---
 title: "feat(mcp): give the agent the watchlist and record each check"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 100
