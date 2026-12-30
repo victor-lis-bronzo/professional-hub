@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the Empresas section with list, filter and navigation"
 type: task
-status: in_progress
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 90
@@ -19,7 +19,7 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/90
 New menu entry and company list, on desktop and phone.
 
 ## Critérios de aceite
-- [ ] Matches the screenshots at 1440 px and 390 px.
-- [ ] No horizontal scroll at 360 px; bottom bar shows 5 items with 13 px text.
-- [ ] Filter works and the label shows the current choice.
-- [ ] Add a check in `web/checks/` covering menu and filter.
+- [x] Matches the screenshots at 1440 px and 390 px.
+- [x] No horizontal scroll at 360 px; bottom bar shows 5 items with 13 px text.
+- [x] Filter works and the label shows the current choice.
+- [x] Add a check in `web/checks/` covering menu and filter.
