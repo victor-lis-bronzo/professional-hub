@@ -1,7 +1,7 @@
 ---
 title: "feat(db): add watched companies and job sources"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 97
@@ -19,6 +19,6 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/97
 Persist watch flag, priority, sources and last check.
 
 ## Critérios de aceite
-- [ ] Table-driven test for every status and every detected platform.
-- [ ] `norm.CompanyFromURL` is not used to guess companies from API hosts.
-- [ ] Owner isolation.
+- [x] Table-driven test for every status and every detected platform.
+- [x] `norm.CompanyFromURL` is not used to guess companies from API hosts.
+- [x] Owner isolation.
