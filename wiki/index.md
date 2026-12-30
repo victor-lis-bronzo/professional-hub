@@ -147,7 +147,7 @@ updated: 2026-12-30
 - [[watchlist-api-e-fontes]] — feat(api): manage the watchlist and its sources · vertical: base · status: planned · issue: #98
 - [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: planned · issue: #99
 - [[watchlist-mcp-leitura-e-registro]] — feat(mcp): give the agent the watchlist and record each check · vertical: integracoes · status: completed · issue: #100
-- [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: in_progress · issue: #101
+- [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: completed · issue: #101
 - [[watchlist-mover-listas-temporarias]] — chore(watchlist): move the temporary watchlists out of the search criteria · vertical: vagas · status: planned · issue: #102
 - [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: planned · issue: #104
 - [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: planned · issue: #105

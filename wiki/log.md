@@ -350,3 +350,6 @@ type: log
 
 ## [2026-12-30] orchestrate | watchlist-mcp-leitura-e-registro
 - Delivered [[watchlist-mcp-leitura-e-registro]] (PR #123, cycle 0, ci_retries 0). Wiki delta: none. UI: na (mcp-only).
+
+## [2026-12-30] orchestrate | watchlist-mcp-protocolo-de-busca
+- Delivered [[watchlist-mcp-protocolo-de-busca]] (PR #124, cycle 0, ci_retries 0). Wiki delta: [[integracoes-e-mcp]], [[pipeline-de-vagas]]. UI: na (mcp-only).
