@@ -34,7 +34,7 @@ export default function App() {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  const [, seg, focusId] = hash.match(/^#\/([a-z]+)(?:\/([\w-]+))?/) ?? []
+  const [, seg, focusId, subId] = hash.match(/^#\/([a-z]+)(?:\/([\w-]+)(?:\/([\w-]+))?)?/) ?? []
   const page: Page = route[seg] ?? 'jobs'
   const setPage = (p: Page) => {
     // tocar na página em que já se está volta ao topo da lista
@@ -75,7 +75,7 @@ export default function App() {
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [])
-  const inItem = !!focusId && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && focusId !== 'reavaliar'))
+  const inItem = (!!focusId && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && focusId !== 'reavaliar'))) || (page === 'companies' && focusId === 'reavaliar' && !!subId)
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -104,7 +104,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} reviewId={focusId === 'reavaliar' ? subId : undefined} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

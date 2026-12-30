@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the Reavaliar screen for refused promising jobs"
 type: task
-status: planned
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 93
@@ -19,6 +19,6 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/93
 The user reconsiders good jobs refused by a company rating.
 
 ## Critérios de aceite
-- [ ] Released job shows up in "Decidir".
-- [ ] "Liberar" is disabled with empty reason.
-- [ ] Empty state "Nada a rever."
+- [x] Released job shows up in "Decidir".
+- [x] "Liberar" is disabled with empty reason.
+- [x] Empty state "Nada a rever."

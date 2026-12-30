@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules } from './api'
-import { closeItem, openItem, useListScroll } from './nav'
+import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
-import { DetailBar, Failure, Group, Head, Icon, capital, dayMonth, list, plural } from './ui'
+import { ReviewDetail, ReviewRow } from './Review'
+import { DetailBar, Failure, Group, Head, Icon, Toast, capital, dayMonth, list, plural } from './ui'
 
 type Filter = 'todas' | 'alvos' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -116,9 +117,9 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
   )
 }
 
-export default function CompaniesPage({ focusId }: { focusId?: string }) {
+export default function CompaniesPage({ focusId, reviewId }: { focusId?: string; reviewId?: string }) {
   const [companies, setCompanies] = useState<CompanySummary[]>([])
-  const [reviewCount, setReviewCount] = useState(0)
+  const [reviewItems, setReviewItems] = useState<FoundJob[]>([])
   const [minimums, setMinimums] = useState<Minimums | undefined>()
   const [filter, setFilter] = useState<Filter>('todas')
   const [loading, setLoading] = useState(true)
@@ -128,8 +129,10 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
   const [toggling, setToggling] = useState(false)
+  const [toast, setToast] = useState('')
   const isReview = focusId === 'reavaliar'
-  const hasItem = !!focusId && !isReview
+  const hasItem = isReview ? !!reviewId : !!focusId
+  const reviewCount = reviewItems.length
   const openId = useRef(focusId)
   openId.current = focusId
 
@@ -140,7 +143,7 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
       call<{ rules: Rules }>('GET', '/criteria').catch(() => null),
     ]).then(([comp, rev, crit]) => {
       setCompanies(comp.companies ?? [])
-      setReviewCount(rev.items?.length ?? 0)
+      setReviewItems(rev.items ?? [])
       setMinimums(crit?.rules?.minimums)
     })
   }, [])
@@ -154,7 +157,8 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
   }, [refreshList])
 
   useEffect(() => { load() }, [load])
-  useListScroll('empresas', focusId, !loading)
+  useListScroll(isReview ? 'empresas/reavaliar' : 'empresas', isReview ? reviewId : focusId, !loading)
+  useFirstOpen('empresas/reavaliar', isReview ? reviewId : 'skip', isReview && !loading ? reviewItems[0]?.id : undefined)
 
   useEffect(() => {
     setRating(null)
@@ -233,15 +237,39 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
   const unappliedJobs = (currentDetail?.jobs ?? []).filter((j) => !appJobIds.has(j.id))
   const otherComments = currentDetail ? otherSectorNotes(currentDetail) : []
   const meta = currentDetail ? headerMeta(currentDetail) : ''
+  const companyMap = new Map(companies.map((c) => [c.id, c]))
+  const currentReviewIndex = isReview ? reviewItems.findIndex((i) => i.id === reviewId) : -1
+  const currentReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex] : null
+  const nextReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex + 1] : undefined
+
+  const handleReviewDone = (msg: string) => {
+    const remaining = reviewItems.filter((i) => i.id !== reviewId)
+    setReviewItems(remaining)
+    setToast(msg)
+    if (remaining.length > 0) {
+      openItem('empresas/reavaliar', remaining[0].id, reviewId)
+    } else {
+      closeItem('empresas/reavaliar')
+    }
+    refreshList().catch(() => undefined)
+  }
 
   return (
     <div className={hasItem ? 'split has-item' : 'split'}>
-      <section className="queue" aria-label="Empresas">
-        <Head
-          n={loading || error ? undefined : companies.length}
-          title={loading || error ? 'Empresas' : companies.length === 1 ? 'empresa' : 'empresas'}
-          sub={loading || error ? '' : `${targetCount} ${targetCount === 1 ? 'é alvo' : 'são alvo'}`}
-        />
+      <section className="queue" aria-label={isReview ? 'Reavaliar' : 'Empresas'}>
+        {isReview ? (
+          <Head
+            n={loading || error ? undefined : reviewCount}
+            title={loading || error ? 'Reavaliar' : 'para reavaliar'}
+            sub={loading || error ? '' : 'Boas vagas em empresas barradas'}
+          />
+        ) : (
+          <Head
+            n={loading || error ? undefined : companies.length}
+            title={loading || error ? 'Empresas' : companies.length === 1 ? 'empresa' : 'empresas'}
+            sub={loading || error ? '' : `${targetCount} ${targetCount === 1 ? 'é alvo' : 'são alvo'}`}
+          />
+        )}
         <nav className="views" aria-label="Visões">
           <a href="#/empresas" aria-current={!isReview ? 'page' : undefined}>Empresas</a>
           <a href="#/empresas/reavaliar" aria-current={isReview ? 'page' : undefined}>
@@ -269,12 +297,46 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
             )}
           </>
         )}
-        {!loading && !error && isReview && reviewCount === 0 && (
-          <p className="empty">Nada a rever.</p>
+        {!loading && !error && isReview && (
+          reviewCount === 0 ? (
+            <p className="empty">Nada a rever.</p>
+          ) : (
+            <section className="group">
+              <div className="gh"><div><h2>Compatibilidade 7 ou mais</h2></div></div>
+              {reviewItems.map((item) => (
+                <ReviewRow
+                  key={item.id}
+                  item={item}
+                  company={companyMap.get(item.company_id)}
+                  minimums={minimums}
+                  selected={reviewId === item.id}
+                  onOpen={() => openItem('empresas/reavaliar', item.id, reviewId)}
+                />
+              ))}
+            </section>
+          )
         )}
       </section>
       <div className="read">
-        {currentDetail ? (
+        {isReview ? (
+          currentReview ? (
+            <ReviewDetail
+              item={currentReview}
+              company={companyMap.get(currentReview.company_id)}
+              minimums={minimums}
+              position={`${currentReviewIndex + 1} de ${reviewItems.length}`}
+              nextItem={nextReview}
+              onChanged={() => { refreshList().catch(() => undefined) }}
+              onDone={handleReviewDone}
+            />
+          ) : reviewId && loading ? (
+            <p className="placeholder">Carregando…</p>
+          ) : reviewCount === 0 ? (
+            <p className="placeholder">Nada a rever.</p>
+          ) : (
+            <p className="placeholder">Escolha uma vaga para reavaliar.</p>
+          )
+        ) : currentDetail ? (
           <article className="scroll" key={currentDetail.id}>
             <DetailBar onBack={() => closeItem('empresas')} position="Empresa" items={[]} />
             <Failure text={actionError} />
@@ -357,6 +419,7 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
           <p className="placeholder">{isReview ? 'Escolha uma vaga para reavaliar.' : 'Escolha uma empresa na lista.'}</p>
         )}
       </div>
+      <Toast text={toast} onEnd={() => setToast('')} />
     </div>
   )
 }
