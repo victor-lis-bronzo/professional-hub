@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the Empresas section with list, filter and navigation"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 90
