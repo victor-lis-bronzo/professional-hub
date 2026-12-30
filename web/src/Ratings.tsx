@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type Job, type Minimums, type Point, type PointKey, type RatingScope } from './api'
 import { Failure, Icon, ask, dayMonth, plural } from './ui'
 import { isBelow, pointName } from './Why'
@@ -86,10 +86,11 @@ type CompanyCardProps = {
   onChange: () => void
   why?: boolean
   onWhy?: () => void
+  extraActions?: ReactNode
 }
 
 // A empresa no topo da vaga ou na página da empresa: as três notas sempre, com o texto, inclusive quando são 10.
-export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, why, onWhy }: CompanyCardProps) {
+export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, why, onWhy, extraActions }: CompanyCardProps) {
   const [revertError, setRevertError] = useState('')
   const fixing = companyKinds.find((k) => k === editing)
   const ratings = companyRatings ?? company?.ratings
@@ -173,6 +174,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
       ) : (
         <div className="links-row">
           <button className="ghost flush" onClick={() => onEdit('horario')}>Corrigir uma nota</button>
+          {extraActions}
         </div>
       )}
     </section>
