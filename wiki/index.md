@@ -138,7 +138,7 @@ updated: 2026-12-30
 - [[empresas-mcp-ler-e-avaliar]] — feat(mcp): let the agent read and rate companies · vertical: integracoes · status: completed · issue: #88
 - [[empresas-api-lista-detalhe-e-reavaliar]] — feat(api): expose company list, detail, ratings, target and review endpoints · vertical: base · status: completed · issue: #89
 - [[ui-empresas-lista-e-navegacao]] — feat(web): add the Empresas section with list, filter and navigation · vertical: base · status: completed · issue: #90
-- [[ui-empresa-pagina-e-historico]] — feat(web): add the company page with ratings, history and target toggle · vertical: base · status: planned · issue: #91
+- [[ui-empresa-pagina-e-historico]] — feat(web): add the company page with ratings, history and target toggle · vertical: base · status: completed · issue: #91
 - [[ui-vaga-notas-da-empresa-e-excecao]] — feat(web): show company ratings, history and exceptions on the job screen · vertical: base · status: completed · issue: #92
 - [[ui-reavaliar-vagas-promissoras]] — feat(web): add the Reavaliar screen for refused promising jobs · vertical: base · status: planned · issue: #93
 - [[empresas-mesclar-duplicadas]] — feat(companies): merge duplicate companies · vertical: vagas · status: planned · issue: #94

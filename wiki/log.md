@@ -356,3 +356,6 @@ type: log
 
 ## [2026-12-30] orchestrate | ui-empresas-lista-e-navegacao
 - Delivered [[ui-empresas-lista-e-navegacao]] (PR #125, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.
+
+## [2026-12-30] orchestrate | ui-empresa-pagina-e-historico
+- Delivered [[ui-empresa-pagina-e-historico]] (PR #126, cycle 0, ci_retries 0). Wiki delta: none. UI: pass.

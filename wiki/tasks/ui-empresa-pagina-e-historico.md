@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the company page with ratings, history and target toggle"
 type: task
-status: planned
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 91
@@ -19,6 +19,6 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/91
 Detail pane of a company.
 
 ## Critérios de aceite
-- [ ] Editing a rating updates the card and the queue.
-- [ ] Target toggle persists.
-- [ ] Back button on phone returns to the list at the same scroll position.
+- [x] Editing a rating updates the card and the queue.
+- [x] Target toggle persists.
+- [x] Back button on phone returns to the list at the same scroll position.

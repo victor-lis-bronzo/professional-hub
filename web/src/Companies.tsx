@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { call, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules } from './api'
-import { openItem, useListScroll } from './nav'
-import { Group, Head, Icon, capital, list, plural } from './ui'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules } from './api'
+import { closeItem, openItem, useListScroll } from './nav'
+import { CompanyCard, MyRating, type RatingKind } from './Ratings'
+import { DetailBar, Failure, Group, Head, Icon, capital, dayMonth, list, plural } from './ui'
 
 type Filter = 'todas' | 'alvos' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -52,6 +53,34 @@ function countsText(c: CompanySummary): string {
   return 'Nenhuma vaga ainda'
 }
 
+function safeSiteUrl(raw: string): string {
+  const trimmed = raw.trim()
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+}
+
+function displaySite(raw: string): string {
+  return raw.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+}
+
+function headerMeta(c: CompanyDetail): string {
+  return [
+    c.website ? displaySite(c.website) : '',
+    c.size ?? '',
+    c.is_target ? 'Alvo' : '',
+  ].filter(Boolean).join('. ')
+}
+
+function otherSectorNotes(c: CompanyDetail): CompanyRating[] {
+  const seen = new Set<string>()
+  const out: CompanyRating[] = []
+  for (const r of [...Object.values(c.ratings ?? {}), ...(c.rating_history ?? [])]) {
+    if (!r || r.scope !== 'outro_setor' || seen.has(r.id)) continue
+    seen.add(r.id)
+    out.push(r)
+  }
+  return out
+}
+
 function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -94,27 +123,79 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
   const [filter, setFilter] = useState<Filter>('todas')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [detail, setDetail] = useState<CompanyDetail | null>(null)
+  const [detailError, setDetailError] = useState('')
+  const [rating, setRating] = useState<RatingKind | null>(null)
+  const [actionError, setActionError] = useState('')
+  const [toggling, setToggling] = useState(false)
   const isReview = focusId === 'reavaliar'
+  const hasItem = !!focusId && !isReview
+  const openId = useRef(focusId)
+  openId.current = focusId
+
+  const refreshList = useCallback(() => {
+    return Promise.all([
+      call<{ companies: CompanySummary[] }>('GET', '/companies'),
+      call<{ items: FoundJob[] }>('GET', '/review').catch(() => ({ items: [] })),
+      call<{ rules: Rules }>('GET', '/criteria').catch(() => null),
+    ]).then(([comp, rev, crit]) => {
+      setCompanies(comp.companies ?? [])
+      setReviewCount(rev.items?.length ?? 0)
+      setMinimums(crit?.rules?.minimums)
+    })
+  }, [])
 
   const load = useCallback(() => {
     setLoading(true)
     setError('')
-    Promise.all([
-      call<{ companies: CompanySummary[] }>('GET', '/companies'),
-      call<{ items: FoundJob[] }>('GET', '/review').catch(() => ({ items: [] })),
-      call<{ rules: Rules }>('GET', '/criteria').catch(() => null),
-    ])
-      .then(([comp, rev, crit]) => {
-        setCompanies(comp.companies ?? [])
-        setReviewCount(rev.items?.length ?? 0)
-        setMinimums(crit?.rules?.minimums)
-      })
+    refreshList()
       .catch(() => setError('Não foi possível carregar.'))
       .finally(() => setLoading(false))
-  }, [])
+  }, [refreshList])
 
   useEffect(() => { load() }, [load])
   useListScroll('empresas', focusId, !loading)
+
+  useEffect(() => {
+    setRating(null)
+    setActionError('')
+    setDetailError('')
+    if (!focusId || focusId === 'reavaliar') {
+      setDetail(null)
+      return
+    }
+    setDetail((d) => (d?.id === focusId ? d : null))
+    let live = true
+    call<CompanyDetail>('GET', `/companies/${focusId}`)
+      .then((d) => { if (live) setDetail(d) })
+      .catch((e: Error) => { if (live) setDetailError(e.message) })
+    return () => { live = false }
+  }, [focusId])
+
+  const refreshDetail = useCallback((id: string) => {
+    call<CompanyDetail>('GET', `/companies/${id}`)
+      .then((d) => {
+        if (openId.current !== id) return
+        setDetail(d)
+        setRating(null)
+        setActionError('')
+      })
+      .catch((e: Error) => { if (openId.current === id) setActionError(e.message) })
+    refreshList().catch(() => undefined)
+  }, [refreshList])
+
+  const toggleTarget = (c: CompanyDetail) => {
+    if (toggling) return
+    setToggling(true)
+    setActionError('')
+    call<CompanyDetail>('PUT', `/companies/${c.id}/target`, { target: !c.is_target })
+      .then((updated) => {
+        if (openId.current === c.id) setDetail(updated)
+        refreshList().catch(() => undefined)
+      })
+      .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
+      .finally(() => setToggling(false))
+  }
 
   const targetCount = companies.filter((c) => c.is_target).length
   const visible = companies.filter((c) => {
@@ -124,7 +205,6 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
   })
   const targets = visible.filter((c) => c.is_target)
   const others = visible.filter((c) => !c.is_target)
-  const selected = !isReview ? companies.find((c) => c.id === focusId) : undefined
 
   const renderRow = (c: CompanySummary) => {
     const score = rowScore(c)
@@ -148,8 +228,14 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
     )
   }
 
+  const currentDetail = detail && detail.id === focusId ? detail : null
+  const appJobIds = new Set((currentDetail?.applications ?? []).map((a) => a.job_id))
+  const unappliedJobs = (currentDetail?.jobs ?? []).filter((j) => !appJobIds.has(j.id))
+  const otherComments = currentDetail ? otherSectorNotes(currentDetail) : []
+  const meta = currentDetail ? headerMeta(currentDetail) : ''
+
   return (
-    <div className="split">
+    <div className={hasItem ? 'split has-item' : 'split'}>
       <section className="queue" aria-label="Empresas">
         <Head
           n={loading || error ? undefined : companies.length}
@@ -188,7 +274,88 @@ export default function CompaniesPage({ focusId }: { focusId?: string }) {
         )}
       </section>
       <div className="read">
-        <p className="placeholder">{isReview ? 'Escolha uma vaga para reavaliar.' : selected ? selected.name : 'Escolha uma empresa na lista.'}</p>
+        {currentDetail ? (
+          <article className="scroll" key={currentDetail.id}>
+            <DetailBar onBack={() => closeItem('empresas')} position="Empresa" items={[]} />
+            <Failure text={actionError} />
+            <header className="title">
+              {meta && <p>{meta}</p>}
+              <h1>{currentDetail.name}</h1>
+              {currentDetail.website && (
+                <a className="out" href={safeSiteUrl(currentDetail.website)} target="_blank" rel="noreferrer noopener">
+                  <Icon name="link" size={18} />
+                  <span>Abrir site</span>
+                </a>
+              )}
+            </header>
+            <div className="acts">
+              <button className="btn" disabled={toggling} onClick={() => toggleTarget(currentDetail)}>
+                {currentDetail.is_target ? 'Tirar dos alvos' : 'Marcar como alvo'}
+              </button>
+            </div>
+            {(currentDetail.applications ?? []).length > 0 && (
+              <div className="note">
+                <div>
+                  <b>Você já se candidatou {plural(currentDetail.applications.length, 'vez', 'vezes')}</b>
+                  <p>É só um aviso, não bloqueia.</p>
+                </div>
+              </div>
+            )}
+            <CompanyCard
+              company={currentDetail}
+              minimums={minimums}
+              editing={rating}
+              onEdit={setRating}
+              onChange={() => refreshDetail(currentDetail.id)}
+            />
+            {otherComments.map((r) => (
+              <p key={r.id} className="help">
+                Crítica de outro setor, {dayMonth(r.created_at)}: {r.note ? `${r.note} Registrada, não barra vaga.` : 'registrada, não barra vaga.'}
+              </p>
+            ))}
+            <section className="pair">
+              <div>
+                <h2>Vagas e candidaturas</h2>
+                {(currentDetail.applications ?? []).length === 0 && unappliedJobs.length === 0 ? (
+                  <p className="none">Nenhuma vaga ou candidatura ainda.</p>
+                ) : (
+                  <ul className="events">
+                    {(currentDetail.applications ?? []).map((a) => (
+                      <li key={a.id}>
+                        {dayMonth(a.sent_at || a.created_at)}, <a href={`#/candidaturas/${a.id}`}>{a.job_title}</a>: {a.status.replace(/_/g, ' ')}.
+                      </li>
+                    ))}
+                    {unappliedJobs.map((j) => (
+                      <li key={j.id}>
+                        {dayMonth(j.created_at)}, <a href={`#/vagas/${j.id}`}>{j.title}</a>: {j.status.replace(/_/g, ' ')}.
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <h2>Minha nota</h2>
+                <div className="mine">
+                  <MyRating
+                    path={`/companies/${currentDetail.id}/my-rating`}
+                    score={currentDetail.my_score}
+                    note={currentDetail.my_note}
+                    editing={rating}
+                    onEdit={setRating}
+                    onChange={() => refreshDetail(currentDetail.id)}
+                  />
+                </div>
+              </div>
+            </section>
+          </article>
+        ) : hasItem ? (
+          <div className="scroll">
+            <DetailBar onBack={() => closeItem('empresas')} position="Empresa" items={[]} />
+            {detailError ? <Failure text={detailError} /> : <p className="placeholder">Carregando…</p>}
+          </div>
+        ) : (
+          <p className="placeholder">{isReview ? 'Escolha uma vaga para reavaliar.' : 'Escolha uma empresa na lista.'}</p>
+        )}
       </div>
     </div>
   )
