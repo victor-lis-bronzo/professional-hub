@@ -12,14 +12,17 @@ import (
 
 // Company é uma empresa com a pesquisa guardada.
 type Company struct {
-	ID        string       `json:"id"`
-	Name      string       `json:"name"`
-	Website   string       `json:"website,omitempty"`
-	Notes     string       `json:"notes,omitempty"`
-	Links     []Link       `json:"links,omitempty"`
-	Files     []Attachment `json:"files,omitempty"`
-	CreatedAt string       `json:"created_at"`
-	UpdatedAt string       `json:"updated_at"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Website    string       `json:"website,omitempty"`
+	Notes      string       `json:"notes,omitempty"`
+	Size       string       `json:"size,omitempty"`
+	SizeOrigin string       `json:"size_origin,omitempty"`
+	IsTarget   bool         `json:"is_target"`
+	Links      []Link       `json:"links,omitempty"`
+	Files      []Attachment `json:"files,omitempty"`
+	CreatedAt  string       `json:"created_at"`
+	UpdatedAt  string       `json:"updated_at"`
 }
 
 // Link é um link de pesquisa ou de divulgação de vagas da empresa.
@@ -57,15 +60,17 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 
 func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, error) {
 	var c Company
-	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, created_at, updated_at
+	var isTarget int
+	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, is_target, created_at, updated_at
 		FROM companies WHERE owner_id = ? AND id = ?`, r.owner, id).
-		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.CreatedAt, &c.UpdatedAt)
+		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &isTarget, &c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Company{}, fmt.Errorf("%w: empresa %s", ErrNotFound, id)
 	}
 	if err != nil {
 		return Company{}, err
 	}
+	c.IsTarget = isTarget == 1
 	if c.Links, err = r.companyLinks(ctx, q, id); err != nil {
 		return c, err
 	}

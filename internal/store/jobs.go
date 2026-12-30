@@ -118,6 +118,9 @@ type JobInput struct {
 	// Ratings são as notas dadas no registro. Com elas o hub confere os mínimos e guarda por
 	// que a vaga entrou; nulo (testes e candidatura direta) registra sem conferir.
 	Ratings map[string]Rating
+	// RatingScopes define o escopo de cada ponto (geral, ti, outro_setor, nao_se_sabe ou esta_vaga).
+	// Só esta_vaga grava exceção na vaga; os demais gravam na empresa.
+	RatingScopes map[string]string
 }
 
 // Rating é uma nota com a justificativa. Nos pontos da empresa, sem nota e com texto quer
@@ -162,14 +165,29 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 		}
 		id := res.Job.ID
 		if in.Ratings != nil {
+			existingByCompany, e := r.currentRatings(ctx, q, res.Company.ID)
+			if e != nil {
+				return e
+			}
+			existing := existingByCompany[res.Company.ID]
 			for _, k := range []string{RatingHours, RatingBenefits, RatingQuality} {
-				if norm.IsEmpty(in.Ratings[k].Note) {
+				if _, has := existing[k]; !has && norm.IsEmpty(in.Ratings[k].Note) {
 					return invalid("falta %s: toda vaga entra com horário, benefícios e reputação, cada um com nota e texto com a fonte. Sem evidência, mande só o texto dizendo o que procurou (fica \"sem dado\"); nunca invente nota", pointNames[k])
 				}
 			}
 			for k, v := range in.Ratings {
-				if _, e = r.rate(ctx, q, id, k, v, ActorAgent); e != nil {
+				if k == RatingCompat || scopeOrDefault(in.RatingScopes, k) == ScopeThisJob {
+					if _, e = r.rate(ctx, q, id, k, v, ActorAgent); e != nil {
+						return e
+					}
+					continue
+				}
+				w, e := r.rateCompany(ctx, q, res.Company.ID, k, v, scopeOrDefault(in.RatingScopes, k), ActorAgent)
+				if e != nil {
 					return e
+				}
+				if w != nil {
+					res.Warnings = append(res.Warnings, *w)
 				}
 			}
 		}
@@ -202,7 +220,11 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 		}
 		for _, k := range []string{RatingHours, RatingBenefits, RatingQuality} {
 			if v, ok := in.Ratings[k]; ok {
-				if _, e = r.rateCompany(ctx, q, company.ID, k, v, ScopeUnknown, ActorAgent); e != nil {
+				scope := scopeOrDefault(in.RatingScopes, k)
+				if scope == ScopeThisJob {
+					continue
+				}
+				if _, e = r.rateCompany(ctx, q, company.ID, k, v, scope, ActorAgent); e != nil {
 					return e
 				}
 			}
@@ -267,6 +289,22 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 	company, created, warns, err := r.resolveCompanyForJob(ctx, q, in)
 	if err != nil {
 		return JobResult{}, err
+	}
+
+	// empresa já tentada: só avisa
+	var appCount int
+	if err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications a
+		JOIN jobs j ON j.owner_id = a.owner_id AND j.id = a.job_id
+		WHERE a.owner_id = ? AND j.company_id = ? AND j.deleted_at IS NULL`,
+		r.owner, company.ID).Scan(&appCount); err != nil {
+		return JobResult{}, err
+	}
+	if appCount > 0 {
+		warns = append(warns, Warning{
+			Code:      "empresa_ja_tentada",
+			Message:   fmt.Sprintf("você já tem %d candidatura(s) em %s", appCount, company.Name),
+			RelatedID: company.ID,
+		})
 	}
 
 	// repetição: só avisa
@@ -726,6 +764,51 @@ func (r *Repo) RateJobMany(ctx context.Context, id string, ratings map[string]Ra
 			}
 		}
 		var e error
+		if j, e = r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		return r.withFit(ctx, q, &j)
+	})
+	return
+}
+
+// RateJobWithScopes grava notas seguindo a regra de escopo: compatibilidade e pontos com
+// escopo esta_vaga ficam na vaga; os demais escopos gravam na empresa (company_ratings).
+// O agente não sobrescreve nota ou tamanho corrigido pelo usuário; devolve aviso.
+func (r *Repo) RateJobWithScopes(ctx context.Context, id string, ratings map[string]Rating, scopes map[string]string, size *string, actor string) (j Job, warns []Warning, err error) {
+	err = r.tx(ctx, func(q querier) error {
+		cur, e := r.getJob(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		for kind, v := range ratings {
+			if kind == RatingCompat || scopeOrDefault(scopes, kind) == ScopeThisJob {
+				kept, e := r.rate(ctx, q, id, kind, v, actor)
+				if e != nil {
+					return e
+				}
+				if kept {
+					warns = append(warns, Warning{Code: "nota_do_usuario", Message: "a nota de " + kind + " foi corrigida pelo usuário e continua valendo"})
+				}
+				continue
+			}
+			w, e := r.rateCompany(ctx, q, cur.CompanyID, kind, v, scopeOrDefault(scopes, kind), actor)
+			if e != nil {
+				return e
+			}
+			if w != nil {
+				warns = append(warns, *w)
+			}
+		}
+		if size != nil {
+			kept, e := r.setCompanySize(ctx, q, id, *size, actor)
+			if e != nil {
+				return e
+			}
+			if kept {
+				warns = append(warns, Warning{Code: "tamanho_do_usuario", Message: "o tamanho da empresa foi corrigido pelo usuário e continua valendo"})
+			}
+		}
 		if j, e = r.getJob(ctx, q, id); e != nil {
 			return e
 		}

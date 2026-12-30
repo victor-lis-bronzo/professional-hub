@@ -16,7 +16,7 @@ const searchProtocol = `Como buscar vagas. A cota é de esforço, nunca de vagas
 3. Janela: vagas de até 14 dias; se render pouco, até 30. Mais antiga, só com prova de que segue aberta. Avance de página enquanto houver resultado relevante.
 4. Triagem: junte tudo e elimine repetidas por endereço e por empresa + título. Trie ao menos 30 anúncios distintos e abra ao menos 10. Não rejeite só pelo título.
 5. Informação ausente (contrato, nível, local) não é reprovação: procure na página da empresa. Se continuar sem resposta e o resto cumprir os critérios, registre com "A confirmar: contrato." (o que faltar) na primeira linha da descrição: a vaga entra em "Falta confirmar".
-6. Empresa: antes de registrar, procure horário, benefícios e reputação em ao menos duas fontes (avaliações de funcionários, página da vaga, site) e dê as notas pela régua de como_decidir.
+6. Empresa: antes de pesquisar ou registrar, chame consultar_empresa para ver o que o hub já sabe. Pesquise apenas os pontos que faltam (horário, benefícios e reputação) em ao menos duas fontes (avaliações de funcionários, página da vaga, site) e dê as notas com escopo pela régua de como_decidir.
 7. Parada: só pare com as cotas cumpridas E duas consultas seguidas, em fontes diferentes, sem nada novo e relevante. Se o tempo ou o acesso acabar antes, diga qual cota faltou e por quê.
 8. Registro: só o que cumpre os critérios, com a vaga aberta e evidência vista. Zero registros é um resultado válido, desde que a cobertura tenha sido cumprida.
 9. Vagas que já estão no hub: em cada rodada, complete com avaliar_vaga até 5 que estejam em fit.group "confirmar" (consultar_vagas) sem texto em algum ponto, começando pelas para revisar.

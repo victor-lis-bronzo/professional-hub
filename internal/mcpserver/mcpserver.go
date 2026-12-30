@@ -77,9 +77,10 @@ func New(version string, s *store.Store, pdf *render.Renderer, aud ToolAuditor) 
 var toolScopes = map[string]string{
 	"ler_criterio_ativo": auth.ScopeVagasRead, "checar_vaga": auth.ScopeVagasRead,
 	"consultar_vagas": auth.ScopeVagasRead, "consultar_vaga": auth.ScopeVagasRead,
-	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
-	"registrar_pesquisa_empresa": auth.ScopeVagasWrite,
-	"consultar_candidaturas":     auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
+	"consultar_empresa": auth.ScopeVagasRead,
+	"registrar_vaga":    auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
+	"avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
+	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
 	"ler_perfil": auth.ScopePerfilRead, "salvar_no_perfil": auth.ScopePerfilWrite, "descartar_item_do_perfil": auth.ScopePerfilWrite,
@@ -167,13 +168,25 @@ type registrarVagaIn struct {
 type notasIn struct {
 	HoursScore    *int    `json:"hours_score,omitempty" jsonschema:"nota de horário, 0 a 10 (10 = cobrança só no prazo); sem evidência, omita e mande só hours_note"`
 	HoursNote     string  `json:"hours_note,omitempty" jsonschema:"o que se sabe do horário, com a fonte; sem dado, diga o que procurou"`
+	HoursScope    string  `json:"hours_scope,omitempty" jsonschema:"escopo da nota de horário: geral, ti, outro_setor, nao_se_sabe (padrão) ou esta_vaga (exceção só desta vaga)"`
 	BenefitsScore *int    `json:"benefits_score,omitempty" jsonschema:"nota de benefícios, 0 a 10; sem evidência, omita e mande só benefits_note"`
 	BenefitsNote  string  `json:"benefits_note,omitempty" jsonschema:"quais são os benefícios, com a fonte; sem dado, diga o que procurou"`
+	BenefitsScope string  `json:"benefits_scope,omitempty" jsonschema:"escopo da nota de benefícios: geral, ti, outro_setor, nao_se_sabe (padrão) ou esta_vaga (exceção só desta vaga)"`
 	QualityScore  *int    `json:"quality_score,omitempty" jsonschema:"nota de reputação da empresa, 0 a 10, só com evidência vista; sem ela, omita e mande só quality_note"`
 	QualityNote   string  `json:"quality_note,omitempty" jsonschema:"o que dizem da empresa, com as fontes; sem dado, diga o que procurou"`
+	QualityScope  string  `json:"quality_scope,omitempty" jsonschema:"escopo da nota de reputação: geral, ti, outro_setor, nao_se_sabe (padrão) ou esta_vaga (exceção só desta vaga)"`
 	CompatScore   *int    `json:"compat_score,omitempty" jsonschema:"nota de compatibilidade, 0 a 10: o quanto a vaga bate com os critérios e o perfil do usuário; não barra, só ordena"`
 	CompatNote    string  `json:"compat_note,omitempty" jsonschema:"justificativa da compatibilidade (obrigatória com a nota)"`
 	CompanySize   *string `json:"company_size,omitempty" jsonschema:"id do critério de tamanho em que a empresa se encaixa, \"outro\" se nenhum, ou vazio se não se sabe"`
+}
+
+// scopes devolve os escopos informados para cada ponto da empresa.
+func (n notasIn) scopes() map[string]string {
+	return map[string]string{
+		store.RatingHours:    n.HoursScope,
+		store.RatingBenefits: n.BenefitsScope,
+		store.RatingQuality:  n.QualityScope,
+	}
 }
 
 // ratings junta o que veio: ponto com nota ou só com texto ("sem dado").
@@ -242,6 +255,47 @@ type pesquisaIn struct {
 	CompanyID string            `json:"company_id" jsonschema:"identificador da empresa"`
 	Links     []store.LinkInput `json:"links,omitempty" jsonschema:"links de pesquisa a guardar"`
 	Notes     string            `json:"notes,omitempty" jsonschema:"anotações sobre a empresa (substitui as anteriores)"`
+}
+
+type consultarEmpresaIn struct {
+	CompanyID   string `json:"company_id,omitempty" jsonschema:"id da empresa"`
+	CompanyName string `json:"company_name,omitempty" jsonschema:"nome da empresa (use este ou company_id)"`
+}
+
+type avaliarEmpresaIn struct {
+	CompanyID     string  `json:"company_id" jsonschema:"id da empresa"`
+	HoursScore    *int    `json:"hours_score,omitempty" jsonschema:"nota de horário, 0 a 10; sem evidência, omita e mande só hours_note"`
+	HoursNote     string  `json:"hours_note,omitempty" jsonschema:"o que se sabe do horário, com a fonte; sem dado, diga o que procurou"`
+	HoursScope    string  `json:"hours_scope,omitempty" jsonschema:"escopo da nota de horário: geral, ti, outro_setor ou nao_se_sabe (padrão)"`
+	BenefitsScore *int    `json:"benefits_score,omitempty" jsonschema:"nota de benefícios, 0 a 10; sem evidência, omita e mande só benefits_note"`
+	BenefitsNote  string  `json:"benefits_note,omitempty" jsonschema:"quais são os benefícios, com a fonte; sem dado, diga o que procurou"`
+	BenefitsScope string  `json:"benefits_scope,omitempty" jsonschema:"escopo da nota de benefícios: geral, ti, outro_setor ou nao_se_sabe (padrão)"`
+	QualityScore  *int    `json:"quality_score,omitempty" jsonschema:"nota de reputação da empresa, 0 a 10; sem evidência, omita e mande só quality_note"`
+	QualityNote   string  `json:"quality_note,omitempty" jsonschema:"o que dizem da empresa, com as fontes; sem dado, diga o que procurou"`
+	QualityScope  string  `json:"quality_scope,omitempty" jsonschema:"escopo da nota de reputação: geral, ti, outro_setor ou nao_se_sabe (padrão)"`
+	CompanySize   *string `json:"company_size,omitempty" jsonschema:"id do critério de tamanho em que a empresa se encaixa, \"outro\" se nenhum, ou vazio se não se sabe"`
+}
+
+func (a avaliarEmpresaIn) ratings() map[string]store.Rating {
+	out := map[string]store.Rating{}
+	for k, v := range map[string]store.Rating{
+		store.RatingHours:    {Score: a.HoursScore, Note: a.HoursNote},
+		store.RatingBenefits: {Score: a.BenefitsScore, Note: a.BenefitsNote},
+		store.RatingQuality:  {Score: a.QualityScore, Note: a.QualityNote},
+	} {
+		if v.Score != nil || v.Note != "" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func (a avaliarEmpresaIn) scopes() map[string]string {
+	return map[string]string{
+		store.RatingHours:    a.HoursScope,
+		store.RatingBenefits: a.BenefitsScope,
+		store.RatingQuality:  a.QualityScope,
+	}
 }
 
 type listarCandidaturasIn struct {
@@ -355,13 +409,13 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_vaga", Annotations: write("Registrar vaga"),
-		Description: "Registra uma vaga (começa \"para revisar\"; o usuário decide). Exige horário, benefícios e reputação da empresa, cada um com nota e texto (ou só o texto, se não há dado). Abaixo do mínimo dos critérios em uso, recusa. Cria a empresa se preciso. Repetição não bloqueia: vem em warnings."},
+		Description: "Registra uma vaga (começa \"para revisar\"; o usuário decide). Exige horário, benefícios e reputação apenas para os pontos que a empresa ainda não tem (com nota e texto, ou só o texto se não há dado). Abaixo do mínimo dos critérios em uso, recusa. Só escopo esta_vaga grava exceção na vaga; os demais gravam na empresa. Cria a empresa se preciso. Repetição e empresa já tentada vêm em warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in registrarVagaIn) (any, error) {
 			size := ""
 			if in.CompanySize != nil {
 				size = *in.CompanySize
 			}
-			return r.CreateJob(ctx, store.JobInput{Ratings: in.ratings(), CompanySize: size, Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location,
+			return r.CreateJob(ctx, store.JobInput{Ratings: in.ratings(), RatingScopes: in.scopes(), CompanySize: size, Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location,
 				Origin: store.OriginAgent, CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite, ResearchLinks: in.ResearchLinks})
 		}))
 
@@ -383,17 +437,33 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "avaliar_vaga", Annotations: write("Avaliar vaga"),
-		Description: "Completa ou corrige as notas de 0 a 10 de uma vaga que já está no hub: horário, benefícios e reputação da empresa (só com evidência vista, citando as fontes) e compatibilidade. Cada nota exige texto; sem evidência, mande só o texto (fica \"sem dado\"). Envie só o que quer gravar. Nota ou tamanho corrigido pelo usuário não muda: vem um aviso em warnings."},
+		Description: "Completa ou corrige as notas de 0 a 10 de uma vaga que já está no hub. Cada nota exige texto; sem evidência, mande só o texto (fica \"sem dado\"). Só escopo esta_vaga grava exceção na vaga; os demais (geral, ti, outro_setor, nao_se_sabe) gravam na empresa. Envie só o que quer gravar. Nota ou tamanho corrigido pelo usuário não muda: vem um aviso em warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in avaliarVagaIn) (any, error) {
 			ratings := in.ratings()
 			if len(ratings) == 0 && in.CompanySize == nil {
 				return nil, fmt.Errorf("%w: envie ao menos uma nota (0 a 10) com a justificativa, ou o texto de um ponto sem dado", store.ErrInvalid)
 			}
-			j, warns, err := r.RateJobMany(ctx, in.ID, ratings, in.CompanySize, store.ActorAgent)
+			j, warns, err := r.RateJobWithScopes(ctx, in.ID, ratings, in.scopes(), in.CompanySize, store.ActorAgent)
 			if err != nil {
 				return nil, err
 			}
 			return map[string]any{"job": j, "warnings": nonNil(warns)}, nil
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "consultar_empresa", Annotations: ro("Consultar empresa"),
+		Description: "Devolve o que o hub já sabe sobre uma empresa (por company_id ou company_name): notas atuais com escopo, origem e data, tamanho, se é empresa-alvo, vagas passadas e candidaturas com situação. Chame antes de pesquisar a empresa de novo."},
+		handle(s, func(ctx context.Context, r *store.Repo, in consultarEmpresaIn) (any, error) {
+			return r.GetCompanyDetail(ctx, in.CompanyID, in.CompanyName)
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "avaliar_empresa", Annotations: write("Avaliar empresa"),
+		Description: "Grava notas de horário, benefícios e reputação da empresa (com escopo: geral, ti, outro_setor ou nao_se_sabe) e/ou tamanho. Salva mesmo abaixo do mínimo. Nota ou tamanho corrigido pelo usuário não muda: vem um aviso em warnings."},
+		handle(s, func(ctx context.Context, r *store.Repo, in avaliarEmpresaIn) (any, error) {
+			d, warns, err := r.RateCompanyMany(ctx, in.CompanyID, in.ratings(), in.scopes(), in.CompanySize, store.ActorAgent)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"company": d.Company, "ratings": d.Ratings, "warnings": nonNil(warns)}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "sugerir_descarte_vaga", Annotations: write("Sugerir descarte de vaga"),
