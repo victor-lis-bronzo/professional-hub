@@ -1,7 +1,7 @@
 ---
 title: "feat(mcp): let the agent read and rate companies"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 88
