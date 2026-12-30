@@ -192,7 +192,12 @@ func TestCriterioAtivo(t *testing.T) {
 	}
 	// o roteiro de busca vem junto, para não depender das Instructions
 	proto := str(out, "protocolo_de_busca")
-	for _, need := range []string{"12 consultas", "ao menos 5", "30 anúncios", "Parada:", "Relatório"} {
+	for _, need := range []string{
+		"consultar_watchlist", "only_due", "registrar_verificacao_fonte", "erro",
+		"registrar_vaga", "found_via",
+		"6 consultas", "ao menos 3 tipos", "30 anúncios",
+		"Parada:", "Relatório", "vencidas", "verificadas", "com falha", "não verificadas",
+	} {
 		if !strings.Contains(proto, need) {
 			t.Errorf("protocolo de busca sem %q", need)
 		}
