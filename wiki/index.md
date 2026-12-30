@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # Índice
 
-> Última atualização: 2026-12-30 · 104 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 130 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -132,6 +132,32 @@ updated: 2026-12-30
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
+- [[empresas-notas-dados-e-migracao]] — feat(db): add company ratings, company profile fields and data migration · vertical: vagas · status: planned · issue: #85
+- [[empresas-encaixe-por-nota-da-empresa]] — feat(companies): resolve job fit from company ratings with per-job exceptions · vertical: vagas · status: planned · issue: #86
+- [[empresas-preservar-dados-e-promissoras]] — feat(companies): keep company data and promising jobs when a job is refused · vertical: vagas · status: planned · issue: #87
+- [[empresas-mcp-ler-e-avaliar]] — feat(mcp): let the agent read and rate companies · vertical: integracoes · status: planned · issue: #88
+- [[empresas-api-lista-detalhe-e-reavaliar]] — feat(api): expose company list, detail, ratings, target and review endpoints · vertical: base · status: planned · issue: #89
+- [[ui-empresas-lista-e-navegacao]] — feat(web): add the Empresas section with list, filter and navigation · vertical: base · status: planned · issue: #90
+- [[ui-empresa-pagina-e-historico]] — feat(web): add the company page with ratings, history and target toggle · vertical: base · status: planned · issue: #91
+- [[ui-vaga-notas-da-empresa-e-excecao]] — feat(web): show company ratings, history and exceptions on the job screen · vertical: base · status: planned · issue: #92
+- [[ui-reavaliar-vagas-promissoras]] — feat(web): add the Reavaliar screen for refused promising jobs · vertical: base · status: planned · issue: #93
+- [[empresas-mesclar-duplicadas]] — feat(companies): merge duplicate companies · vertical: vagas · status: planned · issue: #94
+- [[docs-empresas-regras-e-modelo]] — docs(companies): update business rules, domain model and tests for company ratings · vertical: vagas · status: planned · issue: #95
+- [[watchlist-dados-e-fontes]] — feat(db): add watched companies and job sources · vertical: vagas · status: planned · issue: #97
+- [[watchlist-api-e-fontes]] — feat(api): manage the watchlist and its sources · vertical: base · status: planned · issue: #98
+- [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: planned · issue: #99
+- [[watchlist-mcp-leitura-e-registro]] — feat(mcp): give the agent the watchlist and record each check · vertical: integracoes · status: planned · issue: #100
+- [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: planned · issue: #101
+- [[watchlist-mover-listas-temporarias]] — chore(watchlist): move the temporary watchlists out of the search criteria · vertical: vagas · status: planned · issue: #102
+- [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: planned · issue: #104
+- [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: planned · issue: #105
+- [[coletor-extracao-de-fatos-e-filtro]] — feat(collector): extract job facts and filter deterministically · vertical: integracoes · status: planned · issue: #106
+- [[coletor-armazenamento-e-agendamento]] — feat(collector): store collected jobs and run on a schedule · vertical: vagas · status: planned · issue: #107
+- [[coletor-mcp-entrega-para-avaliacao]] — feat(mcp): hand collected jobs to the agent for evaluation · vertical: integracoes · status: planned · issue: #108
+- [[ui-coletadas-e-ficha-de-fatos]] — feat(web): add the Coletadas view and the fact sheet · vertical: base · status: planned · issue: #109
+- [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: planned · issue: #110
+- [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: planned · issue: #111
+- [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

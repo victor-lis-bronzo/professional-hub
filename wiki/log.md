@@ -323,3 +323,6 @@ type: log
 
 ## [2026-12-30] wiki:add | empresas-watchlist-coletor
 - Decisão [[2026-12-30-empresas-watchlist-coletor]] registrada. Design em `docs/design/empresas/`.
+
+## [2026-12-30] ticket:new | Backlog de empresas, watchlist, coletor e credenciais
+- Criadas 26 tasks em `wiki/tasks/` ligadas às issues #85–#95, #97–#102, #104–#111 e #113.
