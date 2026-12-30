@@ -1,7 +1,7 @@
 ---
 title: "feat(companies): merge duplicate companies"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: low
 github_issue: 94
@@ -19,5 +19,5 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/94
 Two records of the same company split ratings and attempt counts; let the user merge them.
 
 ## Critérios de aceite
-- [ ] No orphan rows after merge.
-- [ ] Cannot merge a company into itself or another owner's company.
+- [x] No orphan rows after merge.
+- [x] Cannot merge a company into itself or another owner's company.
