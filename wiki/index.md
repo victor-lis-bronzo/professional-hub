@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Índice
 
-> Última atualização: 2026-12-27 · 103 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 104 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -92,6 +92,7 @@ updated: 2026-12-27
 - [[2026-12-26-nota-de-leitura-ats]] — Revisão de ATS em duas etapas; o hub calcula a nota de leitura e ela não bloqueia · fontes: conversa
 - [[2026-12-26-agente-ve-o-pdf]] — O servidor compila o PDF só quando um agente pede para ver; modelo v2 do currículo · fontes: conversa
 - [[2026-12-27-criterios-por-nota-minima]] — Nota mínima por ponto, tamanho só ordena, encaixe calculado pelo hub · fontes: conversa
+- [[2026-12-30-empresas-watchlist-coletor]] — Nota na empresa, watchlist de fontes e coletor no hub · fontes: conversa
 
 ## UI Specs
 

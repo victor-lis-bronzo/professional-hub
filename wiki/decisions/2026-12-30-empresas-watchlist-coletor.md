@@ -1,0 +1,33 @@
+---
+title: "Nota na empresa, watchlist de fontes e coletor no hub"
+type: decision
+status: active
+tags: [decisao, vagas, integracoes]
+sources: []
+related: ["[[2026-12-27-criterios-por-nota-minima]]", "[[modelo-de-dominio]]", "[[integracoes-e-mcp]]"]
+supersedes: ""
+created: 2026-12-30
+updated: 2026-12-30
+---
+
+# Nota na empresa, watchlist de fontes e coletor no hub
+
+## Contexto
+As vagas eram achadas por busca aberta, meio por sorte. O usuário quer mirar empresas que já conhece.
+
+## Decisão
+- **Notas na empresa:** horário, benefícios, reputação e porte passam da vaga para a empresa. A vaga fica com compatibilidade e, como exceção, nota própria com evidência daquele time.
+- **Crítica de outro setor** não barra: conta como sem dado.
+- **Empresa-alvo abaixo do mínimo** não entra na fila.
+- **Reavaliar:** vaga com compatibilidade 7 ou mais, barrada só pela nota da empresa, fica guardada fora da fila. Só o usuário libera.
+- **Watchlist:** empresas observadas, cada uma com as fontes onde publica vagas. Prioridade alta é verificada a cada dia; as demais, a cada 3.
+- **Coletor:** o hub lê as fontes com API pública e guarda fatos do anúncio, cada um com a origem. O que exige interpretação é do agente. Fato ausente fica vazio.
+- **Meta:** 85 a 90% das vagas registradas e das aprovadas vindas do coletor. É indicador, nunca cota.
+- **Credenciais:** não se constrói antes de um estudo; a regra R2 do schema continua valendo.
+
+## Consequências
+- Substitui "Notas guardadas na empresa: fica para depois" de [[2026-12-27-criterios-por-nota-minima]].
+- Vaga não publicada, fechada entre verificações ou em fonte não cadastrada continua podendo escapar. A promessa é: toda fonte observada é verificada no prazo ou aparece como falha.
+
+## Origem
+- Conversa com o usuário em 2026-12-30. Telas em `docs/design/empresas/`.
