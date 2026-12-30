@@ -217,8 +217,91 @@ func (r *Repo) getCompanySource(ctx context.Context, q querier, id string) (Comp
 	return src, err
 }
 
-// AddCompanySource cadastra uma fonte de vagas (apenas https) para uma empresa.
-func (r *Repo) AddCompanySource(ctx context.Context, companyID, rawURL, createdBy string) (src CompanySource, err error) {
+// WatchlistEntry é uma fonte ativa na watchlist com dados da empresa e situação calculada.
+type WatchlistEntry struct {
+	CompanySource
+	CompanyName   string `json:"company_name"`
+	WatchPriority string `json:"watch_priority"`
+	Watched       bool   `json:"watched"`
+	Status        string `json:"status"`
+}
+
+func isSourceDue(src CompanySource, priority string, now time.Time) bool {
+	if src.LastResult == SourceResultError {
+		return true
+	}
+	if src.LastCount == 0 && src.UsualCount >= 3 {
+		return true
+	}
+	if src.LastCheckedAt == "" {
+		return true
+	}
+	checkedAt, err := time.Parse("2006-01-02T15:04:05.000Z", src.LastCheckedAt)
+	if err != nil {
+		checkedAt, err = time.Parse(time.RFC3339Nano, src.LastCheckedAt)
+		if err != nil {
+			return true
+		}
+	}
+	return now.Sub(checkedAt) > watchMaxAge(priority)
+}
+
+// ListWatchlist lista as fontes ativas do dono, ordenadas por prioridade
+// (alta primeiro) e pela verificação mais antiga (nunca verificadas primeiro).
+// Com onlyDue, devolve apenas as fontes que precisam ser verificadas.
+func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []WatchlistEntry, err error) {
+	out = []WatchlistEntry{}
+	now := r.s.now().UTC()
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT
+			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by,
+			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at,
+			c.name, c.watch_priority, c.watched
+			FROM company_sources s
+			JOIN companies c ON c.owner_id = s.owner_id AND c.id = s.company_id
+			WHERE s.owner_id = ? AND s.active = 1
+			ORDER BY CASE WHEN c.watch_priority = ? THEN 0 ELSE 1 END,
+				s.last_checked_at ASC,
+				s.id ASC`, r.owner, WatchPriorityHigh)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var eItem WatchlistEntry
+			var active, watched int
+			if e := rows.Scan(
+				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy,
+				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt,
+				&eItem.CompanyName, &eItem.WatchPriority, &watched,
+			); e != nil {
+				return e
+			}
+			eItem.Active = active == 1
+			eItem.Watched = watched == 1
+			eItem.Status = SourceStatus(eItem.CompanySource, eItem.WatchPriority, now)
+			if onlyDue && !isSourceDue(eItem.CompanySource, eItem.WatchPriority, now) {
+				continue
+			}
+			out = append(out, eItem)
+		}
+		return rows.Err()
+	})
+	return
+}
+
+// AddCompanySource cadastra uma fonte de vagas ativa (apenas https) para uma empresa.
+func (r *Repo) AddCompanySource(ctx context.Context, companyID, rawURL, createdBy string) (CompanySource, error) {
+	return r.addCompanySource(ctx, companyID, rawURL, createdBy, true)
+}
+
+// SuggestCompanySource cadastra uma fonte inativa sugerida pelo agente.
+// Ela não aparece na watchlist até o usuário ativá-la.
+func (r *Repo) SuggestCompanySource(ctx context.Context, companyID, rawURL string) (CompanySource, error) {
+	return r.addCompanySource(ctx, companyID, rawURL, ActorAgent, false)
+}
+
+func (r *Repo) addCompanySource(ctx context.Context, companyID, rawURL, createdBy string, active bool) (src CompanySource, err error) {
 	cleanURL := strings.TrimSpace(rawURL)
 	u, e := url.Parse(cleanURL)
 	if e != nil || u.Scheme != "https" || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
@@ -230,6 +313,10 @@ func (r *Repo) AddCompanySource(ctx context.Context, companyID, rawURL, createdB
 	if createdBy != ActorAgent && createdBy != ActorUser {
 		return CompanySource{}, invalid("autor %q inválido para fonte (use %q ou %q)", createdBy, ActorAgent, ActorUser)
 	}
+	activeFlag := 0
+	if active {
+		activeFlag = 1
+	}
 	platform, identifier := DetectSourcePlatform(cleanURL)
 	err = r.tx(ctx, func(q querier) error {
 		if _, e := r.getCompany(ctx, q, companyID); e != nil {
@@ -239,8 +326,8 @@ func (r *Repo) AddCompanySource(ctx context.Context, companyID, rawURL, createdB
 		now := r.ts()
 		if _, e := q.ExecContext(ctx, `INSERT INTO company_sources
 			(id, owner_id, company_id, url, platform, identifier, active, created_by, last_checked_at, last_result, last_count, usual_count, error_text, created_at)
-			VALUES (?,?,?,?,?,?,1,?,'','',0,0,'',?)`,
-			id, r.owner, companyID, cleanURL, platform, identifier, createdBy, now); e != nil {
+			VALUES (?,?,?,?,?,?,?,?,'','',0,0,'',?)`,
+			id, r.owner, companyID, cleanURL, platform, identifier, activeFlag, createdBy, now); e != nil {
 			if strings.Contains(strings.ToLower(e.Error()), "unique") {
 				return invalid("fonte já cadastrada para esta empresa")
 			}

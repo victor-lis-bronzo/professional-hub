@@ -77,9 +77,11 @@ func New(version string, s *store.Store, pdf *render.Renderer, aud ToolAuditor) 
 var toolScopes = map[string]string{
 	"ler_criterio_ativo": auth.ScopeVagasRead, "checar_vaga": auth.ScopeVagasRead,
 	"consultar_vagas": auth.ScopeVagasRead, "consultar_vaga": auth.ScopeVagasRead,
-	"consultar_empresa": auth.ScopeVagasRead,
-	"registrar_vaga":    auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
-	"avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
+	"consultar_empresa":           auth.ScopeVagasRead,
+	"consultar_watchlist":         auth.ScopeVagasRead,
+	"registrar_vaga":              auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
+	"avaliar_empresa":             auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
+	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
 	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
@@ -160,6 +162,7 @@ type registrarVagaIn struct {
 	Location       string            `json:"location,omitempty" jsonschema:"local como o anúncio informa (cidade/UF, \"Remoto\"...); mesmo que a vaga seja remota, informe o local que o anúncio cita"`
 	CompanyName    string            `json:"company_name,omitempty" jsonschema:"nome da empresa; obrigatório quando o link é de um site de vagas (LinkedIn, Indeed...)"`
 	CompanyWebsite string            `json:"company_website,omitempty" jsonschema:"site da empresa"`
+	FoundVia       string            `json:"found_via,omitempty" jsonschema:"como a vaga foi encontrada: coletor, watchlist, busca_aberta, manual ou candidatura"`
 	ResearchLinks  []store.LinkInput `json:"research_links,omitempty" jsonschema:"links de pesquisa sobre a empresa (ex.: avaliações de funcionários)"`
 	notasIn
 }
@@ -416,7 +419,7 @@ func (s *Server) register(m *mcp.Server) {
 				size = *in.CompanySize
 			}
 			return r.CreateJob(ctx, store.JobInput{Ratings: in.ratings(), RatingScopes: in.scopes(), CompanySize: size, Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location,
-				Origin: store.OriginAgent, CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite, ResearchLinks: in.ResearchLinks})
+				Origin: store.OriginAgent, FoundVia: in.FoundVia, CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite, ResearchLinks: in.ResearchLinks})
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_vagas", Annotations: ro("Listar vagas"),
@@ -592,6 +595,7 @@ func (s *Server) register(m *mcp.Server) {
 	addCriteriaTools(m, s)
 	addATSTools(m, s)
 	addPDFTool(m, s)
+	addWatchlistTools(m, s)
 
 	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
 		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +

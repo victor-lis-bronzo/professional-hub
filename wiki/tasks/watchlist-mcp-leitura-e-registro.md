@@ -1,7 +1,7 @@
 ---
 title: "feat(mcp): give the agent the watchlist and record each check"
 type: task
-status: planned
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 100
@@ -19,6 +19,6 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/100
 The agent knows which sources are due and reports the result of each visit.
 
 ## Critérios de aceite
-- [ ] Only due sources are returned with `only_due`.
-- [ ] A failed check keeps the source due and visible as `com_erro`.
-- [ ] Suggested source is not returned until the user activates it.
+- [x] Only due sources are returned with `only_due`.
+- [x] A failed check keeps the source due and visible as `com_erro`.
+- [x] Suggested source is not returned until the user activates it.
