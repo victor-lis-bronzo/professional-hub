@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the company page with ratings, history and target toggle"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 91
