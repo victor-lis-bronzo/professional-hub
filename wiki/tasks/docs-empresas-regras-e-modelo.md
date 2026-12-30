@@ -1,7 +1,7 @@
 ---
 title: "docs(companies): update business rules, domain model and tests for company ratings"
 type: task
-status: planned
+status: completed
 vertical: "vagas"
 priority: medium
 github_issue: 95
@@ -19,5 +19,5 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/95
 The wiki describes what was built and `rastreabilidade` stays green.
 
 ## Critérios de aceite
-- [ ] `node scripts/rastreabilidade.mjs` passes with 0 problems.
-- [ ] CI job "Testes aprovados" is green.
+- [x] `node scripts/rastreabilidade.mjs` passes with 0 problems.
+- [x] CI job "Testes aprovados" is green.
