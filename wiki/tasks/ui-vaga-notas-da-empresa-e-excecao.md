@@ -1,7 +1,7 @@
 ---
 title: "feat(web): show company ratings, history and exceptions on the job screen"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: high
 github_issue: 92
