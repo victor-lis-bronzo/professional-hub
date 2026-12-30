@@ -1,7 +1,7 @@
 ---
 title: "feat(db): add company ratings, company profile fields and data migration"
 type: task
-status: planned
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 85
@@ -19,8 +19,8 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/85
 New columns and table for company ratings, and move the existing job ratings to the company without losing anything.
 
 ## Critérios de aceite
-- [ ] A test seeds two jobs of one company with different agent ratings: the newest one reaches the company.
-- [ ] A user-corrected rating wins over a newer agent rating.
-- [ ] A divergent user rating stays on its job; agent ratings are cleared from jobs.
-- [ ] Trashed jobs do not contribute; `entry_decision` is byte-identical before and after.
-- [ ] Two owners never mix.
+- [x] A test seeds two jobs of one company with different agent ratings: the newest one reaches the company.
+- [x] A user-corrected rating wins over a newer agent rating.
+- [x] A divergent user rating stays on its job; agent ratings are cleared from jobs.
+- [x] Trashed jobs do not contribute; `entry_decision` is byte-identical before and after.
+- [x] Two owners never mix.
