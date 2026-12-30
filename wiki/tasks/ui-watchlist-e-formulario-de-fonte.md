@@ -1,7 +1,7 @@
 ---
 title: "feat(web): add the Watchlist view and source form"
 type: task
-status: planned
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 99
@@ -19,6 +19,6 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/99
 Screen to choose companies and register where they publish jobs.
 
 ## Critérios de aceite
-- [ ] Matches screenshots on desktop and phone.
-- [ ] Empty state "Nada observado. Escolha uma empresa e diga onde ela publica vagas."
-- [ ] A `pagina` source is labelled "Sem adaptador: o agente verifica".
+- [x] Matches screenshots on desktop and phone.
+- [x] Empty state "Nada observado. Escolha uma empresa e diga onde ela publica vagas."
+- [x] A `pagina` source is labelled "Sem adaptador: o agente verifica".

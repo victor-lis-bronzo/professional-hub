@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules } from './api'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { ReviewDetail, ReviewRow } from './Review'
+import { SourcesSection, WatchlistRow } from './Watchlist'
 import { DetailBar, Failure, Group, Head, Icon, Toast, capital, dayMonth, list, plural } from './ui'
 
-type Filter = 'todas' | 'alvos' | 'sem_nota'
+type Filter = 'todas' | 'alvos' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
   { key: 'todas', label: 'todas' },
   { key: 'alvos', label: 'só alvos' },
+  { key: 'observadas', label: 'só observadas' },
   { key: 'sem_nota', label: 'sem nota' },
 ]
+
+const emptyWatchlist: WatchlistOverview = {
+  companies: [],
+  totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 },
+}
 
 const HIGH = 8
 const points: { key: PointKey; minKey: keyof Minimums; name: string }[] = [
@@ -117,9 +124,10 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
   )
 }
 
-export default function CompaniesPage({ focusId, reviewId }: { focusId?: string; reviewId?: string }) {
+export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?: string; reviewId?: string; watchId?: string }) {
   const [companies, setCompanies] = useState<CompanySummary[]>([])
   const [reviewItems, setReviewItems] = useState<FoundJob[]>([])
+  const [watchlist, setWatchlist] = useState<WatchlistOverview>(emptyWatchlist)
   const [minimums, setMinimums] = useState<Minimums | undefined>()
   const [filter, setFilter] = useState<Filter>('todas')
   const [loading, setLoading] = useState(true)
@@ -131,7 +139,8 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
   const [toggling, setToggling] = useState(false)
   const [toast, setToast] = useState('')
   const isReview = focusId === 'reavaliar'
-  const hasItem = isReview ? !!reviewId : !!focusId
+  const isWatchlist = focusId === 'watchlist'
+  const hasItem = isReview ? !!reviewId : isWatchlist ? !!watchId : !!focusId
   const reviewCount = reviewItems.length
   const openId = useRef(focusId)
   openId.current = focusId
@@ -140,10 +149,15 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
     return Promise.all([
       call<{ companies: CompanySummary[] }>('GET', '/companies'),
       call<{ items: FoundJob[] }>('GET', '/review').catch(() => ({ items: [] })),
+      call<WatchlistOverview>('GET', '/watchlist').catch(() => emptyWatchlist),
       call<{ rules: Rules }>('GET', '/criteria').catch(() => null),
-    ]).then(([comp, rev, crit]) => {
+    ]).then(([comp, rev, watch, crit]) => {
       setCompanies(comp.companies ?? [])
       setReviewItems(rev.items ?? [])
+      setWatchlist({
+        companies: watch?.companies ?? [],
+        totals: watch?.totals ?? emptyWatchlist.totals,
+      })
       setMinimums(crit?.rules?.minimums)
     })
   }, [])
@@ -157,14 +171,22 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
   }, [refreshList])
 
   useEffect(() => { load() }, [load])
-  useListScroll(isReview ? 'empresas/reavaliar' : 'empresas', isReview ? reviewId : focusId, !loading)
+  const scrollSection = isReview ? 'empresas/reavaliar' : isWatchlist ? 'empresas/watchlist' : 'empresas'
+  const scrollId = isReview ? reviewId : isWatchlist ? watchId : focusId
+  useListScroll(scrollSection, scrollId, !loading)
   useFirstOpen('empresas/reavaliar', isReview ? reviewId : 'skip', isReview && !loading ? reviewItems[0]?.id : undefined)
+
+  const watchedCompanies = watchlist.companies.filter((c) => c.watched)
+  const highWatched = watchedCompanies.filter((c) => c.watch_priority === 'alta')
+  const normalWatched = watchedCompanies.filter((c) => c.watch_priority !== 'alta')
+  const firstWatched = highWatched[0]?.id ?? normalWatched[0]?.id
+  useFirstOpen('empresas/watchlist', isWatchlist ? watchId : 'skip', isWatchlist && !loading ? firstWatched : undefined)
 
   useEffect(() => {
     setRating(null)
     setActionError('')
     setDetailError('')
-    if (!focusId || focusId === 'reavaliar') {
+    if (!focusId || focusId === 'reavaliar' || focusId === 'watchlist') {
       setDetail(null)
       return
     }
@@ -204,6 +226,7 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
   const targetCount = companies.filter((c) => c.is_target).length
   const visible = companies.filter((c) => {
     if (filter === 'alvos') return c.is_target
+    if (filter === 'observadas') return !!c.watched
     if (filter === 'sem_nota') return rowScore(c) == null
     return true
   })
@@ -254,14 +277,31 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
     refreshList().catch(() => undefined)
   }
 
+  const currentWatch = isWatchlist ? watchlist.companies.find((c) => c.id === watchId) ?? null : null
+  const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
+  const watchTotals = watchlist.totals
+  const watchSub = `${plural(watchTotals.watched_companies, 'empresa observada', 'empresas observadas')}, ${plural(watchTotals.sources, 'fonte', 'fontes')}. ${plural(watchTotals.without_source, 'empresa sem fonte', 'empresas sem fonte')}`
+
+  const handleWatchChanged = (msg?: string) => {
+    if (msg) setToast(msg)
+    if (currentDetail) refreshDetail(currentDetail.id)
+    else refreshList().catch(() => undefined)
+  }
+
   return (
     <div className={hasItem ? 'split has-item' : 'split'}>
-      <section className="queue" aria-label={isReview ? 'Reavaliar' : 'Empresas'}>
+      <section className="queue" aria-label={isReview ? 'Reavaliar' : isWatchlist ? 'Watchlist' : 'Empresas'}>
         {isReview ? (
           <Head
             n={loading || error ? undefined : reviewCount}
             title={loading || error ? 'Reavaliar' : 'para reavaliar'}
             sub={loading || error ? '' : 'Boas vagas em empresas barradas'}
+          />
+        ) : isWatchlist ? (
+          <Head
+            n={loading || error ? undefined : watchTotals.problems}
+            title={loading || error ? 'Watchlist' : watchTotals.problems === 1 ? 'fonte com problema' : 'fontes com problema'}
+            sub={loading || error ? '' : watchSub}
           />
         ) : (
           <Head
@@ -271,19 +311,20 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
           />
         )}
         <nav className="views" aria-label="Visões">
-          <a href="#/empresas" aria-current={!isReview ? 'page' : undefined}>Empresas</a>
+          <a href="#/empresas" aria-current={!isReview && !isWatchlist ? 'page' : undefined}>Empresas</a>
+          <a href="#/empresas/watchlist" aria-current={isWatchlist ? 'page' : undefined}>Watchlist</a>
           <a href="#/empresas/reavaliar" aria-current={isReview ? 'page' : undefined}>
             {reviewCount > 0 ? `Reavaliar ${reviewCount}` : 'Reavaliar'}
           </a>
         </nav>
-        {!isReview && <FilterMenu value={filter} onChange={setFilter} />}
+        {!isReview && !isWatchlist && <FilterMenu value={filter} onChange={setFilter} />}
         {loading && <p className="placeholder">Carregando…</p>}
         {error && (
           <div role="alert" className="alert err">
             {error} <button className="link" onClick={load}>Tentar de novo</button>
           </div>
         )}
-        {!loading && !error && !isReview && (
+        {!loading && !error && !isReview && !isWatchlist && (
           <>
             {companies.length === 0 ? (
               <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga.</p>
@@ -296,6 +337,34 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
               </>
             )}
           </>
+        )}
+        {!loading && !error && isWatchlist && (
+          watchedCompanies.length === 0 ? (
+            <p className="empty">Nada observado. Escolha uma empresa e diga onde ela publica vagas.</p>
+          ) : (
+            <>
+              <Group title="Prioridade alta" sub="Verificação diária" count={highWatched.length}>
+                {highWatched.map((c) => (
+                  <WatchlistRow
+                    key={c.id}
+                    company={c}
+                    selected={watchId === c.id}
+                    onOpen={() => openItem('empresas/watchlist', c.id, watchId)}
+                  />
+                ))}
+              </Group>
+              <Group title="Demais" sub="A cada 3 dias" count={normalWatched.length}>
+                {normalWatched.map((c) => (
+                  <WatchlistRow
+                    key={c.id}
+                    company={c}
+                    selected={watchId === c.id}
+                    onOpen={() => openItem('empresas/watchlist', c.id, watchId)}
+                  />
+                ))}
+              </Group>
+            </>
+          )
         )}
         {!loading && !error && isReview && (
           reviewCount === 0 ? (
@@ -335,6 +404,25 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
             <p className="placeholder">Nada a rever.</p>
           ) : (
             <p className="placeholder">Escolha uma vaga para reavaliar.</p>
+          )
+        ) : isWatchlist ? (
+          currentWatch ? (
+            <SourcesSection
+              isWatchlistView
+              companyId={currentWatch.id}
+              companyName={currentWatch.name}
+              watched={currentWatch.watched}
+              priority={currentWatch.watch_priority}
+              sources={currentWatch.sources}
+              onBack={() => closeItem('empresas/watchlist')}
+              onChanged={handleWatchChanged}
+            />
+          ) : watchId && loading ? (
+            <p className="placeholder">Carregando…</p>
+          ) : watchedCompanies.length === 0 ? (
+            <p className="placeholder">Nada observado. Escolha uma empresa e diga onde ela publica vagas.</p>
+          ) : (
+            <p className="placeholder">Escolha uma empresa observada.</p>
           )
         ) : currentDetail ? (
           <article className="scroll" key={currentDetail.id}>
@@ -409,6 +497,13 @@ export default function CompaniesPage({ focusId, reviewId }: { focusId?: string;
                 </div>
               </div>
             </section>
+            <SourcesSection
+              companyId={currentDetail.id}
+              watched={detailWatch?.watched ?? !!currentDetail.watched}
+              priority={detailWatch?.watch_priority ?? currentDetail.watch_priority ?? 'normal'}
+              sources={detailWatch?.sources ?? []}
+              onChanged={handleWatchChanged}
+            />
           </article>
         ) : hasItem ? (
           <div className="scroll">
