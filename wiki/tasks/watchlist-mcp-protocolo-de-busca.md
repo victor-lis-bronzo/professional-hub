@@ -1,7 +1,7 @@
 ---
 title: "feat(mcp): change the search protocol to start at the watchlist"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 101
