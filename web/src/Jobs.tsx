@@ -376,7 +376,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 <section>
                   <h2>Minha nota</h2>
                   <div className="mine">
-                    <MyRating job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
+                    <MyRating path={`/jobs/${job.id}/my-rating`} score={job.my_score} note={job.my_note} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
                     {rating !== 'minha' && <button className="ghost flush only-wide" onClick={() => setEditing(true)}>Editar vaga</button>}
                   </div>
                 </section>

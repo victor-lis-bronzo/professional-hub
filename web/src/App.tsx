@@ -75,7 +75,7 @@ export default function App() {
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [])
-  const inItem = !!focusId && (page === 'jobs' || page === 'applications' || page === 'profile')
+  const inItem = !!focusId && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && focusId !== 'reavaliar'))
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 

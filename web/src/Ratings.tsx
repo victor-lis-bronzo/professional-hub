@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { call, type CompanyRating, type Job, type PointKey, type RatingScope } from './api'
+import { call, type CompanyDetail, type CompanyRating, type Job, type Minimums, type Point, type PointKey, type RatingScope } from './api'
 import { Failure, Icon, ask, dayMonth, plural } from './ui'
 import { isBelow, pointName } from './Why'
 
@@ -11,7 +11,12 @@ const info: Record<RatingKind, { title: string; ph: string }> = {
   qualidade: { title: 'Reputação', ph: 'Cite as fontes e o que viu (ex.: 3,9 de 5 em 112 avaliações)' },
   minha: { title: 'Minha nota', ph: '' },
 }
-const company = ['horario', 'beneficios', 'qualidade'] as const
+const companyPoints: { key: PointKey; minKey: keyof Minimums }[] = [
+  { key: 'horario', minKey: 'hours' },
+  { key: 'beneficios', minKey: 'benefits' },
+  { key: 'qualidade', minKey: 'reputation' },
+]
+const companyKinds = ['horario', 'beneficios', 'qualidade'] as const
 const scopeNames: Record<RatingScope, string> = {
   geral: 'Geral',
   ti: 'Setor de TI',
@@ -30,11 +35,9 @@ function values(job: Job, kind: RatingKind) {
   return { score: job.my_score, note: job.my_note, origin: 'usuario' }
 }
 
-function RatingForm({ job, kind, blank, onDone, onCancel }: { job: Job; kind: RatingKind; blank?: boolean; onDone: () => void; onCancel: () => void }) {
+export function RatingForm({ path, kind, score, note, onDone, onCancel }: { path: string; kind: RatingKind; score?: number | null; note?: string; onDone: () => void; onCancel: () => void }) {
   const [error, setError] = useState('')
-  const { score, note } = blank ? { score: undefined, note: '' } : values(job, kind)
   const mine = kind === 'minha'
-  const path = `/jobs/${job.id}/${mine ? 'my-rating' : 'ratings/' + kind}`
   const send = (p: Promise<unknown>) => p.then(onDone).catch((e: Error) => setError(e.message))
   return (
     <form className="form" onSubmit={(e) => {
@@ -59,8 +62,8 @@ function RatingForm({ job, kind, blank, onDone, onCancel }: { job: Job; kind: Ra
 type Props = { job: Job; editing: RatingKind | null; onEdit: (k: RatingKind | null) => void; onChange: () => void }
 
 // Resumo do cartão da empresa, pela regra de hoje.
-function summary(job: Job) {
-  const held = (job.fit?.points ?? []).filter((p) => p.min != null)
+function summaryPoints(points: Point[]) {
+  const held = points.filter((p) => p.min != null)
   const low = held.filter(isBelow).length, blank = held.filter((p) => p.score == null).length
   if (!held.length) return ''
   if (low) return `${plural(low, 'ponto', 'pontos')} abaixo do mínimo de hoje`
@@ -68,36 +71,68 @@ function summary(job: Job) {
   return held.length === 3 ? 'Passou nos três pontos' : 'Passou nos pontos exigidos'
 }
 
-type CompanyProps = Props & { companyRatings?: Partial<Record<PointKey, CompanyRating>>; why: boolean; onWhy: () => void }
+function ratingMeta(origin: string | undefined, scope: RatingScope | undefined, ratedAt: string | undefined) {
+  return [origin === 'usuario' ? 'Corrigida por você' : (scope ? scopeNames[scope] : ''), ratedAt ? dayMonth(ratedAt) : ''].filter(Boolean).join(' · ')
+}
 
-// A empresa no topo da vaga: as três notas sempre, com o texto, inclusive quando são 10.
-export function CompanyCard({ job, companyRatings, editing, onEdit, onChange, why, onWhy }: CompanyProps) {
+type CompanyCardProps = {
+  job?: Job
+  company?: CompanyDetail
+  companyRatings?: Partial<Record<PointKey, CompanyRating>>
+  minimums?: Minimums
+  saveBase?: string
+  editing: RatingKind | null
+  onEdit: (k: RatingKind | null) => void
+  onChange: () => void
+  why?: boolean
+  onWhy?: () => void
+}
+
+// A empresa no topo da vaga ou na página da empresa: as três notas sempre, com o texto, inclusive quando são 10.
+export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, why, onWhy }: CompanyCardProps) {
   const [revertError, setRevertError] = useState('')
-  const fixing = company.find((k) => k === editing)
-  const resolved = company.map((k) => {
-    const jobVal = values(job, k)
-    const compVal = companyRatings?.[k]
-    const p = job.fit?.points.find((x) => x.key === k)
-    const isException = p?.source === 'vaga' || (!!compVal && (jobVal.score != null || !!jobVal.note))
-    const score = isException ? jobVal.score : (compVal?.score ?? p?.score ?? jobVal.score)
-    const note = isException ? jobVal.note : (compVal?.note || jobVal.note)
-    const origin = isException ? jobVal.origin : (compVal?.origin ?? jobVal.origin)
-    const scope = isException ? undefined : (compVal?.scope ?? p?.scope)
-    const ratedAt = isException ? undefined : (compVal?.created_at ?? p?.rated_at)
-    const meta = isException
-      ? `Só nesta vaga.${compVal?.score != null ? ` Na empresa: ${compVal.score}` : ''}`
-      : [origin === 'usuario' ? 'Corrigida por você' : (scope ? scopeNames[scope] : ''), ratedAt ? dayMonth(ratedAt) : ''].filter(Boolean).join(' · ')
-    return { k, p, isException, score, note, meta }
+  const fixing = companyKinds.find((k) => k === editing)
+  const ratings = companyRatings ?? company?.ratings
+  const base = saveBase ?? (job ? `/jobs/${job.id}` : company ? `/companies/${company.id}` : '')
+
+  const resolved = companyKinds.map((k) => {
+    const compVal = ratings?.[k]
+    if (job) {
+      const jobVal = values(job, k)
+      const p = job.fit?.points.find((x) => x.key === k)
+      const isException = p?.source === 'vaga' || (!!compVal && (jobVal.score != null || !!jobVal.note))
+      const score = isException ? jobVal.score : (compVal?.score ?? p?.score ?? jobVal.score)
+      const note = isException ? jobVal.note : (compVal?.note || jobVal.note)
+      const origin = isException ? jobVal.origin : (compVal?.origin ?? jobVal.origin)
+      const scope = isException ? undefined : (compVal?.scope ?? p?.scope)
+      const ratedAt = isException ? undefined : (compVal?.created_at ?? p?.rated_at)
+      const meta = isException
+        ? `Só nesta vaga.${compVal?.score != null ? ` Na empresa: ${compVal.score}` : ''}`
+        : ratingMeta(origin, scope, ratedAt)
+      return { k, p, isException, score, note, meta }
+    }
+    const minKey = companyPoints.find((cp) => cp.key === k)!.minKey
+    const min = minimums ? minimums[minKey] : null
+    // Crítica de outro setor não barra: conta como sem dado no cartão.
+    const otherSector = compVal?.scope === 'outro_setor'
+    const score = otherSector ? null : (compVal?.score ?? null)
+    const note = otherSector ? '' : (compVal?.note ?? '')
+    const p: Point | undefined = minimums ? { key: k, score, min, source: 'empresa', scope: compVal?.scope, rated_at: compVal?.created_at } : undefined
+    const meta = otherSector ? '' : ratingMeta(compVal?.origin, compVal?.scope, compVal?.created_at)
+    return { k, p, isException: false, score, note, meta }
   })
+
+  const cardPoints = job ? (job.fit?.points ?? []) : resolved.map((r) => r.p).filter((p): p is Point => !!p)
   const exceptions = resolved.filter((r) => r.isException)
   const fixingItem = resolved.find((r) => r.k === fixing)
   const revert = (k: PointKey) => {
+    if (!job) return
     setRevertError('')
     call('DELETE', `/jobs/${job.id}/ratings/${k}`).then(onChange).catch((e: Error) => setRevertError(e.message))
   }
   return (
     <section className="company" aria-labelledby="company-title">
-      <div className="sum"><h2 id="company-title">A empresa</h2><span>{summary(job)}</span></div>
+      <div className="sum"><h2 id="company-title">A empresa</h2><span>{summaryPoints(cardPoints)}</span></div>
       <Failure text={revertError} />
       <dl>{resolved.map(({ k, p, score, note, meta }) => (
         <div key={k}>
@@ -113,10 +148,18 @@ export function CompanyCard({ job, companyRatings, editing, onEdit, onChange, wh
       ))}</dl>
       {fixing ? (
         <div className="fix">
-          <label className="f">Nota a ajustar<select value={fixing} onChange={(e) => onEdit(e.target.value as PointKey)}>{company.map((k) => <option key={k} value={k}>{info[k].title}</option>)}</select></label>
-          <RatingForm key={fixing} job={job} kind={fixing} blank={!fixingItem?.isException} onDone={onChange} onCancel={() => onEdit(null)} />
+          <label className="f">Nota a ajustar<select value={fixing} onChange={(e) => onEdit(e.target.value as PointKey)}>{companyKinds.map((k) => <option key={k} value={k}>{info[k].title}</option>)}</select></label>
+          <RatingForm
+            key={fixing}
+            path={`${base}/ratings/${fixing}`}
+            kind={fixing}
+            score={job && !fixingItem?.isException ? undefined : fixingItem?.score}
+            note={job && !fixingItem?.isException ? '' : fixingItem?.note}
+            onDone={onChange}
+            onCancel={() => onEdit(null)}
+          />
         </div>
-      ) : (
+      ) : job ? (
         <div className="links-row">
           {exceptions.map(({ k }) => (
             <button key={k} className="ghost flush" onClick={() => revert(k)}>
@@ -124,8 +167,12 @@ export function CompanyCard({ job, companyRatings, editing, onEdit, onChange, wh
             </button>
           ))}
           <a className="ghost flush" href={`#/empresas/${job.company_id}`}>Abrir empresa</a>
-          <button className="ghost flush" aria-expanded={why} aria-controls={why ? 'por-que-entrou' : undefined} onClick={onWhy}>{why ? 'Fechar explicação' : 'Por que entrou?'}</button>
+          {onWhy && <button className="ghost flush" aria-expanded={why} aria-controls={why ? 'por-que-entrou' : undefined} onClick={onWhy}>{why ? 'Fechar explicação' : 'Por que entrou?'}</button>}
           <button className="ghost flush" onClick={() => onEdit('horario')}>Nota só para esta vaga</button>
+        </div>
+      ) : (
+        <div className="links-row">
+          <button className="ghost flush" onClick={() => onEdit('horario')}>Corrigir uma nota</button>
         </div>
       )}
     </section>
@@ -140,7 +187,7 @@ export function Compat({ job, editing, onEdit, onChange }: Props) {
       <div className={score == null ? 'big none' : score >= HIGH ? 'big high' : 'big'}>{score ?? 'sem nota'}</div>
       <div className="why">
         <h2>Compatibilidade</h2>
-        {editing === 'compatibilidade' ? <RatingForm job={job} kind="compatibilidade" onDone={onChange} onCancel={() => onEdit(null)} />
+        {editing === 'compatibilidade' ? <RatingForm path={`/jobs/${job.id}/ratings/compatibilidade`} kind="compatibilidade" score={score} note={note} onDone={onChange} onCancel={() => onEdit(null)} />
           : score != null ? <><p>{note}</p>{origin !== 'agente' && <small>Ajustada por você</small>}</>
           : <><p className="help">O quanto a vaga bate com o seu perfil e os seus critérios. O agente ainda não avaliou.</p><button className="ghost flush" onClick={() => onEdit('compatibilidade')}><Icon name="plus" size={18} />Dar esta nota</button></>}
       </div>
@@ -148,12 +195,12 @@ export function Compat({ job, editing, onEdit, onChange }: Props) {
   )
 }
 
-export function MyRating({ job, editing, onEdit, onChange }: Props) {
-  if (editing === 'minha') return <RatingForm job={job} kind="minha" onDone={onChange} onCancel={() => onEdit(null)} />
-  if (job.my_score == null) return <button className="ghost flush" onClick={() => onEdit('minha')}><Icon name="plus" size={18} />Dar minha nota</button>
+export function MyRating({ path, score, note, editing, onEdit, onChange }: { path: string; score?: number | null; note?: string; editing: RatingKind | null; onEdit: (k: RatingKind | null) => void; onChange: () => void }) {
+  if (editing === 'minha') return <RatingForm path={path} kind="minha" score={score} note={note} onDone={onChange} onCancel={() => onEdit(null)} />
+  if (score == null) return <button className="ghost flush" onClick={() => onEdit('minha')}><Icon name="plus" size={18} />Dar minha nota</button>
   return (
     <>
-      <p><b className="score">{job.my_score}</b> {job.my_note}</p>
+      <p><b className="score">{score}</b> {note}</p>
       <button className="ghost flush" onClick={() => onEdit('minha')}>Editar minha nota</button>
     </>
   )
@@ -161,7 +208,7 @@ export function MyRating({ job, editing, onEdit, onChange }: Props) {
 
 // Justificativas das notas, para telas em que só o resumo aparece.
 export function RatingNotes({ job }: { job: Job }) {
-  const rows = (['compatibilidade', ...company, 'minha'] as const).map((k) => ({ k, ...values(job, k) })).filter((r) => r.score != null)
+  const rows = (['compatibilidade', ...companyKinds, 'minha'] as const).map((k) => ({ k, ...values(job, k) })).filter((r) => r.score != null)
   if (!rows.length) return null
   return (
     <details className="more">
