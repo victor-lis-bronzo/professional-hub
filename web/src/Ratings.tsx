@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { call, type Job, type PointKey } from './api'
-import { Failure, Icon, ask, plural } from './ui'
-import { isBelow } from './Why'
+import { call, type CompanyRating, type Job, type PointKey, type RatingScope } from './api'
+import { Failure, Icon, ask, dayMonth, plural } from './ui'
+import { isBelow, pointName } from './Why'
 
 export type RatingKind = 'compatibilidade' | PointKey | 'minha'
 const info: Record<RatingKind, { title: string; ph: string }> = {
@@ -12,6 +12,12 @@ const info: Record<RatingKind, { title: string; ph: string }> = {
   minha: { title: 'Minha nota', ph: '' },
 }
 const company = ['horario', 'beneficios', 'qualidade'] as const
+const scopeNames: Record<RatingScope, string> = {
+  geral: 'Geral',
+  ti: 'Setor de TI',
+  outro_setor: 'Outro setor',
+  nao_se_sabe: 'Setor não informado',
+}
 
 // A partir daqui a nota aparece em caramelo. É só cor: não muda ordem nem decisão.
 const HIGH = 8
@@ -24,9 +30,9 @@ function values(job: Job, kind: RatingKind) {
   return { score: job.my_score, note: job.my_note, origin: 'usuario' }
 }
 
-function RatingForm({ job, kind, onDone, onCancel }: { job: Job; kind: RatingKind; onDone: () => void; onCancel: () => void }) {
+function RatingForm({ job, kind, blank, onDone, onCancel }: { job: Job; kind: RatingKind; blank?: boolean; onDone: () => void; onCancel: () => void }) {
   const [error, setError] = useState('')
-  const { score, note } = values(job, kind)
+  const { score, note } = blank ? { score: undefined, note: '' } : values(job, kind)
   const mine = kind === 'minha'
   const path = `/jobs/${job.id}/${mine ? 'my-rating' : 'ratings/' + kind}`
   const send = (p: Promise<unknown>) => p.then(onDone).catch((e: Error) => setError(e.message))
@@ -62,40 +68,64 @@ function summary(job: Job) {
   return held.length === 3 ? 'Passou nos três pontos' : 'Passou nos pontos exigidos'
 }
 
-type CompanyProps = Props & { why: boolean; onWhy: () => void; onSources: () => void }
+type CompanyProps = Props & { companyRatings?: Partial<Record<PointKey, CompanyRating>>; why: boolean; onWhy: () => void }
 
 // A empresa no topo da vaga: as três notas sempre, com o texto, inclusive quando são 10.
-export function CompanyCard({ job, editing, onEdit, onChange, why, onWhy, onSources }: CompanyProps) {
+export function CompanyCard({ job, companyRatings, editing, onEdit, onChange, why, onWhy }: CompanyProps) {
+  const [revertError, setRevertError] = useState('')
   const fixing = company.find((k) => k === editing)
+  const resolved = company.map((k) => {
+    const jobVal = values(job, k)
+    const compVal = companyRatings?.[k]
+    const p = job.fit?.points.find((x) => x.key === k)
+    const isException = p?.source === 'vaga' || (!!compVal && (jobVal.score != null || !!jobVal.note))
+    const score = isException ? jobVal.score : (compVal?.score ?? p?.score ?? jobVal.score)
+    const note = isException ? jobVal.note : (compVal?.note || jobVal.note)
+    const origin = isException ? jobVal.origin : (compVal?.origin ?? jobVal.origin)
+    const scope = isException ? undefined : (compVal?.scope ?? p?.scope)
+    const ratedAt = isException ? undefined : (compVal?.created_at ?? p?.rated_at)
+    const meta = isException
+      ? `Só nesta vaga.${compVal?.score != null ? ` Na empresa: ${compVal.score}` : ''}`
+      : [origin === 'usuario' ? 'Corrigida por você' : (scope ? scopeNames[scope] : ''), ratedAt ? dayMonth(ratedAt) : ''].filter(Boolean).join(' · ')
+    return { k, p, isException, score, note, meta }
+  })
+  const exceptions = resolved.filter((r) => r.isException)
+  const fixingItem = resolved.find((r) => r.k === fixing)
+  const revert = (k: PointKey) => {
+    setRevertError('')
+    call('DELETE', `/jobs/${job.id}/ratings/${k}`).then(onChange).catch((e: Error) => setRevertError(e.message))
+  }
   return (
     <section className="company" aria-labelledby="company-title">
       <div className="sum"><h2 id="company-title">A empresa</h2><span>{summary(job)}</span></div>
-      <dl>{company.map((k) => {
-        const { score, note, origin } = values(job, k)
-        const p = job.fit?.points.find((x) => x.key === k)
-        return (
-          <div key={k}>
-            <dt>{info[k].title}</dt>
-            <dd>
-              <b className={score == null ? 'grade none' : score >= HIGH ? 'grade high' : 'grade'}>{score ?? 'Sem dado'}</b>
-              <span>{note || 'O agente ainda não avaliou.'}</span>
-              {p && isBelow(p) && <b className="flag">Abaixo do mínimo de hoje, {p.min}</b>}
-              {p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
-              {origin === 'usuario' && <small>Corrigida por você</small>}
-            </dd>
-          </div>
-        )
-      })}</dl>
+      <Failure text={revertError} />
+      <dl>{resolved.map(({ k, p, score, note, meta }) => (
+        <div key={k}>
+          <dt>{info[k].title}</dt>
+          <dd>
+            <b className={score == null ? 'grade none' : score >= HIGH ? 'grade high' : 'grade'}>{score ?? 'Sem dado'}</b>
+            <span>{note || 'O agente ainda não avaliou.'}</span>
+            {p && isBelow(p) && <b className="flag">Abaixo do mínimo de hoje, {p.min}</b>}
+            {p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
+            {meta && <small>{meta}</small>}
+          </dd>
+        </div>
+      ))}</dl>
       {fixing ? (
         <div className="fix">
-          <label className="f">Nota a corrigir<select value={fixing} onChange={(e) => onEdit(e.target.value as PointKey)}>{company.map((k) => <option key={k} value={k}>{info[k].title}</option>)}</select></label>
-          <RatingForm key={fixing} job={job} kind={fixing} onDone={onChange} onCancel={() => onEdit(null)} />
+          <label className="f">Nota a ajustar<select value={fixing} onChange={(e) => onEdit(e.target.value as PointKey)}>{company.map((k) => <option key={k} value={k}>{info[k].title}</option>)}</select></label>
+          <RatingForm key={fixing} job={job} kind={fixing} blank={!fixingItem?.isException} onDone={onChange} onCancel={() => onEdit(null)} />
         </div>
       ) : (
         <div className="links-row">
+          {exceptions.map(({ k }) => (
+            <button key={k} className="ghost flush" onClick={() => revert(k)}>
+              {exceptions.length === 1 ? 'Voltar à nota da empresa' : `Voltar à nota da empresa (${pointName[k]})`}
+            </button>
+          ))}
+          <a className="ghost flush" href={`#/empresas/${job.company_id}`}>Abrir empresa</a>
           <button className="ghost flush" aria-expanded={why} aria-controls={why ? 'por-que-entrou' : undefined} onClick={onWhy}>{why ? 'Fechar explicação' : 'Por que entrou?'}</button>
-          <button className="ghost flush" onClick={onSources}>Ver as fontes</button>
-          <button className="ghost flush" onClick={() => onEdit('horario')}>Corrigir uma nota</button>
+          <button className="ghost flush" onClick={() => onEdit('horario')}>Nota só para esta vaga</button>
         </div>
       )}
     </section>

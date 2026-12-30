@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { call, type Criteria, type Job, type JobDetail, type Link } from './api'
+import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { Why, isBelow, pointName } from './Why'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
 
 const decided = [
   { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
@@ -17,6 +17,28 @@ const groups = [
   { key: 'confirmar', label: 'Falta confirmar' }, { key: 'abaixo', label: 'Abaixo do mínimo' },
 ] as const
 const groupOf = (j: Job) => j.fit?.group ?? 'unico'
+const passed = (j: Job) => ['unico', 'primeiro', 'depois'].includes(groupOf(j))
+
+function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): string {
+  const parts: string[] = [company.name]
+  const loc = place(job.location)
+  if (loc) parts.push(loc)
+  const mustText = (entry?.must ?? []).join(' ')
+  if (!loc) {
+    if (/\bremoto\b/i.test(mustText)) parts.push('remoto')
+    else if (/\bh[ií]brido\b/i.test(mustText)) parts.push('híbrido')
+    else if (/\bpresencial\b/i.test(mustText)) parts.push('presencial')
+  }
+  if (/\bclt\b/i.test(mustText)) parts.push('CLT')
+  else if (/\bpj\b/i.test(mustText)) parts.push('PJ')
+  if (/\best[áa]gio\b/i.test(mustText)) parts.push('estágio')
+  else if (/\bj[úu]nior\b/i.test(mustText)) parts.push('júnior')
+  else if (/\bpleno\b/i.test(mustText)) parts.push('pleno')
+  else if (/\bs[êe]nior\b/i.test(mustText)) parts.push('sênior')
+  const line = parts.join(', ')
+  if (company.is_target) return `${line}. Alvo`
+  return `${line}. ${job.fit?.size_name ? `${job.fit.size_name}. ` : ''}Chegou ${/^\d/.test(day(job.created_at)) ? 'em ' : ''}${day(job.created_at)}`
+}
 
 // Depois de uma decisão a próxima vaga abre no mesmo lugar: por este tempo (ms), um
 // segundo toque ou tecla ainda é da vaga anterior e não decide nada.
@@ -38,7 +60,9 @@ const eventNote = (e: JobDetail['events'][number]) => e.note && e.note !== 'cand
 
 export default function JobsPage({ focusId }: { focusId?: string }) {
   const [lists, setLists] = useState<Lists>({})
+  const [targetIds, setTargetIds] = useState<Set<string>>(() => new Set())
   const [detail, setDetail] = useState<JobDetail | null>(null)
+  const [companyDetail, setCompanyDetail] = useState<CompanyDetail | null>(null)
   const [error, setError] = useState('')
   const [failed, setFailed] = useState('')
   const [loaded, setLoaded] = useState(false)
@@ -60,10 +84,16 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const run = ++round.current
     const get = (q: string) => call<{ jobs: Job[] }>('GET', '/jobs?' + q).then((d) => d.jobs)
     try {
-      const [review, suggested, ...rest] = await Promise.all([get('status=para_revisar'), get('suggested_discard=1'), ...decided.map((d) => get('status=' + d.key))])
+      const [review, suggested, companies, ...rest] = await Promise.all([
+        get('status=para_revisar'),
+        get('suggested_discard=1'),
+        call<{ companies?: CompanySummary[] }>('GET', '/companies').then((d) => d.companies ?? []).catch(() => [] as CompanySummary[]),
+        ...decided.map((d) => get('status=' + d.key)),
+      ])
       if (run !== round.current) return
       const next: Lists = { novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore) }
       decided.forEach((d, i) => { next[d.key] = rest[i].filter((j) => !j.discard_suggested_reason) })
+      setTargetIds(new Set(companies.filter((c) => c.is_target).map((c) => c.id)))
       setLists(next); setLoaded(true)
     } catch (e) { if (run === round.current) setError((e as Error).message) }
   }, [])
@@ -79,16 +109,24 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     if (!keepError.current) setError('')
     keepError.current = false
     setDetail((d) => (d?.job.id === focusId ? d : null))
+    setCompanyDetail(null)
     if (!focusId) return
     let live = true
-    call<JobDetail>('GET', `/jobs/${focusId}`).then((d) => { if (live) setDetail(d) }).catch((e: Error) => { if (live) setFailed(e.message) })
+    call<JobDetail>('GET', `/jobs/${focusId}`).then((d) => {
+      if (!live) return
+      setDetail(d)
+      call<CompanyDetail>('GET', `/companies/${d.company.id}`).then((c) => { if (live && c?.id) setCompanyDetail(c) }).catch(() => undefined)
+    }).catch((e: Error) => { if (live) setFailed(e.message) })
     return () => { live = false }
   }, [focusId])
   useLayoutEffect(() => {
     if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now(); title.current?.focus({ preventScroll: true }) }
   }, [detail])
 
-  const fresh = groups.flatMap((g) => (lists.novas ?? []).filter((j) => groupOf(j) === g.key)), suggested = lists.sugeridas ?? []
+  const isAlvo = (j: Job) => passed(j) && targetIds.has(j.company_id)
+  const alvoItems = (lists.novas ?? []).filter(isAlvo)
+  const nonAlvoNovas = (lists.novas ?? []).filter((j) => !isAlvo(j))
+  const fresh = [...alvoItems, ...groups.flatMap((g) => nonAlvoNovas.filter((j) => groupOf(j) === g.key))], suggested = lists.sugeridas ?? []
   const queue = [...fresh, ...suggested]
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
@@ -101,7 +139,11 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const following = at >= 0 && focusId ? after([focusId]) : undefined
 
   const refresh = (id: string) => call<JobDetail>('GET', `/jobs/${id}`)
-    .then((d) => { if (openId.current === id) { setEditing(false); setRating(null); setDetail(d) } }).catch((e: Error) => setError(e.message))
+    .then((d) => {
+      if (openId.current !== id) return
+      setEditing(false); setRating(null); setDetail(d)
+      call<CompanyDetail>('GET', `/companies/${d.company.id}`).then((c) => { if (openId.current === id && c?.id) setCompanyDetail(c) }).catch(() => undefined)
+    }).catch((e: Error) => setError(e.message))
 
   const settling = () => performance.now() - shownAt.current < SETTLE
 
@@ -193,35 +235,52 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     return () => document.removeEventListener('keydown', on)
   }, [])
 
-  const row = (j: Job) => (
-    <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
-      <span className="tt">{j.title}</span>
-      <RowScore score={j.compat_score} />
-      {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'confirmar' && <span className="need">Falta saber: {list(j.fit.missing ?? [])}</span>}
-      {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'abaixo' && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
-      <span className="me">{j.discard_suggested_reason ? `${j.company_name}. ${j.discard_suggested_reason}` : [j.company_name, place(j.location), day(j.created_at)].filter(Boolean).join(', ')}</span>
-    </button>
-  )
+  const row = (j: Job) => {
+    const attempts = j.company_applications ?? 0
+    const exceptions = (j.fit?.points ?? [])
+      .filter((p) => p.source === 'vaga')
+      .map((p) => `${pointName[p.key]} ${p.score ?? 'sem dado'}`)
+    const prefix = [
+      attempts > 0 ? `Você já tentou aqui ${plural(attempts, 'vez', 'vezes')}` : '',
+      exceptions.length > 0 ? `Exceção nesta vaga: ${list(exceptions)}` : '',
+    ].filter(Boolean).join('. ')
+    const meta = j.discard_suggested_reason
+      ? `${j.company_name}. ${j.discard_suggested_reason}`
+      : [j.company_name, place(j.location), day(j.created_at)].filter(Boolean).join(', ')
+    return (
+      <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
+        <span className="tt">{j.title}</span>
+        <RowScore score={j.compat_score} />
+        {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'confirmar' && <span className="need">Falta saber: {list(j.fit.missing ?? [])}</span>}
+        {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'abaixo' && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
+        <span className="me">{prefix ? `${prefix}. ${meta}` : meta}</span>
+      </button>
+    )
+  }
 
   const actions: Action[] = !job ? [] : [
     { label: 'Editar vaga', run: () => setEditing(true) },
     { label: job.compat_score != null ? 'Ajustar compatibilidade' : 'Dar nota de compatibilidade', run: () => setRating('compatibilidade') },
-    { label: 'Corrigir uma nota da empresa', run: () => setRating('horario') },
+    { label: 'Nota só para esta vaga', run: () => setRating('horario') },
     { label: 'Apagar vaga', run: () => remove(job), danger: true },
   ]
   const apps = detail?.applications ?? []
+  const currentCompany = detail && companyDetail?.id === detail.company.id ? companyDetail : null
+  const pastAppsList = currentCompany?.applications ?? []
+  const pastAttempts = pastAppsList.length || job?.company_applications || 0
 
   return (
     <div className={focusId ? 'split has-item' : 'split'}>
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
           sub={!loaded ? 'Carregando…' : queue.length === 0 ? 'Fila em dia' : (<>
-            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
-            <span className="only-compact">{plural(fresh.length, 'vaga nova', 'vagas novas')}, {plural(suggested.length, 'descarte', 'descartes')}</span>
+            <span className="only-wide">{alvoItems.length > 0 ? 'Empresas-alvo primeiro, depois a nota' : fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
+            <span className="only-compact">{alvoItems.length > 0 ? `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${alvoItems.length} de ${alvoItems.length === 1 ? 'empresa-alvo' : 'empresas-alvo'}` : `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
           </>)} />
         {!focusId && <Failure text={error} />}
+        <Group title="Empresas-alvo" count={count(alvoItems)}>{alvoItems.map(row)}</Group>
         {groups.map((g) => {
-          const items = fresh.filter((j) => groupOf(j) === g.key)
+          const items = nonAlvoNovas.filter((j) => groupOf(j) === g.key)
           const names = g.key === 'primeiro' || g.key === 'depois' ? [...new Set(items.map((j) => j.fit?.size_name || 'Outro tamanho'))] : []
           return <Group key={g.key} title={g.label} sub={list(names)} count={count(items)}>{items.map(row)}</Group>
         })}
@@ -257,7 +316,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               </form>
             ) : (<>
               <header className="title">
-                <p>{detail.company.name}{job.location ? `, ${place(job.location)}` : ''}. {job.fit?.size_name ? `${job.fit.size_name}. ` : ''}Chegou {/^\d/.test(day(job.created_at)) ? 'em ' : ''}{day(job.created_at)}</p>
+                <p>{headerMeta(job, detail.company, detail.entry)}</p>
                 <h1 ref={title} tabIndex={-1}>{job.title}</h1>
                 <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir anúncio</span></a>
               </header>
@@ -275,7 +334,17 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 </div>
               )}
               {job.status === 'descartada' && <div className="note"><div><b>Vaga descartada</b><p>{job.discard_reason || 'Sem motivo registrado.'}</p></div></div>}
-              <CompanyCard job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} why={why} onWhy={() => setWhy(!why)} onSources={() => reveal('fontes')} />
+              {pastAttempts > 0 && (
+                <div className="note">
+                  <div>
+                    <b>Você já tentou aqui {plural(pastAttempts, 'vez', 'vezes')}</b>
+                    {pastAppsList.length > 0 && (
+                      <p>{pastAppsList.map((a) => `${dayMonth(a.sent_at || a.created_at)}, ${a.status.replace(/_/g, ' ')}`).join('. ')}.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+              <CompanyCard job={job} companyRatings={currentCompany?.ratings} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} why={why} onWhy={() => setWhy(!why)} />
               {why && <Why job={job} entry={detail.entry} />}
               <Compat job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
               {(detail.duplicates ?? []).length > 0 && (
