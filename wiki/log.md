@@ -320,3 +320,6 @@ type: log
 
 ## [2026-12-27] ticket:code | testes-esperados-da-wiki
 - Três faltas corrigidas e tudo passando (GREEN) em [[testes-esperados-da-wiki]]. Testes esperados declarados em [[contencao-de-dano]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[pipeline-de-vagas]] e [[regras-de-publicacao]]; motivo registrado em [[guardrails-de-custo-aws]], [[dossie-linkedin-skill]] e [[my-job-search]]. O CI passou a rodar em camadas.
+
+## [2026-12-30] wiki:add | empresas-watchlist-coletor
+- Decisão [[2026-12-30-empresas-watchlist-coletor]] registrada. Design em `docs/design/empresas/`.
