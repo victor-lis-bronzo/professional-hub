@@ -387,3 +387,8 @@ type: log
 - Atualizados: [[pipeline-de-vagas]] (estados e T1), [[candidatura-direta]], [[acompanhamento-de-candidaturas]], [[curadoria-de-vagas]], [[glossary]], [[catalog]], [[req-001-revisar-vagas-encontradas]], [[req-002-acompanhar-candidaturas]], [[modelo-de-vagas]].
 - Decisão de tela: a vaga para revisar com candidatura pendente vai para o grupo "Currículo pronto, falta enviar", o primeiro da fila.
 - Vagas já marcadas como candidatadas sem envio voltam à situação anterior pela migração 0022, a pedido do usuário.
+
+## [2026-12-30] increment | conclusões da v0.11.0 e tasks da Fila 1
+- Concluídas: [[autenticacao-mcp-e-ui]], [[limitar-estrago-invasao]], [[ui-celular-curriculo-pdf]], [[oauth-no-mcp]].
+- [[deploy-24x7]]: prova de reinício e memória; falta o alarme. [[backup-e-ensaio-antes-do-deploy]]: `install.sh` da v0.11.0 executado.
+- Criadas: [[agente-nao-aprova-vaga-no-store]] (#144), [[vagas-prioritarias-antes-do-corte]] (#143), [[alertas-do-servidor]] (#24, #19), [[ui-ativar-fontes]] (#138).
