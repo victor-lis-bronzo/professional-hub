@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
@@ -24,7 +27,8 @@ const collectAhead = 30 * time.Minute
 
 // SourcesToCollect lista as fontes que o coletor deve ler agora: ativas, de empresa
 // observada, com leitor e no prazo da prioridade (alta 24 h, normal 72 h). Depois de um
-// erro, o prazo é de 24 h para todas: nem a cada rodada, nem três dias sem leitura.
+// erro, o prazo é de 24 h para todas: nem a cada rodada, nem três dias sem leitura. Só a
+// leitura do coletor conta: a verificação registrada pelo agente não adia a dele.
 func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err error) {
 	all, err := r.ListWatchlist(ctx, false)
 	if err != nil {
@@ -33,10 +37,10 @@ func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err e
 	soon := r.s.now().UTC().Add(collectAhead)
 	for _, e := range all {
 		deadline := e.WatchPriority
-		if e.LastResult == SourceResultError {
+		if e.collectFailed {
 			deadline = WatchPriorityHigh
 		}
-		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.CompanySource, deadline, soon) {
+		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.collectedAt, deadline, soon) {
 			out = append(out, e.CompanySource)
 		}
 	}
@@ -100,8 +104,121 @@ func (r *Repo) RecordCollection(ctx context.Context, sourceID string, count int,
 				return e
 			}
 		}
-		return r.saveSourceCheck(ctx, q, src, true, count, "")
+		if e := r.saveSourceCheck(ctx, q, src, true, count, ""); e != nil {
+			return e
+		}
+		return r.markCollected(ctx, q, src.ID, false)
 	})
+}
+
+// RecordCollectionError guarda a falha de uma leitura do coletor.
+func (r *Repo) RecordCollectionError(ctx context.Context, sourceID, errText string) error {
+	return r.tx(ctx, func(q querier) error {
+		src, e := r.getCompanySource(ctx, q, sourceID)
+		if e != nil {
+			return e
+		}
+		if e := r.saveSourceCheck(ctx, q, src, false, 0, errText); e != nil {
+			return e
+		}
+		return r.markCollected(ctx, q, src.ID, true)
+	})
+}
+
+func (r *Repo) markCollected(ctx context.Context, q querier, sourceID string, failed bool) error {
+	_, err := q.ExecContext(ctx, `UPDATE company_sources SET collected_at = ?, collect_failed = ? WHERE owner_id = ? AND id = ?`,
+		r.ts(), failed, r.owner, sourceID)
+	return err
+}
+
+// CollectedEntry é uma vaga coletada à espera de avaliação, com o que o hub já sabe da empresa.
+type CollectedEntry struct {
+	FoundJob
+	CompanyRatings map[string]CompanyRating `json:"company_ratings"`
+}
+
+// ListCollected devolve até limit vagas coletadas por avaliar e quantas são no total.
+func (r *Repo) ListCollected(ctx context.Context, limit int) (out []CollectedEntry, total int, err error) {
+	found, err := r.ListFound(ctx, FoundNew)
+	if err != nil {
+		return nil, 0, err
+	}
+	total = len(found)
+	found = found[:min(limit, total)]
+	companies := make([]string, len(found))
+	for i, f := range found {
+		companies[i] = f.CompanyID
+	}
+	err = r.read(ctx, func(q querier) error {
+		ratings, e := r.currentRatings(ctx, q, companies...)
+		if e != nil {
+			return e
+		}
+		for _, f := range found {
+			entry := CollectedEntry{FoundJob: f, CompanyRatings: ratings[f.CompanyID]}
+			if entry.CompanyRatings == nil {
+				entry.CompanyRatings = map[string]CompanyRating{}
+			}
+			out = append(out, entry)
+		}
+		return nil
+	})
+	return
+}
+
+// DismissCollected tira uma vaga coletada da lista de avaliação, com o motivo.
+func (r *Repo) DismissCollected(ctx context.Context, id, reason string) (out FoundJob, err error) {
+	reason = norm.Text(reason)
+	if norm.IsEmpty(reason) {
+		return FoundJob{}, invalid("informe o motivo para dispensar a vaga")
+	}
+	err = r.tx(ctx, func(q querier) error {
+		cur, e := r.getFoundJob(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if cur.State != FoundNew {
+			return fmt.Errorf("%w: a vaga coletada %s está %q e não pode ser dispensada", ErrTransition, id, cur.State)
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+			FoundDismissed, reason, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+		out, e = r.getFoundJob(ctx, q, id)
+		return e
+	})
+	return
+}
+
+// fromCollected completa in com os dados da vaga coletada in.FoundID: eles valem mais que
+// os enviados. A descrição enviada entra antes do texto do anúncio, porque "A confirmar:"
+// só conta na primeira linha. Se ela já virou vaga, devolve a vaga.
+func (r *Repo) fromCollected(ctx context.Context, q querier, in *JobInput) (*Job, error) {
+	f, err := r.getFoundJob(ctx, q, in.FoundID)
+	if err != nil {
+		return nil, err
+	}
+	switch f.State {
+	case FoundNew:
+	case FoundPromoted:
+		j, err := r.getJob(ctx, q, f.JobID)
+		if errors.Is(err, ErrNotFound) {
+			return nil, fmt.Errorf("%w: a vaga coletada %s já tinha virado vaga e foi apagada pelo usuário; não a registre de novo", ErrTransition, f.ID)
+		}
+		return &j, err
+	default:
+		return nil, fmt.Errorf("%w: a vaga coletada %s está %q e não pode ser registrada", ErrTransition, f.ID, f.State)
+	}
+	in.Title, in.URL, in.CompanyID, in.FoundVia = f.Title, f.URL, f.CompanyID, FoundViaCollector
+	if f.Location != "" {
+		in.Location = f.Location
+	}
+	if norm.IsEmpty(in.Description) {
+		in.Description = f.Description
+	} else if f.Description != "" {
+		in.Description = strings.TrimSpace(in.Description) + "\n\n" + f.Description
+	}
+	return nil, nil
 }
 
 // GetWatchlistSource devolve uma fonte com a situação dela.
@@ -122,7 +239,7 @@ func (r *Repo) GetWatchlistSource(ctx context.Context, id string) (out Watchlist
 }
 
 // checkExpired diz se a última verificação passou do prazo da prioridade.
-func checkExpired(src CompanySource, priority string, now time.Time) bool {
-	checkedAt, err := time.Parse(time.RFC3339Nano, src.LastCheckedAt)
+func checkExpired(last, priority string, now time.Time) bool {
+	checkedAt, err := time.Parse(time.RFC3339Nano, last)
 	return err != nil || now.Sub(checkedAt) > watchMaxAge(priority)
 }

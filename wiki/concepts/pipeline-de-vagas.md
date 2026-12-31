@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [my-job-search, integracoes-e-mcp, dossie-linkedin-skill, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Pipeline de vagas
@@ -29,7 +29,7 @@ O Claude (em qualquer lugar) busca e avalia vagas e prepara candidaturas; o hub 
 
 ## Fluxo 1 — curadoria
 1. O agente pede o critério ativo ao hub (MCP).
-2. Segue o `protocolo_de_busca` que vem na resposta de `ler_criterio_ativo`: primeiro verifica as fontes vencidas da watchlist (`consultar_watchlist` com `only_due=true` e `registrar_verificacao_fonte`), depois faz busca aberta com cota menor (6 consultas em 3 tipos de fonte) para descobrir novas empresas, informando `found_via` em todo `registrar_vaga` (texto em `internal/mcpserver/search_protocol.go`).
+2. Segue o `protocolo_de_busca` que vem na resposta de `ler_criterio_ativo`: primeiro avalia as vagas que o hub coletou (`consultar_coletadas`), depois verifica as fontes da watchlist que o hub não leu (`consultar_watchlist` com `only_due=true` e `registrar_verificacao_fonte`), por fim faz busca aberta com cota menor (6 consultas em 3 tipos de fonte) para descobrir novas empresas, informando `found_via` em todo `registrar_vaga` (texto em `internal/mcpserver/search_protocol.go`).
 3. Envia ao hub só as que cumprem o critério, com link e a empresa (com material de pesquisa); chegam como `para revisar`.
 4. O usuário revisa na UI: aprova ou descarta (apaga). A lista traz até 100 vagas `para revisar`; as com candidatura pendente e, depois, as de empresa-alvo entram antes do corte.
 5. O agente também pode marcar vaga como descartada, com um motivo; o usuário confirma no hub.

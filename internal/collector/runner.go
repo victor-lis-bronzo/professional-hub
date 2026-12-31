@@ -78,7 +78,7 @@ func (r *Runner) Check(ctx context.Context, repo *store.Repo, sourceID string) (
 		}
 	}
 	if err != nil {
-		if _, err := repo.RecordSourceCheck(ctx, src.ID, false, 0, err.Error()); err != nil {
+		if err := repo.RecordCollectionError(ctx, src.ID, err.Error()); err != nil {
 			return none, err
 		}
 	}

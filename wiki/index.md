@@ -163,7 +163,7 @@ updated: 2026-12-31
 - [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: completed · issue: #105
 - [[coletor-extracao-de-fatos-e-filtro]] — feat(collector): extract job facts and filter deterministically · vertical: integracoes · status: completed · issue: #106
 - [[coletor-armazenamento-e-agendamento]] — feat(collector): store collected jobs and run on a schedule · vertical: vagas · status: completed · issue: #107
-- [[coletor-mcp-entrega-para-avaliacao]] — feat(mcp): hand collected jobs to the agent for evaluation · vertical: integracoes · status: planned · issue: #108
+- [[coletor-mcp-entrega-para-avaliacao]] — feat(mcp): hand collected jobs to the agent for evaluation · vertical: integracoes · status: completed · issue: #108
 - [[ui-coletadas-e-ficha-de-fatos]] — feat(web): add the Coletadas view and the fact sheet · vertical: base · status: planned · issue: #109
 - [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: planned · issue: #110
 - [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: planned · issue: #111

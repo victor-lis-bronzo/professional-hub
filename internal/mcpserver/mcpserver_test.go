@@ -164,7 +164,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
+	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
 		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
@@ -193,6 +193,7 @@ func TestCriterioAtivo(t *testing.T) {
 	// o roteiro de busca vem junto, para não depender das Instructions
 	proto := str(out, "protocolo_de_busca")
 	for _, need := range []string{
+		"consultar_coletadas", "found_id", "dispensar_coletada",
 		"consultar_watchlist", "only_due", "registrar_verificacao_fonte", "erro",
 		"registrar_vaga", "found_via",
 		"6 consultas", "ao menos 3 tipos", "30 anúncios",
