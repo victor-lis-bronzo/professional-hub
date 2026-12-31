@@ -87,7 +87,7 @@ func DetectSourcePlatform(rawURL string) (platform, identifier string) {
 	switch host {
 	case "boards.greenhouse.io", "job-boards.greenhouse.io":
 		platform = SourcePlatformGreenhouse
-	case "jobs.lever.co":
+	case "jobs.lever.co", "jobs.eu.lever.co":
 		platform = SourcePlatformLever
 	case "jobs.ashbyhq.com":
 		platform = SourcePlatformAshby

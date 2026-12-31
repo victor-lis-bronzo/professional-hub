@@ -408,5 +408,8 @@ type: log
 ## [2026-12-30] query | viabilidade do coletor
 - Criada: [[coletor-viabilidade]] (issue #104): Greenhouse, Lever e Ashby viáveis; Gupy e Workable não. O usuário aprovou as três e o Lever Europa; a meta de 85% espera a contagem por plataforma.
 
+## [2026-12-30] implement | leitor das plataformas do coletor
+- Concluída: [[coletor-cliente-http-e-adaptadores]] (issue #105): Greenhouse, Lever (com a Europa) e Ashby. Limite por resposta de 50 MiB, escolhido na task depois que o usuário autorizou passar de 20 MiB.
+
 ## [2026-12-30] increment | v0.12.0 em produção
 - Concluída [[backup-e-ensaio-antes-do-deploy]] (#133, #134): primeira tag com backup e ensaio automáticos. [[alertas-do-servidor]] espera o `install.sh` da v0.12.0.
