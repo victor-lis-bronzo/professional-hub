@@ -1,7 +1,7 @@
 ---
 title: "Nunca mostrar uma leitura parcial como completa"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 206
@@ -20,8 +20,8 @@ Peça 2.7 de [[plano-da-busca]], issue #206. A issue tem o passo a passo e o con
 Especificação: [[br-051-leitura-incompleta-nao-parece-completa]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

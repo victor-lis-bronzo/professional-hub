@@ -526,3 +526,9 @@ type: log
 
 ## [2026-12-31] orchestrate | criterios-do-que-quero-ver
 - Entregue [[criterios-do-que-quero-ver]] (#201, PR #247, cycle 1, ci_retries 0): Guardar o que o usuário quer ver. Wiki delta: [[criterios-de-corte]], [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | coletor-leitura-diaria-sem-prioridade
+- Entregue [[coletor-leitura-diaria-sem-prioridade]] (#205, PR #249, cycle 1, ci_retries 0): Ler toda página uma vez por dia e tirar a prioridade. Wiki delta: [[leitura-diaria]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[glossary]]. UI: pass.
+
+## [2026-12-31] orchestrate | coletor-leitura-parcial-aparece
+- Entregue [[coletor-leitura-parcial-aparece]] (#206, PR #249, cycle 1, ci_retries 0): Nunca mostrar uma leitura parcial como completa. Wiki delta: [[leitura-diaria]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[glossary]]. UI: pass.

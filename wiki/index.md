@@ -241,8 +241,8 @@ updated: 2026-12-31
 - [[coletor-corta-so-o-que-o-anuncio-diz]] — Cortar só o que o anúncio diz e o usuário não quer · vertical: integracoes · status: planned · issue: #202
 - [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: planned · issue: #203
 - [[coletor-reaplica-criterios]] — Aplicar a mudança das escolhas nas vagas já lidas · vertical: integracoes · status: planned · issue: #204
-- [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: in_progress · issue: #205
-- [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: in_progress · issue: #206
+- [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: completed · issue: #205
+- [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: completed · issue: #206
 - [[coletor-resumo-e-ordem-das-novas]] — Resumo curto e ordem explicada para as vagas novas · vertical: integracoes · status: planned · issue: #207
 - [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: planned · issue: #208
 - [[coletor-mesma-vaga-uma-vez]] — Contar a mesma vaga uma vez só · vertical: integracoes · status: planned · issue: #210

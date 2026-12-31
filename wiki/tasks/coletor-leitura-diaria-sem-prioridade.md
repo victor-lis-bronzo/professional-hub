@@ -1,7 +1,7 @@
 ---
 title: "Ler toda página uma vez por dia e tirar a prioridade"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 205
@@ -20,8 +20,8 @@ Peça 2.6 de [[plano-da-busca]], issue #205. A issue tem o passo a passo e o con
 Especificação: [[leitura-diaria]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
