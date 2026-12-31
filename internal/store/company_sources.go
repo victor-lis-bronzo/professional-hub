@@ -8,14 +8,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
-)
-
-// Prioridade de observação da empresa na watchlist.
-const (
-	WatchPriorityHigh   = "alta"
-	WatchPriorityNormal = "normal"
 )
 
 // Plataformas detectadas a partir do endereço da fonte de vagas.
@@ -109,16 +104,40 @@ func DetectSourcePlatform(rawURL string) (platform, identifier string) {
 	return platform, id
 }
 
-func watchMaxAge(priority string) time.Duration {
-	if priority == WatchPriorityHigh {
-		return 24 * time.Hour
+// sourceMaxAge é o prazo de uma verificação: um dia, com folga para a fonte não passar por
+// vencida enquanto espera a vez depois das 6h.
+const sourceMaxAge = 25 * time.Hour
+
+// readingStart é a hora de São Paulo em que começa a leitura diária.
+const readingStart = 6
+
+// sem tzdata no servidor, o fuso não carregaria
+var saoPaulo = func() *time.Location {
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		panic(err)
 	}
-	return 72 * time.Hour
+	return loc
+}()
+
+// dueToRead diz se o coletor deve ler a fonte agora. A leitura de cada dia começa às 6h; a
+// que falhou na primeira hora é tentada de novo às 7h, uma vez, e depois só no dia seguinte.
+func dueToRead(collectedAt string, failed bool, now time.Time) bool {
+	last, err := time.Parse(time.RFC3339Nano, collectedAt)
+	if err != nil {
+		return true
+	}
+	local := now.In(saoPaulo)
+	start := time.Date(local.Year(), local.Month(), local.Day(), readingStart, 0, 0, 0, saoPaulo)
+	if local.Before(start) {
+		start = start.AddDate(0, 0, -1)
+	}
+	retry := start.Add(time.Hour)
+	return last.Before(start) || failed && last.Before(retry) && !now.Before(retry)
 }
 
-// SourceStatus calcula a situação de uma fonte para uma empresa com a
-// prioridade informada no instante now.
-func SourceStatus(src CompanySource, priority string, now time.Time) string {
+// SourceStatus calcula a situação de uma fonte no instante now.
+func SourceStatus(src CompanySource, now time.Time) string {
 	if src.Platform == SourcePlatformPage {
 		return SourceStatusNoAdapter
 	}
@@ -138,7 +157,7 @@ func SourceStatus(src CompanySource, priority string, now time.Time) string {
 			return SourceStatusOverdue
 		}
 	}
-	if now.Sub(checkedAt) > watchMaxAge(priority) {
+	if now.Sub(checkedAt) > sourceMaxAge {
 		return SourceStatusOverdue
 	}
 	return SourceStatusUpToDate
@@ -146,7 +165,7 @@ func SourceStatus(src CompanySource, priority string, now time.Time) string {
 
 // CompanyWatchStatus resume a situação de monitoramento de uma empresa:
 // observada sem nenhuma fonte ativa devolve sem_fonte.
-func CompanyWatchStatus(watched bool, priority string, sources []CompanySource, now time.Time) string {
+func CompanyWatchStatus(watched bool, sources []CompanySource, now time.Time) string {
 	if !watched {
 		return ""
 	}
@@ -173,7 +192,7 @@ func CompanyWatchStatus(watched bool, priority string, sources []CompanySource, 
 			continue
 		}
 		activeCount++
-		st := SourceStatus(src, priority, now)
+		st := SourceStatus(src, now)
 		if rank(st) > rank(worst) {
 			worst = st
 		}
@@ -184,10 +203,6 @@ func CompanyWatchStatus(watched bool, priority string, sources []CompanySource, 
 	return worst
 }
 
-func validWatchPriority(priority string) bool {
-	return priority == WatchPriorityHigh || priority == WatchPriorityNormal
-}
-
 func validWatchActor(actor string) error {
 	if actor != ActorAgent && actor != ActorUser {
 		return invalid("autor %q inválido (use %q ou %q)", actor, ActorAgent, ActorUser)
@@ -195,14 +210,11 @@ func validWatchActor(actor string) error {
 	return nil
 }
 
-// SetCompanyWatch atualiza o flag de observação e a prioridade da empresa e guarda
-// quem mudou. Prioridade vazia mantém a atual; repetir o que já vale mantém o autor.
-func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bool, priority, actor string) (c Company, err error) {
+// SetCompanyWatch atualiza o flag de observação da empresa e guarda quem mudou. Repetir o
+// que já vale mantém o autor.
+func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bool, actor string) (c Company, err error) {
 	if err := validWatchActor(actor); err != nil {
 		return Company{}, err
-	}
-	if priority != "" && !validWatchPriority(priority) {
-		return Company{}, invalid("prioridade de observação %q inválida (use %q ou %q)", priority, WatchPriorityHigh, WatchPriorityNormal)
 	}
 	flag := 0
 	if watched {
@@ -210,17 +222,11 @@ func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bo
 	}
 	err = r.tx(ctx, func(q querier) error {
 		var e error
-		if c, e = r.getCompany(ctx, q, companyID); e != nil {
+		if c, e = r.getCompany(ctx, q, companyID); e != nil || c.Watched == watched {
 			return e
 		}
-		if priority == "" {
-			priority = c.WatchPriority
-		}
-		if c.Watched == watched && c.WatchPriority == priority {
-			return nil
-		}
-		if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_priority = ?, watch_changed_by = ?, updated_at = ?
-			WHERE owner_id = ? AND id = ?`, flag, priority, actor, r.ts(), r.owner, companyID); e != nil {
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_changed_by = ?, updated_at = ?
+			WHERE owner_id = ? AND id = ?`, flag, actor, r.ts(), r.owner, companyID); e != nil {
 			return e
 		}
 		c, e = r.getCompany(ctx, q, companyID)
@@ -241,24 +247,23 @@ func (r *Repo) getCompanySource(ctx context.Context, q querier, id string) (Comp
 // WatchlistEntry é uma fonte ativa na watchlist com dados da empresa e situação calculada.
 type WatchlistEntry struct {
 	CompanySource
-	CompanyName   string `json:"company_name"`
-	WatchPriority string `json:"watch_priority"`
-	Watched       bool   `json:"watched"`
-	Status        string `json:"status"`
+	CompanyName string `json:"company_name"`
+	Watched     bool   `json:"watched"`
+	Status      string `json:"status"`
 }
 
-func isSourceDue(src CompanySource, priority string, now time.Time) bool {
+func isSourceDue(src CompanySource, now time.Time) bool {
 	if src.LastResult == SourceResultError {
 		return true
 	}
 	if src.LastCount == 0 && src.UsualCount >= 3 {
 		return true
 	}
-	return checkExpired(src.LastCheckedAt, priority, now)
+	return checkExpired(src.LastCheckedAt, now)
 }
 
-// ListWatchlist lista as fontes ativas das empresas observadas do dono, ordenadas por prioridade
-// (alta primeiro) e pela verificação mais antiga (nunca verificadas primeiro).
+// ListWatchlist lista as fontes ativas das empresas observadas do dono, ordenadas pela
+// verificação mais antiga (nunca verificadas primeiro).
 // Com onlyDue, devolve apenas as fontes que precisam ser verificadas.
 func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []WatchlistEntry, err error) {
 	out = []WatchlistEntry{}
@@ -267,13 +272,11 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 		rows, e := q.QueryContext(ctx, `SELECT
 			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by, s.active_changed_by,
 			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at, s.collected_at, s.collect_failed,
-			c.name, c.watch_priority, c.watched
+			c.name, c.watched
 			FROM company_sources s
 			JOIN companies c ON c.owner_id = s.owner_id AND c.id = s.company_id
 			WHERE s.owner_id = ? AND s.active = 1 AND c.watched = 1
-			ORDER BY CASE WHEN c.watch_priority = ? THEN 0 ELSE 1 END,
-				s.last_checked_at ASC,
-				s.id ASC`, r.owner, WatchPriorityHigh)
+			ORDER BY s.last_checked_at ASC, s.id ASC`, r.owner)
 		if e != nil {
 			return e
 		}
@@ -284,14 +287,14 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			if e := rows.Scan(
 				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy, &eItem.ActiveChangedBy,
 				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.CollectedAt, &eItem.CollectFailed,
-				&eItem.CompanyName, &eItem.WatchPriority, &watched,
+				&eItem.CompanyName, &watched,
 			); e != nil {
 				return e
 			}
 			eItem.Active = active == 1
 			eItem.Watched = watched == 1
-			eItem.Status = SourceStatus(eItem.CompanySource, eItem.WatchPriority, now)
-			if onlyDue && !isSourceDue(eItem.CompanySource, eItem.WatchPriority, now) {
+			eItem.Status = SourceStatus(eItem.CompanySource, now)
+			if onlyDue && !isSourceDue(eItem.CompanySource, now) {
 				continue
 			}
 			out = append(out, eItem)
@@ -472,12 +475,11 @@ type WatchlistSource struct {
 
 // WatchlistCompany agrupa uma empresa da watchlist e suas fontes de vagas.
 type WatchlistCompany struct {
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	Watched       bool              `json:"watched"`
-	WatchPriority string            `json:"watch_priority"`
-	Status        string            `json:"status"`
-	Sources       []WatchlistSource `json:"sources"`
+	ID      string            `json:"id"`
+	Name    string            `json:"name"`
+	Watched bool              `json:"watched"`
+	Status  string            `json:"status"`
+	Sources []WatchlistSource `json:"sources"`
 }
 
 // WatchlistTotals resume os indicadores da tela de watchlist.
@@ -509,15 +511,14 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 	out.Companies = []WatchlistCompany{}
 	now := r.s.now().UTC()
 	err = r.read(ctx, func(q querier) error {
-		rows, e := q.QueryContext(ctx, `SELECT c.id, c.name, c.watched, c.watch_priority
+		rows, e := q.QueryContext(ctx, `SELECT c.id, c.name, c.watched
 			FROM companies c
 			WHERE c.owner_id = ? AND (c.watched = 1 OR EXISTS (
 				SELECT 1 FROM company_sources s WHERE s.owner_id = c.owner_id AND s.company_id = c.id
 			))
 			ORDER BY CASE WHEN c.watched = 1 THEN 0 ELSE 1 END,
-				CASE WHEN c.watch_priority = ? THEN 0 ELSE 1 END,
 				LOWER(c.name) ASC,
-				c.id ASC`, r.owner, WatchPriorityHigh)
+				c.id ASC`, r.owner)
 		if e != nil {
 			return e
 		}
@@ -526,7 +527,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 		for rows.Next() {
 			var wc WatchlistCompany
 			var watched int
-			if e := rows.Scan(&wc.ID, &wc.Name, &watched, &wc.WatchPriority); e != nil {
+			if e := rows.Scan(&wc.ID, &wc.Name, &watched); e != nil {
 				return e
 			}
 			wc.Watched = watched == 1
@@ -556,7 +557,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 			if !ok {
 				continue
 			}
-			st := SourceStatus(src, out.Companies[i].WatchPriority, now)
+			st := SourceStatus(src, now)
 			out.Companies[i].Sources = append(out.Companies[i].Sources, WatchlistSource{
 				CompanySource: src,
 				Status:        st,
@@ -575,7 +576,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 
 		for i := range out.Companies {
 			c := &out.Companies[i]
-			c.Status = CompanyWatchStatus(c.Watched, c.WatchPriority, rawByCompany[c.ID], now)
+			c.Status = CompanyWatchStatus(c.Watched, rawByCompany[c.ID], now)
 			if c.Watched {
 				out.Totals.WatchedCompanies++
 				if c.Status == SourceStatusNoSource {

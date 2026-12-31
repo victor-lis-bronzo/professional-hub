@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,29 +22,22 @@ type CollectedJob struct {
 	Reason      string
 }
 
-// collectAhead adianta a leitura, para a fonte não passar por vencida enquanto espera a vez.
-// Precisa ser maior que o intervalo entre as rodadas do coletor (15 min).
-const collectAhead = 30 * time.Minute
-
-// SourcesToCollect lista as fontes que o coletor deve ler agora: ativas, de empresa
-// observada, com leitor e no prazo da prioridade (alta 24 h, normal 72 h). Depois de um
-// erro, o prazo é de 24 h para todas: nem a cada rodada, nem três dias sem leitura. Só a
-// leitura do coletor conta: a verificação registrada pelo agente não adia a dele.
+// SourcesToCollect lista as fontes que o coletor deve ler agora, da leitura mais antiga para
+// a mais nova: ativas, de empresa observada, com leitor e no horário do dia. Só a leitura do
+// coletor conta: a verificação registrada pelo agente não adia a dele.
 func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err error) {
 	all, err := r.ListWatchlist(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	soon := r.s.now().UTC().Add(collectAhead)
+	now := r.s.now().UTC()
 	for _, e := range all {
-		deadline := e.WatchPriority
-		if e.CollectFailed {
-			deadline = WatchPriorityHigh
-		}
-		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.CollectedAt, deadline, soon) {
+		if e.Platform != SourcePlatformPage && dueToRead(e.CollectedAt, e.CollectFailed, now) {
 			out = append(out, e.CompanySource)
 		}
 	}
+	// o horário gravado tem largura fixa: a ordem do texto é a do tempo
+	slices.SortStableFunc(out, func(a, b CompanySource) int { return strings.Compare(a.CollectedAt, b.CollectedAt) })
 	return out, nil
 }
 
@@ -280,18 +274,14 @@ func (r *Repo) GetWatchlistSource(ctx context.Context, id string) (out Watchlist
 		if e != nil {
 			return e
 		}
-		c, e := r.getCompany(ctx, q, src.CompanyID)
-		if e != nil {
-			return e
-		}
-		out = WatchlistSource{CompanySource: src, Status: SourceStatus(src, c.WatchPriority, r.s.now().UTC())}
+		out = WatchlistSource{CompanySource: src, Status: SourceStatus(src, r.s.now().UTC())}
 		return nil
 	})
 	return
 }
 
-// checkExpired diz se a última verificação passou do prazo da prioridade.
-func checkExpired(last, priority string, now time.Time) bool {
+// checkExpired diz se a última verificação passou do prazo.
+func checkExpired(last string, now time.Time) bool {
 	checkedAt, err := time.Parse(time.RFC3339Nano, last)
-	return err != nil || now.Sub(checkedAt) > watchMaxAge(priority)
+	return err != nil || now.Sub(checkedAt) > sourceMaxAge
 }

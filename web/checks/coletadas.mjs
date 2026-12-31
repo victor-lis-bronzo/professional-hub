@@ -31,7 +31,7 @@ const source = (id, status, more = {}) => ({ id, company_id: 'c', url: 'https://
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/collected') return send(200, { items })
-  if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, watch_priority: 'alta', status: 'em_dia', sources }], totals: {} })
+  if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources }], totals: {} })
   const m = path.match(/^\/collected\/(\w+)(?:\/(\w+))?$/)
   if (m) {
     const it = items.find((i) => i.id === m[1])

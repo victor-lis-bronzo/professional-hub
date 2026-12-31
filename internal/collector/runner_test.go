@@ -61,13 +61,13 @@ func newHub(t *testing.T) *hub {
 }
 
 // source cadastra uma empresa observada com uma fonte.
-func (h *hub) source(company, url, priority string) store.CompanySource {
+func (h *hub) source(company, url string) store.CompanySource {
 	h.t.Helper()
 	j, err := h.CreateJob(h.t.Context(), store.JobInput{Title: "Outra vaga", URL: "https://" + company + ".example.com/1", CompanyName: "Empresa " + company})
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	if _, err := h.SetCompanyWatch(h.t.Context(), j.Company.ID, true, priority, store.ActorUser); err != nil {
+	if _, err := h.SetCompanyWatch(h.t.Context(), j.Company.ID, true, store.ActorUser); err != nil {
 		h.t.Fatal(err)
 	}
 	s, err := h.AddCompanySource(h.t.Context(), j.Company.ID, url, store.ActorUser)
@@ -97,13 +97,105 @@ func (h *hub) found(state string) []store.FoundJob {
 
 func (h *hub) collect() { h.run.RunDue(h.t.Context(), h.Repo) }
 
+// sp é um horário de São Paulo (sem horário de verão: UTC-3).
+func sp(day, hour, min int) time.Time { return time.Date(2026, 12, day, hour+3, min, 0, 0, time.UTC) }
+
+// at roda o agendamento em um horário e diz o que foi lido.
+func (h *hub) at(now time.Time) string {
+	h.now, h.b.asked = now, nil
+	h.collect()
+	return fmt.Sprint(h.b.asked)
+}
+
+// Exemplos de wiki/concepts/leitura-diaria.md.
+func TestLeituraDiaria(t *testing.T) {
+	t.Run("leitura-diaria/T1: página lida às 6h não é lida de novo às 15h", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		if got := h.at(sp(30, 6, 0)); got != "[aurora]" {
+			t.Fatalf("6h: leu %s", got)
+		}
+		for _, now := range []time.Time{sp(30, 15, 0), sp(31, 5, 45)} {
+			if got := h.at(now); got != "[]" {
+				t.Errorf("%v: leu %s", now, got)
+			}
+		}
+		if got := h.at(sp(31, 6, 0)); got != "[aurora]" {
+			t.Errorf("6h do dia seguinte: leu %s", got)
+		}
+	})
+
+	t.Run("leitura-diaria/T2: empresa que tinha prioridade normal é lida como as outras", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Brisa", "https://jobs.lever.co/brisa") // no banco, a coluna sem uso fica em "normal"
+		h.at(sp(30, 6, 0))
+		if got := h.at(sp(31, 6, 0)); got != "[brisa]" {
+			t.Errorf("um dia depois: leu %s", got)
+		}
+		if due, err := h.st.ForOwner("outro").SourcesToCollect(t.Context()); err != nil || len(due) != 0 {
+			t.Errorf("outro dono: %v %v", due, err)
+		}
+	})
+
+	t.Run("leitura-diaria/T3: falha às 6h é tentada às 7h, e só uma vez", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.b.fail["aurora"] = ErrTooLarge
+		for _, step := range []struct {
+			now  time.Time
+			want string
+		}{
+			{sp(30, 6, 0), "[aurora]"}, {sp(30, 6, 45), "[]"}, {sp(30, 7, 0), "[aurora]"}, {sp(30, 7, 15), "[]"},
+			{sp(30, 8, 0), "[]"}, {sp(30, 23, 0), "[]"}, {sp(31, 5, 45), "[]"}, {sp(31, 6, 0), "[aurora]"},
+		} {
+			if got := h.at(step.now); got != step.want {
+				t.Errorf("%v: leu %s, quer %s", step.now, got, step.want)
+			}
+		}
+	})
+
+	t.Run("leitura-diaria/T4: servidor parado das 5h às 9h lê uma vez quando volta", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.at(sp(30, 6, 0))
+		for i, step := range []struct {
+			now  time.Time
+			want string
+		}{{sp(31, 9, 0), "[aurora]"}, {sp(31, 9, 15), "[]"}, {sp(31, 18, 0), "[]"}} {
+			if got := h.at(step.now); got != step.want {
+				t.Errorf("volta %d: leu %s, quer %s", i, got, step.want)
+			}
+		}
+	})
+}
+
+// Ler fora de hora ("Testar agora") não muda o horário do dia seguinte; as páginas saem da
+// leitura mais antiga para a mais nova.
+func TestOrdemELeituraForaDeHora(t *testing.T) {
+	h := newHub(t)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
+	b := h.source("Brisa", "https://jobs.lever.co/brisa")
+	for _, step := range []struct {
+		id  string
+		now time.Time
+	}{{b.ID, sp(30, 15, 0)}, {a.ID, sp(30, 23, 0)}} {
+		h.now = step.now
+		if _, err := h.run.Check(t.Context(), h.Repo, step.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := h.at(sp(31, 6, 0)); got != "[brisa aurora]" {
+		t.Errorf("leu %s", got)
+	}
+}
+
 func TestColetaGuardaNovasEFiltradas(t *testing.T) {
 	h := newHub(t)
 	if _, err := h.SaveCriteria(t.Context(), store.CriteriaInput{Name: "Vaga", Description: "CLT, remoto", Activate: true,
 		Params: json.RawMessage(`{"contrato":"CLT","remoto":true}`)}); err != nil {
 		t.Fatal(err)
 	}
-	src := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	src := h.source("Aurora", "https://jobs.lever.co/aurora")
 	hybrid := post(3, "Dev Júnior")
 	hybrid.WorkMode, hybrid.Locations = "hybrid", []string{"Recife", "Olinda"}
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev Júnior"), post(2, "Dev Sênior"), hybrid}
@@ -136,7 +228,7 @@ func TestColetaGuardaNovasEFiltradas(t *testing.T) {
 
 func TestColetaSemCriterioEmUso(t *testing.T) {
 	h := newHub(t)
-	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/aurora")
 	p := post(1, "Dev")
 	p.WorkMode = "hybrid"
 	h.b.jobs["aurora"] = []Posting{p}
@@ -156,7 +248,7 @@ func TestCriterioOcultoOuDeTamanhoNaoFiltra(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/aurora")
 	p := post(1, "Dev")
 	p.WorkMode = "hybrid"
 	h.b.jobs["aurora"] = []Posting{p}
@@ -168,8 +260,8 @@ func TestCriterioOcultoOuDeTamanhoNaoFiltra(t *testing.T) {
 
 func TestFalhaDeUmaFonteNaoParaAsOutras(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
-	b := h.source("Brisa", "https://jobs.ashbyhq.com/brisa", store.WatchPriorityNormal)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
+	b := h.source("Brisa", "https://jobs.ashbyhq.com/brisa")
 	h.b.fail["aurora"] = ErrNotFound
 	h.b.jobs["brisa"] = []Posting{post(7, "Dev")}
 	h.collect()
@@ -179,32 +271,9 @@ func TestFalhaDeUmaFonteNaoParaAsOutras(t *testing.T) {
 	if s := h.status(b.ID); s.Status != store.SourceStatusUpToDate || len(h.found(store.FoundNew)) != 1 {
 		t.Errorf("brisa = %+v", s)
 	}
-	// a fonte com erro espera o próximo prazo, sem ser chamada a cada rodada
-	h.b.asked = nil
-	h.now = h.now.Add(time.Hour)
-	h.collect()
-	if len(h.b.asked) != 0 {
-		t.Errorf("chamou de novo: %v", h.b.asked)
-	}
-	h.now = h.now.Add(24 * time.Hour)
-	h.collect()
-	if fmt.Sprint(h.b.asked) != "[aurora]" {
-		t.Errorf("depois de 25 h = %v", h.b.asked)
-	}
-}
-
-// Uma falha passageira não pode deixar a fonte de prioridade normal três dias sem leitura.
-func TestErroTentaDeNovoEm24Horas(t *testing.T) {
-	h := newHub(t)
-	h.source("Brisa", "https://jobs.lever.co/brisa", store.WatchPriorityNormal)
-	h.b.fail["brisa"] = ErrTooLarge
-	h.collect()
-	for _, want := range []int{0, 1} {
-		h.b.asked = nil
-		h.now = h.now.Add(13 * time.Hour)
-		if h.collect(); len(h.b.asked) != want {
-			t.Errorf("leituras = %d, quer %d", len(h.b.asked), want)
-		}
+	// a fonte com erro não é chamada a cada rodada
+	if got := h.at(h.now.Add(time.Hour)); got != "[]" {
+		t.Errorf("chamou de novo: %s", got)
 	}
 }
 
@@ -212,8 +281,8 @@ func TestErroTentaDeNovoEm24Horas(t *testing.T) {
 // hub, nem a nova tentativa depois de uma falha.
 func TestVerificacaoDoAgenteNaoAdiaOColetor(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.ashbyhq.com/aurora", store.WatchPriorityHigh)
-	b := h.source("Brisa", "https://jobs.ashbyhq.com/brisa", store.WatchPriorityNormal)
+	a := h.source("Aurora", "https://jobs.ashbyhq.com/aurora")
+	b := h.source("Brisa", "https://jobs.ashbyhq.com/brisa")
 	h.b.fail["brisa"] = ErrTooLarge
 	h.collect()
 	h.now = h.now.Add(20 * time.Hour)
@@ -232,7 +301,7 @@ func TestVerificacaoDoAgenteNaoAdiaOColetor(t *testing.T) {
 // Uma vaga que o hub não consegue guardar também é erro daquela fonte, e só dela.
 func TestVagaIlegivelEErroDaFonte(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev"), {ID: "2", Title: "Dev", URL: "https://semdominio/2"}}
 	h.collect()
 	if s := h.status(a.ID); s.Status != store.SourceStatusError || s.ErrorText == "" || len(h.found(store.FoundNew)) != 0 {
@@ -242,7 +311,7 @@ func TestVagaIlegivelEErroDaFonte(t *testing.T) {
 
 func TestQuedaAZeroEVaziaSuspeita(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev"), post(2, "Dev"), post(3, "Dev")}
 	h.collect()
 	h.b.jobs["aurora"] = nil
@@ -267,7 +336,7 @@ func TestQuedaAZeroEVaziaSuspeita(t *testing.T) {
 
 func TestRepetirAColetaNaoDuplica(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	// uma já está na fila, outra na lixeira, e outra vem repetida com rastreio no endereço
 	if _, err := h.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://jobs.lever.co/aurora/1?utm_source=x", CompanyName: "Empresa Aurora"}); err != nil {
 		t.Fatal(err)
@@ -294,45 +363,33 @@ func TestRepetirAColetaNaoDuplica(t *testing.T) {
 	}
 }
 
-func TestPrazoPorPrioridade(t *testing.T) {
+func TestQuaisFontesSaoLidas(t *testing.T) {
 	h := newHub(t)
-	h.source("Aurora", "https://jobs.lever.co/alta", store.WatchPriorityHigh)
-	h.source("Brisa", "https://jobs.lever.co/normal", store.WatchPriorityNormal)
-	h.source("Cais", "https://cais.example.com/vagas", store.WatchPriorityHigh) // sem leitor: é do agente
-	off := h.source("Duna", "https://jobs.lever.co/desligada", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/alta")
+	h.source("Brisa", "https://jobs.lever.co/normal")
+	h.source("Cais", "https://cais.example.com/vagas") // sem leitor: é do agente
+	off := h.source("Duna", "https://jobs.lever.co/desligada")
 	if _, err := h.SetCompanySourceActive(t.Context(), off.ID, false, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
-	gone := h.source("Eco", "https://jobs.lever.co/deixada", store.WatchPriorityHigh)
-	if _, err := h.SetCompanyWatch(t.Context(), gone.CompanyID, false, "", store.ActorUser); err != nil {
+	gone := h.source("Eco", "https://jobs.lever.co/deixada")
+	if _, err := h.SetCompanyWatch(t.Context(), gone.CompanyID, false, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		after time.Duration
-		want  string
-	}{{0, "[alta normal]"}, {23 * time.Hour, "[]"}, {2 * time.Hour, "[alta]"}, {48 * time.Hour, "[alta normal]"}} {
-		h.now = h.now.Add(tc.after)
-		h.b.asked = nil
-		h.collect()
-		if got := fmt.Sprint(h.b.asked); got != tc.want {
-			t.Errorf("+%v: leu %s, quer %s", tc.after, got, tc.want)
-		}
+	if got := h.at(h.now); got != "[alta normal]" {
+		t.Errorf("leu %s", got)
 	}
 }
 
-// Lida só depois do prazo, toda fonte passaria um tempo como vencida a cada ciclo.
-func TestLeAntesDeVencer(t *testing.T) {
+// Entre as 6h e a rodada que a lê, a fonte de ontem não pode aparecer como vencida.
+func TestNaoVenceEsperandoAVez(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev")}
-	h.collect()
-	h.b.asked = nil
-	h.now = h.now.Add(23*time.Hour + 45*time.Minute)
+	h.at(sp(30, 6, 0))
+	h.now = sp(31, 6, 15)
 	if s := h.status(a.ID); s.Status != store.SourceStatusUpToDate {
 		t.Fatalf("fonte = %+v", s)
-	}
-	if h.collect(); len(h.b.asked) != 1 {
-		t.Error("não leu antes de vencer")
 	}
 }
 
@@ -340,13 +397,13 @@ func TestLeAntesDeVencer(t *testing.T) {
 // gravação ficaria esperando para sempre.
 func TestBancoLivreDuranteAChamada(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	calls := 0
 	h.b.hook = func(ctx context.Context, _ Source) {
 		calls++
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		if _, err := h.SetCompanyWatch(ctx, a.CompanyID, true, store.WatchPriorityNormal, store.ActorUser); err != nil {
+		if _, err := h.SetCompanyWatch(ctx, a.CompanyID, true, store.ActorUser); err != nil {
 			t.Errorf("banco preso durante a chamada: %v", err)
 		}
 	}
@@ -358,7 +415,7 @@ func TestBancoLivreDuranteAChamada(t *testing.T) {
 
 func TestFonteApagadaOuCanceladaDuranteALeitura(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev")}
 	ctx, cancel := context.WithCancel(t.Context())
 	h.b.hook = func(context.Context, Source) { cancel() }
@@ -380,7 +437,7 @@ func TestFonteApagadaOuCanceladaDuranteALeitura(t *testing.T) {
 
 func TestVagaColetadaSobreviveAFonteApagada(t *testing.T) {
 	h := newHub(t)
-	a := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev")}
 	h.collect()
 	if err := h.DeleteCompanySource(t.Context(), a.ID); err != nil {
@@ -393,8 +450,8 @@ func TestVagaColetadaSobreviveAFonteApagada(t *testing.T) {
 
 func TestVerificarAgoraRecusa(t *testing.T) {
 	h := newHub(t)
-	page := h.source("Cais", "https://cais.example.com/vagas", store.WatchPriorityHigh)
-	off := h.source("Duna", "https://jobs.lever.co/duna", store.WatchPriorityHigh)
+	page := h.source("Cais", "https://cais.example.com/vagas")
+	off := h.source("Duna", "https://jobs.lever.co/duna")
 	if _, err := h.SetCompanySourceActive(t.Context(), off.ID, false, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
@@ -464,7 +521,7 @@ func TestTestarEndereco(t *testing.T) {
 // O agendador lê ao iniciar e volta no intervalo; parar o processo o encerra.
 func TestAgendador(t *testing.T) {
 	h := newHub(t)
-	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/aurora")
 	ctx, cancel := context.WithCancel(t.Context())
 	reads := make(chan struct{})
 	h.b.hook = func(ctx context.Context, _ Source) {
@@ -495,7 +552,7 @@ func TestAgendador(t *testing.T) {
 // Com o cliente de verdade: a resposta da plataforma vira vaga guardada.
 func TestColetaDaRespostaDaPlataforma(t *testing.T) {
 	h := newHub(t)
-	h.source("Mirante", "https://jobs.ashbyhq.com/mirante", store.WatchPriorityHigh)
+	h.source("Mirante", "https://jobs.ashbyhq.com/mirante")
 	h.run = NewRunner(newClient(serve(fixture(t, "ashby"))).Fetch)
 	h.collect()
 	if got := h.found(store.FoundNew); len(got) != 2 || !strings.HasPrefix(got[0].URL, "https://jobs.ashbyhq.com/mirante/") {

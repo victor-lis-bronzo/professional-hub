@@ -81,7 +81,6 @@ export type CompanyRating = {
   id: string; company_id: string; kind: PointKey; score: number | null; note: string
   origin: 'agente' | 'usuario'; scope: RatingScope; created_at: string
 }
-export type WatchPriority = 'alta' | 'normal'
 export type SourcePlatform = 'greenhouse' | 'lever' | 'ashby' | 'pagina'
 export type SourceStatus = 'sem_adaptador' | 'com_erro' | 'vazia_suspeita' | 'vencida' | 'em_dia' | 'sem_fonte'
 export type CompanySource = {
@@ -93,7 +92,7 @@ export type CompanySource = {
 }
 export type WatchlistSource = CompanySource & { status: SourceStatus }
 export type WatchlistCompany = {
-  id: string; name: string; watched: boolean; watch_priority: WatchPriority
+  id: string; name: string; watched: boolean
   status: SourceStatus | ''; sources: WatchlistSource[]
 }
 export type WatchlistTotals = {
@@ -113,7 +112,7 @@ export type Coverage = {
 }
 export type Company = {
   id: string; name: string; website?: string; notes?: string
-  size?: string; size_origin?: string; watched?: boolean; watch_priority?: WatchPriority
+  size?: string; size_origin?: string; watched?: boolean
   my_score?: number; my_note?: string
   links?: Link[]; files?: FileItem[]; created_at: string; updated_at: string
 }

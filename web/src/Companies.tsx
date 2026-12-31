@@ -5,7 +5,7 @@ import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
 import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
-import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
+import { DetailBar, Failure, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
 
 type Filter = 'todas' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -207,9 +207,7 @@ export default function CompaniesPage({ focusId, section, reviewId, watchId }: {
   useFirstOpen('empresas/reavaliar', isReview ? reviewId : 'skip', isReview ? reviewItems[0]?.id : undefined)
 
   const watchedCompanies = watchlist.companies.filter((c) => c.watched)
-  const highWatched = watchedCompanies.filter((c) => c.watch_priority === 'alta')
-  const normalWatched = watchedCompanies.filter((c) => c.watch_priority !== 'alta')
-  const firstWatched = highWatched[0]?.id ?? normalWatched[0]?.id
+  const firstWatched = watchedCompanies[0]?.id
   useFirstOpen('empresas/watchlist', isWatchlist ? watchId : 'skip', isWatchlist ? firstWatched : undefined)
 
   useEffect(() => {
@@ -510,28 +508,16 @@ export default function CompaniesPage({ focusId, section, reviewId, watchId }: {
           watchedCompanies.length === 0 ? !unsure && (
             <p className="empty">Nada observado. Escolha uma empresa e diga onde ela publica vagas.</p>
           ) : (
-            <>
-              <Group title="Prioridade alta" sub="Verificação diária" count={highWatched.length}>
-                {highWatched.map((c) => (
-                  <WatchlistRow
-                    key={c.id}
-                    company={c}
-                    selected={watchId === c.id}
-                    onOpen={() => openItem('empresas/watchlist', c.id, watchId)}
-                  />
-                ))}
-              </Group>
-              <Group title="Demais" sub="A cada 3 dias" count={normalWatched.length}>
-                {normalWatched.map((c) => (
-                  <WatchlistRow
-                    key={c.id}
-                    company={c}
-                    selected={watchId === c.id}
-                    onOpen={() => openItem('empresas/watchlist', c.id, watchId)}
-                  />
-                ))}
-              </Group>
-            </>
+            <section className="group">
+              {watchedCompanies.map((c) => (
+                <WatchlistRow
+                  key={c.id}
+                  company={c}
+                  selected={watchId === c.id}
+                  onOpen={() => openItem('empresas/watchlist', c.id, watchId)}
+                />
+              ))}
+            </section>
           )
         )}
         {known && isReview && (
@@ -583,7 +569,6 @@ export default function CompaniesPage({ focusId, section, reviewId, watchId }: {
               companyId={currentWatch.id}
               companyName={currentWatch.name}
               watched={currentWatch.watched}
-              priority={currentWatch.watch_priority}
               sources={currentWatch.sources}
               loadError={failed.watchlist}
               onRetry={retry}
@@ -676,7 +661,6 @@ export default function CompaniesPage({ focusId, section, reviewId, watchId }: {
             <SourcesSection
               companyId={currentDetail.id}
               watched={detailWatch?.watched ?? !!currentDetail.watched}
-              priority={detailWatch?.watch_priority ?? currentDetail.watch_priority ?? 'normal'}
               sources={watchData ? detailWatch?.sources ?? [] : undefined}
               loadError={failed.watchlist}
               onRetry={retry}

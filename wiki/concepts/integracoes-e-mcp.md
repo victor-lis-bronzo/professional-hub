@@ -71,7 +71,7 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 | Limite | Valor |
 |---|---|
 | O que lê | Fontes ativas de empresas observadas, nas três plataformas. As outras são do agente |
-| Prazo | 24 h na prioridade alta, 72 h na normal; depois de um erro, 24 h para todas |
+| Prazo | Uma vez por dia, a partir das 6h de São Paulo; o que falhar é tentado de novo às 7h, uma vez ([[leitura-diaria]]) |
 | Ritmo | Uma fonte por vez, com 1 s entre chamadas ao mesmo endereço |
 | Resposta | Até 50 MiB. Leitura incompleta é erro, nunca uma lista parcial |
 | Rede | Só `https` e só os endereços das três plataformas; endereço de rede interna é recusado |

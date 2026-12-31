@@ -20,7 +20,7 @@ const names = { 'c-aurora': 'Empresa Aurora', 'c-loja': 'Loja Fictícia S.A.' }
 const watched = (id) => {
   const own = sources.filter((s) => s.company_id === id).sort((a, b) => b.active - a.active)
   const on = !ignored.includes(id)
-  return { id, name: names[id], watched: on, watch_priority: 'normal', status: !on ? '' : own.some((s) => s.active) ? 'em_dia' : 'sem_fonte', sources: own }
+  return { id, name: names[id], watched: on, status: !on ? '' : own.some((s) => s.active) ? 'em_dia' : 'sem_fonte', sources: own }
 }
 
 async function api(req, url, send) {

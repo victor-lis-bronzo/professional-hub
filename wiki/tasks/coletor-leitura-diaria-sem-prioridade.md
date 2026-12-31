@@ -23,11 +23,13 @@ Especificação: [[leitura-diaria]].
 - [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `leitura-diaria/T1`: Dada uma página lida hoje às 6h, quando o agendamento roda às 15h, então ela não é lida de novo.
-- `leitura-diaria/T2`: Dada uma empresa que tinha prioridade normal, quando passa um dia, então a página dela é lida, como as outras.
-- `leitura-diaria/T3`: Dada uma falha às 6h, quando chegam as 7h, então a página é tentada mais uma vez, e só uma.
-- `leitura-diaria/T4`: Dado o servidor parado das 5h às 9h, quando ele volta, então a leitura do dia acontece uma vez.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `leitura-diaria/T1` | internal/collector/runner_test.go | green | |
+| `leitura-diaria/T2` | internal/collector/runner_test.go | green | |
+| `leitura-diaria/T3` | internal/collector/runner_test.go | green | |
+| `leitura-diaria/T4` | internal/collector/runner_test.go | green | |
 
 ## Arquivos previstos
 - `internal/store/collection.go`

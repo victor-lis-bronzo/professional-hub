@@ -70,7 +70,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
 | Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
 | Empresas | lista com a nota mais baixa de cada empresa e, ao lado, a ficha: notas, vagas e candidaturas, minha nota, pesquisa e fontes. "Adicionar empresa" cadastra uma sem vaga | `Companies.tsx` |
-| Watchlist | empresas observadas por prioridade, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
+| Watchlist | empresas observadas, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
 | Reavaliar | boa vaga em empresa barrada, com a nota abaixo do mínimo em destaque. "Manter" fecha; "Liberar esta vaga" pede o motivo e vale só para ela | `Companies.tsx` |
 | Cobertura | de onde vieram as vagas registradas e as aprovadas, com a meta do coletor | `Coverage.tsx` |
 | Conferência completa | duas etapas: o que está escrito e o que o programa consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
@@ -88,7 +88,7 @@ Cinco destinos e "Mais" no computador: **Decidir**, **Candidaturas**, **Empresas
 - **Empresas:** três abas, **Empresas**, **Watchlist** e **Reavaliar** (`#/empresas`, `#/empresas/watchlist` e `#/empresas/reavaliar`). A lista pode ser filtrada por "Mostrar". A ficha tem a pesquisa da empresa, com anotações e links, e as fontes de vagas. A marca de alvo não existe.
 - **Reavaliar:** vagas com compatibilidade 7 ou mais que ficaram fora da fila por uma nota da empresa. Só eu libero uma, com o motivo, e a exceção vale só para aquela vaga. O agente nunca libera sozinho.
 - **Coletadas:** segunda aba de Decidir (`#/vagas/coletadas`), com o que o coletor leu. "Filtradas" e "Dispensadas" começam fechadas. A ficha mostra só o que o anúncio diz, e "Ver de onde veio" mostra a origem de cada fato. Código: `Collected.tsx` e `FactSheet.tsx`.
-- **Observar a partir da vaga e da candidatura:** a chave "Buscar vagas desta empresa" aparece junto das informações da empresa, nunca entre Aprovar e Descartar: o que se observa é a empresa, não a vaga. Sem fonte ativa, o aviso leva a `#/empresas/ID/fontes`, que abre a página da empresa em "Fontes de vagas". Prioridade e fontes se editam só na página da empresa. Código: `CompanyWatch`, em `Watchlist.tsx`.
+- **Observar a partir da vaga e da candidatura:** a chave "Buscar vagas desta empresa" aparece junto das informações da empresa, nunca entre Aprovar e Descartar: o que se observa é a empresa, não a vaga. Sem fonte ativa, o aviso leva a `#/empresas/ID/fontes`, que abre a página da empresa em "Fontes de vagas". As fontes se editam só na página da empresa. Código: `CompanyWatch`, em `Watchlist.tsx`.
 - **Cobertura:** `#/empresas/cobertura`, aberta por "Ver cobertura" na Watchlist. Mostra se o coletor está perdendo vagas; período sem vagas não mostra porcentagem. Código: `Coverage.tsx`.
 - **Critérios:** "Lista" para editar e "Fluxo" (`#/criterio/fluxo`) para ver a relação entre eles. O fluxo usa o resumo da regra que o hub calcula, o mesmo da fila.
 - **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.

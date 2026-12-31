@@ -2,7 +2,7 @@
 import { withPage } from './pagina.mjs'
 
 const now = '2026-12-30T12:00:00Z'
-const state = { watched: false, priority: 'alta', sources: [], failing: false, companyFails: false, reloadFails: false }
+const state = { watched: false, sources: [], failing: false, companyFails: false, reloadFails: false }
 const calls = []
 const job = { id: 'v1', title: 'Vaga Aurora', status: 'aprovada', company_id: 'c1', company_name: 'Empresa Aurora', url: 'https://example.com/v1', origin: 'agente', created_at: now, past_attempts: 0 }
 const application = { id: 'a1', job_id: 'v1', job_title: 'Vaga Aurora', company_name: 'Empresa Aurora', status: 'pendente', created_at: now, updated_at: now, cv_filename: 'cv.pdf', cv_template_version: 'v1', cv_compiler_version: 'c' }
@@ -20,9 +20,9 @@ async function api(req, url, send) {
   if (path === '/applications/a1') return send(200, { application, job, company: companyRef, events: [], annotations: [], files: [] })
   if (path === '/companies/c1' && req.method === 'GET') {
     if (state.companyFails || state.reloadFails) return send(500, { error: 'erro inventado ao ler a empresa' })
-    return send(200, { id: 'c1', name: 'Empresa Aurora', watched: state.watched, watch_priority: state.priority, ratings: {}, rating_history: [], jobs: [], applications: [], created_at: now, updated_at: now })
+    return send(200, { id: 'c1', name: 'Empresa Aurora', watched: state.watched, ratings: {}, rating_history: [], jobs: [], applications: [], created_at: now, updated_at: now })
   }
-  if (path === '/companies') return send(200, { companies: [{ id: 'c1', name: 'Empresa Aurora', watched: state.watched, watch_priority: state.priority, ratings: {}, job_count: 1, application_count: 1, created_at: now, updated_at: now }] })
+  if (path === '/companies') return send(200, { companies: [{ id: 'c1', name: 'Empresa Aurora', watched: state.watched, ratings: {}, job_count: 1, application_count: 1, created_at: now, updated_at: now }] })
   if (path === '/companies/c1/watch' && req.method === 'PUT') {
     const b = await body(req)
     if (state.failing) return send(500, { error: 'erro inventado' })
@@ -31,7 +31,7 @@ async function api(req, url, send) {
   }
   if (path === '/watchlist') {
     if (state.reloadFails) return send(500, { error: 'erro inventado ao recarregar' })
-    const list = state.watched || state.sources.length ? [{ id: 'c1', name: 'Empresa Aurora', watched: state.watched, watch_priority: state.priority, status: '', sources: state.sources }] : []
+    const list = state.watched || state.sources.length ? [{ id: 'c1', name: 'Empresa Aurora', watched: state.watched, status: '', sources: state.sources }] : []
     return send(200, { companies: list, totals: { watched_companies: state.watched ? 1 : 0, sources: 0, problems: 0, without_source: 0 } })
   }
   if (path === '/review') return send(200, { items: [] })
