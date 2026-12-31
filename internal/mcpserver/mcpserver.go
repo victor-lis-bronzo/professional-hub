@@ -635,7 +635,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_aprovadas_sem_curriculo", Annotations: ro("Vagas aprovadas sem currículo"),
-		Description: "Lista as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova: job_id, título, empresa, endereço e andamento (progress). Vaga com anúncio fora do ar não vem. Use consultar_vaga para os detalhes de uma delas."},
+		Description: "Lista as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova: job_id, título, empresa, endereço e andamento (progress). Vaga com anúncio fora do ar não vem. Chame quando o usuário pedir \"faz os currículos das aprovadas\" e siga o campo como_fazer."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
 			ws, err := r.WaitingForAgent(ctx)
 			if err != nil {
@@ -645,7 +645,7 @@ func (s *Server) register(m *mcp.Server) {
 			for i, w := range ws {
 				itens[i] = aprovadaSemCurriculo{JobID: w.JobID, Titulo: w.Title, Empresa: w.CompanyName, URL: w.URL, Progress: w.Progress}
 			}
-			return map[string]any{"total": len(itens), "itens": itens}, nil
+			return map[string]any{"total": len(itens), "itens": itens, "como_fazer": resumeBatch}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_andamento_curriculo", Annotations: write("Andamento do currículo"),
