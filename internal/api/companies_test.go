@@ -482,15 +482,29 @@ func TestAdicionarEmpresaSemVaga(t *testing.T) {
 	if code, b := add(`{"name":"Empresa Aurora","website":"https://outra.example.org"}`); code != 201 || len(b["warnings"].([]any)) != 1 {
 		t.Errorf("mesmo nome e outro site avisa: %d %v", code, b)
 	}
-	for _, body := range []string{`{"name":"  "}`, `{"name":"X","website":"javascript:alert(1)"}`, } {
+	count := func() int {
+		t.Helper()
+		_, l := do(t, ts, "GET", "/api/companies", "")
+		return len(l["companies"].([]any))
+	}
+	before := count()
+	for _, body := range []string{`{"name":"  "}`, `{"name":"X","website":"javascript:alert(1)"}`} {
 		if code, b := add(body); code != 422 {
 			t.Errorf("%s: %d %v", body, code, b)
 		}
+	}
+	if n := count(); n != before {
+		t.Errorf("recusa não cria nada: %d empresas, eram %d", n, before)
 	}
 	if code, _ := add("x"); code != 400 {
 		t.Errorf("corpo inválido: %d", code)
 	}
 	if other, err := st.ForOwner("bob").ListCompanySummaries(t.Context()); err != nil || len(other) != 0 {
 		t.Errorf("outro dono vê %v %v", other, err)
+	}
+	// o mesmo nome e site, em outro dono, é uma empresa nova e sem aviso
+	bob, bobCreated, bobWarns, err := st.ForOwner("bob").CreateCompany(t.Context(), "Empresa Aurora", "https://aurora.example.com")
+	if err != nil || !bobCreated || bob.ID == id || len(bobWarns) != 0 {
+		t.Errorf("outro dono: %+v %v %v %v", bob, bobCreated, bobWarns, err)
 	}
 }

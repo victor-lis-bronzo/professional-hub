@@ -57,6 +57,9 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 		if err := rows.Scan(&c.ID, &c.Name, &c.nameKey, &c.Website, &c.domain, &c.Notes, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
+		// o site é a fonte: a coluna pode ter sido gravada com o domínio simples de antes,
+		// que juntava empresas diferentes do mesmo LinkedIn ou Gupy
+		c.domain = norm.PublishAddress(c.Website)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -178,7 +181,7 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 		if _, e := norm.ParseURL(website); e != nil {
 			return Company{}, false, nil, invalid("site da empresa: %v", e)
 		}
-		inDomain = norm.Domain(website)
+		inDomain = norm.PublishAddress(website)
 	}
 	existing, err := r.companyRows(ctx, q)
 	if err != nil {
