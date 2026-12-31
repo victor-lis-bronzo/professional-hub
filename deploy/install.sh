@@ -35,18 +35,20 @@ curl -fsSLO --proto '=https' "https://github.com/typst/typst/releases/download/v
 echo "$typst_sha256  $typst_dir.tar.xz" | sha256sum -c -
 tar -xJf "$typst_dir.tar.xz" "$typst_dir/typst"
 
-cp "$src"/{hub.service,caddy.service,hub-backup.service,hub-backup.timer,backup.sh,hub-deploy.sh,hub.env.example,Caddyfile} .
+cp "$src"/{hub.service,caddy.service,hub-backup.service,hub-backup.timer,backup.sh,hub-alerta.service,hub-alerta.timer,hub-alerta-backup.service,alerta.sh,hub-deploy.sh,hub.env.example,Caddyfile} .
 cp "$src/hub-linux-arm64" hub
 
 id hub >/dev/null 2>&1 || useradd --system --home-dir /var/lib/hub --shell /sbin/nologin hub
 id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --shell /sbin/nologin caddy
+id hub-alerta >/dev/null 2>&1 || useradd --system --home-dir /var/lib/hub-alerta --shell /sbin/nologin hub-alerta
 
 install -m 0755 hub /usr/local/bin/hub
 install -m 0755 caddy /usr/local/bin/caddy
 install -m 0755 "$typst_dir/typst" /usr/local/bin/typst
 install -m 0755 backup.sh /usr/local/bin/hub-backup
+install -m 0755 alerta.sh /usr/local/bin/hub-alerta
 install -m 0755 hub-deploy.sh /usr/local/sbin/hub-deploy
-install -m 0644 hub.service caddy.service hub-backup.service hub-backup.timer /etc/systemd/system/
+install -m 0644 hub.service caddy.service hub-backup.service hub-backup.timer hub-alerta.service hub-alerta.timer hub-alerta-backup.service /etc/systemd/system/
 install -d -m 0755 /etc/hub /etc/caddy
 install -d -m 0700 -o hub -g hub /var/lib/hub
 install -m 0644 Caddyfile /etc/caddy/Caddyfile
@@ -56,4 +58,5 @@ systemctl daemon-reload
 
 echo
 echo "Instalado. Preencha /etc/hub/hub.env e inicie:"
-echo "  sudo systemctl enable hub caddy hub-backup.timer && sudo systemctl restart hub caddy hub-backup.timer"
+echo "  sudo systemctl enable hub caddy hub-backup.timer hub-alerta.timer && sudo systemctl restart hub caddy hub-backup.timer hub-alerta.timer"
+echo "Os avisos por e-mail só saem com o tópico configurado: docs/deploy-aws.md, passo 10."

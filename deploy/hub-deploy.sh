@@ -152,6 +152,10 @@ check_drift caddy.service /etc/systemd/system/caddy.service
 check_drift hub-backup.service /etc/systemd/system/hub-backup.service
 check_drift hub-backup.timer /etc/systemd/system/hub-backup.timer
 check_drift backup.sh /usr/local/bin/hub-backup
+check_drift hub-alerta.service /etc/systemd/system/hub-alerta.service
+check_drift hub-alerta.timer /etc/systemd/system/hub-alerta.timer
+check_drift hub-alerta-backup.service /etc/systemd/system/hub-alerta-backup.service
+check_drift alerta.sh /usr/local/bin/hub-alerta
 check_drift Caddyfile /etc/caddy/Caddyfile
 check_drift hub-deploy.sh /usr/local/sbin/hub-deploy
 

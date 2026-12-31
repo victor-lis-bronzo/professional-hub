@@ -1,0 +1,28 @@
+[Unit]
+Description=Avisa por SNS que o backup do Professional Hub falhou
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=hub-alerta
+Group=hub-alerta
+# Opcional: sem o arquivo, o aviso não faz nada.
+EnvironmentFile=-/etc/hub/alertas.env
+ExecStart=/usr/local/bin/hub-alerta backup
+TimeoutStartSec=6min
+StateDirectory=hub-alerta
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+InaccessiblePaths=-/var/lib/hub

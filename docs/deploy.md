@@ -48,7 +48,8 @@ clique de novo em **Mais > Acesso do MCP > Revogar tudo** depois de voltar à ve
 Com o hub ainda no ar, o `hub-deploy` faz duas conferências. Se uma falhar, o deploy é recusado e
 nada muda:
 
-1. **Backup no S3**, do banco e dos anexos, pelo mesmo serviço do backup agendado.
+1. **Backup no S3**, do banco e dos anexos, pelo mesmo serviço do backup agendado. Se falhar, também
+   sai o [aviso por e-mail](deploy-aws.md#10-avisos-por-e-mail), quando configurado.
 2. **Ensaio das migrações:** a versão nova migra uma cópia do banco real (`hub migrate-check`) e
    confere a integridade e as chaves estrangeiras. A cópia fica no servidor e é apagada em seguida.
 
@@ -76,7 +77,7 @@ mantida e novos deploys são recusados até você resolver no servidor.
 Se só a conferência do endereço público falhar, a versão nova **continua no ar** e o GitHub
 Release não é criado: o problema está no Caddy, no DNS ou na rede.
 
-Serviços systemd, `Caddyfile`, backup e o próprio `hub-deploy` não são aplicados: o log mostra
+Serviços systemd, `Caddyfile`, backup, avisos por e-mail e o próprio `hub-deploy` não são aplicados: o log mostra
 um `AVISO` quando diferem, e você roda o `install.sh` à mão. O Typst e o poppler, usados pela
 ferramenta `ver_pdf_curriculo`, também só entram por ele; sem os dois o resto do hub funciona. Assim nada vindo do pacote roda
 como root.

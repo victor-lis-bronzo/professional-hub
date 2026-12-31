@@ -2,6 +2,8 @@
 Description=Backup do Professional Hub para o S3
 After=network-online.target
 Wants=network-online.target
+# Vale para o backup agendado e para o que o hub-deploy pede antes de cada deploy.
+OnFailure=hub-alerta-backup.service
 
 [Service]
 Type=oneshot

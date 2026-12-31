@@ -6,7 +6,7 @@ tags: [seguranca, integracoes]
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [2026-12-21-autenticacao-cognito, guardrails-de-custo-aws, integracoes-e-mcp, limitar-estrago-invasao]
 created: 2026-12-21
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Contenção de dano (se alguém invadir)
@@ -25,6 +25,9 @@ Requisito do usuário: mesmo com uma invasão, o atacante não pode fazer tudo. 
 | Deploy | OIDC com credencial curta; documento SSM fixo; sem acesso aos backups ([[2026-12-25-deploy-por-tag]]) |
 | Recuperação | Backups criptografados, versionados e fora da instância (ideal: conta separada e imutável) |
 | Detecção e resposta | Auditoria de acessos ([[auditoria-e-logs]]), alerta de comportamento anormal e um "interruptor" que revoga todos os tokens de uma vez |
+
+## Avisos fora do servidor (2026-12-30)
+Falhas repetidas de login, backup com falha e memória ou swap altos geram um aviso por SNS ([[alertas-do-servidor]]). O aviso leva só o tipo e os números, sem endereço, e-mail ou trecho do log. Quem verifica é um usuário próprio do sistema, que lê o journal e não alcança os dados do hub; a função da instância só publica naquele tópico. O pico de uso continua só no log. Só vale depois de ativado no servidor (`docs/deploy-aws.md`, passo 10), e não cobre o servidor fora do ar.
 
 ## Rede (criada em 2026-12-25)
 Grupo de segurança com entrada só em 80 e 443, saída liberada e sem SSH; o hub escuta em `127.0.0.1`, atrás do Caddy. Detalhes em `docs/seguranca/rede.md`.
