@@ -63,22 +63,21 @@ func NewClient() *Client {
 }
 
 func newClient(rt http.RoundTripper) *Client {
-	return &Client{
-		next: map[string]time.Time{},
-		http: &http.Client{
-			Transport: rt,
-			Timeout:   requestTimeout, // inclui a leitura do corpo
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host {
-					return fmt.Errorf("%w: redirecionamento para outro endereço", ErrNotAllowed)
-				}
-				if len(via) >= 3 {
-					return errors.New("redirecionamentos demais")
-				}
-				return nil
-			},
+	c := &Client{next: map[string]time.Time{}}
+	c.http = &http.Client{
+		Transport: rt,
+		Timeout:   requestTimeout, // inclui a leitura do corpo
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host {
+				return fmt.Errorf("%w: redirecionamento para outro endereço", ErrNotAllowed)
+			}
+			if len(via) >= 3 {
+				return errors.New("redirecionamentos demais")
+			}
+			return c.wait(req.Context(), req.URL.Host)
 		},
 	}
+	return c
 }
 
 // refusePrivate roda depois da consulta de DNS, com o IP que vai receber a conexão:

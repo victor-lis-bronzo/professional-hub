@@ -65,8 +65,10 @@ func (j leverJob) posting() Posting {
 	return p
 }
 
-// fetchLever lê página por página até vir uma vazia. Uma página menor que o pedido não
-// prova que acabou: a plataforma pode limitar o tamanho por conta própria.
+// fetchLever lê página por página. Cada página nova começa na última vaga já lida: se
+// outra vaga estiver nesse lugar, a lista mudou no meio da leitura e uma vaga pode ter
+// sido pulada. Acabou quando só essa vaga volta; o tamanho da página não prova nada,
+// porque a plataforma pode limitá-lo por conta própria.
 // https://github.com/lever/postings-api
 func fetchLever(ctx context.Context, c *Client, s Source) ([]Posting, error) {
 	host := hostLever
@@ -75,14 +77,22 @@ func fetchLever(ctx context.Context, c *Client, s Source) ([]Posting, error) {
 	}
 	var out []Posting
 	seen := map[string]bool{}
-	for skip, page := 0, 0; page < leverMaxPages; page++ {
+	for range leverMaxPages {
+		skip, last := 0, ""
+		if len(out) > 0 {
+			skip, last = len(out)-1, out[len(out)-1].ID
+		}
 		q := url.Values{"mode": {"json"}, "limit": {strconv.Itoa(leverPage)}, "skip": {strconv.Itoa(skip)}}
 		u := &url.URL{Scheme: "https", Host: host, Path: "/v0/postings/" + s.Identifier, RawQuery: q.Encode()}
-		got, repeated := 0, false
+		before, got, changed := len(out), 0, false
 		err := c.get(ctx, u, func(r io.Reader) error {
 			return decodeList(json.NewDecoder(r), func(j leverJob) {
 				got++
-				repeated = repeated || seen[j.ID]
+				if before > 0 && got == 1 {
+					changed = j.ID != last
+					return
+				}
+				changed = changed || seen[j.ID]
 				seen[j.ID] = true
 				out = append(out, j.posting())
 			})
@@ -90,13 +100,12 @@ func fetchLever(ctx context.Context, c *Client, s Source) ([]Posting, error) {
 		if err != nil {
 			return nil, err
 		}
-		if got == 0 {
-			return out, nil
-		}
-		if repeated {
+		if changed || (before > 0 && got == 0) {
 			return nil, fmt.Errorf("%w: a lista mudou durante a leitura", ErrIncomplete)
 		}
-		skip += got
+		if len(out) == before {
+			return out, nil
+		}
 	}
 	return nil, fmt.Errorf("%w: páginas demais", ErrIncomplete)
 }

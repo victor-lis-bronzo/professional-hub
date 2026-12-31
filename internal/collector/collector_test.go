@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -48,17 +49,30 @@ func fetch(t *testing.T, rt fake, s Source) (out []Posting, err error) {
 	return
 }
 
-// lever serve a lista em páginas de no máximo size, como a API com skip e limit.
-func leverPages(pages ...string) fake {
-	i := 0
-	return func(*http.Request) (*http.Response, error) {
-		body := "[]"
-		if i < len(pages) {
-			body = pages[i]
+// leverAPI responde como a API com skip e limit. list devolve a lista no momento de cada
+// chamada, para simular mudanças durante a leitura.
+func leverAPI(list func(call int) []string) fake {
+	call := 0
+	return func(r *http.Request) (*http.Response, error) {
+		call++
+		skip, _ := strconv.Atoi(r.URL.Query().Get("skip"))
+		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		ids := list(call)
+		ids = ids[min(skip, len(ids)):]
+		ids = ids[:min(limit, len(ids))]
+		var jobs []string
+		for _, id := range ids {
+			jobs = append(jobs, fmt.Sprintf(`{"id":%q,"text":"Vaga","hostedUrl":"https://jobs.lever.co/brisa/%s"}`, id, id))
 		}
-		i++
-		return reply(200, strings.NewReader(body)), nil
+		return reply(200, strings.NewReader("["+strings.Join(jobs, ",")+"]")), nil
 	}
+}
+
+func ids(from, to int) (out []string) {
+	for i := from; i < to; i++ {
+		out = append(out, fmt.Sprintf("j%d", i))
+	}
+	return
 }
 
 func TestPlataformasIguaisAsDoStore(t *testing.T) {
@@ -100,15 +114,15 @@ func TestLever(t *testing.T) {
 	var asked []string
 	got, err := fetch(t, func(r *http.Request) (*http.Response, error) {
 		asked = append(asked, r.URL.Host+r.URL.Path+" skip="+r.URL.Query().Get("skip"))
-		if r.URL.Query().Get("skip") != "0" {
-			return reply(200, strings.NewReader("[]")), nil
+		if r.URL.Query().Get("skip") == "1" {
+			return reply(200, strings.NewReader(`[{"id":"b2"}]`)), nil
 		}
 		return reply(200, strings.NewReader(fixture(t, "lever"))), nil
 	}, NewSource(Lever, "brisa", "https://jobs.lever.co/brisa"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"api.lever.co/v0/postings/brisa skip=0", "api.lever.co/v0/postings/brisa skip=2"}; !reflect.DeepEqual(asked, want) {
+	if want := []string{"api.lever.co/v0/postings/brisa skip=0", "api.lever.co/v0/postings/brisa skip=1"}; !reflect.DeepEqual(asked, want) {
 		t.Errorf("chamadas = %v", asked)
 	}
 	want := []Posting{
@@ -122,6 +136,15 @@ func TestLever(t *testing.T) {
 	}
 }
 
+func TestLeverVariasPaginas(t *testing.T) {
+	for _, n := range []int{1, 99, 100, 101, 250} {
+		got, err := fetch(t, leverAPI(func(int) []string { return ids(0, n) }), Source{Platform: Lever, Identifier: "brisa"})
+		if err != nil || len(got) != n || got[n-1].ID != fmt.Sprintf("j%d", n-1) {
+			t.Errorf("%d vagas: leu %d, err = %v", n, len(got), err)
+		}
+	}
+}
+
 func TestLeverEuropa(t *testing.T) {
 	var host string
 	if _, err := fetch(t, func(r *http.Request) (*http.Response, error) {
@@ -129,6 +152,9 @@ func TestLeverEuropa(t *testing.T) {
 		return reply(200, strings.NewReader("[]")), nil
 	}, NewSource(Lever, "brisa", "https://jobs.eu.lever.co/brisa")); err != nil || host != "api.eu.lever.co" {
 		t.Errorf("host = %q, err = %v", host, err)
+	}
+	if !NewSource(Lever, "brisa", " https://Jobs.EU.Lever.co/brisa").EU {
+		t.Error("maiúsculas e espaços não mudam a instância, como no reconhecimento da fonte")
 	}
 	// o endereço cadastrado escolhe só entre os dois hosts conhecidos
 	for _, other := range []string{"https://jobs.eu.lever.co.example.com/brisa", "https://example.com/jobs.eu.lever.co", "::"} {
@@ -164,36 +190,37 @@ func TestFonteSemVagas(t *testing.T) {
 
 func TestLeituraIncompletaEErro(t *testing.T) {
 	gh, lv, as := fixture(t, "greenhouse"), fixture(t, "lever"), fixture(t, "ashby")
-	page := func(from, to int) string {
-		var jobs []string
-		for i := from; i < to; i++ {
-			jobs = append(jobs, fmt.Sprintf(`{"id":"j%d","text":"Vaga","hostedUrl":"https://jobs.lever.co/brisa/j%d"}`, i, i))
-		}
-		return "[" + strings.Join(jobs, ",") + "]"
-	}
-	endless := 0
 	for name, tc := range map[string]struct {
 		platform string
 		rt       fake
 	}{
-		"greenhouse cortado no meio":      {Greenhouse, serve(gh[:len(gh)/2])},
-		"greenhouse sem o fim":            {Greenhouse, serve(strings.TrimSuffix(strings.TrimSpace(gh), "}"))},
-		"greenhouse com total maior":      {Greenhouse, serve(strings.Replace(gh, `"total":2`, `"total":3`, 1))},
-		"greenhouse sem total":            {Greenhouse, serve(`{"jobs":[]}`)},
-		"lever cortado na segunda":        {Lever, leverPages(page(0, 100), page(100, 200)[:500])},
-		"lever repetindo a página":        {Lever, leverPages(page(0, 100), page(0, 100))},
-		"lever com lista mudando":         {Lever, leverPages(page(0, 100), page(99, 150))},
+		"greenhouse cortado no meio": {Greenhouse, serve(gh[:len(gh)/2])},
+		"greenhouse sem o fim":       {Greenhouse, serve(strings.TrimSuffix(strings.TrimSpace(gh), "}"))},
+		"greenhouse com total maior": {Greenhouse, serve(strings.Replace(gh, `"total":2`, `"total":3`, 1))},
+		"greenhouse sem total":       {Greenhouse, serve(`{"jobs":[]}`)},
+		"lever: vaga nova no começo": {Lever, leverAPI(func(call int) []string {
+			if call == 1 {
+				return ids(1, 151)
+			}
+			return ids(0, 151)
+		})},
+		"lever: vaga retirada do começo": {Lever, leverAPI(func(call int) []string {
+			if call == 1 {
+				return ids(0, 150)
+			}
+			return ids(1, 150)
+		})},
+		"lever: lista esvaziada":          {Lever, leverAPI(func(call int) []string { return ids(0, 150*(call%2)) })},
+		"lever: vaga repetida":            {Lever, leverAPI(func(int) []string { return append(ids(0, 150), "j3") })},
+		"lever cortado no meio":           {Lever, serve(lv[:len(lv)/2])},
+		"lever sem fim":                   {Lever, leverAPI(func(int) []string { return ids(0, 6000) })},
 		"lever com um objeto":             {Lever, serve(`{"ok":false}`)},
 		"ashby cortado no meio":           {Ashby, serve(as[:len(as)/2])},
 		"ashby sem a lista":               {Ashby, serve(`{"apiVersion":"2"}`)},
 		"ashby com lista nula":            {Ashby, serve(`{"jobs":null}`)},
-		"vaga sem título":                 {Lever, leverPages(`[{"id":"x","hostedUrl":"https://jobs.lever.co/brisa/x"}]`)},
-		"vaga com endereço que executa":   {Lever, leverPages(`[{"id":"x","text":"Vaga","hostedUrl":"javascript:alert(1)"}]`)},
+		"vaga sem título":                 {Lever, serve(`[{"id":"x","hostedUrl":"https://jobs.lever.co/brisa/x"}]`)},
+		"vaga com endereço que executa":   {Lever, serve(`[{"id":"x","text":"Vaga","hostedUrl":"javascript:alert(1)"}]`)},
 		"página de erro no lugar do JSON": {Ashby, serve(`<html>`)},
-		"lever sem fim": {Lever, func(*http.Request) (*http.Response, error) {
-			endless += 100
-			return reply(200, strings.NewReader(page(endless, endless+100))), nil
-		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := fetch(t, tc.rt, Source{Platform: tc.platform, Identifier: "brisa"})
@@ -266,6 +293,23 @@ func TestRedirecionamentoParaOutroHost(t *testing.T) {
 			t.Errorf("%s: %d chamadas, %v", to, calls, err)
 		}
 	}
+}
+
+func TestRedirecionamentoNoMesmoHostEspera(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		calls, start := 0, time.Now()
+		_, err := newClient(fake(func(*http.Request) (*http.Response, error) {
+			if calls++; calls > 1 {
+				return reply(200, strings.NewReader(`{"jobs":[]}`)), nil
+			}
+			r := reply(302, strings.NewReader(""))
+			r.Header.Set("Location", "/outro")
+			return r, nil
+		})).Fetch(t.Context(), Source{Platform: Ashby, Identifier: "mirante"})
+		if err != nil || calls != 2 || time.Since(start) != hostGap {
+			t.Errorf("%d chamadas em %v, %v", calls, time.Since(start), err)
+		}
+	})
 }
 
 func TestIPDeRedeInterna(t *testing.T) {
