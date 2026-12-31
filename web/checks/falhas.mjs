@@ -76,6 +76,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
       await until(`!!${retry}`)
       const seen = await run(screen)
       check(seen.includes('Não foi possível carregar') && !never.test(seen) && !seen.includes('erro interno'), `${width}: falha em ${name} aparece e não parece vazio`, seen)
+      if (width === 390) check(await run(`${retry}.getBoundingClientRect().height >= 44`), `390: "Tentar de novo" de ${name} tem 44 px`)
       // folga até a borda da coluna e até o cabeçalho
       await run(`(() => { const a = ${retry}.closest('.alert'), r = a.getBoundingClientRect(), box = a.closest('.queue, .read, .page').getBoundingClientRect()
         const above = [...document.querySelectorAll('.head, .flow-head')].filter((h) => h.offsetParent && a.closest('.queue, .page')?.contains(h)).map((h) => h.getBoundingClientRect().bottom)

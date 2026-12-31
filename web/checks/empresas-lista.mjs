@@ -70,11 +70,17 @@ const seedCompanies = [
     created_at: now,
     updated_at: now,
   },
+  // Notas altas, mas sem a de horário, que tem mínimo (#151). A de reputação é de outro setor na Oficina.
+  { id: 'c-parcial', name: 'Ateliê Dados', is_target: false, watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
+    ratings: { beneficios: rating('c-parcial', 'beneficios', 8), qualidade: rating('c-parcial', 'qualidade', 9) } },
+  { id: 'c-setor', name: 'Oficina Sol', is_target: false, watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
+    ratings: { horario: rating('c-setor', 'horario', 8), beneficios: rating('c-setor', 'beneficios', 9), qualidade: rating('c-setor', 'qualidade', 9, 'outro_setor') } },
 ]
 
 // Remove ratings for sem_nota check on Consultoria Horizonte so rowScore is null
 const companiesForList = seedCompanies.map((c) => c.id === 'c-horizonte' ? { ...c, ratings: {} } : c)
 let emptyMode = false
+let hold = null // enquanto existir, GET /companies espera por ela
 
 const rules = {
   must: [],
@@ -86,8 +92,11 @@ const rules = {
 
 async function api(_req, url, send) {
   if (url.pathname === '/api/companies') {
+    await hold
     return send(200, { companies: emptyMode ? [] : companiesForList })
   }
+  const company = companiesForList.find((c) => url.pathname === `/api/companies/${c.id}`)
+  if (company) return send(200, { ...company, jobs: [], applications: [], rating_history: [] })
   if (url.pathname === '/api/review') {
     return send(200, {
       items: [
@@ -116,16 +125,17 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   )
 
   await run(`${button('Empresas')}.click()`)
-  await until(`location.hash === '#/empresas' && document.querySelectorAll('.queue .row').length === 4`)
+  await until(`location.hash === '#/empresas/c-aurora' && document.querySelectorAll('.queue .row').length === 6 && document.querySelector('.read h1')?.innerText === 'Empresa Aurora'`)
+  check(true, 'no computador, a primeira empresa da lista já abre')
 
   const headText = await run(`document.querySelector('.head').innerText`)
-  check(headText.includes('4') && headText.includes('empresas') && headText.includes('2 são alvo'), 'cabeçalho mostra contagem de empresas e alvos', headText)
+  check(headText.includes('6') && headText.includes('empresas') && headText.includes('2 são alvo, 2 observadas'), 'cabeçalho mostra contagem de empresas, alvos e observadas', headText)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
   check(JSON.stringify(views) === JSON.stringify(['Empresas', 'Watchlist', 'Reavaliar 2']), 'nav.views mostra Empresas, Watchlist e Reavaliar 2', JSON.stringify(views))
 
   const groups = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText.trim())`)
-  check(JSON.stringify(groups) === JSON.stringify(['Alvo, 2', 'Outras, 2']), 'grupos Alvo e Outras aparecem com contagens', JSON.stringify(groups))
+  check(JSON.stringify(groups) === JSON.stringify(['Alvo, 2', 'Outras, 4']), 'grupos Alvo e Outras aparecem com contagens', JSON.stringify(groups))
 
   const queueText = await run(`document.querySelector('.queue').innerText`)
   check(
@@ -133,6 +143,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     'linhas mostram aviso de nota faltando e nota abaixo do mínimo',
     queueText,
   )
+
+  const scoreOf = (name) => run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('${name}')).querySelector('.score').innerText`)
+  const scores = [await scoreOf('Ateliê Dados'), await scoreOf('Oficina Sol'), await scoreOf('Empresa Aurora'), await scoreOf('Loja Fictícia')]
+  check(scores.join() === 'sem nota,sem nota,8,5', 'falta nota com mínimo: "sem nota"; com todas, fica a menor', scores.join())
 
   // Filter menu
   const filterBtnText = () => run(`document.querySelector('.filtro button.ghost').innerText.trim()`)
@@ -152,10 +166,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`document.querySelector('.filtro button.ghost').click()`)
   await until(`!!document.querySelector('.filtro ul')`)
   await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'sem nota').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 1`)
+  await until(`document.querySelectorAll('.queue .row').length === 3`)
   check(
-    (await filterBtnText()) === 'Mostrar: sem nota' && (await run(`document.querySelector('.queue .row .tt').innerText`)) === 'Consultoria Horizonte',
-    'filtro sem nota mostra apenas empresas sem nota',
+    (await filterBtnText()) === 'Mostrar: sem nota' && (await run(`[...document.querySelectorAll('.queue .row .tt')].map((e) => e.innerText).join()`)) === 'Consultoria Horizonte,Ateliê Dados,Oficina Sol',
+    'filtro sem nota mostra também a empresa a que falta uma nota com mínimo',
     await filterBtnText(),
   )
 
@@ -163,10 +177,25 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`document.querySelector('.filtro button.ghost').click()`)
   await until(`!!document.querySelector('.filtro ul')`)
   await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'todas').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 4`)
+  await until(`document.querySelectorAll('.queue .row').length === 6`)
   await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Empresa Aurora')).click()`)
   await until(`location.hash === '#/empresas/c-aurora'`)
   check(await run(`document.querySelector('.queue .row[aria-current="true"] .tt')?.innerText === 'Empresa Aurora'`), 'clicar na empresa abre #/empresas/{id} e marca linha atual')
+
+  // "Carregando…" alinha com o título
+  const aligned = async (label) => {
+    let free
+    hold = new Promise((ok) => { free = ok })
+    await open('#/empresas')
+    await until(`document.querySelector('.queue')?.innerText.includes('Carregando…')`)
+    const x = await run(`(() => {
+      const left = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left }
+      return [left([...document.querySelectorAll('.queue p')].find((p) => p.innerText === 'Carregando…')), left(document.querySelector('.queue h1'))]
+    })()`)
+    check(Math.abs(x[0] - x[1]) < 1, `${label}: "Carregando…" alinha com o título`, x.join())
+    free(); hold = null
+  }
+  await aligned('computador')
 
   // Empty state
   emptyMode = true
@@ -177,8 +206,9 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   // Mobile 390x844
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await aligned('celular 390 px')
   await open('#/empresas')
-  await until(`document.querySelectorAll('.queue .row').length === 4`)
+  await until(`document.querySelectorAll('.queue .row').length === 6`)
 
   const checkBottomBar = async (label) => {
     const info = await run(`(() => {
@@ -202,6 +232,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     check(!info.pageOverflow && !info.railOverflow, `${label}: sem rolagem horizontal`, JSON.stringify(info))
   }
 
+  check(await run(`location.hash === '#/empresas' && document.querySelector('.queue').offsetParent !== null`), 'no celular, a lista continua na tela')
   await checkBottomBar('celular 390 px')
 
   // Mais -> Critérios -> Mais highlighted
@@ -215,6 +246,6 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   // Small phone 360x640
   await cdp('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true })
   await open('#/empresas')
-  await until(`document.querySelectorAll('.queue .row').length === 4`)
+  await until(`document.querySelectorAll('.queue .row').length === 6`)
   await checkBottomBar('celular pequeno 360 px')
 })

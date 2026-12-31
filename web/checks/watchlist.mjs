@@ -264,8 +264,11 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://boards.greenhouse.io/aurora-novo')
     el.dispatchEvent(new Event('input', { bubbles: true }))
   })()`)
+  const status = `[...document.querySelectorAll('.read [role=status]')]`
+  await run(`(window.regioes = ${status}).length`)
   await run(`${button('Reconhecer')}.click()`)
   await until(`document.querySelector('.note')?.innerText.includes('Reconhecida: Greenhouse')`)
+  check(await run(`window.regioes.some((r) => r.isConnected && r.innerText.includes('Reconhecida: Greenhouse'))`), 'o resultado de "Reconhecer" entra numa região de status que já existia')
   await run(`${button('Salvar fonte')}.click()`)
   await until(`document.querySelectorAll('.records li').length === 2`)
   check(sourcePosts.length === 1 && sourcePosts[0].url === 'https://boards.greenhouse.io/aurora-novo', 'POST /sources salva fonte Greenhouse reconhecida', JSON.stringify(sourcePosts))

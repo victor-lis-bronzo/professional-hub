@@ -31,6 +31,8 @@ let aurora = {
   name: 'Empresa Aurora',
   website: 'https://aurora.example.com',
   size: 'Grande e consolidada',
+  notes: 'Pesquisa inventada: relatos lidos em dezembro.',
+  links: [{ id: 'l1', label: 'Relatos de funcionários', url: 'https://example.com/relatos' }],
   is_target: true,
   my_score: 9,
   my_note: 'Quero muito trabalhar aqui.',
@@ -144,6 +146,16 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     cardText,
   )
 
+  // "Ver as fontes" mostra de onde vieram as notas
+  const research = `document.getElementById('pesquisa')`
+  const seeSources = async (label) => {
+    await run(`[...document.querySelectorAll('.company button')].find((b) => b.innerText === 'Ver as fontes').click()`)
+    await until(`(() => { const r = ${research}.getBoundingClientRect(), bar = document.querySelector('.dhead .back').offsetParent ? document.querySelector('.dhead').getBoundingClientRect().bottom : 0; return r.top >= bar && r.top < innerHeight - 100 })()`)
+    const said = await run(`${research}.innerText`)
+    check(said.includes('Pesquisa da empresa') && said.includes('relatos lidos em dezembro') && said.includes('Relatos de funcionários') && await run(`${research}.contains(document.activeElement)`), `${label}: "Ver as fontes" leva à pesquisa da empresa`, said)
+  }
+  await seeSources('computador')
+
   const otherSectorText = await run(`[...document.querySelectorAll('.scroll > p.help')].map((p) => p.innerText).join(' ')`)
   check(
     otherSectorText.includes('Crítica de outro setor') && otherSectorText.includes('não barra vaga'),
@@ -218,6 +230,9 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
       `celular ${width}x${height}: sem overflow e nota à esquerda / texto à direita`,
       JSON.stringify(layout),
     )
+    const heights = await run(`[...document.querySelectorAll('.events a, #pesquisa a')].map((a) => a.getBoundingClientRect().height)`)
+    check(heights.length === 4 && heights.every((h) => h >= 44), `celular ${width}x${height}: links de vagas, candidaturas e pesquisa têm 44 px`, heights.join())
+    await seeSources(`celular ${width}x${height}`)
   }
 
   await checkPhoneDetail(390, 844)

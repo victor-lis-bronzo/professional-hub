@@ -4,6 +4,7 @@ import { Files } from './Files'
 import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
+import { Research } from './Research'
 import { Why, isBelow, pointName } from './Why'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
 
@@ -368,19 +369,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 <section>
                   <h2>A vaga</h2>
                   <p className="long">{job.description || 'Sem descrição. Abra o anúncio para ler.'}</p>
-                  {apps.length > 0 && <p>{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
+                  {apps.length > 0 && <p className="taps">{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
                 </section>
-                <section id="fontes">
-                  <h2>Pesquisa da empresa</h2>
-                  {detail.company.notes && <p className="long">{detail.company.notes}</p>}
-                  <ul className="links">
-                    {(detail.company.links ?? []).map((l) => (
-                      <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a>
-                        <button className="ghost red icon" aria-label={`Remover o link ${l.label}`} onClick={() => removeLink(l)}><Icon name="trash" /></button></li>
-                    ))}
-                    {!detail.company.notes && !(detail.company.links ?? []).length && <li className="none">Sem pesquisa registrada.</li>}
-                  </ul>
-                </section>
+                <Research id="fontes" notes={detail.company.notes} links={detail.company.links} onRemove={removeLink} />
               </div>
               <div className="pair">
                 <section>

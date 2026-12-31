@@ -321,7 +321,9 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
   .bar .btn.go { flex: 1.6; }
   .then, kbd { display: none; }
   .links li { min-height: 44px; }
-  .links a, .links .link { display: inline-flex; align-items: center; min-height: 44px; }
+  .links a, .links .link, .events a, .taps a, .alert .link { display: inline-flex; align-items: center; min-height: 44px; }
+  .alert .link { margin-block: -10px; }
+  #pesquisa { scroll-margin-top: 64px; }
   .tl .sh .ghost { min-height: 44px; margin-block: -10px; }
   .long, .events li, .rating p { font-size: 16px; line-height: 1.5; }
   .rating { gap: 16px; }

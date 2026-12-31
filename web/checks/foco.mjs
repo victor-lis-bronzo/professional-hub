@@ -73,7 +73,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   // no computador a primeira abre sozinha, sem levar o foco; e clicar mantém o foco na linha
   await size(1440, 900)
-  for (const [name, hash] of lists.filter(([n]) => n !== 'Empresas')) {
+  for (const [name, hash] of lists) {
     await open(hash)
     await until(`!!document.querySelector('.has-item .read h1')`)
     await sleep(50)

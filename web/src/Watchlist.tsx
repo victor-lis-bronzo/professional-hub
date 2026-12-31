@@ -183,26 +183,29 @@ export function SourceForm({
           </div>
         </form>
         <Failure text={error} />
-        {detected && (
-          <div className="note" style={{ marginTop: 16 }}>
-            <div>
-              {detected.platform === 'pagina' ? (
-                <>
-                  <b>Sem coletor para este site</b>
-                  <p>Salve mesmo assim: o agente passa a verificar.</p>
-                </>
-              ) : (
-                <>
-                  <b>Reconhecida: {platformLabel(detected.platform)}</b>
-                  <p>Identificador: {detected.identifier}</p>
-                </>
-              )}
+        {/* a região existe antes do resultado: só assim o leitor de tela o anuncia */}
+        <div role="status">
+          {detected && (
+            <div className="note" style={{ marginTop: 16 }}>
+              <div>
+                {detected.platform === 'pagina' ? (
+                  <>
+                    <b>Sem coletor para este site</b>
+                    <p>Salve mesmo assim: o agente passa a verificar.</p>
+                  </>
+                ) : (
+                  <>
+                    <b>Reconhecida: {platformLabel(detected.platform)}</b>
+                    <p>Identificador: {detected.identifier}</p>
+                  </>
+                )}
+              </div>
+              <button type="button" className="btn dark" disabled={saving} onClick={handleSave}>
+                {saving ? 'Salvando…' : 'Salvar fonte'}
+              </button>
             </div>
-            <button type="button" className="btn dark" disabled={saving} onClick={handleSave}>
-              {saving ? 'Salvando…' : 'Salvar fonte'}
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </section>
   )

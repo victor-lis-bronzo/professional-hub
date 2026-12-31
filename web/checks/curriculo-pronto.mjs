@@ -21,7 +21,7 @@ async function api(req, url, send) {
   return send(200, {})
 }
 
-await withPage(api, async ({ run, until, open, check }) => {
+await withPage(api, async ({ cdp, run, until, open, check }) => {
   const shown = (title) => until(`document.querySelector('.title h1')?.innerText === '${title}' && !!document.querySelector('.note')`)
   const banner = () => run(`document.querySelector('.banner')?.innerText ?? ''`)
 
@@ -42,4 +42,13 @@ await withPage(api, async ({ run, until, open, check }) => {
   check(approved.includes('Currículo pronto, falta enviar') && !approved.includes('ainda sem currículo'), 'a vaga aprovada com currículo pronto não diz que falta currículo', approved)
   const row = await run(`document.querySelector('.row[aria-current]').innerText`)
   check(row.includes('Currículo pronto, falta enviar'), 'a linha da vaga aprovada mostra que falta enviar', row)
+
+  // no celular, o link da candidatura é fácil de tocar
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
+    await open('#/vagas/v-pronta')
+    await shown('Vaga Pronta')
+    const h = await run(`[...document.querySelectorAll('.read .pair a[href^="#/candidaturas/"]')].map((a) => a.getBoundingClientRect().height)`)
+    check(h.length > 0 && h.every((x) => x >= 44), `celular ${width}x${height}: "Candidatura: pendente" tem 44 px`, h.join())
+  }
 })

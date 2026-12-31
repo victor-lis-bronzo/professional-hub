@@ -431,3 +431,6 @@ type: log
 
 ## [2026-12-31] implement | foco ao abrir, voltar e fechar diálogos
 - Entregue [[ui-foco-ao-abrir-e-voltar]] (#152). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | lista e ficha de Empresas
+- Entregue [[ui-empresas-lista-e-ficha]] (#151, #155, #156, #157). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900. O usuário decidiu que "Ver as fontes" leva à pesquisa da empresa.
