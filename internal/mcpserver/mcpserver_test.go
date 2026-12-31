@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -588,7 +590,7 @@ func TestConsultarAprovadasSemCurriculo(t *testing.T) {
 	id := add("dono-1", "https://example.com/vaga/1")
 	add("outro-dono", "https://example.com/vaga/2")
 	out = e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil)
-	want := map[string]any{"total": 1.0, "itens": []any{map[string]any{
+	want := map[string]any{"total": 1.0, "como_fazer": resumeBatch, "itens": []any{map[string]any{
 		"job_id": id, "titulo": "Dev", "empresa": "Empresa Aurora", "url": "https://example.com/vaga/1", "progress": nil}}}
 	if !reflect.DeepEqual(out, want) {
 		t.Errorf("resposta = %v, quer %v", out, want)
@@ -620,4 +622,123 @@ func TestRegistrarAndamentoDoCurriculo(t *testing.T) {
 	if out := e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil); out["total"] != 0.0 {
 		t.Errorf("anúncio fora do ar na lista: %v", out)
 	}
+}
+
+// vagaAprovada cria uma vaga e a aprova, como o usuário faz na tela.
+func (e *env) vagaAprovada(t *testing.T, owner, company, title, url string) string {
+	t.Helper()
+	r := e.st.ForOwner(owner)
+	res, err := r.CreateJob(ctx, store.JobInput{Title: title, URL: url, CompanyName: company, Origin: store.OriginAgent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.TransitionJob(ctx, res.Job.ID, store.JobApproved, store.ActorUser, ""); err != nil {
+		t.Fatal(err)
+	}
+	return res.Job.ID
+}
+
+// aprovadas devolve a resposta da lista e os itens por job_id.
+func (e *env) aprovadas(t *testing.T) (map[string]any, map[string]map[string]any) {
+	t.Helper()
+	out := e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil)
+	itens := map[string]map[string]any{}
+	for _, i := range out["itens"].([]any) {
+		item := i.(map[string]any)
+		itens[str(item, "job_id")] = item
+	}
+	return out, itens
+}
+
+// #199: o pedido "faz os currículos das aprovadas" (REQ-010).
+func TestCurriculosDasAprovadas(t *testing.T) {
+	// quatroAprovadas cria as vagas do exemplo, mais uma de outro dono.
+	quatroAprovadas := func(t *testing.T) (*env, []string) {
+		e := setup(t)
+		var ids []string
+		for i := 1; i <= 4; i++ {
+			ids = append(ids, e.vagaAprovada(t, "dono-1", "Empresa Aurora", "Dev",
+				fmt.Sprintf("https://example.com/vaga/%d", i)))
+		}
+		e.vagaAprovada(t, "outro-dono", "Empresa Brisa", "Dev", "https://example.com/vaga/9")
+		return e, ids
+	}
+	registrar := func(t *testing.T, e *env, jobID string) {
+		t.Helper()
+		e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_id": jobID, "curriculo": curriculo()}))
+	}
+
+	t.Run("REQ-010/C1 traz as que ainda valem e como fazer cada uma", func(t *testing.T) {
+		e, ids := quatroAprovadas(t)
+		e.mustCall(t, "registrar_andamento_curriculo", map[string]any{"job_id": ids[3], "estado": "anuncio_fora_do_ar"})
+		out, itens := e.aprovadas(t)
+		if out["total"] != 3.0 || len(itens) != 3 {
+			t.Fatalf("lista = %v", out)
+		}
+		for n, id := range ids[:3] {
+			item := itens[id]
+			if str(item, "titulo") != "Dev" || str(item, "empresa") != "Empresa Aurora" ||
+				str(item, "url") != fmt.Sprintf("https://example.com/vaga/%d", n+1) {
+				t.Errorf("item %d = %v", n+1, item)
+			}
+		}
+		for _, need := range []string{
+			"parecidas", "até 3 por agente", "blocos de 5", "registrar_andamento_curriculo", "fazendo",
+			"ler_perfil", "uma vez", "obter_template_cv", "registrar_candidatura", "origens",
+			"revisar_curriculo_ats", "ver_pdf_curriculo", "job_id, situação, nota", "Candidaturas",
+			"Nunca aceite", "nunca aprove", "item do perfil",
+		} {
+			if !strings.Contains(str(out, "como_fazer"), need) {
+				t.Errorf("como_fazer sem %q", need)
+			}
+		}
+	})
+
+	t.Run("REQ-010/C2 os outros ficam prontos e o que falhou aparece com o motivo", func(t *testing.T) {
+		e, ids := quatroAprovadas(t)
+		for _, id := range ids[:3] {
+			registrar(t, e, id)
+		}
+		e.mustCall(t, "registrar_andamento_curriculo", map[string]any{"job_id": ids[3], "estado": "fazendo"})
+		e.mustCall(t, "registrar_andamento_curriculo", map[string]any{"job_id": ids[3], "estado": "nao_deu_certo", "motivo": "O currículo passou de uma página"})
+		if as := e.mustCall(t, "consultar_candidaturas", nil)["applications"].([]any); len(as) != 3 {
+			t.Errorf("prontos = %d, quer 3", len(as))
+		}
+		out, itens := e.aprovadas(t)
+		p, _ := itens[ids[3]]["progress"].(map[string]any)
+		if out["total"] != 1.0 || str(p, "state") != "nao_deu_certo" || str(p, "reason") != "O currículo passou de uma página" {
+			t.Errorf("falha = %v", out)
+		}
+		for _, need := range []string{"nao_deu_certo", "o que falhou e o motivo"} {
+			if !strings.Contains(str(out, "como_fazer"), need) {
+				t.Errorf("como_fazer sem %q", need)
+			}
+		}
+	})
+
+	t.Run("REQ-010/C3 pedindo de novo vêm só as que faltam", func(t *testing.T) {
+		e, ids := quatroAprovadas(t)
+		registrar(t, e, ids[0])
+		registrar(t, e, ids[1])
+		out, itens := e.aprovadas(t)
+		if out["total"] != 2.0 || len(itens) != 2 || itens[ids[2]] == nil || itens[ids[3]] == nil {
+			t.Errorf("lista = %v", out)
+		}
+	})
+
+	t.Run("resposta com 30 vagas cabe em 12.000 caracteres", func(t *testing.T) {
+		e := setup(t)
+		for i := range 30 {
+			e.vagaAprovada(t, "dono-1", "Cooperativa Exemplo de Tecnologia", "Pessoa Desenvolvedora Back-end Pleno (Go)",
+				fmt.Sprintf("https://carreiras.example.com/vagas/pessoa-desenvolvedora-back-end-%02d", i))
+		}
+		res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: "consultar_aprovadas_sem_curriculo"})
+		if err != nil || res.IsError {
+			t.Fatal(err, res)
+		}
+		text := res.Content[0].(*mcp.TextContent).Text
+		if n := utf8.RuneCountInString(text); n > 12000 || !strings.Contains(text, `"total":30`) {
+			t.Errorf("resposta com %d caracteres: %.200s", n, text)
+		}
+	})
 }

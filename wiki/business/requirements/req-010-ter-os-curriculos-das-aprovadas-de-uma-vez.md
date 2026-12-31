@@ -3,7 +3,7 @@ title: "Ter de uma vez os currículos de todas as vagas que aprovei"
 type: requirement
 id: REQ-010
 priority: must
-status: draft
+status: active
 rules: ["[[br-017-curriculo-so-com-fatos-do-dossie]]", "[[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]]", "[[br-030-so-o-usuario-aceita-lacuna]]", "[[br-044-aceite-vale-para-o-que-o-usuario-viu]]", "[[br-045-afirmacao-do-curriculo-aponta-a-origem]]", "[[br-046-curriculo-que-nao-terminou-aparece-com-motivo]]"]
 tags: [business]
 sources: []
