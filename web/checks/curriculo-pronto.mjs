@@ -6,7 +6,7 @@ const now = '2026-12-30T12:00:00Z'
 const company = { id: 'c-aurora', name: 'Empresa Aurora', applications: [], jobs: [], created_at: now, updated_at: now }
 const job = (id, title, status, pending) => ({
   id, title, status, company_id: company.id, company_name: company.name, url: `https://example.com/${id}`, origin: 'agente',
-  created_at: now, company_applications: 2, pending_application: pending || undefined,
+  created_at: now, past_attempts: pending ? 1 : 2, pending_application: pending || undefined,
 })
 const jobs = [job('v-nova', 'Vaga Nova', 'para_revisar', false), job('v-pronta', 'Vaga Pronta', 'para_revisar', true), job('v-aprovada', 'Vaga Aprovada', 'aprovada', true)]
 const app = (id, job_id) => ({ id, job_id, job_title: 'Vaga', company_name: company.name, status: 'pendente', created_at: now, updated_at: now })

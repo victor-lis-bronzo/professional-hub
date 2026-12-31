@@ -53,7 +53,7 @@ function eventText(e: JobDetail['events'][number]) {
   const w = who(e.actor)
   if (e.kind === 'descarte_sugerido') return `${w} sugeriu descartar`
   if (e.kind === 'descarte_recusado') return `${w} recusou o descarte sugerido`
-  if (e.actor === 'sistema' && e.from === 'candidatada') return `O hub corrigiu a situação da vaga para ${e.to.replace('_', ' ')}`
+  if (e.actor === 'sistema' && e.from === 'candidatada') return `O hub corrigiu a situação da vaga para "${capital(e.to.replace('_', ' '))}"`
   if (!e.from) return e.to === 'candidatada' ? 'A vaga entrou junto com uma candidatura' : `${w} enviou a vaga para revisar`
   return { aprovada: `${w} aprovou a vaga`, descartada: `${w} descartou a vaga`, para_revisar: `${w} devolveu a vaga para revisar` }[e.to] ?? 'A vaga virou candidatura'
 }
@@ -234,7 +234,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   }, [])
 
   const row = (j: Job) => {
-    const attempts = (j.company_applications ?? 0) - (j.pending_application ? 1 : 0) // a que falta enviar não é tentativa
+    const attempts = j.past_attempts ?? 0
     const exceptions = (j.fit?.points ?? [])
       .filter((p) => p.source === 'vaga')
       .map((p) => `${pointName[p.key]} ${p.score ?? 'sem dado'}`)
@@ -267,15 +267,26 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const currentCompany = detail && companyDetail?.id === detail.company.id ? companyDetail : null
   const pending = apps.find((a) => a.status === 'pendente')
   const pastAppsList = (currentCompany?.applications ?? []).filter((a) => a.job_id !== job?.id || a.status !== 'pendente')
-  const pastAttempts = currentCompany ? pastAppsList.length : (job?.company_applications ?? 0) - (pending ? 1 : 0)
+  const pastAttempts = job?.past_attempts ?? 0
+
+  // O subtítulo diz a ordem da fila (computador) ou o que há nela (celular).
+  const bySize = fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j)))
+  const wideSub = ready.length > 0
+    ? 'Currículos prontos primeiro, depois a nota'
+    : bySize ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'
+  const compactSub = [
+    ready.length > 0 ? plural(ready.length, 'currículo pronto', 'currículos prontos') : '',
+    plural(fresh.length - ready.length, 'vaga nova', 'vagas novas'),
+    plural(suggested.length, 'descarte', 'descartes'),
+  ].filter(Boolean).join(', ')
 
   return (
     <div className={focusId ? 'split has-item' : 'split'}>
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
           sub={!loaded ? (listError ? '' : 'Carregando…') : queue.length === 0 ? 'Fila em dia' : (<>
-            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
-            <span className="only-compact">{`${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
+            <span className="only-wide">{wideSub}</span>
+            <span className="only-compact">{compactSub}</span>
           </>)} />
         <DecideViews view="decidir" n={loaded ? queue.length : undefined} />
         {!focusId && <Failure text={error} />}

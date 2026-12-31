@@ -37,6 +37,9 @@ type Application struct {
 	UpdatedAt       string          `json:"updated_at"`
 	// Review é a revisão de ATS, só nas candidaturas ainda não enviadas.
 	Review *Review `json:"ats_review,omitempty"`
+	// Scheduled são as anotações de ontem em diante, só na lista. "Hoje" depende do fuso
+	// de quem olha, então a tela escolhe entre elas a próxima etapa.
+	Scheduled []ScheduledNote `json:"scheduled,omitempty"`
 }
 
 const appCols = `a.id, a.job_id, j.title, c.name, a.status, a.cv_data, a.cv_template_version, a.cv_compiler_version,
@@ -261,7 +264,14 @@ func (r *Repo) ListApplications(ctx context.Context, status string) (out []Appli
 				}
 			}
 		}
-		return
+		if e != nil {
+			return
+		}
+		byApp, e := r.scheduledNotes(ctx, q)
+		for i := range out {
+			out[i].Scheduled = byApp[out[i].ID]
+		}
+		return e
 	})
 	return
 }

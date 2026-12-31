@@ -454,3 +454,9 @@ type: log
 
 ## [2026-12-31] implement | sai o alvo, um controle só para observar
 - Entregues [[empresas-remover-alvo]] (#174) e [[ui-buscar-vagas-da-empresa]] (#175), migration 0026. O usuário decidiu que a ordem da fila não importa e que escolher uma empresa é observá-la. Atualizadas: [[2026-12-30-empresas-watchlist-coletor]], [[modelo-de-dominio]], [[pipeline-de-vagas]], [[integracoes-e-mcp]].
+
+## [2026-12-31] implement | textos da fila e do histórico
+- Entregue [[ui-textos-da-fila]] (#140, #141, #142). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | entrevista na lista e etiquetas da revisão
+- Entregue [[ui-candidaturas-entrevista-e-etiquetas]] (#153, #154). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

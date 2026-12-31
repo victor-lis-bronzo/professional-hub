@@ -426,7 +426,7 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .company small { margin-top: 6px; }
 .links-row { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 8px; }
 .links-row .ghost.flush { margin-right: -12px; }
-.fix { display: grid; gap: 16px; max-width: 640px; margin: 18px 0 10px; }
+.rating-fix { display: grid; gap: 16px; max-width: 640px; margin: 18px 0 10px; }
 .why-in { scroll-margin-top: 110px; }
 .lead { font-size: 18px; line-height: 1.5; max-width: 760px; margin-top: 4px; }
 .trail { list-style: none; margin: 14px 0 0; padding: 0; max-width: 760px; }

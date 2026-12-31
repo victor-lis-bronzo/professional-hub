@@ -6,7 +6,7 @@ updated: 2026-12-31
 
 # Índice
 
-> Última atualização: 2026-12-31 · 150 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 152 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -181,6 +181,8 @@ updated: 2026-12-31
 - [[ui-empresas-lista-e-ficha]] — Lista e ficha de Empresas · vertical: base · status: completed · issue: #155
 - [[empresas-remover-alvo]] — Remover a marca de empresa-alvo · vertical: vagas · status: completed · issue: #174
 - [[ui-buscar-vagas-da-empresa]] — Um controle só para buscar vagas de uma empresa · vertical: vagas · status: completed · issue: #175
+- [[ui-textos-da-fila]] — Textos da fila e do histórico em Decidir · vertical: base · status: completed · issue: #141
+- [[ui-candidaturas-entrevista-e-etiquetas]] — Entrevista na lista de Candidaturas e etiquetas da revisão · vertical: base · status: completed · issue: #153
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
