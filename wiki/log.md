@@ -396,5 +396,8 @@ type: log
 ## [2026-12-30] orchestrate | agente-nao-aprova-vaga-no-store
 - Entregue [[agente-nao-aprova-vaga-no-store]] (PR #160, cycle 0, ci_retries 0). Wiki delta: nenhum. UI: na (só o servidor).
 
+## [2026-12-30] orchestrate | vagas-prioritarias-antes-do-corte
+- Entregue [[vagas-prioritarias-antes-do-corte]] (PR #162, cycle 0, ci_retries 0). Wiki delta: [[pipeline-de-vagas]]. UI: na (só o servidor).
+
 ## [2026-12-30] implement | agente cuida da watchlist a pedido
 - Criada: [[watchlist-mcp-a-pedido-do-usuario]] (issue #137). Atualizadas: [[2026-12-30-empresas-watchlist-coletor]] (o agente também ativa fontes, só a pedido) e [[integracoes-e-mcp]].
