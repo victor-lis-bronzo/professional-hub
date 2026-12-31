@@ -141,7 +141,7 @@ type Review struct {
 	SameAuthor bool        `json:"same_author,omitempty"` // revisou quem montou o currículo
 	HasFile    bool        `json:"has_file"`
 	AcceptedAt string      `json:"accepted_at,omitempty"` // a decisão mais recente sobre o que falta
-	Score      *cv.Score   `json:"score,omitempty"` // leitura pelo ATS; não bloqueia o envio
+	Score      *cv.Score   `json:"score,omitempty"`       // leitura pelo ATS; não bloqueia o envio
 }
 
 // CVVersion identifica o currículo revisado: os dados e o modelo que os desenha.
