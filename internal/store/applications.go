@@ -2,8 +2,12 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"time"
+	"unicode/utf8"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
@@ -194,6 +198,10 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 			(id, owner_id, job_id, status, cv_data, cv_template_version, cv_compiler_version, notes, created_at, updated_at)
 			VALUES (?,?,?,?,?,?,?,?,?,?)`,
 			id, r.owner, job.ID, AppPending, string(checked.Data), in.TemplateVersion, in.CompilerVersion, in.Notes, now, now); e != nil {
+			return e
+		}
+		// o currículo ficou pronto: o andamento não vale mais (BR-046)
+		if _, e = q.ExecContext(ctx, `DELETE FROM resume_progress WHERE owner_id = ? AND job_id = ?`, r.owner, job.ID); e != nil {
 			return e
 		}
 		if e = r.addEvent(ctx, q, "candidatura", id, "situacao", "", AppPending, actor, ""); e != nil {
@@ -409,6 +417,100 @@ type WaitingJob struct {
 	CompanyName string `json:"company_name"`
 	ApprovedAt  string `json:"approved_at"`
 	URL         string `json:"-"` // só o agente recebe
+	// Progress é o andamento do currículo; nil quando o agente não avisou nada.
+	Progress *ResumeProgress `json:"progress"`
+}
+
+// Andamento do currículo pedido (BR-046).
+const (
+	ProgressDoing   = "fazendo"
+	ProgressStopped = "parou" // calculado: nunca é guardado
+	ProgressFailed  = "nao_deu_certo"
+	ProgressGone    = "anuncio_fora_do_ar"
+)
+
+const (
+	progressStale     = 30 * time.Minute
+	progressReasonMax = 200
+)
+
+// ResumeProgress é o último aviso do agente sobre o currículo de uma vaga.
+type ResumeProgress struct {
+	State     string `json:"state"`
+	Reason    string `json:"reason"`
+	StartedAt string `json:"started_at"`
+}
+
+// stalled diz se o agente está sem dar notícia há tempo demais.
+func (r *Repo) stalled(updatedAt string) bool {
+	t, err := time.Parse(time.RFC3339, updatedAt)
+	return err == nil && r.s.now().Sub(t) >= progressStale
+}
+
+// SetResumeProgress guarda o andamento do currículo de uma vaga aprovada que ainda
+// não tem currículo. O motivo é obrigatório quando não deu certo. O começo se mantém
+// enquanto o trabalho não parar; pedido de novo, recomeça.
+func (r *Repo) SetResumeProgress(ctx context.Context, jobID, state, reason string) (p ResumeProgress, err error) {
+	switch state {
+	case ProgressDoing:
+		reason = ""
+	case ProgressFailed, ProgressGone:
+		reason = norm.Text(reason)
+	default:
+		return p, invalid("estado %q desconhecido: use %s, %s ou %s", state, ProgressDoing, ProgressFailed, ProgressGone)
+	}
+	if state == ProgressFailed && reason == "" {
+		return p, invalid("informe o motivo: uma frase simples dizendo por que o currículo não ficou pronto")
+	}
+	if utf8.RuneCountInString(reason) > progressReasonMax {
+		return p, invalid("o motivo passa de %d caracteres: resuma em uma frase", progressReasonMax)
+	}
+	err = r.tx(ctx, func(q querier) error {
+		job, e := r.getJob(ctx, q, jobID)
+		if e != nil {
+			return e
+		}
+		apps, e := r.queryApplications(ctx, q, false, `AND a.job_id = ? AND a.status <> ?`, job.ID, AppArchived)
+		if e != nil {
+			return e
+		}
+		if job.Status != JobApproved || len(apps) > 0 {
+			return invalid("o andamento só vale para vaga aprovada que ainda não tem currículo (veja consultar_aprovadas_sem_curriculo)")
+		}
+		now := r.ts()
+		p = ResumeProgress{State: state, Reason: reason, StartedAt: now}
+		var prev, startedAt, updatedAt string
+		e = q.QueryRowContext(ctx, `SELECT state, started_at, updated_at FROM resume_progress WHERE owner_id = ? AND job_id = ?`,
+			r.owner, job.ID).Scan(&prev, &startedAt, &updatedAt)
+		if e != nil && !errors.Is(e, sql.ErrNoRows) {
+			return e
+		}
+		if prev == ProgressDoing && (state != ProgressDoing || !r.stalled(updatedAt)) {
+			p.StartedAt = startedAt
+		}
+		_, e = q.ExecContext(ctx, `INSERT INTO resume_progress (owner_id, job_id, state, reason, started_at, updated_at)
+			VALUES (?,?,?,?,?,?) ON CONFLICT (owner_id, job_id) DO UPDATE SET
+			state = excluded.state, reason = excluded.reason, started_at = excluded.started_at, updated_at = excluded.updated_at`,
+			r.owner, job.ID, p.State, p.Reason, p.StartedAt, now)
+		return e
+	})
+	return
+}
+
+// WaitingForAgent é a lista que o agente recebe: a da tela sem as vagas cujo anúncio
+// saiu do ar.
+func (r *Repo) WaitingForAgent(ctx context.Context) ([]WaitingJob, error) {
+	all, err := r.WaitingResume(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []WaitingJob
+	for _, w := range all {
+		if w.Progress == nil || w.Progress.State != ProgressGone {
+			out = append(out, w)
+		}
+	}
+	return out, nil
 }
 
 // WaitingResume lista as vagas aprovadas sem currículo, da aprovação mais antiga
@@ -419,9 +521,11 @@ func (r *Repo) WaitingResume(ctx context.Context) (out []WaitingJob, err error) 
 		rows, e := q.QueryContext(ctx, `SELECT j.id, j.title, c.name, j.url,
 				COALESCE((SELECT MAX(e.created_at) FROM status_events e
 					WHERE e.owner_id = j.owner_id AND e.entity_type = 'vaga' AND e.entity_id = j.id
-						AND e.kind = 'situacao' AND e.to_status = j.status), j.updated_at) AS approved_at
+						AND e.kind = 'situacao' AND e.to_status = j.status), j.updated_at) AS approved_at,
+				p.state, p.reason, p.started_at, p.updated_at
 			FROM jobs j
 			JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id
+			LEFT JOIN resume_progress p ON p.owner_id = j.owner_id AND p.job_id = j.id
 			WHERE j.owner_id = ? AND j.deleted_at IS NULL AND j.status = ?
 				AND NOT EXISTS (SELECT 1 FROM applications a
 					WHERE a.owner_id = j.owner_id AND a.job_id = j.id AND a.status <> ?)
@@ -432,8 +536,15 @@ func (r *Repo) WaitingResume(ctx context.Context) (out []WaitingJob, err error) 
 		defer rows.Close()
 		for rows.Next() {
 			var w WaitingJob
-			if e := rows.Scan(&w.JobID, &w.Title, &w.CompanyName, &w.URL, &w.ApprovedAt); e != nil {
+			var state, reason, startedAt, updatedAt sql.NullString
+			if e := rows.Scan(&w.JobID, &w.Title, &w.CompanyName, &w.URL, &w.ApprovedAt, &state, &reason, &startedAt, &updatedAt); e != nil {
 				return e
+			}
+			if state.Valid {
+				w.Progress = &ResumeProgress{State: state.String, Reason: reason.String, StartedAt: startedAt.String}
+				if state.String == ProgressDoing && r.stalled(updatedAt.String) {
+					w.Progress.State = ProgressStopped
+				}
 			}
 			out = append(out, w)
 		}

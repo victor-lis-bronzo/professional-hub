@@ -58,6 +58,9 @@ Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (pla
 
 O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
 
+## Andamento do currículo (2026-12-31)
+Uma linha por vaga em `resume_progress`: estado (`fazendo`, `nao_deu_certo`, `anuncio_fora_do_ar`), motivo, começo e último aviso. `parou` é calculado. A linha some quando a candidatura é registrada e junto com a vaga apagada de vez ([[br-046-curriculo-que-nao-terminou-aparece-com-motivo]], [[integracoes-e-mcp]]).
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
 

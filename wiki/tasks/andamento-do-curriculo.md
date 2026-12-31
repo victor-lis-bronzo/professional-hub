@@ -24,11 +24,13 @@ Especificação: [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]].
 - [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-046/E1`: Dado que o agente começou o currículo da vaga da Empresa Exemplo às 14h05, quando o usuário vê as vagas aprovadas às 14h10, então ele vê que o currículo está sendo feito desde 14h05.
-- `BR-046/E2`: Dado que o agente começou às 14h05 e não deu mais notícia, quando o usuário olha às 14h40, então ele vê que o trabalho parou e como pedir de novo.
-- `BR-046/E3`: Dado que o currículo passou de uma página e o agente avisou, quando o usuário vê as vagas aprovadas, então a vaga continua sem currículo, com o motivo "O currículo passou de uma página".
-- `BR-046/E4`: Dado que o agente viu que o anúncio saiu do ar, quando o usuário pede os currículos das aprovadas, então essa vaga fica fora do pedido e mostra "O anúncio saiu do ar".
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-046/E1` | internal/store/applications_progress_test.go | green |  |
+| `BR-046/E2` | internal/store/applications_progress_test.go | green | O texto de como pedir de novo é da tela; aqui a vaga continua na lista do agente. |
+| `BR-046/E3` | internal/store/applications_progress_test.go | green |  |
+| `BR-046/E4` | internal/store/applications_progress_test.go | green |  |
 
 ## Arquivos previstos
 - `internal/db/migrations/` (next free number)
