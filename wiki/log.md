@@ -501,3 +501,6 @@ type: log
 
 ## [2026-12-31] orchestrate | aprovadas-sem-curriculo
 - Entregue [[aprovadas-sem-curriculo]] (#193, PR #236, cycle 0, ci_retries 0): Listar as vagas aprovadas que não têm currículo. Wiki delta: [[integracoes-e-mcp]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | andamento-do-curriculo
+- Entregue [[andamento-do-curriculo]] (#194, PR #241, cycle 0, ci_retries 0): Mostrar o andamento do currículo e por que um não terminou. Wiki delta: [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).
