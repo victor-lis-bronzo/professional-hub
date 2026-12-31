@@ -64,6 +64,9 @@ Uma linha por vaga em `resume_progress`: estado (`fazendo`, `nao_deu_certo`, `an
 ## Origem das afirmações (2026-12-31)
 A candidatura guarda, em JSON, a origem de cada afirmação do currículo no perfil (`cv_origins`) e o que mudou do currículo base (`cv_changes`), na migração 0028 ([[br-045-afirmacao-do-curriculo-aponta-a-origem]], [[integracoes-e-mcp]]).
 
+## O que o usuário quer ver (2026-12-31)
+Migração 0029. `preferences` tem um registro por dono (`owner_id`), com as escolhas em JSON (`data`), criado no primeiro salvamento; sem linha, o hub responde o equivalente dos cortes de hoje. `preferences_history` guarda, a cada mudança, a ação (`salvo` ou `desfeito`), o antes e o depois (`before_data`, `after_data`), o autor (`actor`: `agente`, `usuario` ou `sistema`), o motivo (`reason`) e a data (`created_at`), o que permite desfazer ([[criterios-de-corte]]).
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
 
