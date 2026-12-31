@@ -208,6 +208,27 @@ func TestErroTentaDeNovoEm24Horas(t *testing.T) {
 	}
 }
 
+// Decisão do usuário em 2026-12-31: a verificação que o agente registra não adia a leitura do
+// hub, nem a nova tentativa depois de uma falha.
+func TestVerificacaoDoAgenteNaoAdiaOColetor(t *testing.T) {
+	h := newHub(t)
+	a := h.source("Aurora", "https://jobs.ashbyhq.com/aurora", store.WatchPriorityHigh)
+	b := h.source("Brisa", "https://jobs.ashbyhq.com/brisa", store.WatchPriorityNormal)
+	h.b.fail["brisa"] = ErrTooLarge
+	h.collect()
+	h.now = h.now.Add(20 * time.Hour)
+	for _, id := range []string{a.ID, b.ID} {
+		if _, err := h.RecordSourceCheck(t.Context(), id, true, 4, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.b.asked = nil
+	h.now = h.now.Add(5 * time.Hour)
+	if h.collect(); len(h.b.asked) != 2 {
+		t.Errorf("leu %v, quer as duas", h.b.asked)
+	}
+}
+
 // Uma vaga que o hub não consegue guardar também é erro daquela fonte, e só dela.
 func TestVagaIlegivelEErroDaFonte(t *testing.T) {
 	h := newHub(t)

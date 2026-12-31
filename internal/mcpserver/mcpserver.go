@@ -80,7 +80,8 @@ var toolScopes = map[string]string{
 	"consultar_vagas": auth.ScopeVagasRead, "consultar_vaga": auth.ScopeVagasRead,
 	"consultar_empresa":   auth.ScopeVagasRead,
 	"consultar_watchlist": auth.ScopeVagasRead,
-	"registrar_vaga":      auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
+	"consultar_coletadas": auth.ScopeVagasRead, "dispensar_coletada": auth.ScopeVagasWrite,
+	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
 	"avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
 	"observar_empresa": auth.ScopeVagasWrite, "ativar_fonte": auth.ScopeVagasWrite,
@@ -158,9 +159,10 @@ type checarVagaIn struct {
 }
 
 type registrarVagaIn struct {
-	Title          string            `json:"title" jsonschema:"título da vaga"`
-	URL            string            `json:"url" jsonschema:"endereço (link) da vaga"`
-	Description    string            `json:"description,omitempty" jsonschema:"resumo ou texto da vaga"`
+	FoundID        string            `json:"found_id,omitempty" jsonschema:"id da vaga coletada (consultar_coletadas); com ele, título, endereço, empresa, local e texto vêm do hub e não precisam ser enviados"`
+	Title          string            `json:"title,omitempty" jsonschema:"título da vaga (obrigatório sem found_id)"`
+	URL            string            `json:"url,omitempty" jsonschema:"endereço (link) da vaga (obrigatório sem found_id)"`
+	Description    string            `json:"description,omitempty" jsonschema:"resumo ou texto da vaga; com found_id, só o que falta confirmar (entra antes do texto do anúncio)"`
 	Location       string            `json:"location,omitempty" jsonschema:"local como o anúncio informa (cidade/UF, \"Remoto\"...); mesmo que a vaga seja remota, informe o local que o anúncio cita"`
 	CompanyName    string            `json:"company_name,omitempty" jsonschema:"nome da empresa; obrigatório quando o link é de um site de vagas (LinkedIn, Indeed...)"`
 	CompanyWebsite string            `json:"company_website,omitempty" jsonschema:"site da empresa"`
@@ -414,13 +416,13 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_vaga", Annotations: write("Registrar vaga"),
-		Description: "Registra uma vaga (começa \"para revisar\"; o usuário decide). Exige horário, benefícios e reputação apenas para os pontos que a empresa ainda não tem (com nota e texto, ou só o texto se não há dado). Abaixo do mínimo dos critérios em uso, recusa. Só escopo esta_vaga grava exceção na vaga; os demais gravam na empresa. Cria a empresa se preciso. Repetição e empresa já tentada vêm em warnings."},
+		Description: "Registra uma vaga (começa \"para revisar\"; o usuário decide). Exige horário, benefícios e reputação apenas para os pontos que a empresa ainda não tem (com nota e texto, ou só o texto se não há dado). Abaixo do mínimo dos critérios em uso, recusa. Só escopo esta_vaga grava exceção na vaga; os demais gravam na empresa. Cria a empresa se preciso. Para vaga de consultar_coletadas, envie found_id e as notas: repetir não duplica. Repetição e empresa já tentada vêm em warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in registrarVagaIn) (any, error) {
 			size := ""
 			if in.CompanySize != nil {
 				size = *in.CompanySize
 			}
-			return r.CreateJob(ctx, store.JobInput{Ratings: in.ratings(), RatingScopes: in.scopes(), CompanySize: size, Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location,
+			return r.CreateJob(ctx, store.JobInput{Ratings: in.ratings(), RatingScopes: in.scopes(), CompanySize: size, FoundID: in.FoundID, Title: in.Title, URL: in.URL, Description: in.Description, Location: in.Location,
 				Origin: store.OriginAgent, FoundVia: in.FoundVia, CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite, ResearchLinks: in.ResearchLinks})
 		}))
 
@@ -609,6 +611,7 @@ func (s *Server) register(m *mcp.Server) {
 	addATSTools(m, s)
 	addPDFTool(m, s)
 	addWatchlistTools(m, s)
+	addCollectedTools(m, s)
 
 	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
 		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +

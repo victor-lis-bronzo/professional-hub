@@ -61,16 +61,19 @@ type CompanySource struct {
 	UsualCount      int    `json:"usual_count"`
 	ErrorText       string `json:"error_text,omitempty"`
 	CreatedAt       string `json:"created_at"`
+
+	collectedAt   string // última leitura tentada pelo coletor; a do agente não conta
+	collectFailed bool
 }
 
 const companySourceCols = `id, company_id, url, platform, identifier, active, created_by, active_changed_by,
-	last_checked_at, last_result, last_count, usual_count, error_text, created_at`
+	last_checked_at, last_result, last_count, usual_count, error_text, created_at, collected_at, collect_failed`
 
 func scanCompanySource(s rowScanner) (CompanySource, error) {
 	var src CompanySource
 	var active int
 	err := s.Scan(&src.ID, &src.CompanyID, &src.URL, &src.Platform, &src.Identifier, &active, &src.CreatedBy, &src.ActiveChangedBy,
-		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt)
+		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.collectedAt, &src.collectFailed)
 	src.Active = active == 1
 	return src, err
 }
@@ -250,7 +253,7 @@ func isSourceDue(src CompanySource, priority string, now time.Time) bool {
 	if src.LastCount == 0 && src.UsualCount >= 3 {
 		return true
 	}
-	return checkExpired(src, priority, now)
+	return checkExpired(src.LastCheckedAt, priority, now)
 }
 
 // ListWatchlist lista as fontes ativas do dono, ordenadas por prioridade
@@ -262,7 +265,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT
 			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by, s.active_changed_by,
-			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at,
+			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at, s.collected_at, s.collect_failed,
 			c.name, c.watch_priority, c.watched
 			FROM company_sources s
 			JOIN companies c ON c.owner_id = s.owner_id AND c.id = s.company_id
@@ -279,7 +282,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			var active, watched int
 			if e := rows.Scan(
 				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy, &eItem.ActiveChangedBy,
-				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt,
+				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.collectedAt, &eItem.collectFailed,
 				&eItem.CompanyName, &eItem.WatchPriority, &watched,
 			); e != nil {
 				return e

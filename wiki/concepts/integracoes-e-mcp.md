@@ -6,7 +6,7 @@ tags: [integracoes, mcp]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Integrações e MCP
@@ -29,18 +29,19 @@ Acesso protegido por autenticação ([[autenticacao-mcp-e-ui]]), pois o hub fica
 ## Estado real (2026-12-21)
 Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `registrar_vaga`, `consultar_vagas`, `consultar_vaga`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa`, `registrar_candidatura`, `marcar_candidatura_enviada`, `consultar_candidaturas`, `consultar_candidatura`, `obter_template_cv`, `validar_curriculo`, `editar_vaga`, `contexto_candidatura` (somente leitura) e `registrar_anotacao_candidatura` ([[candidatura-pronta-para-enviar]]). **Ainda não existe** a autenticação definitiva ([[autenticacao-mcp-e-ui]]); hoje o acesso usa um token de API do `.env`.
 
-## Roteiro de busca (2026-12-26, atualizado em 2026-12-30)
+## Roteiro de busca (2026-12-26, atualizado em 2026-12-31)
 `ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
 
-A ordem começa pela watchlist ([[2026-12-30-empresas-watchlist-coletor]]):
-1. Chamar `consultar_watchlist` com `only_due=true`, visitar todas as fontes devolvidas e registrar cada uma com `registrar_verificacao_fonte` (`result: "ok"` com `count`, ou `result: "erro"` com `error_text`). Bloqueio de site vira `erro`, nunca contorno.
-2. Fazer busca aberta com cota menor (mínimo de 6 consultas em ao menos 3 tipos de fonte) para descobrir novas empresas.
-3. Em toda chamada de `registrar_vaga`, informar `found_via` (`"watchlist"` ou `"busca_aberta"`).
-4. O relatório final lista fontes vencidas, verificadas, com falha e não verificadas (com o motivo).
+A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]], [[coletor-mcp-entrega-para-avaliacao]]):
+1. Chamar `consultar_coletadas`, avaliar cada vaga sem abrir o anúncio e registrar (`registrar_vaga` com `found_id`) ou dispensar (`dispensar_coletada`, com motivo).
+2. Chamar `consultar_watchlist` com `only_due=true`: vêm as fontes que o hub não lê ou não conseguiu ler. Visitar todas, menos `jobs.lever.co`, que proíbe agentes de IA (o problema é contado ao usuário), e registrar cada uma com `registrar_verificacao_fonte` (`result: "ok"` com `count`, ou `result: "erro"` com `error_text`). Bloqueio de site vira `erro`, nunca contorno.
+3. Fazer busca aberta com cota menor (mínimo de 6 consultas em ao menos 3 tipos de fonte) para descobrir novas empresas.
+4. Em toda chamada de `registrar_vaga`, informar `found_id` ou `found_via` (`"watchlist"` ou `"busca_aberta"`).
+5. O relatório final lista coletadas avaliadas, registradas e dispensadas, e fontes vencidas, verificadas, com falha e não verificadas (com o motivo).
 
 **Exemplo:** a rodada encontra 2 fontes vencidas (`Empresa Aurora` em `https://carreiras.example.com/aurora` com 3 vagas, registrada como `ok` e vagas com `found_via: "watchlist"`; e `Empresa Brisa` em `https://carreiras.example.com/brisa`, bloqueada e registrada como `erro`). Depois, o agente executa 6 consultas em 3 tipos de fonte (ex.: agregador, ATS e quadro de vagas) e registra eventuais vagas novas com `found_via: "busca_aberta"`.
 
-**Teste:** `TestCriterioAtivo` em `internal/mcpserver/mcpserver_test.go` verifica que `protocolo_de_busca` nomeia `consultar_watchlist`, `registrar_verificacao_fonte`, `registrar_vaga`, `found_via`, as cotas (`6 consultas`, `ao menos 3 tipos`, `30 anúncios`) e os campos do relatório final.
+**Teste:** `TestCriterioAtivo` em `internal/mcpserver/mcpserver_test.go` verifica que `protocolo_de_busca` nomeia `consultar_coletadas`, `dispensar_coletada`, `consultar_watchlist`, `registrar_verificacao_fonte`, `registrar_vaga`, `found_via`, as cotas (`6 consultas`, `ao menos 3 tipos`, `30 anúncios`) e os campos do relatório final. `TestOrdemDoProtocolo`, em `collected_test.go`, verifica a ordem dos passos.
 
 ## Critérios e notas (2026-12-27)
 - `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, inclusive os ocultos; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. As duas pedem o escopo `criterios:escrever`, que é opcional.

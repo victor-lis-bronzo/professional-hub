@@ -437,3 +437,7 @@ type: log
 
 ## [2026-12-31] implement | ativar e desativar fontes na tela
 - Entregue [[ui-ativar-fontes]] (#138). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900. O usuário decidiu mostrar quem mudou a fonte por último.
+
+## [2026-12-31] implement | coletadas entregues ao agente
+- Concluída: [[coletor-mcp-entrega-para-avaliacao]] (issue #108): `consultar_coletadas`, `dispensar_coletada`, `registrar_vaga` com `found_id`, protocolo em três passos, migration 0025 e correção da limpeza da lixeira. Atualizadas: [[integracoes-e-mcp]], [[pipeline-de-vagas]].
+
