@@ -131,6 +131,8 @@ func (r *Repo) queryJobs(ctx context.Context, q querier, where string, args ...a
 // JobInput descreve uma vaga a cadastrar. A empresa pode vir por CompanyID, por
 // nome (e site) ou ser deduzida do endereço da vaga (BR-004).
 type JobInput struct {
+	// FoundID registra uma vaga coletada: título, endereço, empresa, local e texto vêm dela.
+	FoundID        string
 	Title          string
 	URL            string
 	Description    string
@@ -187,6 +189,17 @@ type CompanyRef struct {
 func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err error) {
 	var below string
 	err = r.tx(ctx, func(q querier) (e error) {
+		if in.FoundID != "" {
+			known, e := r.fromCollected(ctx, q, &in)
+			if e != nil {
+				return e
+			}
+			if known != nil {
+				res = JobResult{Job: *known, Company: CompanyRef{ID: known.CompanyID, Name: known.CompanyName}, ResearchLinks: []Link{},
+					Warnings: []Warning{{Code: "vaga_ja_registrada", Message: "esta vaga coletada já virou vaga; nada mudou. Para corrigir as notas, use avaliar_vaga", RelatedID: known.ID}}}
+				return r.withFit(ctx, q, &res.Job)
+			}
+		}
 		if res, e = r.createJob(ctx, q, in, ActorAgent); e != nil {
 			return e
 		}
@@ -262,7 +275,10 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 				return e
 			}
 		}
-		return nil
+		// a coletada recusada sai da lista de avaliação, ou voltaria a cada rodada
+		_, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND url_key = ? AND state = ?`,
+			FoundFiltered, below, r.ts(), r.owner, urlKey, FoundNew)
+		return e
 	})
 	if preserveErr != nil {
 		return JobResult{}, preserveErr
@@ -365,6 +381,11 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 		return JobResult{}, err
 	}
 	if err = r.addEvent(ctx, q, "vaga", id, "situacao", "", status, actor, ""); err != nil {
+		return JobResult{}, err
+	}
+	// a coletada com o mesmo endereço virou esta vaga, tenha vindo por ela ou não
+	if _, err = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, job_id = ?, updated_at = ? WHERE owner_id = ? AND url_key = ? AND state IN (?, ?)`,
+		FoundPromoted, id, now, r.owner, urlKey, FoundNew, FoundFiltered); err != nil {
 		return JobResult{}, err
 	}
 	saved := []Link{}

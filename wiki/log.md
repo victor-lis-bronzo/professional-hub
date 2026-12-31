@@ -431,3 +431,6 @@ type: log
 
 ## [2026-12-31] implement | foco ao abrir, voltar e fechar diálogos
 - Entregue [[ui-foco-ao-abrir-e-voltar]] (#152). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | coletadas entregues ao agente
+- Concluída: [[coletor-mcp-entrega-para-avaliacao]] (issue #108): `consultar_coletadas`, `dispensar_coletada`, `registrar_vaga` com `found_id`, protocolo em três passos, migration 0025 e correção da limpeza da lixeira. Atualizadas: [[integracoes-e-mcp]], [[pipeline-de-vagas]].

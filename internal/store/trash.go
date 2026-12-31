@@ -101,6 +101,8 @@ func (s *Store) PurgeTrash(ctx context.Context, before time.Time) (keys []string
 			`DELETE FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < ?1`,
 			`DELETE FROM application_notes WHERE deleted_at IS NOT NULL AND deleted_at < ?1`,
 			`DELETE FROM status_events WHERE entity_type = 'vaga' AND entity_id IN (SELECT id FROM jobs WHERE deleted_at IS NOT NULL AND deleted_at < ?1)`,
+			// a vaga guardada fica sem a vaga, para o coletor não trazer de volta o que o usuário apagou
+			`UPDATE found_jobs SET job_id = NULL WHERE job_id IN (SELECT id FROM jobs WHERE deleted_at IS NOT NULL AND deleted_at < ?1)`,
 			`DELETE FROM jobs WHERE deleted_at IS NOT NULL AND deleted_at < ?1`,
 			// a marca fica, para uma importação não trazer de volta o que o usuário apagou
 			`INSERT INTO profile_discarded (owner_id, ref_hash) SELECT owner_id, ref_hash FROM profile_items

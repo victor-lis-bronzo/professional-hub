@@ -26,7 +26,7 @@ Periodic run that fills `found_jobs` and updates source status.
 ## Resultado
 - **Migration 0024:** `found_jobs` ganha `source_id`, que volta a ser nulo se a fonte for apagada, e `facts`, a ficha em JSON.
 - **Agendamento:** a cada 15 minutos o hub procura fontes no prazo e lê uma por vez. Só entra fonte ativa, de empresa observada e com leitor.
-- **Prazo:** alta 24 h, normal 72 h, contado da última verificação. Depois de um erro, a nova tentativa é em 24 h, em qualquer prioridade. A leitura começa até 30 minutos antes, para a fonte não aparecer como vencida enquanto espera a vez. Assim uma fonte quebrada não é chamada a cada rodada. "Verificar agora" não espera o prazo.
+- **Prazo:** alta 24 h, normal 72 h, contado da última verificação (desde a [[coletor-mcp-entrega-para-avaliacao]], só da última leitura do coletor). Depois de um erro, a nova tentativa é em 24 h, em qualquer prioridade. A leitura começa até 30 minutos antes, para a fonte não aparecer como vencida enquanto espera a vez. Assim uma fonte quebrada não é chamada a cada rodada. "Verificar agora" não espera o prazo.
 - **Repetição:** vaga que já está em `jobs` ou `found_jobs`, pelo `url_key`, é ignorada; a da lixeira também. A ficha só é montada para as novas.
 - **Gravação:** a leitura da rede termina antes de abrir a transação; as vagas e a situação da fonte entram juntas.
 - **Falha:** o texto do erro fica na fonte, e as outras seguem. Uma vaga com endereço inválido é erro da fonte inteira. Se quem pediu desiste no meio, nada é registrado.
@@ -39,5 +39,5 @@ Periodic run that fills `found_jobs` and updates source status.
 
 ## Limites conhecidos
 - Vaga já guardada não é atualizada nem retirada quando muda ou fecha na plataforma.
-- Vaga apagada pelo usuário só é reconhecida enquanto está na lixeira. Depois da limpeza (30 dias), volta como nova se o anúncio continuar aberto.
+- Vaga apagada pelo usuário só é reconhecida enquanto está na lixeira. Depois da limpeza (30 dias), volta como nova se o anúncio continuar aberto. A que veio do coletor não volta, desde a [[coletor-mcp-entrega-para-avaliacao]].
 - Mudar um critério não refaz o filtro do que já foi coletado.
