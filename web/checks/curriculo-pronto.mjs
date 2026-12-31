@@ -52,6 +52,8 @@ async function sceneApi(req, url, send) {
   for await (const chunk of req) body += chunk
   if (url.pathname === '/api/applications') return send(200, { applications: scene.apps.map(asApp) })
   if (url.pathname === '/api/applications/waiting-resume') return send(200, { items: [] })
+  if (scene.watched && url.pathname === '/api/companies/c-aurora') return send(200, { ...company, watched: true })
+  if (scene.watched && url.pathname === '/api/watchlist') return send(200, { companies: [{ id: company.id, sources: [] }] })
   if (url.pathname === '/api/cv-template') return send(200, { source: '#set page(paper: "a4")\nMaria Exemplo Silva' })
   const [, id, rest] = url.pathname.match(/^\/api\/applications\/([\w-]+)(\/.*)?$/) ?? []
   const c = scene.apps.find((x) => x.id === id)
@@ -67,6 +69,10 @@ async function sceneApi(req, url, send) {
     return send(200, reviewOf(c))
   }
   if (c && rest === '/review/file') return send(422, { error: 'o hub não conseguiu ler o PDF' })
+  if (c && req.method === 'POST' && rest === '/status' && scene.refuse) {
+    scene.refuse(c)
+    return send(409, { error: 'a revisão de ATS não está aprovada: há 1 lacuna(s) para o usuário aceitar na tela do hub' })
+  }
   if (c && req.method === 'POST' && rest === '/status') {
     posts.push({ path: `${id}${rest}`, ...JSON.parse(body) })
     c.status = 'enviada'
@@ -236,6 +242,28 @@ await withPage(router, async ({ cdp, run, until, button, open, check }) => {
     await until(`document.activeElement?.innerText === 'Desenvolvedor Júnior'`)
     check(true, `tela-curriculo/T6 ${size}: o foco vai para o título da próxima`)
   }
+
+  // o hub recusa o envio porque algo mudou com a página aberta
+  scene = newScene()
+  scene.refuse = (c) => { c.gaps = [gap('Rust', 'A vaga cita como desejável')] }
+  await open('#/candidaturas/pronta')
+  await until(`${title} === 'Pessoa Desenvolvedora Back-end'`)
+  await run(`${main}.click()`)
+  await until(`!!document.querySelector('dialog[open]')`)
+  await run(`${button('Já enviei')}.click()`)
+  await until(`${main}.disabled`)
+  const refused = await run(txt('.read'))
+  check(refused.includes('O currículo mudou desde que você abriu') && refused.includes('Seguir sem este') && !refused.includes('Pronto para enviar') && await run('location.hash') === '#/candidaturas/pronta' && !banned.test(refused), 'envio recusado: a tela mostra o currículo de agora, sem o texto do hub', refused)
+
+  // empresa observada sem página de vagas: o aviso do andamento, sem palavra proibida
+  scene = newScene()
+  scene.watched = true
+  await open('#/candidaturas/falta')
+  await until(`${title} === 'Desenvolvedor de APIs Júnior'`)
+  await run(`${button('Andamento, anexos e anotações')}.click()`)
+  await until(`${txt('.company-watch')}.includes('Nenhuma vaga está sendo buscada aqui')`)
+  const watched = await run(txt('.read'))
+  check(watched.includes('Adicione a página de vagas na página da empresa.') && !banned.test(watched), 'o aviso de busca de vagas não usa palavra proibida', watched.match(banned)?.[0])
 
   // o que trava o envio antes de tudo também aparece no topo
   scene = newScene()

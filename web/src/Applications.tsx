@@ -218,6 +218,11 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
       })
       .catch((err: Error) => setError(err.message))
   }
+  // o aviso de erro fica no topo: leva a tela até ele, no celular e no computador
+  function showTop() {
+    window.scrollTo(0, 0)
+    document.querySelector('.read .scroll')?.scrollTo(0, 0)
+  }
   // "Seguir sem os N" e "Desfazer": vale para a lista que estava à vista (BR-044).
   async function decide(id: string, accepted: boolean, seen: Gap[]) {
     if (!seen.length) return
@@ -239,8 +244,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
       await refresh(id)
       if (openId.current !== id) return
       setError(changed ? 'A lista mudou desde que você abriu. Confira os itens de novo.' : (e as Error).message)
-      if (changed) window.scrollTo(0, 0)
-      if (changed) document.querySelector('.read .scroll')?.scrollTo(0, 0)
+      if (changed) showTop()
     } finally { setBusy(false) }
   }
   // Depois de enviar, abre a próxima da lista.
@@ -317,7 +321,15 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         setError(''); setUndo(undefined); setSaid(`${a.job_title}: ${status}`)
         if (status === 'enviada') { advance(a.id); return }
         load(); refresh(a.id)
-      }).catch((e: Error) => setError(e.message))
+      }).catch(async (e: Error & { status?: number }) => {
+        if (status !== 'enviada' || e.status !== 409) { setError(e.message); return }
+        // o currículo ou a conferência mudaram com a página aberta: mostra o de agora
+        await refresh(a.id)
+        load()
+        if (openId.current !== a.id) return
+        setError('O currículo mudou desde que você abriu. Confira de novo antes de enviar.')
+        showTop()
+      })
   }
   async function makePdf(a: Application, wanted: boolean) {
     const download = wanted || !canEmbed() // sem prévia no aparelho, o PDF é baixado

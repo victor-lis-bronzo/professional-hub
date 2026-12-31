@@ -88,15 +88,20 @@ export function AtsReview({ appId, review: v, checking, fileError, onCheck, onCh
 }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // o hub recusa quando a lista já é outra; a mensagem dele usa nomes internos
+  const refused = (e: Error & { status?: number }) => {
+    setError(e.status === 404 || e.status === 422 ? 'A lista mudou desde que você abriu. Confira os itens de novo.' : e.message)
+    onChange()
+  }
   const accept = (criterion: string, term: string, detail: string, accepted: boolean) => {
     setBusy(true)
     call('PUT', `/applications/${appId}/review/gaps`, { criterion, term, detail, accepted })
-      .then(() => { setError(''); onChange() }).catch((e: Error) => { setError(e.message); onChange() }).finally(() => setBusy(false))
+      .then(() => { setError(''); onChange() }).catch(refused).finally(() => setBusy(false))
   }
   const choose = (term: string, detail: string, choice: string) => {
     setBusy(true)
     call('PUT', `/applications/${appId}/review/terms`, { term, detail, choice })
-      .then(() => { setError(''); onChange() }).catch((e: Error) => { setError(e.message); onChange() }).finally(() => setBusy(false))
+      .then(() => { setError(''); onChange() }).catch(refused).finally(() => setBusy(false))
   }
   const failed = v.criteria.some((c) => c.status === 'corrigir' && ['texto', 'pagina', 'contato'].includes(c.key))
   const agent = v.state === 'sem_revisao' || v.state === 'desatualizada'
