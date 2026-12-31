@@ -20,18 +20,20 @@ type board struct {
 	jobs  map[string][]Posting
 	fail  map[string]error
 	asked []string
+	cut   map[string]int                      // vagas que a página anuncia, quando o leitor não chega ao fim
 	hook  func(ctx context.Context, s Source) // roda durante a "chamada de rede"
 }
 
-func (b *board) fetch(ctx context.Context, s Source) ([]Posting, error) {
+func (b *board) fetch(ctx context.Context, s Source) (Reading, error) {
 	b.asked = append(b.asked, s.Identifier)
 	if b.hook != nil {
 		b.hook(ctx, s)
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return Reading{}, err
 	}
-	return b.jobs[s.Identifier], b.fail[s.Identifier]
+	announced, cut := b.cut[s.Identifier]
+	return Reading{Postings: b.jobs[s.Identifier], Complete: !cut, Announced: announced}, b.fail[s.Identifier]
 }
 
 func post(n int, title string) Posting {
@@ -53,7 +55,7 @@ func newHub(t *testing.T) *hub {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	h := &hub{t: t, st: store.New(d), now: time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC), b: &board{jobs: map[string][]Posting{}, fail: map[string]error{}}}
+	h := &hub{t: t, st: store.New(d), now: time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC), b: &board{jobs: map[string][]Posting{}, fail: map[string]error{}, cut: map[string]int{}}}
 	h.st.SetClock(func() time.Time { return h.now })
 	h.Repo = h.st.ForOwner("dono")
 	h.run = NewRunner(h.b.fetch)
@@ -167,6 +169,70 @@ func TestLeituraDiaria(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A leitura pela metade guarda as vagas, mas não conta como leitura boa: não mexe no costume
+// nem nas vagas que não vieram, e é tentada de novo às 7h.
+func TestLeituraPelaMetadeNaoContaComoBoa(t *testing.T) {
+	h := newHub(t)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
+	h.b.jobs["aurora"] = []Posting{post(1, "Dev"), post(2, "Dev"), post(3, "Dev")}
+	h.at(sp(30, 6, 0))
+
+	h.b.jobs["aurora"], h.b.cut["aurora"] = []Posting{post(4, "Dev")}, 0
+	h.at(sp(31, 6, 0))
+	s := h.status(a.ID)
+	if s.Status != store.SourceStatusPartial || s.LastResult != store.SourceResultPartial || s.LastCount != 1 || s.UsualCount != 3 {
+		t.Fatalf("fonte = %+v", s)
+	}
+	if n := h.found(store.FoundNew); len(n) != 4 {
+		t.Errorf("novas = %+v", n)
+	}
+	if due, err := h.ListWatchlist(t.Context(), true); err != nil || len(due) != 1 || due[0].Status != store.SourceStatusPartial || due[0].LastResult != store.SourceResultPartial {
+		t.Errorf("para o agente = %+v %v", due, err)
+	}
+	if w, err := h.GetWatchlist(t.Context()); err != nil || w.Totals.Problems != 1 || w.Companies[0].Status != store.SourceStatusPartial {
+		t.Errorf("watchlist = %+v %v", w, err)
+	}
+	if w, err := h.st.ForOwner("outro").GetWatchlist(t.Context()); err != nil || len(w.Companies) != 0 {
+		t.Errorf("outro dono = %+v %v", w, err)
+	}
+	if err := h.st.ForOwner("outro").RecordPartialCollection(t.Context(), a.ID, 1, 9, nil); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("outro dono gravou: %v", err)
+	}
+	if got := h.at(sp(31, 7, 0)); got != "[aurora]" {
+		t.Errorf("7h: leu %s", got)
+	}
+
+	// uma leitura inteira depois apaga a marca
+	delete(h.b.cut, "aurora")
+	h.at(sp(32, 6, 0))
+	if s := h.status(a.ID); s.Status != store.SourceStatusUpToDate || s.LastResult != store.SourceResultOK || s.AnnouncedCount != 0 {
+		t.Errorf("depois da inteira = %+v", s)
+	}
+}
+
+// A falha e a verificação do agente também apagam a marca; a página vazia suspeita continua
+// valendo mais que a leitura pela metade.
+func TestMarcaDeMetadeSaiDaFonte(t *testing.T) {
+	h := newHub(t)
+	a := h.source("Aurora", "https://jobs.lever.co/aurora")
+	h.b.jobs["aurora"], h.b.cut["aurora"] = []Posting{post(1, "Dev")}, 9
+	h.collect()
+	for _, ok := range []bool{false, true} {
+		s, err := h.RecordSourceCheck(t.Context(), a.ID, ok, 3, "tempo esgotado")
+		if err != nil || s.AnnouncedCount != 0 || s.LastResult == store.SourceResultPartial {
+			t.Errorf("verificação %v = %+v %v", ok, s, err)
+		}
+		h.collect()
+		if _, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.b.jobs["aurora"] = nil
+	if s, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil || s.Status != store.SourceStatusSuspiciousEmpty {
+		t.Errorf("vazia = %+v %v", s, err)
+	}
 }
 
 // Ler fora de hora ("Testar agora") não muda o horário do dia seguinte; as páginas saem da
@@ -471,17 +537,17 @@ func TestVerificarAgoraRecusa(t *testing.T) {
 func TestUmaFontePorVez(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		busy, most := 0, 0
-		r := NewRunner(func(context.Context, Source) ([]Posting, error) {
+		r := NewRunner(func(context.Context, Source) (Reading, error) {
 			busy++
 			most = max(most, busy)
 			time.Sleep(time.Second)
 			busy--
-			return []Posting{post(1, "Dev")}, nil
+			return Reading{Postings: []Posting{post(1, "Dev")}, Complete: true}, nil
 		})
 		done := make(chan error)
 		for range 3 {
 			go func() {
-				_, n, err := r.Test(t.Context(), "https://jobs.lever.co/aurora")
+				_, n, _, err := r.Test(t.Context(), "https://jobs.lever.co/aurora")
 				if err == nil && n != 1 {
 					err = fmt.Errorf("contou %d", n)
 				}
@@ -503,14 +569,14 @@ func TestTestarEndereco(t *testing.T) {
 	h := newHub(t)
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev"), post(2, "Dev")}
 	h.b.fail["sumiu"] = ErrNotFound
-	if p, n, err := h.run.Test(t.Context(), "https://jobs.lever.co/aurora"); p != Lever || n != 2 || err != nil {
-		t.Errorf("%q %d %v", p, n, err)
+	if p, n, complete, err := h.run.Test(t.Context(), "https://jobs.lever.co/aurora"); p != Lever || n != 2 || !complete || err != nil {
+		t.Errorf("%q %d %v %v", p, n, complete, err)
 	}
-	if p, _, err := h.run.Test(t.Context(), "https://jobs.lever.co/sumiu"); p != Lever || !errors.Is(err, ErrNotFound) {
+	if p, _, _, err := h.run.Test(t.Context(), "https://jobs.lever.co/sumiu"); p != Lever || !errors.Is(err, ErrNotFound) {
 		t.Errorf("%q %v", p, err)
 	}
 	h.b.asked = nil
-	if p, _, err := h.run.Test(t.Context(), "https://cais.example.com/vagas"); p != store.SourcePlatformPage || err != nil || len(h.b.asked) != 0 {
+	if p, _, _, err := h.run.Test(t.Context(), "https://cais.example.com/vagas"); p != store.SourcePlatformPage || err != nil || len(h.b.asked) != 0 {
 		t.Errorf("página própria: %q %v %v", p, err, h.b.asked)
 	}
 	if len(h.found(store.FoundNew)) != 0 {

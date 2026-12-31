@@ -26,6 +26,7 @@ Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 ## Como o hub faz
 - O coletor acorda a cada 15 minutos, então a leitura das 6h começa entre 6h00 e 6h15.
 - As páginas saem da leitura mais antiga para a mais nova.
+- Uma leitura pela metade (BR-051) não conta como boa: é tentada de novo às 7h, como uma falha.
 - Uma página que o hub nunca leu é lida na rodada seguinte, sem esperar as 6h.
 - Uma verificação vale 25 horas; depois disso a página aparece como vencida.
 

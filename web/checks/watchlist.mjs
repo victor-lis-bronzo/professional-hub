@@ -125,6 +125,19 @@ let watchlist = {
   },
 }
 
+// A mesma página lida pela metade (BR-051): com o total anunciado, sem ele, e uma situação
+// que a tela não conhece.
+const halfRead = (status, announced) => ({
+  companies: [{
+    id: 'c-exemplo', name: 'Empresa Exemplo', watched: true, status,
+    sources: [{
+      id: 's-m', company_id: 'c-exemplo', url: 'https://boards.greenhouse.io/exemplo', platform: 'greenhouse', identifier: 'exemplo', active: true,
+      created_by: 'usuario', last_checked_at: hoursAgo(1), last_result: 'parcial', last_count: 40, usual_count: 60, announced_count: announced, status, created_at: hoursAgo(48),
+    }],
+  }],
+  totals: { watched_companies: 1, sources: 1, problems: 1, without_source: 0 },
+})
+
 let emptyMode = false
 let hold = null // enquanto existir, GET /watchlist espera por ela
 const sourcePosts = []
@@ -343,6 +356,34 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     const left = await run(`document.querySelector('.queue').innerText`)
     check(left.includes('Empresa Aurora') && !left.includes('Loja Fictícia'), `celular ${width}x${height}: desligar a busca em empresa sem fonte volta para a watchlist`, left)
   }
+
+  // Leitura pela metade
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+  const shows = async (data) => {
+    watchlist = data
+    await open('#/empresas')
+    await open('#/empresas/watchlist/c-exemplo')
+    await until(`!!document.querySelector('.records .tag') && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo'`)
+    return run(`({ tag: document.querySelector('.records .tag').innerText.trim(), record: document.querySelector('.records').innerText, row: document.querySelector('.queue .row').innerText })`)
+  }
+  const half = await shows(halfRead('parcial', 60))
+  check(
+    half.tag === 'pela metade' && half.record.includes('Li 40 vagas, mas a página tem mais.') && half.row.includes('Li 40 vagas, mas a página tem mais'),
+    'BR-051/E1: a leitura aparece como "pela metade", com "Li 40 vagas, mas a página tem mais"',
+    JSON.stringify(half),
+  )
+  const unknownTotal = await shows(halfRead('parcial', undefined))
+  check(
+    unknownTotal.tag === 'pela metade' && unknownTotal.record.includes('Pela metade. 40 vagas lidas.') && !unknownTotal.record.includes('tem mais'),
+    'BR-051/E2: sem total anunciado, aparece "pela metade" sem afirmar quantas faltam',
+    JSON.stringify(unknownTotal),
+  )
+  const unknown = await shows(halfRead('outra_coisa', 0))
+  check(
+    unknown.tag === 'situação desconhecida' && !/vagas lidas|atrasada|sem fonte/i.test(unknown.record),
+    'situação que a tela não conhece não vira "em dia" nem "sem fonte"',
+    JSON.stringify(unknown),
+  )
 
   // Empty state
   emptyMode = true

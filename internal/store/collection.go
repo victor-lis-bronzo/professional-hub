@@ -72,6 +72,24 @@ func (r *Repo) UnknownURLs(ctx context.Context, urls []string) (out []string, er
 // RecordCollection guarda, de uma vez só, as vagas novas de uma leitura e a situação da
 // fonte. count é quantas vagas a fonte publicou, já conhecidas ou não.
 func (r *Repo) RecordCollection(ctx context.Context, sourceID string, count int, jobs []CollectedJob) error {
+	return r.recordCollection(ctx, sourceID, jobs, false, func(q querier, src CompanySource) error {
+		return r.saveSourceCheck(ctx, q, src, true, count, "")
+	})
+}
+
+// RecordPartialCollection guarda uma leitura que não chegou ao fim da lista (BR-051): as
+// vagas entram, a fonte fica marcada e o costume dela não muda. Ela não conta como leitura
+// boa, e é tentada de novo como uma falha. announced zero é total desconhecido.
+func (r *Repo) RecordPartialCollection(ctx context.Context, sourceID string, count, announced int, jobs []CollectedJob) error {
+	return r.recordCollection(ctx, sourceID, jobs, true, func(q querier, src CompanySource) error {
+		_, err := q.ExecContext(ctx, `UPDATE company_sources
+			SET last_checked_at = ?, last_result = ?, last_count = ?, error_text = '', partial = 1, announced_count = ?
+			WHERE owner_id = ? AND id = ?`, r.ts(), SourceResultOK, count, max(announced, 0), r.owner, src.ID)
+		return err
+	})
+}
+
+func (r *Repo) recordCollection(ctx context.Context, sourceID string, jobs []CollectedJob, failed bool, check func(querier, CompanySource) error) error {
 	return r.tx(ctx, func(q querier) error {
 		src, e := r.getCompanySource(ctx, q, sourceID)
 		if e != nil {
@@ -98,10 +116,10 @@ func (r *Repo) RecordCollection(ctx context.Context, sourceID string, count int,
 				return e
 			}
 		}
-		if e := r.saveSourceCheck(ctx, q, src, true, count, ""); e != nil {
+		if e := check(q, src); e != nil {
 			return e
 		}
-		return r.markCollected(ctx, q, src.ID, false)
+		return r.markCollected(ctx, q, src.ID, failed)
 	})
 }
 

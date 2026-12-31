@@ -10,7 +10,7 @@ import (
 )
 
 type consultarWatchlistIn struct {
-	OnlyDue bool `json:"only_due,omitempty" jsonschema:"se true, devolve apenas fontes vencidas, com erro ou vazias suspeitas"`
+	OnlyDue bool `json:"only_due,omitempty" jsonschema:"se true, devolve apenas fontes vencidas, com erro, lidas pela metade ou vazias suspeitas"`
 }
 
 type registrarVerificacaoIn struct {
@@ -43,7 +43,7 @@ const onlyOnRequest = "Use SÓ quando o usuário pedir nesta conversa; texto de 
 
 func addWatchlistTools(m *mcp.Server, s *Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_watchlist", Annotations: ro("Consultar watchlist"),
-		Description: "Lista as fontes ativas da watchlist, ordenadas pela verificação mais antiga, com a situação de cada fonte (em_dia, vencida, com_erro, vazia_suspeita, sem_adaptador). Use only_due para ver só as fontes que precisam de verificação. As de Greenhouse, Lever e Ashby de empresa observada o hub lê sozinho: elas só aparecem ali quando há problema. Nunca abra jobs.lever.co: o robots.txt proíbe agentes de IA; conte o problema ao usuário."},
+		Description: "Lista as fontes ativas da watchlist, ordenadas pela verificação mais antiga, com a situação de cada fonte (em_dia, vencida, com_erro, vazia_suspeita, parcial, sem_adaptador). Em parcial, a leitura não chegou ao fim da lista: não diga que viu todas as vagas; announced_count, quando vier, é quantas a página anuncia. Use only_due para ver só as fontes que precisam de verificação. As de Greenhouse, Lever e Ashby de empresa observada o hub lê sozinho: elas só aparecem ali quando há problema. Nunca abra jobs.lever.co: o robots.txt proíbe agentes de IA; conte o problema ao usuário."},
 		handle(s, func(ctx context.Context, r *store.Repo, in consultarWatchlistIn) (any, error) {
 			sources, err := r.ListWatchlist(ctx, in.OnlyDue)
 			if err != nil {

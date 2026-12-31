@@ -24,7 +24,7 @@ type greenhouseJob struct {
 
 // fetchGreenhouse: a API devolve tudo em uma resposta e informa o total.
 // https://docs.greenhouse.io/job-board.html
-func fetchGreenhouse(ctx context.Context, c *Client, s Source) ([]Posting, error) {
+func fetchGreenhouse(ctx context.Context, c *Client, s Source) (Reading, error) {
 	u := &url.URL{Scheme: "https", Host: hostGreenhouse, Path: "/v1/boards/" + s.Identifier + "/jobs", RawQuery: "content=true"}
 	var out []Posting
 	var meta struct {
@@ -42,10 +42,15 @@ func fetchGreenhouse(ctx context.Context, c *Client, s Source) ([]Posting, error
 		}, map[string]any{"meta": &meta})
 	})
 	if err != nil {
-		return nil, err
+		return Reading{}, err
 	}
-	if meta.Total == nil || *meta.Total != len(out) {
-		return nil, fmt.Errorf("%w: o total informado não bate com as vagas recebidas", ErrIncomplete)
+	switch {
+	case meta.Total == nil:
+		return Reading{Postings: out, Reason: "a resposta não informa o total de vagas"}, nil
+	case *meta.Total > len(out):
+		return Reading{Postings: out, Announced: *meta.Total, Reason: "vieram menos vagas que o total informado"}, nil
+	case *meta.Total < len(out):
+		return Reading{}, fmt.Errorf("%w: vieram mais vagas que o total informado", ErrIncomplete)
 	}
-	return out, nil
+	return Reading{Postings: out, Complete: true}, nil
 }

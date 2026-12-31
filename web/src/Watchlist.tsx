@@ -14,8 +14,16 @@ export function sourceStatusLabel(s: SourceStatus): string {
   if (s === 'sem_adaptador') return 'sem adaptador'
   if (s === 'com_erro') return 'com erro'
   if (s === 'vazia_suspeita') return 'vazia suspeita'
+  if (s === 'parcial') return 'pela metade'
   if (s === 'vencida') return 'vencida'
-  return 'sem fonte'
+  if (s === 'sem_fonte') return 'sem fonte'
+  return 'situação desconhecida' // um hub mais novo que a tela: não afirmar nada
+}
+
+// Só quando a página anuncia mais do que veio dá para dizer que ela tem mais (BR-051).
+function missingLine(s: WatchlistSource): string {
+  if ((s.announced_count ?? 0) <= s.last_count) return ''
+  return `Li ${plural(s.last_count, 'vaga', 'vagas')}, mas a página tem mais`
 }
 
 export function detectSourcePlatform(raw: string): { platform: SourcePlatform; identifier: string } | null {
@@ -70,8 +78,10 @@ function sourceDetailLine(s: WatchlistSource, watched: boolean): string {
     const usual = s.usual_count > 0 ? ` Costuma ter ${s.usual_count}.` : ''
     return `${when}0 vagas lidas.${usual}`
   }
+  if (s.status === 'parcial') return `${when}Pela metade. ${missingLine(s) || plural(s.last_count, 'vaga lida', 'vagas lidas')}.`
   if (s.status === 'vencida') return s.last_checked_at ? `${when}Verificação atrasada.` : 'Ainda não verificada.'
-  return `${when}${plural(s.last_count, 'vaga lida', 'vagas lidas')}.`
+  if (s.status === 'em_dia') return `${when}${plural(s.last_count, 'vaga lida', 'vagas lidas')}.`
+  return `${when}Situação desconhecida.`
 }
 
 // Quem ativou ou desativou por último; vazio quando o servidor não sabe.
@@ -95,6 +105,7 @@ export function rowNeedLine(c: WatchlistCompany): string {
   if (c.status === 'vazia_suspeita') {
     return src.usual_count > 0 ? `Vazia suspeita: costuma ter ${src.usual_count}` : 'Vazia suspeita'
   }
+  if (c.status === 'parcial') return ['Pela metade', missingLine(src)].filter(Boolean).join('. ')
   if (c.status === 'vencida') return 'Verificação atrasada'
   return ''
 }

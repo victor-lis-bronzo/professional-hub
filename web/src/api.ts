@@ -82,12 +82,13 @@ export type CompanyRating = {
   origin: 'agente' | 'usuario'; scope: RatingScope; created_at: string
 }
 export type SourcePlatform = 'greenhouse' | 'lever' | 'ashby' | 'pagina'
-export type SourceStatus = 'sem_adaptador' | 'com_erro' | 'vazia_suspeita' | 'vencida' | 'em_dia' | 'sem_fonte'
+export type SourceStatus = 'sem_adaptador' | 'com_erro' | 'vazia_suspeita' | 'parcial' | 'vencida' | 'em_dia' | 'sem_fonte'
 export type CompanySource = {
   id: string; company_id: string; url: string; platform: SourcePlatform; identifier?: string
   active: boolean; created_by: 'agente' | 'usuario'
   active_changed_by?: 'agente' | 'usuario' // ausente: autor desconhecido
-  last_checked_at?: string; collected_at?: string; collect_failed?: boolean; last_result: '' | 'ok' | 'erro'
+  last_checked_at?: string; collected_at?: string; collect_failed?: boolean; last_result: '' | 'ok' | 'erro' | 'parcial'
+  announced_count?: number // em leitura pela metade: quantas a página anuncia
   last_count: number; usual_count: number; error_text?: string; created_at: string
 }
 export type WatchlistSource = CompanySource & { status: SourceStatus }

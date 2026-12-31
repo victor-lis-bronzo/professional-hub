@@ -26,6 +26,8 @@ const (
 	SourceResultNone  = ""
 	SourceResultOK    = "ok"
 	SourceResultError = "erro"
+	// SourceResultPartial é calculado: a leitura não chegou ao fim da lista (BR-051).
+	SourceResultPartial = "parcial"
 )
 
 // Situação calculada de uma fonte (ou da empresa observada sem fonte ativa).
@@ -33,6 +35,7 @@ const (
 	SourceStatusNoAdapter       = "sem_adaptador"
 	SourceStatusError           = "com_erro"
 	SourceStatusSuspiciousEmpty = "vazia_suspeita"
+	SourceStatusPartial         = "parcial"
 	SourceStatusOverdue         = "vencida"
 	SourceStatusUpToDate        = "em_dia"
 	SourceStatusNoSource        = "sem_fonte"
@@ -56,22 +59,34 @@ type CompanySource struct {
 	UsualCount      int    `json:"usual_count"`
 	ErrorText       string `json:"error_text,omitempty"`
 	CreatedAt       string `json:"created_at"`
+	// AnnouncedCount é quantas vagas a página anunciou em uma leitura pela metade; 0, não se sabe.
+	AnnouncedCount int `json:"announced_count,omitempty"`
 
 	// CollectedAt é a última leitura tentada pelo coletor; a do agente não conta.
 	CollectedAt   string `json:"collected_at,omitempty"`
-	CollectFailed bool   `json:"collect_failed,omitempty"`
+	CollectFailed bool   `json:"collect_failed,omitempty"` // a última leitura dele não foi boa
 }
 
 const companySourceCols = `id, company_id, url, platform, identifier, active, created_by, active_changed_by,
-	last_checked_at, last_result, last_count, usual_count, error_text, created_at, collected_at, collect_failed`
+	last_checked_at, last_result, last_count, usual_count, error_text, created_at, collected_at, collect_failed, partial, announced_count`
 
 func scanCompanySource(s rowScanner) (CompanySource, error) {
 	var src CompanySource
 	var active int
+	var partial bool
 	err := s.Scan(&src.ID, &src.CompanyID, &src.URL, &src.Platform, &src.Identifier, &active, &src.CreatedBy, &src.ActiveChangedBy,
-		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.CollectedAt, &src.CollectFailed)
+		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.CollectedAt, &src.CollectFailed, &partial, &src.AnnouncedCount)
 	src.Active = active == 1
+	src.markPartial(partial)
 	return src, err
+}
+
+// markPartial troca o "ok" guardado quando a leitura ficou pela metade: nenhuma resposta
+// pode apresentá-la como completa (BR-051).
+func (src *CompanySource) markPartial(partial bool) {
+	if partial && src.LastResult == SourceResultOK {
+		src.LastResult = SourceResultPartial
+	}
 }
 
 // DetectSourcePlatform identifica a plataforma e o identificador somente pela
@@ -147,6 +162,9 @@ func SourceStatus(src CompanySource, now time.Time) string {
 	if src.LastCount == 0 && src.UsualCount >= 3 {
 		return SourceStatusSuspiciousEmpty
 	}
+	if src.LastResult == SourceResultPartial {
+		return SourceStatusPartial
+	}
 	if src.LastCheckedAt == "" {
 		return SourceStatusOverdue
 	}
@@ -174,8 +192,10 @@ func CompanyWatchStatus(watched bool, sources []CompanySource, now time.Time) st
 	rank := func(status string) int {
 		switch status {
 		case SourceStatusError:
-			return 5
+			return 6
 		case SourceStatusSuspiciousEmpty:
+			return 5
+		case SourceStatusPartial:
 			return 4
 		case SourceStatusOverdue:
 			return 3
@@ -253,7 +273,7 @@ type WatchlistEntry struct {
 }
 
 func isSourceDue(src CompanySource, now time.Time) bool {
-	if src.LastResult == SourceResultError {
+	if src.LastResult == SourceResultError || src.LastResult == SourceResultPartial {
 		return true
 	}
 	if src.LastCount == 0 && src.UsualCount >= 3 {
@@ -271,7 +291,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT
 			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by, s.active_changed_by,
-			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at, s.collected_at, s.collect_failed,
+			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at, s.collected_at, s.collect_failed, s.partial, s.announced_count,
 			c.name, c.watched
 			FROM company_sources s
 			JOIN companies c ON c.owner_id = s.owner_id AND c.id = s.company_id
@@ -284,15 +304,17 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 		for rows.Next() {
 			var eItem WatchlistEntry
 			var active, watched int
+			var partial bool
 			if e := rows.Scan(
 				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy, &eItem.ActiveChangedBy,
-				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.CollectedAt, &eItem.CollectFailed,
+				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.CollectedAt, &eItem.CollectFailed, &partial, &eItem.AnnouncedCount,
 				&eItem.CompanyName, &watched,
 			); e != nil {
 				return e
 			}
 			eItem.Active = active == 1
 			eItem.Watched = watched == 1
+			eItem.markPartial(partial)
 			eItem.Status = SourceStatus(eItem.CompanySource, now)
 			if onlyDue && !isSourceDue(eItem.CompanySource, now) {
 				continue
@@ -437,7 +459,7 @@ func (r *Repo) RecordSourceCheck(ctx context.Context, id string, ok bool, count 
 func (r *Repo) saveSourceCheck(ctx context.Context, q querier, cur CompanySource, ok bool, count int, errText string) error {
 	if !ok {
 		_, err := q.ExecContext(ctx, `UPDATE company_sources
-			SET last_checked_at = ?, last_result = ?, error_text = ?
+			SET last_checked_at = ?, last_result = ?, error_text = ?, partial = 0, announced_count = 0
 			WHERE owner_id = ? AND id = ?`,
 			r.ts(), SourceResultError, norm.Text(errText), r.owner, cur.ID)
 		return err
@@ -447,7 +469,7 @@ func (r *Repo) saveSourceCheck(ctx context.Context, q querier, cur CompanySource
 		usual = cur.UsualCount
 	}
 	_, err := q.ExecContext(ctx, `UPDATE company_sources
-		SET last_checked_at = ?, last_result = ?, last_count = ?, usual_count = ?, error_text = ''
+		SET last_checked_at = ?, last_result = ?, last_count = ?, usual_count = ?, error_text = '', partial = 0, announced_count = 0
 		WHERE owner_id = ? AND id = ?`,
 		r.ts(), SourceResultOK, count, usual, r.owner, cur.ID)
 	return err
@@ -498,7 +520,7 @@ type WatchlistOverview struct {
 
 func isSourceProblem(status string) bool {
 	switch status {
-	case SourceStatusError, SourceStatusSuspiciousEmpty, SourceStatusOverdue:
+	case SourceStatusError, SourceStatusSuspiciousEmpty, SourceStatusPartial, SourceStatusOverdue:
 		return true
 	default:
 		return false
