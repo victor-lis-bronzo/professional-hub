@@ -1,7 +1,7 @@
 ---
 title: "Instruções para fazer todos os currículos aprovados em um pedido"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 199
