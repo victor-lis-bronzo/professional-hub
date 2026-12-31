@@ -25,6 +25,13 @@ func TestAgenteLeEMudaOQueVer(t *testing.T) {
 		t.Fatalf("antes de salvar = %v", before)
 	}
 
+	if _, msg := e.call(t, "salvar_criterio", map[string]any{"quero_ver": map[string]any{}, "motivo": "pediu"}); !strings.Contains(msg, "diga o que mudar") {
+		t.Errorf("quero_ver vazio: %q", msg)
+	}
+	if h, _ := r.PreferencesHistory(ctx); read()["saved"] != false || len(h) != 0 {
+		t.Errorf("quero_ver vazio gravou: %+v", h)
+	}
+
 	t.Run("criterios-de-corte/T4 o agente muda um campo e o resto fica", func(t *testing.T) {
 		check := func(got map[string]any) {
 			t.Helper()

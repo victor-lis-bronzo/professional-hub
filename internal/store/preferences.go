@@ -119,6 +119,10 @@ func (r *Repo) SavePreferences(ctx context.Context, in PreferencesInput) (p Pref
 	if in.Actor == ActorAgent && norm.IsEmpty(in.Reason) {
 		return p, invalid("informe o motivo: o que o usuário pediu nesta conversa")
 	}
+	// sem nada a mudar, o primeiro salvamento marcaria como conferido o que ninguém pediu
+	if in.Partial && in.Areas == nil && in.Levels == nil && in.Contracts == nil && in.Modes == nil && in.Cities == nil {
+		return p, invalid("diga o que mudar em quero_ver: areas, levels, contracts, modes ou cities")
+	}
 	err = r.tx(ctx, func(q querier) error {
 		before, e := r.getPreferences(ctx, q)
 		if e != nil {
