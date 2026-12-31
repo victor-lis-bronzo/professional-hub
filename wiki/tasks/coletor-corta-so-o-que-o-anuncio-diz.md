@@ -1,7 +1,7 @@
 ---
 title: "Cortar só o que o anúncio diz e o usuário não quer"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 202
@@ -20,10 +20,10 @@ Peça 2.3 de [[plano-da-busca]], issue #202. A issue tem o passo a passo e o con
 Especificação: [[br-047-anuncio-com-opcao-desmarcada-e-cortado]], [[br-048-titulo-em-duvida-fica-visivel]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Uma vaga fora do Brasil continua sendo cortada, como "lugar".
-- [ ] Nenhuma vaga que hoje passa com as mesmas escolhas é cortada pela palavra de uma área marcada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Uma vaga fora do Brasil continua sendo cortada, como "lugar".
+- [x] Nenhuma vaga que hoje passa com as mesmas escolhas é cortada pela palavra de uma área marcada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
