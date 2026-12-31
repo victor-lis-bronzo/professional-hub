@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Glossário de negócio
@@ -35,7 +35,7 @@ updated: 2026-12-27
 | Pesquisa da empresa | Material reunido sobre a empresa (avaliações de funcionários, notícias, anotações) para decidir se ela é boa. | — | Um link de avaliações e uma nota sobre a cultura da empresa. |
 | Perfil | O lugar do hub que guarda o dossiê, organizado em categorias. | Critério de busca | O usuário adicionou um projeto ao perfil. |
 | Repetição | Vaga, empresa ou candidatura que parece já existir. | ~~duplicata~~ | A vaga "Analista Júnior" da Empresa Exemplo já estava no hub. |
-| Situação da vaga | Etapa da vaga na curadoria: **para revisar**, **aprovada**, **descartada** ou **candidatada**. | Situação da candidatura | A vaga está aprovada. |
+| Situação da vaga | Etapa da vaga na curadoria: **para revisar**, **aprovada**, **descartada** ou **candidatada** (já houve envio). | Situação da candidatura | A vaga está aprovada. |
 | Situação da candidatura | Etapa da candidatura: **pendente** (currículo pronto, ainda não enviado), **enviada**, **entrevista**, **oferta**, **reprovada** ou **arquivada**. | Situação da vaga | A candidatura está enviada. |
 | Tamanho da empresa | Porte e alcance da empresa (ex.: grande e internacional). Só ordena as vagas. | Critério obrigatório | Empresa grande e internacional aparece primeiro. |
 | Três pontos | Horário, benefícios e reputação da empresa, cada um com nota, texto e fonte. | Compatibilidade (o quanto a vaga combina com o usuário) | Os três pontos da Empresa Exemplo Ltda: 8, 7 e 9. |

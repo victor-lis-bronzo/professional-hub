@@ -77,7 +77,7 @@ func TestConsultarEmpresa(t *testing.T) {
 			t.Errorf("hours rating = %v", hp)
 		}
 		jobs, _ := out["jobs"].([]any)
-		if len(jobs) != 1 || str(jobs[0].(map[string]any), "status") != store.JobApplied {
+		if len(jobs) != 1 || str(jobs[0].(map[string]any), "status") != store.JobToReview {
 			t.Errorf("jobs = %v", jobs)
 		}
 		apps, _ := out["applications"].([]any)

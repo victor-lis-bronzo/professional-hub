@@ -28,7 +28,7 @@ func TestModeloEPipeline(t *testing.T) {
 			t.Errorf("vaga: %v", err)
 		}
 	})
-	t.Run("pipeline-de-vagas/T1: vaga aprovada vira candidatada quando há candidatura", func(t *testing.T) {
+	t.Run("pipeline-de-vagas/T1: vaga aprovada só vira candidatada quando a candidatura é enviada", func(t *testing.T) {
 		s, _ := newStore(t)
 		r := s.ForOwner("u1")
 		j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.example.com/1", CompanyName: "Empresa Exemplo"}).Job
@@ -37,11 +37,18 @@ func TestModeloEPipeline(t *testing.T) {
 		}
 		in := appInput("", "")
 		in.JobID = j.ID
-		if _, err := r.CreateApplication(ctx, in); err != nil {
+		res, err := r.CreateApplication(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d, _ := r.GetJob(ctx, j.ID); d.Job.Status != JobApproved {
+			t.Errorf("com a candidatura pendente: %s", d.Job.Status)
+		}
+		if _, err := r.SendWithoutApproval(ctx, res.Application.ID, "enviei pelo site"); err != nil {
 			t.Fatal(err)
 		}
 		if d, _ := r.GetJob(ctx, j.ID); d.Job.Status != JobApplied {
-			t.Errorf("situação %s", d.Job.Status)
+			t.Errorf("com a candidatura enviada: %s", d.Job.Status)
 		}
 	})
 	t.Run("pipeline-de-vagas/T2: candidatura pendente não pula para entrevista", func(t *testing.T) {

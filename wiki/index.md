@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # Índice
 
-> Última atualização: 2026-12-30 · 135 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 138 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -59,6 +59,8 @@ updated: 2026-12-30
 - [[br-036-nota-da-empresa-e-excecao-da-vaga]] — Notas de horário, benefícios, reputação e porte ficam na empresa; a vaga só tem exceção · BR-036 · status: active
 - [[br-037-critica-de-outro-setor-nao-barra]] — Crítica de outro setor não barra a vaga · BR-037 · status: active
 - [[br-038-so-o-usuario-libera-vaga-barrada]] — Só o usuário libera uma vaga barrada pela nota da empresa · BR-038 · status: active
+- [[br-039-so-o-usuario-decide-a-vaga]] — Só o usuário pode aprovar ou descartar uma vaga · BR-039 · status: active
+- [[br-040-vaga-so-vira-candidatada-no-envio]] — Uma vaga só deve passar a "candidatada" quando uma candidatura a ela é marcada como enviada · BR-040 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -148,6 +150,7 @@ updated: 2026-12-30
 - [[empresas-mesclar-duplicadas]] — feat(companies): merge duplicate companies · vertical: vagas · status: completed · issue: #94
 - [[docs-empresas-regras-e-modelo]] — docs(companies): update business rules, domain model and tests for company ratings · vertical: vagas · status: completed · issue: #95
 - [[notas-na-empresa]] — Rastreabilidade de testes das regras BR-033, BR-036 a BR-038 · vertical: vagas · status: completed
+- [[vaga-candidatada-so-no-envio]] — Preparar um currículo não decide a situação da vaga · vertical: vagas · status: completed · issue: #136
 - [[watchlist-dados-e-fontes]] — feat(db): add watched companies and job sources · vertical: vagas · status: completed · issue: #97
 - [[watchlist-api-e-fontes]] — feat(api): manage the watchlist and its sources · vertical: base · status: completed · issue: #98
 - [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: completed · issue: #99

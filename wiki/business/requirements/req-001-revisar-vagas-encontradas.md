@@ -4,14 +4,14 @@ type: requirement
 id: REQ-001
 priority: must
 status: active
-rules: ["[[br-007-agente-so-envia-vagas-que-cumprem-criterio]]", "[[br-009-agente-confere-se-vaga-ja-existe]]", "[[br-011-descarte-sugerido-exige-motivo-e-confirmacao]]", "[[br-012-vaga-nova-comeca-para-revisar]]", "[[br-006-repeticao-so-avisa]]", "[[br-033-nota-minima-em-cada-ponto]]", "[[br-034-tamanho-so-ordena]]"]
+rules: ["[[br-007-agente-so-envia-vagas-que-cumprem-criterio]]", "[[br-009-agente-confere-se-vaga-ja-existe]]", "[[br-011-descarte-sugerido-exige-motivo-e-confirmacao]]", "[[br-012-vaga-nova-comeca-para-revisar]]", "[[br-006-repeticao-so-avisa]]", "[[br-033-nota-minima-em-cada-ponto]]", "[[br-034-tamanho-so-ordena]]", "[[br-039-so-o-usuario-decide-a-vaga]]"]
 tags: [business]
 sources:
   - raw/2026-12-21-pivot-claude-como-cerebro.md
   - raw/2026-12-21-respostas-dominio-e-seguranca.md
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # REQ-001 — Revisar com facilidade as vagas que o agente encontrou
@@ -27,6 +27,7 @@ updated: 2026-12-27
 - [[br-006-repeticao-so-avisa]] — O hub não pode impedir o registro de vaga, empresa ou candidatura que pareça repetida; deve apenas avisar.
 - [[br-033-nota-minima-em-cada-ponto]] — O agente não pode enviar uma vaga cuja empresa fica abaixo da nota mínima em horário, benefícios ou reputação.
 - [[br-034-tamanho-so-ordena]] — O tamanho da empresa deve apenas ordenar as vagas que passaram.
+- [[br-039-so-o-usuario-decide-a-vaga]] — Só o usuário pode aprovar ou descartar uma vaga.
 
 ## Critérios de aceite
 

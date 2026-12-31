@@ -12,11 +12,13 @@ const decided = [
 ] as const
 type Lists = Record<string, Job[]>
 // Grupos de quem espera decisão, na ordem da fila. O hub diz o grupo de cada vaga (fit).
+// Com currículo pronto a vaga vem antes de todas: falta o usuário decidir e enviar.
 const groups = [
+  { key: 'pronto', label: 'Currículo pronto, falta enviar' },
   { key: 'unico', label: 'Vagas novas' }, { key: 'primeiro', label: 'Primeiro' }, { key: 'depois', label: 'Depois' },
   { key: 'confirmar', label: 'Falta confirmar' }, { key: 'abaixo', label: 'Abaixo do mínimo' },
 ] as const
-const groupOf = (j: Job) => j.fit?.group ?? 'unico'
+const groupOf = (j: Job) => j.pending_application ? 'pronto' : j.fit?.group ?? 'unico'
 const passed = (j: Job) => ['unico', 'primeiro', 'depois'].includes(groupOf(j))
 
 function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): string {
@@ -53,10 +55,11 @@ function eventText(e: JobDetail['events'][number]) {
   const w = who(e.actor)
   if (e.kind === 'descarte_sugerido') return `${w} sugeriu descartar`
   if (e.kind === 'descarte_recusado') return `${w} recusou o descarte sugerido`
+  if (e.actor === 'sistema' && e.from === 'candidatada') return `O hub corrigiu a situação da vaga para ${e.to.replace('_', ' ')}`
   if (!e.from) return e.to === 'candidatada' ? 'A vaga entrou junto com uma candidatura' : `${w} enviou a vaga para revisar`
   return { aprovada: `${w} aprovou a vaga`, descartada: `${w} descartou a vaga`, para_revisar: `${w} devolveu a vaga para revisar` }[e.to] ?? 'A vaga virou candidatura'
 }
-const eventNote = (e: JobDetail['events'][number]) => e.note && e.note !== 'candidatura registrada' ? e.note : ''
+const eventNote = (e: JobDetail['events'][number]) => e.note && !['candidatura registrada', 'candidatura enviada'].includes(e.note) ? e.note : ''
 
 export default function JobsPage({ focusId }: { focusId?: string }) {
   const [lists, setLists] = useState<Lists>({})
@@ -125,8 +128,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
 
   const isAlvo = (j: Job) => passed(j) && targetIds.has(j.company_id)
   const alvoItems = (lists.novas ?? []).filter(isAlvo)
+  const ready = (lists.novas ?? []).filter((j) => groupOf(j) === 'pronto')
   const nonAlvoNovas = (lists.novas ?? []).filter((j) => !isAlvo(j))
-  const fresh = [...alvoItems, ...groups.flatMap((g) => nonAlvoNovas.filter((j) => groupOf(j) === g.key))], suggested = lists.sugeridas ?? []
+  const fresh = [...ready, ...alvoItems, ...groups.slice(1).flatMap((g) => nonAlvoNovas.filter((j) => groupOf(j) === g.key))], suggested = lists.sugeridas ?? []
   const queue = [...fresh, ...suggested]
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
@@ -236,7 +240,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   }, [])
 
   const row = (j: Job) => {
-    const attempts = j.company_applications ?? 0
+    const attempts = (j.company_applications ?? 0) - (j.pending_application ? 1 : 0) // a que falta enviar não é tentativa
     const exceptions = (j.fit?.points ?? [])
       .filter((p) => p.source === 'vaga')
       .map((p) => `${pointName[p.key]} ${p.score ?? 'sem dado'}`)
@@ -251,6 +255,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
         <span className="tt">{j.title}</span>
         <RowScore score={j.compat_score} />
+        {j.pending_application && (j.status !== 'para_revisar' || j.discard_suggested_reason) && j.status !== 'descartada' && <span className="need">Currículo pronto, falta enviar</span>}
         {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'confirmar' && <span className="need">Falta saber: {list(j.fit.missing ?? [])}</span>}
         {j.fit && j.status === 'para_revisar' && !j.discard_suggested_reason && groupOf(j) === 'abaixo' && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
         <span className="me">{prefix ? `${prefix}. ${meta}` : meta}</span>
@@ -266,8 +271,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   ]
   const apps = detail?.applications ?? []
   const currentCompany = detail && companyDetail?.id === detail.company.id ? companyDetail : null
-  const pastAppsList = currentCompany?.applications ?? []
-  const pastAttempts = pastAppsList.length || job?.company_applications || 0
+  const pending = apps.find((a) => a.status === 'pendente')
+  const pastAppsList = (currentCompany?.applications ?? []).filter((a) => a.job_id !== job?.id || a.status !== 'pendente')
+  const pastAttempts = currentCompany ? pastAppsList.length : (job?.company_applications ?? 0) - (pending ? 1 : 0)
 
   return (
     <div className={focusId ? 'split has-item' : 'split'}>
@@ -278,8 +284,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
             <span className="only-compact">{alvoItems.length > 0 ? `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${alvoItems.length} de ${alvoItems.length === 1 ? 'empresa-alvo' : 'empresas-alvo'}` : `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
           </>)} />
         {!focusId && <Failure text={error} />}
+        <Group title={groups[0].label} count={count(ready)}>{ready.map(row)}</Group>
         <Group title="Empresas-alvo" count={count(alvoItems)}>{alvoItems.map(row)}</Group>
-        {groups.map((g) => {
+        {groups.slice(1).map((g) => {
           const items = nonAlvoNovas.filter((j) => groupOf(j) === g.key)
           const names = g.key === 'primeiro' || g.key === 'depois' ? [...new Set(items.map((j) => j.fit?.size_name || 'Outro tamanho'))] : []
           return <Group key={g.key} title={g.label} sub={list(names)} count={count(items)}>{items.map(row)}</Group>
@@ -326,9 +333,16 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                   <button className="btn" onClick={() => act(job, '/discard/reject', 'Descarte recusado. A vaga continua para revisar.')}>Recusar sugestão</button>
                 </div>
               )}
-              {!job.discard_suggested_reason && (job.status === 'aprovada' || job.status === 'candidatada') && (
+              {pending && (review || job.status === 'aprovada') && (
                 <div className="banner">
-                  <div><h2>{job.status === 'aprovada' ? 'Aprovada, ainda sem currículo' : 'Esta vaga já tem candidatura'}</h2>
+                  <div><h2>Currículo pronto, falta enviar</h2>
+                    <p>{review ? 'Aprove ou descarte a vaga. ' : ''}Ela só vira candidatada quando a candidatura for marcada como enviada.</p></div>
+                  <a className="btn" href={`#/candidaturas/${pending.id}`}>Abrir candidatura</a>
+                </div>
+              )}
+              {!job.discard_suggested_reason && ((job.status === 'aprovada' && !pending) || job.status === 'candidatada') && (
+                <div className="banner">
+                  <div><h2>{job.status === 'aprovada' ? 'Aprovada, ainda sem currículo' : 'Você se candidatou a esta vaga'}</h2>
                     <p>{job.status === 'aprovada' ? 'Copie o contexto e peça ao agente para montar o currículo.' : 'Copie o contexto para preparar respostas ou uma nova candidatura.'}</p></div>
                   <CopyContext path={`/jobs/${job.id}`} />
                 </div>

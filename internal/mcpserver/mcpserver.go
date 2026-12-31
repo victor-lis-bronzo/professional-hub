@@ -39,7 +39,7 @@ Candidatura:
 - O dossiê do usuário (fatos e regras de publicação) fica no perfil: leia com ler_perfil e siga o campo como_usar. Se vier vazio, ou se a credencial não der acesso, peça o dossiê ao usuário. Monte o currículo só com fatos do dossiê, sem itens internos, e respeite as regras. NUNCA invente nem complete com texto de enchimento: se faltar nome, e-mail ou ao menos uma experiência ou formação, pergunte ao usuário.
 - Ordem: ler_perfil, obter_template_cv (contrato dos dados e regras de ATS; o campo template_source você pode ignorar), monte o JSON, validar_curriculo (recebe os campos do currículo na raiz) e então registrar_candidatura (os mesmos campos dentro de "curriculo").
 - Adapte o currículo a cada vaga seguindo o campo adaptacao_a_vaga devolvido por obter_template_cv. O idioma segue o anúncio: inglês se ele está em inglês ou pede inglês, português nos outros casos; diga ao usuário qual escolheu e por quê. Destaque o que a vaga pede (ex.: IA, nuvem) só com o que o dossiê sustenta.
-- registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente". Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo.
+- registrar_candidatura aceita um job_id do hub ou o endereço da vaga (o hub cria vaga e empresa se não existirem). A candidatura começa "pendente" e não muda a situação da vaga: só o usuário aprova ou descarta uma vaga, e só ele se candidata. Quando o usuário disser que enviou, use marcar_candidatura_enviada; isso congela o currículo e passa a vaga para "candidatada".
 - Quando o usuário for se candidatar ou pedir ajuda com o processo seletivo, chame contexto_candidatura (application_id ou job_id): vem tudo em um texto. Use só fatos do dossiê e nunca envie nada. Quando ele contar como foi uma etapa (entrevista, teste, retorno), registre com registrar_anotacao_candidatura; as anotações aparecem também em consultar_candidatura.
 - Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
 - Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
@@ -423,7 +423,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_vagas", Annotations: ro("Listar vagas"),
-		Description: "Lista as vagas do hub, das mais novas para as mais antigas, com filtro opcional por situação. Em cada uma, fit diz o encaixe nos critérios em uso: group (primeiro, depois, unico, confirmar, abaixo) e missing (o que falta saber)."},
+		Description: "Lista as vagas do hub, das mais novas para as mais antigas, com filtro opcional por situação. Em cada uma, fit diz o encaixe nos critérios em uso: group (primeiro, depois, unico, confirmar, abaixo) e missing (o que falta saber). pending_application = true: há currículo pronto que o usuário ainda não enviou."},
 		handle(s, func(ctx context.Context, r *store.Repo, in listarVagasIn) (any, error) {
 			js, err := r.ListJobs(ctx, store.JobFilter{Status: in.Status, CompanyID: in.CompanyID, Limit: in.Limit})
 			return map[string]any{"jobs": nonNil(js)}, err
@@ -529,7 +529,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_candidatura", Annotations: write("Registrar candidatura"),
-		Description: "Registra uma candidatura \"pendente\" com os dados do currículo. Informe job_id ou job_url (+ job_title se o hub não conhece a vaga: ele cria vaga e empresa). " +
+		Description: "Registra uma candidatura \"pendente\" com os dados do currículo. Informe job_id ou job_url (+ job_title se o hub não conhece a vaga: ele cria vaga e empresa). Não muda a situação da vaga; vaga criada aqui começa \"para revisar\", e quem decide é o usuário. " +
 			"O hub valida o currículo: nome, e-mail e ao menos uma experiência ou formação são obrigatórios; se faltar algo, pergunte ao usuário, nunca invente. " +
 			"Devolve cv_warnings (ex.: sem resumo) e warnings (repetições) para mostrar ao usuário."},
 		handle(s, func(ctx context.Context, r *store.Repo, in registrarCandidaturaIn) (any, error) {
@@ -566,7 +566,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "marcar_candidatura_enviada", Annotations: write("Marcar candidatura como enviada"),
-		Description: "Marca a candidatura como enviada quando o usuário disser que a enviou. Só funciona com a revisão de ATS aprovada (ats_review.state = apto). Congela o currículo. Repetir é inofensivo."},
+		Description: "Marca a candidatura como enviada quando o usuário disser que a enviou. Só funciona com a revisão de ATS aprovada (ats_review.state = apto). Congela o currículo e passa a vaga para \"candidatada\". Repetir é inofensivo."},
 		handle(s, func(ctx context.Context, r *store.Repo, in candidaturaIDIn) (any, error) {
 			return r.MarkSent(ctx, in.ID, store.ActorAgent)
 		}))

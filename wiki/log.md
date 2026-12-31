@@ -381,3 +381,9 @@ type: log
 
 ## [2026-12-30] increment | backup e ensaio antes do deploy
 - Criada [[backup-e-ensaio-antes-do-deploy]] (issues #133 e #134); atualizada [[2026-12-25-deploy-por-tag]]. Falta instalar o `hub-deploy` novo no servidor.
+
+## [2026-12-30] implement | vaga só vira candidatada no envio
+- Criados: [[br-039-so-o-usuario-decide-a-vaga]], [[br-040-vaga-so-vira-candidatada-no-envio]], [[vaga-candidatada-so-no-envio]] (issue #136).
+- Atualizados: [[pipeline-de-vagas]] (estados e T1), [[candidatura-direta]], [[acompanhamento-de-candidaturas]], [[curadoria-de-vagas]], [[glossary]], [[catalog]], [[req-001-revisar-vagas-encontradas]], [[req-002-acompanhar-candidaturas]], [[modelo-de-vagas]].
+- Decisão de tela: a vaga para revisar com candidatura pendente vai para o grupo "Currículo pronto, falta enviar", o primeiro da fila.
+- Vagas já marcadas como candidatadas sem envio voltam à situação anterior pela migração 0022, a pedido do usuário.

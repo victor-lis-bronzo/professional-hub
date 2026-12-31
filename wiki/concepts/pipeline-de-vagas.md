@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [my-job-search, integracoes-e-mcp, dossie-linkedin-skill, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Pipeline de vagas
@@ -36,10 +36,10 @@ O Claude (em qualquer lugar) busca e avalia vagas e prepara candidaturas; o hub 
 6. Vaga aprovada vira candidatura quando o usuário decide tentar.
 
 ## Fluxo 2 — candidatura direta
-O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidatura ao hub. Se a vaga não existe, o hub a cria a partir do link; se existe, liga a ela.
+O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidatura ao hub. Se a vaga não existe, o hub a cria a partir do link; se existe, liga a ela. A situação da vaga não muda até o envio.
 
 ## Estados
-- **Vaga:** `para revisar` → `aprovada` ou `descartada`; `candidatada` quando há candidatura. Descarte sugerido pelo agente fica aguardando confirmação.
+- **Vaga:** `para revisar` → `aprovada` ou `descartada`; `candidatada` só quando uma candidatura é marcada como enviada ([[br-040-vaga-so-vira-candidatada-no-envio]]). Só o usuário aprova ou descarta ([[br-039-so-o-usuario-decide-a-vaga]]). Com candidatura pendente, a vaga mantém a situação e aparece como "Currículo pronto, falta enviar". Descarte sugerido pelo agente fica aguardando confirmação.
 - **Candidatura:** `pendente` (CV pronto, não enviado) → `enviada` → `entrevista` → `oferta`; ou `reprovada`, `arquivada`. Histórico em eventos de status.
 
 ## Regras de negócio e casos de borda
@@ -57,5 +57,5 @@ O usuário vê uma vaga, conversa com o Claude, que gera o CV e envia a candidat
 > Abertos: ver [[modelo-de-dominio]]. Depois de `enviada`, o conteúdo do CV fica congelado; a aparência acompanha o template ([[2026-12-21-template-de-cv-no-mcp]]).
 
 ## Testes esperados
-- T1: Dada uma vaga aprovada, quando uma candidatura é registrada nela, então a vaga vira candidatada.
+- T1: Dada uma vaga aprovada, quando uma candidatura é registrada nela, então a vaga continua aprovada, e só vira candidatada quando a candidatura é marcada como enviada.
 - T2: Dada uma candidatura pendente, quando alguém tenta passá-la para entrevista, então a mudança é recusada.
