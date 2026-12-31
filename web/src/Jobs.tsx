@@ -1,3 +1,4 @@
+import { CompanyWatch } from './Watchlist'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DecideViews } from './Collected'
 import { CopyContext } from './CopyContext'
@@ -377,7 +378,10 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                   <p className="long">{job.description || 'Sem descrição. Abra o anúncio para ler.'}</p>
                   {apps.length > 0 && <p className="taps">{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
                 </section>
-                <Research id="fontes" notes={detail.company.notes} links={detail.company.links} onRemove={removeLink} />
+                <div>
+                  <CompanyWatch key={detail.company.id} companyId={detail.company.id} />
+                  <Research id="fontes" notes={detail.company.notes} links={detail.company.links} onRemove={removeLink} />
+                </div>
               </div>
               <div className="pair">
                 <section>

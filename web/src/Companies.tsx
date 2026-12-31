@@ -144,7 +144,7 @@ function ItemAway({ section, position, loading, error, onRetry, text }: { sectio
   )
 }
 
-export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?: string; reviewId?: string; watchId?: string }) {
+export default function CompaniesPage({ focusId, section, reviewId, watchId }: { focusId?: string; section?: string; reviewId?: string; watchId?: string }) {
   // null até a primeira carga: falhar não é o mesmo que não ter nada.
   const [companyData, setCompanyData] = useState<CompanySummary[] | null>(null)
   const [reviewData, setReviewData] = useState<FoundJob[] | null>(null)
@@ -339,6 +339,14 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   }
 
   const currentDetail = detail && detail.id === focusId ? detail : null
+  // "#/empresas/ID/fontes": a página abre em "Fontes de vagas", como "Ver as fontes" faz com a pesquisa.
+  const detailId = currentDetail?.id
+  useEffect(() => {
+    if (!detailId || section !== 'fontes') return
+    const target = document.getElementById('fontes')
+    target?.querySelector('h2')?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start' })
+  }, [detailId, section])
   const appJobIds = new Set((currentDetail?.applications ?? []).map((a) => a.job_id))
   const unappliedJobs = (currentDetail?.jobs ?? []).filter((j) => !appJobIds.has(j.id))
   const otherComments = currentDetail ? otherSectorNotes(currentDetail) : []
