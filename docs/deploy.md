@@ -55,7 +55,7 @@ com ele, restaure um backup ([deploy/README.md](../deploy/README.md)).
 
 Versões anteriores à `v0.4.0` não conhecem os clientes OAuth (ex.: Gemini): enquanto uma delas
 roda, eles ficam sem acesso, mas o **Revogar tudo** feito nela não os revoga. Se você o usou,
-clique de novo em **Mais > Acesso do MCP > Revogar tudo** depois de voltar à versão nova.
+clique de novo em **Mais > Acesso do Claude > Revogar tudo** depois de voltar à versão nova.
 
 ## Antes de trocar a versão
 

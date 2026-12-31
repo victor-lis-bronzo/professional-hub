@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Uma palavra para cada coisa em toda tela, e os endereços novos.
 
-Ainda não construído: peça 3.1 do [[plano-da-busca]].
+Peça 3.1 do [[plano-da-busca]], construída.
 
 ## Telas
 
@@ -23,8 +23,8 @@ Regras completas da área: [palavras](../../docs/design/busca/regras/palavras.md
 Esta especificação vale para **todas** as telas. As duas folhas trazem a lista completa de palavras e de endereços.
 
 - Só o texto muda: nomes no código, no banco e no MCP continuam.
-- Decidir tem as abas `Para decidir N` e `Novas N`; Empresas tem `Acompanhadas`, `Sugeridas N` e `Todas`.
-- Enquanto a tela nova de uma aba não existe, a aba abre a tela atual equivalente (Novas → Coletadas; Acompanhadas → Watchlist). `Sugeridas` só aparece quando existir.
+- Decidir tem as abas `Para decidir N` e `Novas N`; Empresas tem `Acompanhadas` e `Todas`, e `Sugeridas N` quando a tela existir.
+- Enquanto a tela nova de uma aba não existe, a aba abre a tela atual equivalente. Em Acompanhadas, os links `Ver o alcance da busca` e `Reavaliar N` abrem as telas que ainda não têm outro lugar. A linha de uma empresa abre a página dela, `#/empresas/ID`, a mesma em qualquer aba; `#/empresas/watchlist/ID` leva para lá.
 - Endereço antigo leva ao novo e troca o endereço no navegador, sem criar passo no "voltar".
 
 ## Estados, acessibilidade e tamanhos

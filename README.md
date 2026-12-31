@@ -27,11 +27,11 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 
 1. **Busca.** O agente lê os critérios ativos, checa se a vaga já está no hub, registra as novas e dá as notas, cada uma com justificativa: compatibilidade e três da empresa (horário, benefícios e reputação). Cada ponto da empresa tem uma nota mínima, sem média: um abaixo dela e a vaga não entra.
 2. **Empresas.** Cada empresa tem uma ficha com as notas, a pesquisa, o histórico de vagas e candidaturas e as minhas anotações. Dá para cadastrar uma empresa sem vaga, pela tela ou pelo agente. Se duas fichas são a mesma empresa, eu as uno na tela, em **Unir duplicada**, com login recente.
-3. **Watchlist.** Em qualquer empresa, vaga ou candidatura, a chave **Buscar vagas desta empresa** a coloca na lista de observadas. O coletor lê as fontes ativas (Greenhouse, Lever e Ashby), e o agente cuida das que o coletor não lê. A tela de cobertura mostra de onde vieram as vagas e quais fontes estão com problema.
-4. **Decisão.** As vagas entram em uma fila, com as empresas do tamanho que prefiro primeiro. Cada uma mostra por que entrou. Vagas coletadas ainda sem nota esperam em **Coletadas**, e as boas vagas de empresas barradas esperam em **Reavaliar**, onde só eu posso liberar uma exceção. Eu aprovo ou descarto uma por vez, no computador ou no celular.
+3. **Acompanhadas.** Em qualquer empresa, vaga ou candidatura, a chave **Acompanhar** a coloca na aba Acompanhadas de Empresas. O hub lê as páginas de vagas ativas (Greenhouse, Lever e Ashby), e o agente cuida das que o hub não lê. A tela **Alcance da busca** mostra de onde vieram as vagas e quais páginas estão com problema.
+4. **Decisão.** As vagas entram em uma fila, com as empresas do tamanho que prefiro primeiro. Cada uma mostra por que entrou. Vagas novas, ainda sem nota, esperam em **Novas**, e as boas vagas de empresas barradas esperam em **Reavaliar**, onde só eu posso liberar uma exceção. Eu aprovo ou descarto uma por vez, no computador ou no celular.
 5. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
 6. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador; o agente também pode pedir para vê-lo. Na fila, a vaga com currículo pronto aparece no topo, em **Currículo pronto, falta enviar**.
-7. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, dá uma nota de leitura de 0 a 100, e o agente compara o conteúdo com o anúncio: o que deveria estar, o que poderia estar e o que é lacuna. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
+7. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, dá uma nota de leitura de 0 a 100, e o agente compara o conteúdo com o anúncio: o que deveria estar, o que poderia estar e o que falta. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e o que falta só eu aceito.
 8. **Acompanhamento.** Cada candidatura tem situação, histórico e anotações das etapas, até a resposta da empresa. A vaga só passa a candidatada quando a candidatura é marcada como enviada: por mim, na tela, ou pelo agente, quando eu aviso que enviei o currículo.
 
 O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o currículo são decisões minhas.
@@ -59,20 +59,20 @@ O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o cu
 | Empresas, com a ficha da empresa | Empresa sem vaga ainda |
 |---|---|
 | ![Lista de empresas e a ficha de uma empresa com notas, vagas e pesquisa](docs/ui/24-empresas.png) | ![Ficha de uma empresa cadastrada sem vaga](docs/ui/26-empresa-sem-vaga.png) |
-| **Fontes de vagas e chave de observação** | **Watchlist, com a fonte que deu erro** |
-| ![Fontes de vagas de uma empresa e a chave Buscar vagas desta empresa](docs/ui/25-empresa.png) | ![Empresas observadas, com uma fonte com erro](docs/ui/27-watchlist.png) |
-| **Reavaliar: boa vaga em empresa barrada** | **Coletadas: vagas lidas pelo coletor** |
-| ![Vaga barrada por uma nota da empresa, com os botões Manter e Liberar esta vaga](docs/ui/28-reavaliar.png) | ![Vaga coletada ainda sem nota, com os botões Dispensar e Pedir avaliação](docs/ui/29-coletadas.png) |
-| **Cobertura das fontes** | **Currículo pronto, falta enviar** |
+| **Páginas de vagas e a chave Acompanhar** | **Acompanhadas, com a página que deu erro** |
+| ![Páginas de vagas de uma empresa e a chave Acompanhar](docs/ui/25-empresa.png) | ![Empresas acompanhadas, com uma página com erro](docs/ui/27-watchlist.png) |
+| **Reavaliar: boa vaga em empresa barrada** | **Novas: vagas que o hub leu** |
+| ![Vaga barrada por uma nota da empresa, com os botões Manter e Liberar esta vaga](docs/ui/28-reavaliar.png) | ![Vaga nova ainda sem nota, com os botões Dispensar e Pedir avaliação](docs/ui/29-coletadas.png) |
+| **Alcance da busca** | **Currículo pronto, falta enviar** |
 | ![De onde vieram as vagas registradas e aprovadas nos últimos 30 dias](docs/ui/30-cobertura.png) | ![Vaga com o currículo pronto no topo da fila](docs/ui/31-curriculo-pronto.png) |
 
-| Empresas no celular | Empresa no celular | Watchlist no celular |
+| Empresas no celular | Empresa no celular | Acompanhadas no celular |
 |---|---|---|
-| ![Empresas no celular](docs/ui/32-celular-empresas.png) | ![Empresa no celular](docs/ui/33-celular-empresa.png) | ![Watchlist no celular](docs/ui/34-celular-watchlist.png) |
+| ![Empresas no celular](docs/ui/32-celular-empresas.png) | ![Empresa no celular](docs/ui/33-celular-empresa.png) | ![Acompanhadas no celular](docs/ui/34-celular-watchlist.png) |
 
-| Reavaliar no celular | Coletadas no celular | Cobertura no celular |
+| Reavaliar no celular | Novas no celular | Alcance da busca no celular |
 |---|---|---|
-| ![Reavaliar no celular](docs/ui/35-celular-reavaliar.png) | ![Coletadas no celular](docs/ui/36-celular-coletadas.png) | ![Cobertura no celular](docs/ui/37-celular-cobertura.png) |
+| ![Reavaliar no celular](docs/ui/35-celular-reavaliar.png) | ![Novas no celular](docs/ui/36-celular-coletadas.png) | ![Alcance da busca no celular](docs/ui/37-celular-cobertura.png) |
 
 | Currículo pronto no celular |
 |---|
@@ -121,7 +121,7 @@ sequenceDiagram
     H->>H: guarda o currículo como foi enviado e a vaga vira candidatada
 ```
 
-De onde vêm as vagas, desde a watchlist até a fila:
+De onde vêm as vagas, desde as empresas acompanhadas até a fila:
 
 ```mermaid
 flowchart TD
@@ -237,7 +237,7 @@ Precisa de Go 1.27, Node 26 e um user pool do Amazon Cognito para entrar na inte
 
 1. Gere o `.env` com `scripts/preparar-local.sh` e preencha as variáveis `HUB_COGNITO_*` ([.env.example](.env.example)). O app client precisa aceitar `http://localhost:8080/auth/callback`.
 2. Rode `make run` e abra `http://localhost:8080`.
-3. Crie um token em **Mais > Acesso do MCP** e registre `http://127.0.0.1:8080/mcp` no seu agente, com o cabeçalho `Authorization: Bearer <token>`. Aplicativos que pedem client ID e segredo, como o Gemini, usam a seção **Conexão por login (OAuth)** da mesma tela.
+3. Crie uma chave em **Mais > Acesso do Claude** e registre `http://127.0.0.1:8080/mcp` no seu agente, com o cabeçalho `Authorization: Bearer <token>`. Aplicativos que pedem client ID e segredo, como o Gemini, usam a seção **Conexão por login (OAuth)** da mesma tela.
 
 Os testes rodam com `make test`. Para ver um agente percorrer o fluxo inteiro com dados fictícios, use `scripts/testar-mcp.sh claude`.
 
