@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { call } from './api'
 import { Failure, Icon } from './ui'
 
-// "Preparar com o agente": busca no hub o contexto em Markdown (só dados do dono
+// "Preparar com o Claude": busca no hub o contexto em Markdown (só dados do dono
 // logado) e o copia para colar no Claude. Se o navegador não deixar copiar, mostra o
 // texto para copiar à mão. `path` é /applications/ID ou /jobs/ID.
 export function CopyContext({ path }: { path: string }) {
@@ -27,7 +27,7 @@ export function CopyContext({ path }: { path: string }) {
   return (
     <div className="copy">
       <button className="btn" disabled={state === 'busy'} onClick={copy}>
-        <Icon name="copy" />{state === 'ok' ? 'Contexto copiado' : state === 'busy' ? 'Copiando…' : 'Preparar com o agente'}
+        <Icon name="copy" />{state === 'ok' ? 'Contexto copiado' : state === 'busy' ? 'Copiando…' : 'Preparar com o Claude'}
       </button>
       <span role="status">{state === 'ok' ? 'Cole no Claude para montar o currículo e preparar as respostas.' : ''}</span>
       <Failure text={error} />

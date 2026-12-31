@@ -4,11 +4,12 @@ import { AtsReview, pending, reviewHint } from './AtsReview'
 import { ApprovedPage, SayPhrase, approvedSince, goneAd } from './Approved'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
-import { PdfPreview } from './PdfPreview'
+import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
+import { PdfPreview, canEmbed } from './PdfPreview'
 import { Process, noteTitle } from './Process'
 import { RatingNotes } from './Ratings'
-import { call, type Application, type ApplicationDetail, type Job, type JobDetail, type WaitingJob } from './api'
+import { Changes, Decided, Missing, Proofs, Reading, Ready, ToFix, ToReview, gapsOf, without, type Gap } from './Resume'
+import { call, type Application, type ApplicationDetail, type Job, type JobDetail, type Review, type WaitingJob } from './api'
 import type { Stage } from './pdf'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, daysAgo, hour, list, place, plural, toDate, type Action } from './ui'
 
@@ -58,15 +59,7 @@ function banner(d: ApplicationDetail): { title: string; text: string } | null {
     const left = -daysAgo(n.happened_at)
     return { title: `${noteTitle(n)} ${when(n.happened_at)}`, text: `${left <= 0 ? 'É hoje.' : left === 1 ? 'É amanhã.' : `Faltam ${left} dias.`} ${n.body ?? ''}` }
   }
-  if (a.status === 'pendente') {
-    const v = a.ats_review
-    if (v && v.state !== 'apto') return {
-      title: v.state === 'corrigir' ? 'Currículo reprovado na revisão' : v.state === 'lacunas' ? 'Quase pronto para enviar'
-        : v.state === 'desatualizada' ? 'Falta revisar de novo' : v.state === 'falta_arquivo' ? 'Falta conferir o PDF' : 'Currículo montado, falta revisar',
-      text: `Antes de enviar, falta: ${pending(v)}.`,
-    }
-    return { title: 'Currículo aprovado, falta enviar', text: 'Confira o PDF, envie pelo anúncio e marque como enviada.' }
-  }
+  if (a.status === 'pendente') return null // o topo dela é o que falta, ou "Pronto para enviar"
   if (a.status === 'enviada') return { title: hint(a), text: 'Agora é com a empresa. Anote aqui qualquer retorno.' }
   if (a.status === 'entrevista') return { title: 'Em processo de entrevista', text: 'Anote a data da próxima conversa para ela aparecer aqui.' }
   return { title: 'Você recebeu uma oferta', text: 'Anote os termos e o prazo de resposta.' }
@@ -105,6 +98,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [editingCV, setEditingCV] = useState<string | false>(false)
   const [cvWarnings, setCvWarnings] = useState<string[]>([])
   const [said, setSaid] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [more, setMore] = useState(false) // "Andamento, anexos e anotações"
   const [checking, setChecking] = useState(false)
   const [fileError, setFileError] = useState('')
   // versão já conferida nesta visita: uma falha não vira repetição sem fim
@@ -152,7 +147,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   useEffect(() => {
     compilation.current++
     setStage(null); setPdf(null); setEditingCV(false); setCvWarnings([]); setItemError(null); setError('')
-    setChecking(false); setFileError(''); tried.current = ''
+    setChecking(false); setFileError(''); tried.current = ''; setMore(false)
     // nunca deixa a candidatura anterior na tela enquanto a nova carrega
     setDetail((d) => (d?.application.id === appId ? d : null))
     if (!appId) return
@@ -179,7 +174,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const first = ready[0]?.id ?? (waiting[0] && `vaga/${waiting[0].job_id}`) ?? interviews[0]?.id ?? sent[0]?.id
   useFirstOpen('candidaturas', focusId, loaded ? first : undefined)
   useListScroll('candidaturas', focusId, loaded)
-  useItemFocus(focusId, jobId ? job?.job.id === jobId : !!detail && detail.application.id === focusId, loaded)
+  const focusNextRef = useItemFocus(focusId, jobId ? job?.job.id === jobId : !!detail && detail.application.id === focusId, loaded)
 
   const copied = () => { setUndo(undefined); setSaid('Copiado. Cole no Claude') }
   // Volta a vaga encerrada: ela passa por "para revisar" e é aprovada de novo.
@@ -222,6 +217,42 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         setStage(null); setPdf(null); setError(''); setEditingCV(false); setCvWarnings(r.cv_warnings ?? [])
       })
       .catch((err: Error) => setError(err.message))
+  }
+  // "Seguir sem os N" e "Desfazer": vale para a lista que estava à vista (BR-044).
+  async function decide(id: string, accepted: boolean, seen: Gap[]) {
+    if (!seen.length) return
+    setBusy(true); setError(''); setSaid(''); setUndo(undefined)
+    const path = `/applications/${id}/review/gaps/all`
+    try {
+      const made = await call<Review>('PUT', path, { accepted, seen: seen.map(({ criterion, term, detail }) => ({ criterion, term, detail })) })
+      await refresh(id)
+      load()
+      if (openId.current !== id) return
+      // o botão tocado saiu da tela: o foco vai para o bloco que ficou no lugar
+      focusNextRef.current = accepted ? '.read .banner h2|.read .gaps h2|.read h1' : '.read .gaps h2|.read h1'
+      if (accepted) {
+        setUndo({ run: () => decide(id, false, gapsOf(made).filter((g) => g.accepted)) })
+        setSaid(`Certo, seguir sem ${without(seen.length)}`)
+      }
+    } catch (e) {
+      const changed = (e as { status?: number; data?: { review?: Review } }).status === 409 && !!(e as { data?: { review?: Review } }).data?.review
+      await refresh(id)
+      if (openId.current !== id) return
+      setError(changed ? 'A lista mudou desde que você abriu. Confira os itens de novo.' : (e as Error).message)
+      if (changed) window.scrollTo(0, 0)
+      if (changed) document.querySelector('.read .scroll')?.scrollTo(0, 0)
+    } finally { setBusy(false) }
+  }
+  // Depois de enviar, abre a próxima da lista.
+  async function advance(id: string) {
+    const at = ready.findIndex((i) => i.id === id)
+    const rest = ready.filter((i) => i.id !== id)
+    const following = rest[Math.max(at, 0)]?.id ?? rest[0]?.id ?? (waiting[0] && `vaga/${waiting[0].job_id}`)
+    await load()
+    if (openId.current !== id) return
+    if (!following) { closeItem('candidaturas'); refresh(id); return }
+    focusNextRef.current = ITEM_TITLE
+    openItem('candidaturas', following, id)
   }
   // Compila e lê o PDF no próprio navegador; o hub confere e dá a nota para esta versão (BR-029).
   async function checkPdf(a: Application) {
@@ -268,20 +299,28 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     })
     if (!f) return
     call('POST', `/applications/${a.id}/status`, { status: 'enviada', without_approval: true, note: String(f.get('text') ?? '') })
-      .then(() => { setError(''); setUndo(undefined); setSaid(`${a.job_title}: enviada sem aprovação`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
+      .then(() => { setError(''); setUndo(undefined); setSaid(`${a.job_title}: enviada sem aprovação`); advance(a.id) }).catch((e: Error) => setError(e.message))
   }
   async function change(a: Application, status: string) {
     // A situação não volta atrás: confirma, e cancelar não muda nada.
-    const f = await ask({
+    const f = await ask(status === 'enviada' ? {
+      title: 'Você já enviou no site da empresa?', cancel: 'Ainda não', confirm: 'Já enviei', go: true,
+      body: <><p>{a.job_title}, {a.company_name}.</p><p>O hub guarda o currículo exatamente como está. Isso não pode ser desfeito.</p></>,
+    } : {
       title: status === 'arquivada' ? 'Arquivar esta candidatura?' : `Marcar como ${status}?`,
-      body: `${a.job_title}, ${a.company_name}. ${status === 'enviada' ? 'O currículo fica guardado como está. ' : ''}Isso não pode ser desfeito.`,
+      body: `${a.job_title}, ${a.company_name}. Isso não pode ser desfeito.`,
       field: status === 'reprovada' || status === 'oferta' ? 'Observação (opcional)' : undefined, confirm: verb[status] === 'Reprovada' ? 'Marcar como reprovada' : verb[status],
     })
     if (!f) return
     call('POST', `/applications/${a.id}/status`, { status, note: String(f.get('text') ?? '') })
-      .then(() => { setError(''); setUndo(undefined); setSaid(`${a.job_title}: ${status}`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
+      .then(() => {
+        setError(''); setUndo(undefined); setSaid(`${a.job_title}: ${status}`)
+        if (status === 'enviada') { advance(a.id); return }
+        load(); refresh(a.id)
+      }).catch((e: Error) => setError(e.message))
   }
-  async function makePdf(a: Application, download: boolean) {
+  async function makePdf(a: Application, wanted: boolean) {
+    const download = wanted || !canEmbed() // sem prévia no aparelho, o PDF é baixado
     const run = ++compilation.current
     const current = () => run === compilation.current
     setStage('baixando'); setError('')
@@ -322,17 +361,87 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const moves = a ? next[a.status] ?? [] : []
   const main = a && moves.includes(step[a.status]) ? step[a.status] : undefined
   const others = moves.filter((s) => s !== main)
-  // no celular a barra mostra só o passo principal; os outros ficam no menu
-  const hideOthers = !!main || others.length > 2
-  const review = a?.status === 'pendente' ? a.ats_review : undefined
+  const preparing = a?.status === 'pendente'
+  const review = preparing ? a.ats_review : undefined
   const blocked = !!review && review.state !== 'apto'
+  // no celular a barra mostra só o passo principal; os outros ficam no menu.
+  // No currículo por enviar, só ficam no menu, em qualquer largura.
+  const hideOthers = !!main || others.length > 2
   const actions: Action[] = !a ? [] : [
     ...(blocked ? [{ label: 'Já enviei mesmo assim', run: () => sendWithoutApproval(a) }] : []),
-    ...(a.status === 'pendente' ? [{ label: 'Editar currículo', run: () => setEditingCV(JSON.stringify(a.cv_data, null, 2)) }] : []),
-    ...(hideOthers ? others.map((s) => ({ label: s === 'reprovada' ? 'Marcar como reprovada' : verb[s], run: () => change(a, s), compact: true })) : []),
+    ...(preparing ? [{ label: 'Editar currículo', run: () => setEditingCV(JSON.stringify(a.cv_data, null, 2)) }] : []),
+    ...(hideOthers ? others.map((s) => ({ label: s === 'reprovada' ? 'Marcar como reprovada' : verb[s], run: () => change(a, s), compact: !preparing })) : []),
   ]
   const top = detail && banner(detail)
   const person = (a?.cv_data as { name?: string } | undefined)?.name
+  const gaps = review ? gapsOf(review) : []
+  const openGaps = gaps.filter((g) => !g.accepted)
+  const position = ready.findIndex((i) => i.id === a?.id)
+
+  // peças da página, na ordem que cada situação pede
+  const download = a && (pdf
+    ? <a className="btn" href={pdf.url} download={pdf.name} title={pdf.name}><Icon name="file" />Baixar PDF</a>
+    : <button className="btn" disabled={!!stage} onClick={() => makePdf(a, true)}><Icon name="file" />{stage ? 'Preparando…' : 'Baixar PDF'}</button>)
+  const compiled = a && (<>
+    {stage && (
+      <div role="status" className="loading">
+        <progress aria-label="Preparando o PDF" />
+        {stage === 'baixando'
+          ? 'Carregando o compilador. Na primeira vez são cerca de 10 MB; depois ele fica guardado neste aparelho.'
+          : 'Compilando o currículo…'}
+      </div>
+    )}
+    {cvWarnings.length > 0 && <div role="alert" className="alert">Avisos do currículo: {cvWarnings.join('; ')}</div>}
+    {pdf && pdf.pages > 1 && (
+      <div role="alert" className="alert">
+        O currículo tem {pdf.pages} páginas mesmo com a compactação máxima. Reduza o conteúdo (peça ao Claude para enxugar experiências e realizações) antes de enviar.
+      </div>
+    )}
+  </>)
+  const pdfPreview = a && pdf && !pdf.download && (
+    <div ref={preview}>
+      <PdfPreview url={pdf.url} />
+      <p className="help">O arquivo baixado já sai com o nome pronto para enviar: <b>{pdf.name}</b></p>
+      <a className="ghost flush" href={pdf.url} download={pdf.name}><Icon name="file" size={18} />Baixar PDF</a>
+    </div>
+  )
+  const editor = a && editingCV && (
+    <form className="form" onSubmit={(e) => saveCV(e, a.id)}>
+      <h2>Editar currículo</h2>
+      <label className="f">Dados do currículo (JSON)
+        <textarea name="cv" className="code" rows={18} spellCheck={false} autoFocus defaultValue={editingCV} />
+      </label>
+      <p className="help">Só candidaturas ainda não enviadas podem ser editadas. Depois de marcar como enviada, o conteúdo do currículo fica guardado como foi. Use só fatos do seu Perfil.</p>
+      {editingCV !== JSON.stringify(a.cv_data, null, 2) && <p className="help" role="alert">O currículo mudou enquanto você editava. Para não desfazer a mudança, copie o que precisar, cancele e abra o editor de novo.</p>}
+      <div className="acts">
+        <button className="btn dark" type="submit" disabled={editingCV !== JSON.stringify(a.cv_data, null, 2)}>Salvar currículo</button>
+        <button className="btn" type="button" onClick={() => setEditingCV(false)}>Cancelar</button>
+      </div>
+    </form>
+  )
+  const about = a && detail && (<>
+    <div className="pair">
+      <section>
+        <h2>Vaga e empresa</h2>
+        <ul className="links">
+          <li><a href={detail.job.url} target="_blank" rel="noreferrer noopener">Abrir anúncio</a></li>
+          <li><a href={`#/vagas/${a.job_id}`}>Ver a vaga no hub</a></li>
+          {detail.company.website && <li><a href={detail.company.website} target="_blank" rel="noreferrer noopener">Site da empresa</a></li>}
+          {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a></li>)}
+        </ul>
+        <CompanyWatch key={detail.company.id} companyId={detail.company.id} />
+        <RatingNotes job={detail.job} />
+        {!top && <CopyContext path={`/applications/${a.id}`} />}
+      </section>
+      <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => { refresh(a.id); load() }} />
+    </div>
+    <details className="more tech">
+      <summary>Detalhes técnicos</summary>
+      <p>Modelo {a.cv_template_version}, compilador {a.cv_compiler_version}{a.cv_hash && <>, código do currículo enviado <code>{a.cv_hash.slice(0, 12)}</code></>}</p>
+    </details>
+  </>)
+  const note = top && <div className="banner"><div><h2>{top.title}</h2><p>{top.text}</p></div><CopyContext path={`/applications/${a!.id}`} /></div>
+  const process = a && detail && <Process appId={a.id} detail={detail} onChange={() => { refresh(a.id); load() }} />
 
   return (
     <div className={focusId ? 'split wide has-item' : 'split wide'}>
@@ -363,83 +472,68 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
             onBack={() => closeItem('candidaturas')} onGiveUp={() => giveUp(jobId)} onReturn={() => bringBack(jobId, job.job.status)} onCopied={copied} />
         ) : a && detail ? (<>
           <article className="scroll" key={a.id}>
-            <DetailBar onBack={() => closeItem('candidaturas')} position={a.status === 'pendente' ? 'Falta enviar' : capital(a.status)} items={actions} />
+            <DetailBar onBack={() => closeItem('candidaturas')} position={!preparing ? capital(a.status) : position >= 0 ? `${position + 1} de ${ready.length}` : ''} items={actions} />
             <Failure text={error} />
             <header className="title">
               <p>{a.company_name}{detail.job.location ? `, ${place(detail.job.location)}` : ''}</p>
               <h1 tabIndex={-1}>{a.job_title}</h1>
             </header>
-            {top && <div className="banner"><div><h2>{top.title}</h2><p>{top.text}</p></div>
-              {blocked ? <button className="btn" onClick={() => document.getElementById('ats')?.scrollIntoView({ block: 'start' })}>Ver o que falta</button> : <CopyContext path={`/applications/${a.id}`} />}</div>}
-            <div className="pair paper">
-              <Process appId={a.id} detail={detail} onChange={() => { refresh(a.id); load() }} />
-              <section className="cv">
-                <h2>{a.sent_at ? 'Currículo enviado' : 'Currículo'}</h2>
-                {/* folha ilustrativa: o PDF de verdade só é montado quando pedido */}
-                <button className="sheet" disabled={!!stage} onClick={() => makePdf(a, false)} aria-label="Ver o PDF do currículo">
-                  <b>{person ?? 'Currículo'}</b><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><span>{stage ? 'Preparando…' : 'Ver PDF'}</span>
-                </button>
-                {pdf ? <a className="ghost flush" href={pdf.url} download={pdf.name} title={pdf.name}><Icon name="file" size={18} />Baixar PDF</a>
-                  : <button className="ghost flush" disabled={!!stage} onClick={() => makePdf(a, true)}><Icon name="file" size={18} />Baixar PDF</button>}
-                {a.status === 'pendente' && !editingCV && <button className="ghost flush only-wide" onClick={() => setEditingCV(JSON.stringify(a.cv_data, null, 2))}>Editar currículo</button>}
-              </section>
-            </div>
-            {stage && (
-              <div role="status" className="loading">
-                <progress aria-label="Preparando o PDF" />
-                {stage === 'baixando'
-                  ? 'Carregando o compilador. Na primeira vez são cerca de 10 MB; depois ele fica guardado neste aparelho.'
-                  : 'Compilando o currículo…'}
+            {preparing && review ? (<>
+              {review.state === 'corrigir' && <ToFix review={review} company={a.company_name} onCopied={copied} />}
+              {(review.state === 'sem_revisao' || review.state === 'desatualizada') && <ToReview appId={a.id} review={review} />}
+              {review.state === 'falta_arquivo' && (
+                <section className="gaps">
+                  <h2 tabIndex={-1}>Falta conferir o PDF</h2>
+                  {checking ? <div className="loading" role="status"><progress aria-label="Conferindo o PDF" />Conferindo o PDF. Na primeira vez o compilador é baixado, cerca de 10 MB.</div>
+                    : <><p className="help">O hub monta o PDF neste aparelho e confere se dá para ler.</p><Failure text={fileError} /><button className="btn" onClick={() => checkPdf(a)}>Conferir o PDF</button></>}
+                </section>
+              )}
+              <Missing gaps={openGaps} busy={busy} onAccept={() => decide(a.id, true, openGaps)} />
+              {review.state === 'apto' && <Ready url={detail.job.url} pdf={download} />}
+              {note}
+              {compiled}
+              {editor}
+              <Changes changes={detail.mudancas ?? []} />
+              <Proofs proofs={detail.provas ?? []} />
+              <Decided gaps={gaps.filter((g) => g.accepted)} at={review.accepted_at} busy={busy} onUndo={() => decide(a.id, false, gaps.filter((g) => g.accepted))} />
+              <Reading key={a.id} review={review}>
+                <AtsReview appId={a.id} review={review} checking={checking} fileError={fileError}
+                  onCheck={() => checkPdf(a)} onChange={() => { refresh(a.id); load() }} />
+              </Reading>
+              <div className="out2">
+                {review.state !== 'apto' && <button className="ghost flush" disabled={!!stage} onClick={() => makePdf(a, false)}><Icon name="file" size={18} />{canEmbed() ? 'Ver PDF' : 'Baixar PDF'}</button>}
+                <button className="ghost flush" aria-expanded={more} onClick={() => setMore(!more)}><Icon name="next" size={18} />Andamento, anexos e anotações</button>
               </div>
-            )}
-            {cvWarnings.length > 0 && <div role="alert" className="alert">Avisos do currículo: {cvWarnings.join('; ')}</div>}
-            {pdf && pdf.pages > 1 && (
-              <div role="alert" className="alert">
-                O currículo tem {pdf.pages} páginas mesmo com a compactação máxima. Reduza o conteúdo (peça ao agente para enxugar experiências e realizações) antes de enviar.
+              {pdfPreview}
+              {more && <>{process}{about}</>}
+            </>) : (<>
+              {note}
+              <div className="pair paper">
+                {process}
+                <section className="cv">
+                  <h2>{a.sent_at ? 'Currículo enviado' : 'Currículo'}</h2>
+                  {/* folha ilustrativa: o PDF de verdade só é montado quando pedido */}
+                  <button className="sheet" disabled={!!stage} onClick={() => makePdf(a, false)} aria-label={canEmbed() ? 'Ver o PDF do currículo' : 'Baixar o PDF do currículo'}>
+                    <b>{person ?? 'Currículo'}</b><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><span>{stage ? 'Preparando…' : canEmbed() ? 'Ver PDF' : 'Baixar PDF'}</span>
+                  </button>
+                  {pdf ? <a className="ghost flush" href={pdf.url} download={pdf.name} title={pdf.name}><Icon name="file" size={18} />Baixar PDF</a>
+                    : <button className="ghost flush" disabled={!!stage} onClick={() => makePdf(a, true)}><Icon name="file" size={18} />Baixar PDF</button>}
+                </section>
               </div>
-            )}
-            {pdf && <div ref={preview}><PdfPreview url={pdf.url} pages={pdf.pages} /><p className="help">O arquivo baixado já sai com o nome pronto para enviar: <b>{pdf.name}</b></p></div>}
-            {editingCV && (
-              <form className="form" onSubmit={(e) => saveCV(e, a.id)}>
-                <h2>Editar currículo</h2>
-                <label className="f">Dados do currículo (JSON)
-                  <textarea name="cv" className="code" rows={18} spellCheck={false} autoFocus defaultValue={editingCV} />
-                </label>
-                <p className="help">Só candidaturas pendentes podem ser editadas. Depois de marcar como enviada, o conteúdo do currículo fica guardado como foi. Use só fatos do seu perfil.</p>
-                {editingCV !== JSON.stringify(a.cv_data, null, 2) && <p className="help" role="alert">O currículo mudou enquanto você editava. Para não desfazer a mudança, copie o que precisar, cancele e abra o editor de novo.</p>}
-                <div className="acts">
-                  <button className="btn dark" type="submit" disabled={editingCV !== JSON.stringify(a.cv_data, null, 2)}>Salvar currículo</button>
-                  <button className="btn" type="button" onClick={() => setEditingCV(false)}>Cancelar</button>
-                </div>
-              </form>
-            )}
-            {review && <AtsReview appId={a.id} review={review} checking={checking} fileError={fileError}
-              onCheck={() => checkPdf(a)} onChange={() => { refresh(a.id); load() }} />}
-            <div className="pair">
-              <section>
-                <h2>Vaga e empresa</h2>
-                <ul className="links">
-                  <li><a href={detail.job.url} target="_blank" rel="noreferrer noopener">Abrir anúncio</a></li>
-                  <li><a href={`#/vagas/${a.job_id}`}>Ver a vaga no hub</a></li>
-                  {detail.company.website && <li><a href={detail.company.website} target="_blank" rel="noreferrer noopener">Site da empresa</a></li>}
-                  {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a></li>)}
-                </ul>
-                <CompanyWatch key={detail.company.id} companyId={detail.company.id} />
-                <RatingNotes job={detail.job} />
-                {!top && <CopyContext path={`/applications/${a.id}`} />}
-              </section>
-              <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => { refresh(a.id); load() }} />
-            </div>
-            <details className="more tech">
-              <summary>Detalhes técnicos</summary>
-              <p>Modelo {a.cv_template_version}, compilador {a.cv_compiler_version}{a.cv_hash && <>, código do currículo enviado <code>{a.cv_hash.slice(0, 12)}</code></>}</p>
-            </details>
+              {compiled}
+              {pdfPreview}
+              {about}
+            </>)}
           </article>
           {moves.length > 0 && (
             <div className="bar">
-              {others.map((s) => <button key={s} className={hideOthers ? 'btn only-wide' : 'btn'} onClick={() => change(a, s)}>{verb[s]}</button>)}
+              {!preparing && others.map((s) => <button key={s} className={hideOthers ? 'btn only-wide' : 'btn'} onClick={() => change(a, s)}>{verb[s]}</button>)}
               {main && <button className="btn go" disabled={blocked && main === 'enviada'} aria-describedby={blocked ? 'lock' : undefined} onClick={() => change(a, main)}>{verb[main]}</button>}
-              {blocked && review && <span className="lock" id="lock">Antes, falta: <b>{pending(review)}</b></span>}
+              {blocked && review && (
+                <span className="lock" id="lock">{review.state === 'lacunas'
+                  ? <>Antes, decida sobre {openGaps.length === 1 ? 'a ' : 'as '}<b>{openGaps.length === 1 ? '1 coisa que falta' : `${openGaps.length} coisas que faltam`}</b></>
+                  : <>Antes, falta: <b>{pending(review)}</b></>}</span>
+              )}
             </div>
           )}
         </>) : (

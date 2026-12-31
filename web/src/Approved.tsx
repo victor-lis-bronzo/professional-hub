@@ -11,18 +11,18 @@ export const goneAd = (w?: WaitingJob) => w?.progress?.state === 'anuncio_fora_d
 export const approvedSince = (s: string) => `aprovada ${/^\d/.test(day(s)) ? 'em ' : ''}${day(s)}`
 
 // Bloco com a frase para copiar. Se o navegador não deixar copiar, mostra o texto.
-export function SayPhrase({ sub, className = '', onCopied }: { sub: string; className?: string; onCopied: () => void }) {
+export function SayPhrase({ sub, className = '', phrase = PHRASE, onCopied }: { sub: string; className?: string; phrase?: string; onCopied: () => void }) {
   const [fallback, setFallback] = useState(false)
   async function copy() {
     setFallback(false)
-    try { await navigator.clipboard.writeText(PHRASE); onCopied() } catch { setFallback(true) }
+    try { await navigator.clipboard.writeText(phrase); onCopied() } catch { setFallback(true) }
   }
   return (
     <div className={'say ' + className}>
-      <div><b>Peça ao Claude</b><p className="ph-say">“{PHRASE}”</p><small>{sub}</small></div>
+      <div><b>Peça ao Claude</b><p className="ph-say">“{phrase}”</p><small>{sub}</small></div>
       <button className="btn" onClick={copy}><Icon name="copy" />Copiar</button>
       {fallback && <label className="f">O navegador não deixou copiar: selecione o texto e copie.
-        <textarea readOnly rows={2} value={PHRASE} onFocus={(e) => e.currentTarget.select()} /></label>}
+        <textarea readOnly rows={2} value={phrase} onFocus={(e) => e.currentTarget.select()} /></label>}
     </div>
   )
 }

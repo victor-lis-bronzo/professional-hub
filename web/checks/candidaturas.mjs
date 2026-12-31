@@ -139,6 +139,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
     // etiquetas da revisão
     await open('#/candidaturas/revisao')
+    await until(`!!${button('Ver a conferência completa')}`)
+    await run(`${button('Ver a conferência completa')}.click()`)
     await until(`document.querySelectorAll('.crit > li').length === 4`)
     const tags = await run(`[...document.querySelectorAll('.crit > li')].map((li) => {
       const tag = li.querySelector('.tag'), box = tag.getBoundingClientRect(), title = li.querySelector('b').getBoundingClientRect(), row = li.getBoundingClientRect()
