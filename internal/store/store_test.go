@@ -998,3 +998,90 @@ func TestMinhaNotaEhSeparadaDasNotasDoAgente(t *testing.T) {
 		t.Errorf("isolamento: %v", err)
 	}
 }
+
+// #193: vagas aprovadas sem currículo, da aprovação mais antiga para a mais nova.
+func TestVagasAprovadasSemCurriculo(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	job := func(r *Repo, n string) Job {
+		return mustJob(t, r, JobInput{Title: "Vaga " + n, URL: "https://example.com/vaga/" + n, CompanyName: "Empresa Aurora"}).Job
+	}
+	move := func(r *Repo, id, to string) {
+		t.Helper()
+		if _, err := r.TransitionJob(ctx, id, to, ActorUser, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	titles := func(r *Repo) string {
+		t.Helper()
+		ws, err := r.WaitingResume(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, w := range ws {
+			out = append(out, w.Title)
+		}
+		return strings.Join(out, ",")
+	}
+
+	a, b, c := job(r, "a"), job(r, "b"), job(r, "c")
+	job(r, "para-revisar")
+	move(r, job(r, "descartada").ID, JobDiscarded)
+	if got := titles(r); got != "" {
+		t.Fatalf("sem aprovadas: %q", got)
+	}
+	move(r, b.ID, JobApproved)
+	move(r, c.ID, JobApproved)
+	move(r, a.ID, JobApproved)
+	if got := titles(r); got != "Vaga b,Vaga c,Vaga a" {
+		t.Errorf("ordem da aprovação: %q", got)
+	}
+	ws, _ := r.WaitingResume(ctx)
+	if w := ws[0]; w.JobID != b.ID || w.CompanyName != "Empresa Aurora" || w.URL != b.URL || w.ApprovedAt == "" {
+		t.Errorf("campos: %+v", w)
+	}
+	// aprovada de novo vale a última aprovação
+	move(r, b.ID, JobToReview)
+	move(r, b.ID, JobApproved)
+	if got := titles(r); got != "Vaga c,Vaga a,Vaga b" {
+		t.Errorf("reaprovada: %q", got)
+	}
+
+	// com currículo, sai; com o currículo arquivado (descartado), volta
+	res, err := r.CreateApplication(ctx, ApplicationInput{JobID: c.ID, CVData: json.RawMessage(validCV), TemplateVersion: "v1", CompilerVersion: "typst"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(r); got != "Vaga a,Vaga b" {
+		t.Errorf("com currículo: %q", got)
+	}
+	if _, err := r.TransitionApplication(ctx, res.Application.ID, AppArchived, ActorUser, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(r); got != "Vaga c,Vaga a,Vaga b" {
+		t.Errorf("currículo arquivado: %q", got)
+	}
+
+	// vaga na lixeira não aparece
+	if err := r.DeleteJob(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(r); got != "Vaga c,Vaga b" {
+		t.Errorf("vaga apagada: %q", got)
+	}
+
+	// outro dono nunca vê, nem interfere
+	other := s.ForOwner("u2")
+	if got := titles(other); got != "" {
+		t.Errorf("u2 viu vagas de u1: %q", got)
+	}
+	x := job(other, "x")
+	move(other, x.ID, JobApproved)
+	if got := titles(other); got != "Vaga x" {
+		t.Errorf("u2: %q", got)
+	}
+	if got := titles(r); got != "Vaga c,Vaga b" {
+		t.Errorf("u1 viu vaga de u2: %q", got)
+	}
+}

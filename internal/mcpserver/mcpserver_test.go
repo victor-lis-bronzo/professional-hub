@@ -164,7 +164,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
+	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
 		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
@@ -563,5 +563,34 @@ func writeStrings(b *strings.Builder, data []byte) {
 		if s, ok := tok.(string); ok {
 			b.WriteString(s + "\n")
 		}
+	}
+}
+
+// #193: a lista do agente é curta: só id, título, empresa e endereço.
+func TestConsultarAprovadasSemCurriculo(t *testing.T) {
+	e := setup(t)
+	out := e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil)
+	if out["total"] != 0.0 || len(out["itens"].([]any)) != 0 {
+		t.Errorf("vazio: %v", out)
+	}
+	add := func(owner, url string) string {
+		t.Helper()
+		r := e.st.ForOwner(owner)
+		res, err := r.CreateJob(ctx, store.JobInput{Title: "Dev", URL: url, CompanyName: "Empresa Aurora", Description: "texto longo do anúncio"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.TransitionJob(ctx, res.Job.ID, store.JobApproved, store.ActorUser, ""); err != nil {
+			t.Fatal(err)
+		}
+		return res.Job.ID
+	}
+	id := add("dono-1", "https://example.com/vaga/1")
+	add("outro-dono", "https://example.com/vaga/2")
+	out = e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil)
+	want := map[string]any{"total": 1.0, "itens": []any{map[string]any{
+		"job_id": id, "titulo": "Dev", "empresa": "Empresa Aurora", "url": "https://example.com/vaga/1"}}}
+	if !reflect.DeepEqual(out, want) {
+		t.Errorf("resposta = %v, quer %v", out, want)
 	}
 }

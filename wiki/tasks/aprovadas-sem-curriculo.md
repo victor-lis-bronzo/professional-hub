@@ -23,7 +23,11 @@ Peça 1.1 de [[plano-da-busca]], issue #193. A issue tem o passo a passo e o con
 - [ ] Os dados de um dono nunca aparecem para outro.
 
 ## Testes esperados
-A wiki não declara teste para esta peça: cada critério de aceite ganha um teste comum, com os casos de erro.
+A wiki não declara teste para esta peça: cada critério de aceite tem um teste comum.
+
+- Currículo arquivado (o "da lixeira"), ordem da aprovação e isolamento por dono: `TestVagasAprovadasSemCurriculo` em `internal/store/store_test.go`.
+- Resposta da tela e isolamento na API: `TestAprovadasSemCurriculoNaAPI` em `internal/api/api_test.go`.
+- Resposta curta do agente e isolamento no MCP: `TestConsultarAprovadasSemCurriculo` em `internal/mcpserver/mcpserver_test.go`.
 
 ## Arquivos previstos
 - `internal/store/applications.go`

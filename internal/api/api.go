@@ -44,6 +44,7 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("POST /jobs/{id}/discard/reject", a.repo(a.rejectDiscard))
 	mux.HandleFunc("DELETE /jobs/{id}", a.repo(needMFA(a.deleteJob)))
 	mux.HandleFunc("GET /applications", a.repo(a.listApplications))
+	mux.HandleFunc("GET /applications/waiting-resume", a.repo(a.waitingResume))
 	mux.HandleFunc("GET /applications/{id}", a.repo(a.getApplication))
 	mux.HandleFunc("PATCH /applications/{id}", a.repo(a.updateApplicationCV))
 	mux.HandleFunc("POST /applications/{id}/status", a.repo(a.setApplicationStatus))
@@ -408,6 +409,18 @@ func (a *API) listApplications(w http.ResponseWriter, r *http.Request, repo *sto
 		as = []store.Application{}
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"applications": as})
+}
+
+func (a *API) waitingResume(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	ws, err := repo.WaitingResume(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if ws == nil {
+		ws = []store.WaitingJob{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": ws})
 }
 
 func (a *API) getApplication(w http.ResponseWriter, r *http.Request, repo *store.Repo) {

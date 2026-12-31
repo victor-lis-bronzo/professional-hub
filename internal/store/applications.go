@@ -401,3 +401,43 @@ func (r *Repo) UpdateCV(ctx context.Context, id string, data json.RawMessage, te
 	})
 	return
 }
+
+// WaitingJob é uma vaga aprovada que ainda não tem currículo.
+type WaitingJob struct {
+	JobID       string `json:"job_id"`
+	Title       string `json:"title"`
+	CompanyName string `json:"company_name"`
+	ApprovedAt  string `json:"approved_at"`
+	URL         string `json:"-"` // só o agente recebe
+}
+
+// WaitingResume lista as vagas aprovadas sem currículo, da aprovação mais antiga
+// para a mais nova. Currículo não vai para a lixeira: o descartado é a candidatura
+// arquivada, e a vaga dele volta para a lista.
+func (r *Repo) WaitingResume(ctx context.Context) (out []WaitingJob, err error) {
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT j.id, j.title, c.name, j.url,
+				COALESCE((SELECT MAX(e.created_at) FROM status_events e
+					WHERE e.owner_id = j.owner_id AND e.entity_type = 'vaga' AND e.entity_id = j.id
+						AND e.kind = 'situacao' AND e.to_status = j.status), j.updated_at) AS approved_at
+			FROM jobs j
+			JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id
+			WHERE j.owner_id = ? AND j.deleted_at IS NULL AND j.status = ?
+				AND NOT EXISTS (SELECT 1 FROM applications a
+					WHERE a.owner_id = j.owner_id AND a.job_id = j.id AND a.status <> ?)
+			ORDER BY approved_at, j.id`, r.owner, JobApproved, AppArchived)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var w WaitingJob
+			if e := rows.Scan(&w.JobID, &w.Title, &w.CompanyName, &w.URL, &w.ApprovedAt); e != nil {
+				return e
+			}
+			out = append(out, w)
+		}
+		return rows.Err()
+	})
+	return
+}
