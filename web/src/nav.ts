@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // Navegação fila → detalhe. O item aberto fica no endereço (#/vagas/ID), então o
 // "voltar" do aparelho fecha o detalhe. Em telas estreitas (mesmo limite do CSS)
@@ -56,6 +56,30 @@ export function useListScroll(section: string, focusId: string | undefined, read
       delete listScroll[section]
     }
   }, [section, focusId, ready])
+}
+
+// Para onde o foco vai quando a tela troca. No celular, abrir um item leva ao título dele, e
+// voltar, à linha de onde se saiu (`data-row`). `shown`: o item do endereço já está na tela;
+// `ready`: a lista já está. Quem usa pode pedir outro destino em `next`: seletores separados
+// por "|", do preferido ao de reserva.
+export const ITEM_TITLE = '.read h1'
+export function useItemFocus(id: string | undefined, shown: boolean, ready: boolean) {
+  const next = useRef('')
+  const before = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (compact() && id) next.current = ITEM_TITLE
+    else if (compact() && before.current) next.current = `[data-row="${before.current}"]|.queue .row|.queue h1`
+    before.current = id
+  }, [id])
+  // Sem lista de dependências: o destino pode aparecer em qualquer atualização da tela.
+  useLayoutEffect(() => {
+    if (!next.current || !(id ? shown : ready)) return
+    for (const selector of next.current.split('|')) {
+      const el = document.querySelector<HTMLElement>(selector)
+      if (el) { el.focus(); next.current = ''; return }
+    }
+  })
+  return next
 }
 
 export function scrollToIfCompact(el: HTMLElement | null) {

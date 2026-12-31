@@ -107,7 +107,7 @@ export function Menu({ items, label = 'Mais ações' }: { items: Action[]; label
       {open && (
         <ul>{items.map((a) => (
           <li key={a.label} className={a.compact ? 'only-compact' : undefined}>
-            <button className={a.danger ? 'red' : undefined} onClick={() => { setOpen(false); a.run() }}>{a.label}</button>
+            <button className={a.danger ? 'red' : undefined} onClick={() => { setOpen(false); button.current?.focus(); a.run() }}>{a.label}</button>
           </li>
         ))}</ul>
       )}
@@ -125,7 +125,7 @@ export function Head({ n, title, sub }: { n?: number | string; title: string; su
   return (
     <header className="head">
       {n !== undefined && <span className="num">{n}</span>}
-      <div><h1>{n !== undefined && <span className="sr">{n} </span>}{title}</h1><p>{sub}</p></div>
+      <div><h1 tabIndex={-1}>{n !== undefined && <span className="sr">{n} </span>}{title}</h1><p>{sub}</p></div>
     </header>
   )
 }
