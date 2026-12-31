@@ -24,4 +24,5 @@ updated: 2026-12-31
 - Em Empresas, cada parte carrega por si: a que falha avisa, e as outras aparecem. Se uma atualização falha, o que já estava na tela fica, e o item aberto não fecha.
 - Item apagado (404) diz que não existe mais, sem "Tentar de novo".
 - Em Decidir, a falha na lista de empresas ainda some em silêncio: as vagas aparecem, sem o grupo "Empresas-alvo".
+  - Mudou depois (#174): esse grupo não existe mais, porque a marca de empresa-alvo foi removida. A lista de empresas não alimenta mais a fila de Decidir.
 - Teste em `web/checks/falhas.mjs`.

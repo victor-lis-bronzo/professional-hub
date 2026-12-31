@@ -7,7 +7,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-EC2%20t4g.micro-FF9900)
-![MCP](https://img.shields.io/badge/MCP-22%20ferramentas-6b4f3a)
+![MCP](https://img.shields.io/badge/MCP-36%20ferramentas-6b4f3a)
 
 Um lugar só para acompanhar vagas e candidaturas. O agente de IA (Claude ou outro cliente MCP) procura vagas pelos critérios que eu defino e envia para o hub. Eu aprovo ou descarto, e acompanho cada candidatura até a resposta da empresa.
 
@@ -26,11 +26,15 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 ## O que faz
 
 1. **Busca.** O agente lê os critérios ativos, checa se a vaga já está no hub, registra as novas e dá as notas, cada uma com justificativa: compatibilidade e três da empresa (horário, benefícios e reputação). Cada ponto da empresa tem uma nota mínima, sem média: um abaixo dela e a vaga não entra.
-2. **Decisão.** As vagas entram em uma fila, com as empresas do tamanho que prefiro primeiro. Cada uma mostra por que entrou. Eu aprovo ou descarto uma por vez, no computador ou no celular.
-3. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
-4. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador; o agente também pode pedir para vê-lo.
-5. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, dá uma nota de leitura de 0 a 100, e o agente compara o conteúdo com o anúncio: o que deveria estar, o que poderia estar e o que é lacuna. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
-6. **Acompanhamento.** Cada candidatura tem situação, histórico e anotações das etapas, até a resposta da empresa.
+2. **Empresas.** Cada empresa tem uma ficha com as notas, a pesquisa, o histórico de vagas e candidaturas e as minhas anotações. Dá para cadastrar uma empresa sem vaga, pela tela ou pelo agente. Se duas fichas são a mesma empresa, eu as uno na tela, em **Unir duplicada**, com login recente.
+3. **Watchlist.** Em qualquer empresa, vaga ou candidatura, a chave **Buscar vagas desta empresa** a coloca na lista de observadas. O coletor lê as fontes ativas (Greenhouse, Lever e Ashby), e o agente cuida das que o coletor não lê. A tela de cobertura mostra de onde vieram as vagas e quais fontes estão com problema.
+4. **Decisão.** As vagas entram em uma fila, com as empresas do tamanho que prefiro primeiro. Cada uma mostra por que entrou. Vagas coletadas ainda sem nota esperam em **Coletadas**, e as boas vagas de empresas barradas esperam em **Reavaliar**, onde só eu posso liberar uma exceção. Eu aprovo ou descarto uma por vez, no computador ou no celular.
+5. **Perfil.** Meus fatos profissionais ficam em um lugar só, com situação e visibilidade por item. Quando o agente não tem certeza de uma mudança, ela vira uma dúvida para mim.
+6. **Currículo.** O agente monta o currículo de cada vaga só com o que está no perfil. O PDF é compilado no navegador; o agente também pode pedir para vê-lo. Na fila, a vaga com currículo pronto aparece no topo, em **Currículo pronto, falta enviar**.
+7. **Revisão de ATS.** O hub confere se o PDF é legível por um programa, dá uma nota de leitura de 0 a 100, e o agente compara o conteúdo com o anúncio: o que deveria estar, o que poderia estar e o que é lacuna. A candidatura só é marcada como enviada com a revisão aprovada: correções são resolvidas no currículo, e lacuna só eu aceito.
+8. **Acompanhamento.** Cada candidatura tem situação, histórico e anotações das etapas, até a resposta da empresa. A vaga só passa a candidatada quando a candidatura é marcada como enviada: por mim, na tela, ou pelo agente, quando eu aviso que enviei o currículo.
+
+O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o currículo são decisões minhas.
 
 ## Telas
 
@@ -52,6 +56,28 @@ Está no ar desde dezembro de 2026, em uma única EC2 `t4g.micro`, e é a ferram
 |---|---|
 | <img src="docs/ui/20-celular-revisao-ats.png" alt="Revisão de ATS no celular" width="300"> | <img src="docs/ui/21-celular-perfil.png" alt="Perfil no celular" width="300"> |
 
+| Empresas, com a ficha da empresa | Empresa sem vaga ainda |
+|---|---|
+| ![Lista de empresas e a ficha de uma empresa com notas, vagas e pesquisa](docs/ui/24-empresas.png) | ![Ficha de uma empresa cadastrada sem vaga](docs/ui/26-empresa-sem-vaga.png) |
+| **Fontes de vagas e chave de observação** | **Watchlist, com a fonte que deu erro** |
+| ![Fontes de vagas de uma empresa e a chave Buscar vagas desta empresa](docs/ui/25-empresa.png) | ![Empresas observadas por prioridade, com uma fonte com erro](docs/ui/27-watchlist.png) |
+| **Reavaliar: boa vaga em empresa barrada** | **Coletadas: vagas lidas pelo coletor** |
+| ![Vaga barrada por uma nota da empresa, com os botões Manter e Liberar esta vaga](docs/ui/28-reavaliar.png) | ![Vaga coletada ainda sem nota, com os botões Dispensar e Pedir avaliação](docs/ui/29-coletadas.png) |
+| **Cobertura das fontes** | **Currículo pronto, falta enviar** |
+| ![De onde vieram as vagas registradas e aprovadas nos últimos 30 dias](docs/ui/30-cobertura.png) | ![Vaga com o currículo pronto no topo da fila](docs/ui/31-curriculo-pronto.png) |
+
+| Empresas no celular | Empresa no celular | Watchlist no celular |
+|---|---|---|
+| ![Empresas no celular](docs/ui/32-celular-empresas.png) | ![Empresa no celular](docs/ui/33-celular-empresa.png) | ![Watchlist no celular](docs/ui/34-celular-watchlist.png) |
+
+| Reavaliar no celular | Coletadas no celular | Cobertura no celular |
+|---|---|---|
+| ![Reavaliar no celular](docs/ui/35-celular-reavaliar.png) | ![Coletadas no celular](docs/ui/36-celular-coletadas.png) | ![Cobertura no celular](docs/ui/37-celular-cobertura.png) |
+
+| Currículo pronto no celular |
+|---|
+| <img src="docs/ui/38-celular-curriculo-pronto.png" alt="Vaga com o aviso Currículo pronto, falta enviar, no celular" width="300"> |
+
 O desenho da interface está em [docs/design.md](docs/design.md).
 
 ## Como funciona
@@ -63,14 +89,16 @@ flowchart LR
     subgraph EC2[EC2 t4g.micro]
         C[Caddy] --> H[hub: API, MCP e interface]
         H --> DB[(SQLite e anexos)]
+        H --> L[coletor de vagas]
     end
+    L -->|lê as páginas de vagas| J[Greenhouse, Lever e Ashby]
     U -.->|login com MFA| K[Amazon Cognito]
     H -.->|confere o login| K
     DB -->|backup a cada 6 h| S[(S3)]
     G[GitHub Actions] -->|OIDC, S3 e SSM| EC2
 ```
 
-O fluxo de uma candidatura:
+O fluxo de uma candidatura. A vaga só vira candidatada quando a candidatura é marcada como enviada, e isso acontece por um de dois caminhos:
 
 ```mermaid
 sequenceDiagram
@@ -80,10 +108,53 @@ sequenceDiagram
     A->>H: lê os critérios e o perfil
     A->>H: registra e avalia vagas
     Eu->>H: aprovo ou descarto
-    A->>H: valida o currículo e registra a candidatura
+    A->>H: valida o currículo e registra a candidatura (pendente)
     A->>H: grava a revisão de ATS
-    Eu->>H: confiro, baixo o PDF e marco como enviada
+    Eu->>H: confiro o PDF e envio pelo anúncio da vaga
+    alt marco na tela
+        Eu->>H: Marcar como enviada
+    else peço ao agente
+        Eu->>A: aviso que enviei
+        A->>H: marca como enviada
+    end
+    Note over H: exige a revisão de ATS apta (na tela, dá para registrar o envio sem ela, com um motivo)
+    H->>H: guarda o currículo como foi enviado e a vaga vira candidatada
 ```
+
+De onde vêm as vagas, desde a watchlist até a fila:
+
+```mermaid
+flowchart TD
+    W[Empresa na watchlist] --> F{Tem fonte ativa?}
+    F -->|sim| K[Coletor lê Greenhouse, Lever ou Ashby]
+    F -->|não| G[Agente confere a página da empresa e registra a verificação]
+    B[Busca aberta do agente] --> V
+    K --> Q[Coletadas]
+    Q -->|na busca ou quando eu peço| V[Agente dá as notas]
+    G --> V
+    V --> N{Notas mínimas da empresa}
+    N -->|todas passam| D[Fila Decidir]
+    N -->|alguma abaixo e compatibilidade alta| R[Reavaliar]
+    N -->|alguma abaixo| X[Não entra]
+    R -->|eu libero, com motivo| D
+```
+
+Como a vaga muda de situação. A candidatura tem as suas próprias etapas (pendente, enviada, entrevista, oferta, reprovada e arquivada):
+
+```mermaid
+stateDiagram-v2
+    [*] --> para_revisar: o agente registra
+    para_revisar --> aprovada: eu aprovo
+    para_revisar --> descartada: eu descarto
+    aprovada --> descartada: eu descarto
+    aprovada --> para_revisar: volta para a fila
+    descartada --> para_revisar: volta para a fila
+    aprovada --> candidatada: candidatura marcada como enviada
+    para_revisar --> candidatada: candidatura marcada como enviada
+    descartada --> candidatada: candidatura marcada como enviada
+```
+
+O envio leva a vaga a candidatada a partir de qualquer situação. Depois disso ela não muda mais.
 
 ### O código
 
@@ -98,13 +169,19 @@ sequenceDiagram
 
 ## Ferramentas MCP
 
+São 36 ferramentas, lidas de uma chamada real a `tools/list`.
+
 | Assunto | Ferramentas |
 |---|---|
 | Critérios | `ler_criterio_ativo`, `consultar_criterios`, `salvar_criterio` |
-| Vagas | `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga`, `registrar_empresa`, `registrar_pesquisa_empresa` |
+| Vagas | `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga` |
+| Empresas | `registrar_empresa`, `registrar_pesquisa_empresa`, `consultar_empresa`, `avaliar_empresa` |
+| Watchlist e coletor | `consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada` |
 | Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats`, `ver_pdf_curriculo` |
 | Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada` |
 | Perfil | `ler_perfil`, `salvar_no_perfil`, `responder_duvida_do_perfil`, `descartar_item_do_perfil` |
+
+`marcar_candidatura_enviada` só vale quando eu aviso o agente de que enviei o currículo, e exige a revisão de ATS apta. Ela guarda o currículo como foi enviado e passa a vaga para candidatada. Repetir a chamada não faz mal.
 
 Cada credencial recebe só os escopos de que precisa (`vagas`, `candidaturas` e `perfil`, cada um com `ler` e `escrever`). Mudar os critérios de busca é um escopo à parte e opcional (`criterios:escrever`): o agente só muda a meu pedido, e eu posso desfazer. O agente não apaga nada de vez: ele sugere o descarte de uma vaga, ou manda um item do perfil para a lixeira quando eu peço.
 

@@ -27,6 +27,20 @@ flowchart TD
     OK --> D2[confere o endereço público] --> R
 ```
 
+## Testes antes do merge
+
+Todo PR e todo push na `main` rodam o `ci.yml`, sem segredos e sem acesso à AWS. Ele tem quatro
+camadas, e o merge depende só do job final, **Testes aprovados**:
+
+1. **Base:** a regra de cada item da wiki tem um teste (`scripts/rastreabilidade.mjs`), `go vet`,
+   `shellcheck` dos scripts de deploy e lint da interface.
+2. **Hub:** os testes em Go, com Typst, poppler e pypdf instalados, e a conferência de que as
+   regras da wiki rodaram e passaram.
+3. **Telas:** a interface é compilada e as telas são conferidas no Chrome.
+4. **Pacote:** o teste do deploy e o pacote ARM64.
+
+O deploy repete os testes em Go e do deploy antes de empacotar a tag.
+
 ## Reimplantar uma versão anterior
 
 ```bash

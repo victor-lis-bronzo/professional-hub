@@ -16,6 +16,7 @@ Todas as imagens desta página usam dados inventados.
 | Fila, celular | [a3](design/a3-celular-lista.png) | [12](ui/12-celular-decidir.png) |
 | Vaga, celular | [a4](design/a4-celular-vaga.png) | [13](ui/13-celular-vaga.png) |
 | Abertura do app | [a5](design/a5-abertura.png) | gerada pelo Android a partir do manifesto |
+| Empresas, Watchlist, Reavaliar, Coletadas e Cobertura | sem tela de referência, feitas a partir dos componentes acima | [24](ui/24-empresas.png) a [31](ui/31-curriculo-pronto.png) e [32](ui/32-celular-empresas.png) a [38](ui/38-celular-curriculo-pronto.png) |
 
 ![Decidir no computador](ui/02-decidir.png)
 
@@ -66,6 +67,10 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Fluxo dos critérios | só mostra, não simula; até 1240 px vira lista vertical, que é também a versão para leitor de tela | `CriteriaFlow.tsx` |
 | Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
 | Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
+| Empresas | lista com a nota mais baixa de cada empresa e, ao lado, a ficha: notas, vagas e candidaturas, minha nota, pesquisa e fontes. "Adicionar empresa" cadastra uma sem vaga | `Companies.tsx` |
+| Watchlist | empresas observadas por prioridade, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
+| Reavaliar | boa vaga em empresa barrada, com a nota abaixo do mínimo em destaque. "Manter" fecha; "Liberar esta vaga" pede o motivo e vale só para ela | `Companies.tsx` |
+| Cobertura | de onde vieram as vagas registradas e as aprovadas, com a meta do coletor | `Coverage.tsx` |
 | Revisão de ATS | duas etapas: o que está escrito e o que o ATS consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
 | Faixa escura | o que fazer agora, com "Preparar com o agente" | `banner` em `Applications.tsx` |
 | Etapas | quatro traços, de pendente a oferta | `Steps` em `Applications.tsx` |
@@ -75,9 +80,11 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 
 ## Navegação
 
-Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do MCP e sair). O servidor só aparece quando está fora do ar.
+Cinco destinos e "Mais" no computador: **Decidir**, **Candidaturas**, **Empresas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do MCP e sair). No celular são quatro destinos mais "Mais", e **Critérios** passa para dentro de "Mais". O servidor só aparece quando está fora do ar.
 
 - **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta. Com currículos prontos na fila, o grupo "Currículo pronto, falta enviar" vem primeiro; o subtítulo diz "Currículos prontos primeiro, depois a nota" no computador e, no celular, conta os currículos prontos à parte das vagas novas. Não há marca de empresa-alvo.
+- **Empresas:** três abas, **Empresas**, **Watchlist** e **Reavaliar** (`#/empresas`, `#/empresas/watchlist` e `#/empresas/reavaliar`). A lista pode ser filtrada por "Mostrar". A ficha tem a pesquisa da empresa, com anotações e links, e as fontes de vagas. A marca de alvo não existe.
+- **Reavaliar:** vagas com compatibilidade 7 ou mais que ficaram fora da fila por uma nota da empresa. Só eu libero uma, com o motivo, e a exceção vale só para aquela vaga. O agente nunca libera sozinho.
 - **Coletadas:** segunda aba de Decidir (`#/vagas/coletadas`), com o que o coletor leu. "Filtradas" e "Dispensadas" começam fechadas. A ficha mostra só o que o anúncio diz, e "Ver de onde veio" mostra a origem de cada fato. Código: `Collected.tsx` e `FactSheet.tsx`.
 - **Observar a partir da vaga e da candidatura:** a chave "Buscar vagas desta empresa" aparece junto das informações da empresa, nunca entre Aprovar e Descartar: o que se observa é a empresa, não a vaga. Sem fonte ativa, o aviso leva a `#/empresas/ID/fontes`, que abre a página da empresa em "Fontes de vagas". Prioridade e fontes se editam só na página da empresa. Código: `CompanyWatch`, em `Watchlist.tsx`.
 - **Cobertura:** `#/empresas/cobertura`, aberta por "Ver cobertura" na Watchlist. Mostra se o coletor está perdendo vagas; período sem vagas não mostra porcentagem. Código: `Coverage.tsx`.
@@ -99,6 +106,10 @@ Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfi
 | Fluxo dos critérios | Por que a vaga entrou |
 |---|---|
 | ![Fluxo dos critérios em uso](ui/22-criterios-fluxo.png) | ![Explicação da entrada da vaga](ui/23-por-que-entrou.png) |
+
+| Empresas | Watchlist | Reavaliar |
+|---|---|---|
+| ![Empresas no celular](ui/32-celular-empresas.png) | ![Watchlist no celular](ui/34-celular-watchlist.png) | ![Reavaliar no celular](ui/35-celular-reavaliar.png) |
 
 ## Aplicativo instalado
 
