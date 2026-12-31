@@ -239,8 +239,10 @@ func (a *API) criteriaHistory(w http.ResponseWriter, r *http.Request, repo *stor
 
 func (a *API) listJobs(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	q := r.URL.Query()
-	js, err := repo.ListJobs(r.Context(), store.JobFilter{Status: q.Get("status"), CompanyID: q.Get("company_id"),
-		SuggestedDiscard: q.Get("suggested_discard") == "1"})
+	status := q.Get("status")
+	// Só a revisão põe as prioritárias antes do corte: a tela mostra as outras listas na ordem do servidor.
+	js, err := repo.ListJobs(r.Context(), store.JobFilter{Status: status, CompanyID: q.Get("company_id"),
+		SuggestedDiscard: q.Get("suggested_discard") == "1", PriorityFirst: status == store.JobToReview})
 	if err != nil {
 		fail(w, err)
 		return

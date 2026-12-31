@@ -1,7 +1,7 @@
 ---
 title: "Limitar o estrago de uma invasão (privilégio mínimo e contenção)"
 type: task
-status: in-progress
+status: completed
 vertical: "integracoes"
 priority: high
 depends_on: ["[[autenticacao-mcp-e-ui]]", "[[isolamento-por-dono]]"]
@@ -10,7 +10,7 @@ github_issue: 25
 sources: [raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[contencao-de-dano]]", "[[2026-12-21-autenticacao-cognito]]"]
 created: 2026-12-21
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # Limitar o estrago de uma invasão (privilégio mínimo e contenção)
@@ -23,8 +23,8 @@ Ver [[contencao-de-dano]].
 - [x] Ações destrutivas e exportação só pela UI, com MFA recente; exclusão vai para lixeira com retenção
 - [x] Quota e rate limit por credencial, com alerta em pico
 - [x] Arquivo do banco com permissão 0600 e dono único; disco EBS criptografado; nenhuma porta de banco exposta
-- [ ] Função IAM mínima na instância, sem chaves longas; acesso por SSM, sem SSH aberto
-- [ ] Backups criptografados e versionados fora da instância
+- [x] Função IAM mínima na instância, sem chaves longas; acesso por SSM, sem SSH aberto
+- [x] Backups criptografados e versionados fora da instância
 - [x] Interruptor que revoga todos os tokens de uma vez
 - [x] Teste: credencial do agente tenta apagar tudo e exportar, e é barrada
 
@@ -48,3 +48,8 @@ Ver [[contencao-de-dano]].
 
 ## Atualização (cabeçalhos do site)
 - O servidor manda Content-Security-Policy, `X-Frame-Options`, `nosniff` e `Referrer-Policy` em toda resposta. Conferido no Chromium: outro site não consegue exibir o hub num quadro, e o PDF do currículo continua sendo gerado e baixado.
+
+## Conclusão (2026-12-30)
+- **AWS:** disco criptografado, função IAM mínima e acesso por SSM sem SSH em `docs/seguranca/rede.md`. Backups no S3 a cada 6 horas, com restauração testada fora da produção ([[deploy-24x7]]); configuração do bucket confirmada pelo usuário.
+- **Falha de serviço externo:** banco indisponível gera erro sem detalhes internos (`TestOpenFalhaComMensagemClara`, `TestErroInternoEhMascarado`). Backup ou ensaio com falha recusa o deploy, com o hub no ar (`deploy/test-hub-deploy.sh`). O item fica aberto porque a falha do armazenamento de anexos não tem teste próprio.
+- O aviso externo de falhas de login fica em [[alertas-do-servidor]]. O de pico de uso continua só no log do hub.

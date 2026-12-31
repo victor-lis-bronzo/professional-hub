@@ -16,7 +16,7 @@ build-arm64: web
 
 # Pacote único para o servidor: binário mais os arquivos de deploy/
 bundle: build-arm64
-	tar -czf bin/hub-deploy.tar.gz -C bin hub-linux-arm64 -C ../deploy install.sh hub.service caddy.service hub-backup.service hub-backup.timer backup.sh hub-deploy.sh hub.env.example Caddyfile
+	tar -czf bin/hub-deploy.tar.gz -C bin hub-linux-arm64 -C ../deploy install.sh hub.service caddy.service hub-backup.service hub-backup.timer backup.sh hub-alerta.service hub-alerta.timer hub-alerta-backup.service alerta.sh hub-deploy.sh hub.env.example Caddyfile
 	sha256sum bin/hub-deploy.tar.gz
 
 # Sobe tudo localmente com um comando (front-end construído + servidor Go)
@@ -28,6 +28,7 @@ test:
 
 test-deploy:
 	bash deploy/test-hub-deploy.sh
+	bash deploy/test-alertas.sh
 
 # Desenvolvimento do front-end com recarga (rode `go run ./cmd/hub` em outro terminal)
 dev:

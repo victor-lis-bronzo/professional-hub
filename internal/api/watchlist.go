@@ -20,7 +20,10 @@ func (a *API) setCompanyWatch(w http.ResponseWriter, r *http.Request, repo *stor
 		httpserver.WriteError(w, http.StatusBadRequest, "informe watched (true ou false) e priority (alta ou normal)")
 		return
 	}
-	c, err := repo.SetCompanyWatch(r.Context(), r.PathValue("id"), *b.Watched, b.Priority)
+	if b.Priority == "" {
+		b.Priority = store.WatchPriorityNormal
+	}
+	c, err := repo.SetCompanyWatch(r.Context(), r.PathValue("id"), *b.Watched, b.Priority, store.ActorUser)
 	if err != nil {
 		fail(w, err)
 		return
@@ -58,7 +61,7 @@ func (a *API) updateCompanySource(w http.ResponseWriter, r *http.Request, repo *
 		httpserver.WriteError(w, http.StatusBadRequest, "informe active (true ou false)")
 		return
 	}
-	src, err := repo.SetCompanySourceActive(r.Context(), r.PathValue("id"), *b.Active)
+	src, err := repo.SetCompanySourceActive(r.Context(), r.PathValue("id"), *b.Active, store.ActorUser)
 	if err != nil {
 		fail(w, err)
 		return
