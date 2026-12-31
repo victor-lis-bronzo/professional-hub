@@ -1,7 +1,7 @@
 ---
 title: "Conferir e enviar um currículo pelo celular"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 198
