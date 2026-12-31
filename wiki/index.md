@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # Índice
 
-> Última atualização: 2026-12-30 · 143 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 144 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -157,6 +157,7 @@ updated: 2026-12-30
 - [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: completed · issue: #99
 - [[watchlist-mcp-leitura-e-registro]] — feat(mcp): give the agent the watchlist and record each check · vertical: integracoes · status: completed · issue: #100
 - [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: completed · issue: #101
+- [[watchlist-mcp-a-pedido-do-usuario]] — feat(mcp): let the agent watch companies and activate job sources on request · vertical: integracoes · status: completed · issue: #137
 - [[watchlist-mover-listas-temporarias]] — chore(watchlist): move the temporary watchlists out of the search criteria · vertical: vagas · status: planned · issue: #102
 - [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: planned · issue: #104
 - [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: planned · issue: #105
@@ -167,8 +168,8 @@ updated: 2026-12-30
 - [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: planned · issue: #110
 - [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: planned · issue: #111
 - [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
-- [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: planned · issue: #144
-- [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: planned · issue: #143
+- [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
+- [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143
 - [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: planned · issues: #24, #19
 - [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138
 

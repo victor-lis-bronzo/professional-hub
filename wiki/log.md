@@ -393,5 +393,14 @@ type: log
 - [[deploy-24x7]]: prova de reinício e memória; falta o alarme. [[backup-e-ensaio-antes-do-deploy]]: `install.sh` da v0.11.0 executado.
 - Criadas: [[agente-nao-aprova-vaga-no-store]] (#144), [[vagas-prioritarias-antes-do-corte]] (#143), [[alertas-do-servidor]] (#24, #19), [[ui-ativar-fontes]] (#138).
 
+## [2026-12-30] orchestrate | agente-nao-aprova-vaga-no-store
+- Entregue [[agente-nao-aprova-vaga-no-store]] (PR #160, cycle 0, ci_retries 0). Wiki delta: nenhum. UI: na (só o servidor).
+
+## [2026-12-30] orchestrate | vagas-prioritarias-antes-do-corte
+- Entregue [[vagas-prioritarias-antes-do-corte]] (PR #162, cycle 0, ci_retries 0). Wiki delta: [[pipeline-de-vagas]]. UI: na (só o servidor).
+
+## [2026-12-30] implement | agente cuida da watchlist a pedido
+- Criada: [[watchlist-mcp-a-pedido-do-usuario]] (issue #137). Atualizadas: [[2026-12-30-empresas-watchlist-coletor]] (o agente também ativa fontes, só a pedido) e [[integracoes-e-mcp]].
+
 ## [2026-12-30] query | viabilidade do coletor
 - Criada: [[coletor-viabilidade]] (issue #104): Greenhouse, Lever e Ashby viáveis; Gupy e Workable não. Falta contar as fontes por plataforma e o usuário confirmar a meta.
