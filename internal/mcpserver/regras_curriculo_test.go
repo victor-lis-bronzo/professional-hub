@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -17,7 +18,7 @@ func TestExemplosDoCurriculo(t *testing.T) {
 	e := setup(t)
 	apply := func(t *testing.T, cv map[string]any) (map[string]any, string) {
 		t.Helper()
-		return e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.example.com/vaga/1", "job_title": "Dev", "curriculo": cv})
+		return e.call(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.example.com/vaga/1", "job_title": "Dev", "curriculo": cv}))
 	}
 	tailoring := str(e.mustCall(t, "obter_template_cv", nil), "adaptacao_a_vaga")
 
@@ -78,7 +79,7 @@ func TestExemplosDaRevisaoDoCurriculo(t *testing.T) {
 	create := func(t *testing.T) (id string, review func(missing, gaps []any) map[string]any) {
 		t.Helper()
 		seq++
-		id = str(e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": fmt.Sprintf("https://careers.example.com/vaga/%d", seq), "job_title": "Dev", "curriculo": curriculo()}), "application", "id")
+		id = str(e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": fmt.Sprintf("https://careers.example.com/vaga/%d", seq), "job_title": "Dev", "curriculo": curriculo()})), "application", "id")
 		return id, func(missing, gaps []any) map[string]any {
 			d, _ := r.GetApplication(ctx, id)
 			return map[string]any{"id": id, "cv_version": d.Application.Review.CVVersion, "language": map[string]any{"ok": true, "detail": "português"},
@@ -137,7 +138,7 @@ func TestExemplosDaRevisaoDoCurriculo(t *testing.T) {
 		cv := curriculo()
 		cv["summary"] = "Outro resumo"
 		t.Run("BR-031/E1: volta a pedir revisão", func(t *testing.T) {
-			e.mustCall(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv})
+			e.mustCall(t, "editar_candidatura", e.comOrigens(t, map[string]any{"id": id, "curriculo": cv}))
 			if d, _ := r.GetApplication(ctx, id); d.Application.Review.State != store.ReviewOutdated || send(t, id) == "" {
 				t.Errorf("%+v", d.Application.Review)
 			}
@@ -153,7 +154,7 @@ func TestExemplosDaRevisaoDoCurriculo(t *testing.T) {
 		e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": id})
 		cv := curriculo()
 		cv["experience"] = []any{map[string]any{"role": "Outro cargo"}}
-		_, msg := e.call(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv})
+		_, msg := e.call(t, "editar_candidatura", e.comOrigens(t, map[string]any{"id": id, "curriculo": cv}))
 		wants(t, msg, "congelado")
 		if d, _ := r.GetApplication(ctx, id); strings.Contains(string(d.Application.CVData), "Outro cargo") {
 			t.Error("o conteúdo mudou")
@@ -297,4 +298,188 @@ func TestExemplosDoPerfil(t *testing.T) {
 		}
 		wants(t, md, "texto um", "texto dois", "- Referência: a", "- Referência: b")
 	})
+}
+
+// Cada afirmação do currículo aponta o item do Perfil que a comprova (BR-045).
+func TestExemplosDaOrigemDasAfirmacoes(t *testing.T) {
+	e := setup(t)
+	save := func(t *testing.T, e *env, ref, titulo string) string {
+		t.Helper()
+		out := e.mustCall(t, "salvar_no_perfil", map[string]any{"itens": []any{perfilItem(ref, "projetos", titulo, "x", "link", "publico")}})
+		for _, i := range list(e.mustCall(t, "ler_perfil", nil), "itens") {
+			if i["titulo"] == titulo {
+				return str(i, "id")
+			}
+		}
+		t.Fatalf("item não salvo: %v", out)
+		return ""
+	}
+	cvWith := func(bullet string) map[string]any {
+		return map[string]any{"name": "Ana Silva", "email": "ana@example.com",
+			"experience": []any{map[string]any{"role": "Analista", "company": "Empresa Aurora", "bullets": []any{bullet}}}}
+	}
+	origin := func(campo, id string) map[string]any { return map[string]any{"campo": campo, "perfil_item_id": id} }
+	jobs := 0
+	apply := func(t *testing.T, cv map[string]any, origens []any) (map[string]any, string) {
+		t.Helper()
+		jobs++
+		return e.call(t, "registrar_candidatura", map[string]any{"job_url": fmt.Sprintf("https://careers.example.com/origem/%d", jobs), "job_title": "Dev",
+			"curriculo": cv, "origens": origens})
+	}
+	goItem := save(t, e, "go", "Serviço de pedidos em Go")
+
+	t.Run("BR-045/E1: com a origem, o currículo é aceito e a exigência Go mostra o item como prova", func(t *testing.T) {
+		change := map[string]any{"parte": "destaques", "antes": "Criei serviços", "agora": "Criei o Serviço de pedidos em Go"}
+		out, msg := e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.example.com/origem/e1", "job_title": "Dev",
+			"curriculo": cvWith("Criei o Serviço de pedidos em Go"), "origens": []any{origin("experiencias[0].itens[0]", goItem)}, "mudancas": []any{change}})
+		if msg != "" {
+			t.Fatal(msg)
+		}
+		id := str(out, "application", "id")
+		d := e.mustCall(t, "consultar_candidatura", map[string]any{"id": id})
+		e.mustCall(t, "revisar_curriculo_ats", map[string]any{"id": id, "cv_version": str(d, "application", "ats_review", "cv_version"),
+			"language": map[string]any{"ok": true, "detail": "português"},
+			"keywords": map[string]any{"present": []any{"Go", "Kafka"}, "missing": []any{}, "gaps": []any{}},
+			"knockout": map[string]any{"detail": "remoto", "problems": []any{}, "gaps": []any{}}, "faithful": map[string]any{"detail": "conferido", "problems": []any{}}})
+		d = e.mustCall(t, "consultar_candidatura", map[string]any{"id": id})
+		proofs := list(d, "provas")
+		if len(proofs) != 1 || proofs[0]["exigencia"] != "Go" || proofs[0]["perfil_item_id"] != goItem || proofs[0]["titulo"] != "Serviço de pedidos em Go" {
+			t.Errorf("provas = %v", proofs)
+		}
+		os := list(d, "origens")
+		if len(os) != 1 || os[0]["campo"] != "experiencias[0].itens[0]" || os[0]["perfil_item_id"] != goItem || os[0]["trecho"] != "Criei o Serviço de pedidos em Go" {
+			t.Errorf("origens = %v", os)
+		}
+		ms := list(d, "mudancas")
+		if len(ms) != 1 || ms[0]["parte"] != "destaques" || ms[0]["antes"] != "Criei serviços" || ms[0]["agora"] != change["agora"] {
+			t.Errorf("mudancas = %v", ms)
+		}
+	})
+	t.Run("BR-045/E2: sem apontar um item, é recusado com o trecho", func(t *testing.T) {
+		_, msg := apply(t, cvWith("Experiência com Kubernetes"), nil)
+		wants(t, msg, "experiencias[0].itens[0]", "Experiência com Kubernetes", "sem origem")
+	})
+	t.Run("BR-045/E3: item apagado do perfil é recusado com o trecho e o motivo", func(t *testing.T) {
+		gone := save(t, e, "velho", "Projeto antigo")
+		e.mustCall(t, "descartar_item_do_perfil", map[string]any{"id": gone})
+		_, msg := apply(t, cvWith("Mantive o Projeto antigo"), []any{origin("experiencias[0].itens[0]", gone)})
+		wants(t, msg, "Mantive o Projeto antigo", "lixeira")
+		_, msg = apply(t, cvWith("Mantive o Projeto antigo"), []any{origin("experiencias[0].itens[0]", "nao-existe")})
+		wants(t, msg, "Mantive o Projeto antigo", "não existe")
+	})
+	t.Run("a recusa cita todas as afirmações com problema e não deixa vaga para trás", func(t *testing.T) {
+		before := len(list(e.mustCall(t, "consultar_vagas", nil), "jobs"))
+		cv := map[string]any{"name": "Ana Silva", "email": "ana@example.com", "summary": "Trabalho com Node.js. Gosto de testes.",
+			"experience": []any{map[string]any{"role": "Analista", "bullets": []any{"Fiz A", "Fiz B"}}},
+			"projects":   []any{map[string]any{"name": "Painel", "description": "Painel de pedidos", "bullets": []any{"Fiz C"}}},
+			"skills":     []any{map[string]any{"category": "Linguagens", "items": []any{"Go", "SQL"}}}}
+		_, msg := apply(t, cv, []any{origin("experiencias[0].itens[0]", goItem), origin("experiencias[9].itens[0]", goItem)})
+		wants(t, msg, "resumo[0]", "Trabalho com Node.js.", "resumo[1]", "Gosto de testes.", "experiencias[0].itens[1]", "Fiz B",
+			"projetos[0].descricao", "Painel de pedidos", "projetos[0].itens[0]", "Fiz C", "habilidades[0].itens[0]", "habilidades[0].itens[1]", "SQL",
+			"experiencias[9].itens[0]")
+		if strings.Contains(msg, "Fiz A") || strings.Contains(msg, "Linguagens") || strings.Contains(msg, "Ana Silva") {
+			t.Errorf("citou o que não devia: %s", msg)
+		}
+		if after := len(list(e.mustCall(t, "consultar_vagas", nil), "jobs")); after != before {
+			t.Errorf("recusa criou vaga: %d -> %d", before, after)
+		}
+		_, msg = e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.example.com/origem/m", "job_title": "Dev",
+			"curriculo": cvWith("Fiz A"), "origens": []any{origin("experiencias[0].itens[0]", goItem)}, "mudancas": []any{map[string]any{"parte": "outra", "agora": "x"}}})
+		wants(t, msg, "outra", "resumo, destaques")
+	})
+	t.Run("item de outro dono não serve de origem", func(t *testing.T) {
+		title := "Item alheio"
+		other, err := e.st.ForOwner("dono-2").CreateProfileItem(ctx, store.ProfileItemEdit{CategoryID: pt(categoryOf(t, e.st, "dono-2")), Title: &title})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, msg := apply(t, cvWith("Fiz A"), []any{origin("experiencias[0].itens[0]", other.ID)})
+		wants(t, msg, "não existe")
+		if strings.Contains(msg, title) {
+			t.Errorf("vazou item de outro dono: %s", msg)
+		}
+	})
+	t.Run("editar_candidatura também confere; o usuário editando na tela mantém as origens do que não mudou", func(t *testing.T) {
+		out, msg := apply(t, cvWith("Fiz A"), []any{origin("experiencias[0].itens[0]", goItem)})
+		if msg != "" {
+			t.Fatal(msg)
+		}
+		id := str(out, "application", "id")
+		_, msg = e.call(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cvWith("Fiz outra coisa")})
+		wants(t, msg, "Fiz outra coisa", "sem origem")
+		r := e.st.ForOwner("dono-1")
+		data, _ := json.Marshal(map[string]any{"name": "Ana Silva", "email": "ana@example.com",
+			"experience": []any{map[string]any{"role": "Analista", "bullets": []any{"Novo trecho do usuário", "Fiz A"}}}})
+		if _, err := r.UpdateCV(ctx, id, data, "", ""); err != nil {
+			t.Fatal(err)
+		}
+		os := list(e.mustCall(t, "consultar_candidatura", map[string]any{"id": id}), "origens")
+		if len(os) != 1 || os[0]["campo"] != "experiencias[0].itens[1]" {
+			t.Errorf("origens = %v", os)
+		}
+	})
+	t.Run("candidatura antiga, sem origens, continua valendo", func(t *testing.T) {
+		r := e.st.ForOwner("dono-1")
+		res, err := r.CreateApplication(ctx, store.ApplicationInput{JobURL: "https://careers.example.com/origem/antiga", JobTitle: "Dev",
+			CVData: []byte(`{"name":"Ana Silva","email":"ana@example.com","experience":[{"role":"Analista","bullets":["Fez Y"]}]}`), TemplateVersion: "v2", CompilerVersion: "c"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := e.mustCall(t, "consultar_candidatura", map[string]any{"id": res.Application.ID})
+		if len(list(d, "origens")) != 0 || len(list(d, "mudancas")) != 0 || len(list(d, "provas")) != 0 {
+			t.Errorf("%v", d)
+		}
+		approve(t, e.st, "dono-1", res.Application.ID)
+		if a := e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": res.Application.ID}); str(a, "status") != store.AppSent {
+			t.Errorf("%v", a)
+		}
+	})
+}
+
+func categoryOf(t *testing.T, st *store.Store, owner string) string {
+	t.Helper()
+	p, err := st.ForOwner(owner).GetProfile(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.Categories[0].ID
+}
+
+// comOrigens aponta um item do perfil para cada afirmação do currículo, para os
+// testes que não são sobre a BR-045.
+func (e *env) comOrigens(t *testing.T, args map[string]any) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(args["curriculo"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	sts := cv.Statements(data)
+	if len(sts) == 0 {
+		return args
+	}
+	r := e.st.ForOwner("dono-1")
+	title := "Origem dos testes"
+	item := ""
+	p, err := r.GetProfile(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range p.Items {
+		if i.Title == title {
+			item = i.ID
+		}
+	}
+	if item == "" {
+		i, err := r.CreateProfileItem(ctx, store.ProfileItemEdit{CategoryID: pt(p.Categories[0].ID), Title: &title})
+		if err != nil {
+			t.Fatal(err)
+		}
+		item = i.ID
+	}
+	origens := []any{}
+	for _, s := range sts {
+		origens = append(origens, map[string]any{"campo": s.Field, "perfil_item_id": item})
+	}
+	args["origens"] = origens
+	return args
 }

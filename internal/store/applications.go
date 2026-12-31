@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -114,6 +115,9 @@ type ApplicationInput struct {
 	CompilerVersion string
 	Actor           string
 	Notes           string
+	// Proof é a origem das afirmações, conferida antes de gravar (BR-045). Nil só
+	// onde quem escreve não é o agente.
+	Proof *CVProof
 }
 
 // ApplicationResult é o resultado do registro.
@@ -182,6 +186,12 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 			return invalid("informe a vaga: job_id de uma vaga do hub ou o endereço (job_url)")
 		}
 
+		if in.Proof != nil {
+			if e = r.checkProof(ctx, q, checked.Data, *in.Proof); e != nil {
+				return e
+			}
+		}
+
 		// outras candidaturas à mesma vaga: permitido, só avisa
 		prev, e := r.queryApplications(ctx, q, false, `AND a.job_id = ? ORDER BY a.id`, job.ID)
 		if e != nil {
@@ -199,6 +209,11 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 			VALUES (?,?,?,?,?,?,?,?,?,?)`,
 			id, r.owner, job.ID, AppPending, string(checked.Data), in.TemplateVersion, in.CompilerVersion, in.Notes, now, now); e != nil {
 			return e
+		}
+		if in.Proof != nil {
+			if e = r.saveProof(ctx, q, id, *in.Proof); e != nil {
+				return e
+			}
 		}
 		// o currículo ficou pronto: o andamento não vale mais (BR-046)
 		if _, e = q.ExecContext(ctx, `DELETE FROM resume_progress WHERE owner_id = ? AND job_id = ?`, r.owner, job.ID); e != nil {
@@ -222,6 +237,10 @@ type ApplicationDetail struct {
 	Events      []Event      `json:"events"`
 	// Annotations são as anotações do processo seletivo (entrevistas, testes, retornos).
 	Annotations []ApplicationNote `json:"annotations"`
+	// Origens, Mudancas e Provas vazias nas candidaturas anteriores à BR-045.
+	Origens  []OriginDetail `json:"origens"`
+	Mudancas []CVChange     `json:"mudancas"`
+	Provas   []Requirement  `json:"provas"`
 }
 
 // GetApplication devolve a candidatura com o histórico de situações.
@@ -248,7 +267,7 @@ func (r *Repo) GetApplication(ctx context.Context, id string) (d ApplicationDeta
 		if d.Annotations == nil {
 			d.Annotations = []ApplicationNote{}
 		}
-		return nil
+		return r.proofDetail(ctx, q, &d)
 	})
 	return
 }
@@ -379,8 +398,18 @@ func (r *Repo) transition(ctx context.Context, id, to, actor, note string, force
 }
 
 // UpdateCV troca os dados do currículo de uma candidatura ainda não enviada.
-// Depois de enviada, o currículo não muda (ErrFrozen).
-func (r *Repo) UpdateCV(ctx context.Context, id string, data json.RawMessage, templateVersion, compilerVersion string) (res ApplicationResult, err error) {
+// Depois de enviada, o currículo não muda (ErrFrozen). É a edição do usuário: ficam
+// só as origens das afirmações que ele não mudou.
+func (r *Repo) UpdateCV(ctx context.Context, id string, data json.RawMessage, templateVersion, compilerVersion string) (ApplicationResult, error) {
+	return r.updateCV(ctx, id, data, templateVersion, compilerVersion, nil)
+}
+
+// UpdateCVWithProof é a troca feita pelo agente: exige a origem de cada afirmação (BR-045).
+func (r *Repo) UpdateCVWithProof(ctx context.Context, id string, data json.RawMessage, templateVersion, compilerVersion string, proof CVProof) (ApplicationResult, error) {
+	return r.updateCV(ctx, id, data, templateVersion, compilerVersion, &proof)
+}
+
+func (r *Repo) updateCV(ctx context.Context, id string, data json.RawMessage, templateVersion, compilerVersion string, proof *CVProof) (res ApplicationResult, err error) {
 	checked, err := cv.Validate(data)
 	if err != nil {
 		return ApplicationResult{}, err
@@ -399,9 +428,26 @@ func (r *Repo) UpdateCV(ctx context.Context, id string, data json.RawMessage, te
 		if norm.IsEmpty(compilerVersion) {
 			compilerVersion = cur.CompilerVersion
 		}
+		if proof != nil {
+			if e = r.checkProof(ctx, q, checked.Data, *proof); e != nil {
+				return e
+			}
+		} else if !bytes.Equal(cur.CVData, checked.Data) {
+			// o "antes e agora" não vale para o texto que o usuário mudou
+			old, e := r.storedProof(ctx, q, id)
+			if e != nil {
+				return e
+			}
+			proof = &CVProof{Origins: keptOrigins(cur.CVData, checked.Data, old.Origins)}
+		}
 		if _, e = q.ExecContext(ctx, `UPDATE applications SET cv_data = ?, cv_template_version = ?, cv_compiler_version = ?, updated_at = ?
 			WHERE owner_id = ? AND id = ?`, string(checked.Data), templateVersion, compilerVersion, r.ts(), r.owner, id); e != nil {
 			return e
+		}
+		if proof != nil {
+			if e = r.saveProof(ctx, q, id, *proof); e != nil {
+				return e
+			}
 		}
 		res.CVWarnings = checked.Warnings
 		res.Application, e = r.getApplication(ctx, q, id)

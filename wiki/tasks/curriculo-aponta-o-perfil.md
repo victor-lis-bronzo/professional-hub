@@ -25,10 +25,12 @@ Especificação: [[br-045-afirmacao-do-curriculo-aponta-a-origem]].
 - [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-045/E1`: Dado que o perfil tem o item "Serviço de pedidos em Go", quando o agente escreve "Criei o Serviço de pedidos em Go" e aponta esse item, então o currículo é aceito e a exigência "Go" mostra esse item como prova.
-- `BR-045/E2`: Dado que o perfil não fala de Kubernetes, quando o agente escreve "Experiência com Kubernetes" sem apontar um item, então o currículo é recusado, com o trecho que ficou sem origem.
-- `BR-045/E3`: Dado que o agente aponta um item que o usuário apagou do perfil, quando ele registra o currículo, então o currículo é recusado, com o trecho e o motivo.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-045/E1` | internal/mcpserver/regras_curriculo_test.go | green |  |
+| `BR-045/E2` | internal/mcpserver/regras_curriculo_test.go | green |  |
+| `BR-045/E3` | internal/mcpserver/regras_curriculo_test.go | green |  |
 
 ## Arquivos previstos
 - `internal/store/applications.go`

@@ -27,7 +27,7 @@ func vagaEm(t *testing.T, e *env, status string) string {
 
 func candidatar(t *testing.T, e *env, jobID string) string {
 	t.Helper()
-	return str(e.mustCall(t, "registrar_candidatura", map[string]any{"job_id": jobID, "curriculo": curriculo()}), "application", "id")
+	return str(e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_id": jobID, "curriculo": curriculo()})), "application", "id")
 }
 
 // Só o usuário aprova ou descarta uma vaga; ela só vira candidatada no envio.
@@ -88,7 +88,7 @@ func TestSoOUsuarioDecideAVaga(t *testing.T) {
 					if strings.Contains(tool.Name, "candidatura") || strings.Contains(tool.Name, "curriculo") {
 						target = app
 					}
-					res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: tool.Name, Arguments: argsFor(t, tool, id, app, target, want)})
+					res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: tool.Name, Arguments: e.comOrigens(t, argsFor(t, tool, id, app, target, want))})
 					if err == nil && !res.IsError {
 						accepted[tool.Name] = true
 					}

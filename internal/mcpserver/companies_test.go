@@ -56,10 +56,10 @@ func TestConsultarEmpresa(t *testing.T) {
 		"company_id":   companyID,
 		"company_size": big.ID,
 	})
-	e.mustCall(t, "registrar_candidatura", map[string]any{
+	e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{
 		"job_id":    jobID,
 		"curriculo": curriculo(),
-	})
+	}))
 
 	byID := e.mustCall(t, "consultar_empresa", map[string]any{"company_id": companyID})
 	byName := e.mustCall(t, "consultar_empresa", map[string]any{"company_name": "empresa aurora"})
@@ -327,10 +327,10 @@ func TestRegistrarVagaWarnsEmpresaJaTentada(t *testing.T) {
 		"quality_score":  8,
 		"quality_note":   "ok",
 	})
-	e.mustCall(t, "registrar_candidatura", map[string]any{
+	e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{
 		"job_id":    str(first, "job", "id"),
 		"curriculo": curriculo(),
-	})
+	}))
 
 	second := e.mustCall(t, "registrar_vaga", map[string]any{
 		"title":        "Dev 2",
