@@ -17,7 +17,7 @@ Estudo da issue #104, feito em 2026-12-30. As chamadas de teste usaram só o qua
 | Plataforma | Decisão proposta | Motivo |
 |---|---|---|
 | Greenhouse | **Sim** | API pública documentada; leitura sem chave |
-| Lever | **Sim** | API pública documentada, que diz que terceiros podem ler as vagas |
+| Lever | **Sim**, com ressalva | API pública documentada, sem chave; o site `jobs.lever.co` veta agentes de IA |
 | Ashby | **Sim**, com ressalva | API pública documentada, mas descrita para a página da própria empresa |
 | Gupy | **Não** | A API oficial exige token de cliente; endpoint público permitido: não verificado |
 | Workable | **Não** | A API oficial exige token da conta; endpoint público permitido: não verificado |
@@ -29,24 +29,24 @@ A memória não é obstáculo. **A meta de 85% não pôde ser confirmada:** depe
 |---|---|---|---|
 | Endereço | `boards-api.greenhouse.io/v1/boards/{id}/jobs?content=true` | `api.lever.co/v0/postings/{id}?mode=json` | `api.ashbyhq.com/posting-api/job-board/{id}?includeCompensation=true` |
 | Páginas | Não documentadas para vagas; `meta.total` permite conferir se veio tudo | `skip` e `limit` | Não documentadas |
-| Limite de uso para leitura | Não documentado | `Crawl-delay: 1` no robots.txt | Não documentado |
-| robots.txt | Proíbe só `/embed/` | Permite tudo | O host da API responde 401; o do site proíbe `/meeting/`, `/b/` e `/api/` |
+| Limite de uso para leitura | Não documentado | `Crawl-delay: 1` no robots.txt da API | Não documentado |
+| robots.txt | Proíbe só `/embed/` | API: permite tudo. Site: veta `ClaudeBot`, `anthropic-ai` e outros robôs de IA | O host da API responde 401; o do site proíbe `/meeting/`, `/b/` e `/api/` |
 | Quadro inexistente | 404 | 404 | 404 |
 | Modalidade | Sem campo próprio; vem no local ou no texto | `workplaceType` | `workplaceType`, `isRemote` |
 | Contrato | Sem campo próprio | `categories.commitment` (texto livre) | `employmentType` |
-| Salário | Sem campo próprio | `salaryRange`, opcional | `compensation`, opcional |
+| Salário | Só na consulta de uma vaga, com `pay_transparency=true`: `pay_input_ranges` | `salaryRange`, opcional | `compensation`, opcional |
 | Data de publicação | `first_published` | `createdAt` (criação) | `publishedAt` |
 
 Os campos são os vistos na resposta de cada quadro de teste; outro quadro pode omitir alguns.
 
 **Fontes**
 - Greenhouse: [documentação](https://docs.greenhouse.io/job-board.html) (só o envio de candidatura exige autenticação), [robots.txt](https://boards-api.greenhouse.io/robots.txt), [chamada](https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs?content=true).
-- Lever: [documentação](https://github.com/lever/postings-api/blob/master/README.md) ("These jobs may be scraped by third parties"), [robots.txt da API](https://api.lever.co/robots.txt), [chamada](https://api.lever.co/v0/postings/leverdemo?mode=json).
+- Lever: [documentação](https://github.com/lever/postings-api/blob/master/README.md) (avisa a empresa cliente que terceiros podem ler as vagas; não é uma licença), [robots.txt da API](https://api.lever.co/robots.txt), [robots.txt do site](https://jobs.lever.co/robots.txt), [chamada](https://api.lever.co/v0/postings/leverdemo?mode=json).
 - Ashby: [documentação](https://developers.ashbyhq.com/docs/public-job-posting-api), [robots.txt do site](https://jobs.ashbyhq.com/robots.txt), [chamada](https://api.ashbyhq.com/posting-api/job-board/Ashby?includeCompensation=true).
 
 ## Gupy e Workable
 - **Gupy:** a [API oficial](https://developers.gupy.io/reference/authentication) pede token, disponível a clientes dos planos Premium e Enterprise. O [robots.txt do portal](https://portal.gupy.io/robots.txt) não proíbe nada, mas isso não torna oficial o endpoint interno do portal. Endpoint público e permitido: **não verificado**.
-- **Workable:** a [API oficial de vagas](https://help.workable.com/hc/en-us/articles/115012771647) pede um token gerado na conta da empresa. Um endpoint sem chave é citado por terceiros, sem página oficial achada: **não verificado**.
+- **Workable:** a [API oficial de vagas](https://help.workable.com/hc/en-us/articles/115012771647) pede um token gerado na conta da empresa. Um endpoint sem chave é [citado por terceiros](https://dev.to/zsevic/integration-with-workable-public-jobs-api-3nk4), sem página oficial achada: **não verificado**.
 
 As fontes nessas plataformas continuam com o agente, como `pagina`.
 
@@ -63,8 +63,10 @@ Leitura em Go 1.27, em um computador x86 com dois núcleos liberados. Não foi m
 
 ## O que muda nas próximas issues
 1. **O limite de 5 MiB da #105 é baixo para o Ashby.** O quadro de teste tem 55 vagas e 2,6 MB, cerca de 47 KB por vaga: perto de 110 vagas, a fonte passaria a falhar sempre. Proposta: 20 MiB, lendo uma vaga por vez.
-2. **Lever tem um segundo endereço, na Europa** (`api.eu.lever.co`, `jobs.eu.lever.co`), que o hub ainda não reconhece. Fica para a #105 decidir.
-3. **No Greenhouse, modalidade e contrato só saem do título, do local ou do texto.** Pela regra da #106, muitos ficarão vazios.
+2. **Lever tem um segundo endereço, na Europa** ([`api.eu.lever.co`, `jobs.eu.lever.co`](https://github.com/lever/postings-api/blob/master/README.md)), que o hub ainda não reconhece: hoje a fonte entra como `pagina`.
+3. **No Greenhouse, modalidade e contrato só saem do título, do local ou do texto.** Pela regra da #106, muitos ficarão vazios. Salário exige uma chamada por vaga.
+4. **O site do Lever veta agentes de IA.** O coletor lê só pela API; o agente não deve abrir páginas em `jobs.lever.co`. A #108 precisa entregar o texto da vaga pronto, com o link só para o usuário.
+5. **O Ashby pode trazer vagas com `isListed: false`,** que a documentação diz serem só para quem tem o link. Proposta: a #105 ignora essas vagas.
 
 ## Cobertura: o que falta
 Contar quantas fontes observadas estão em cada plataforma (só números, sem nomes). O número só existe na produção, depois da #102.
@@ -73,4 +75,6 @@ O coletor alcança, no máximo, as vagas publicadas em Greenhouse, Lever e Ashby
 
 ## Decisões do usuário antes da #105
 - Aprovar as plataformas: Greenhouse, Lever e Ashby.
+- Subir o limite de resposta da #105 de 5 para 20 MiB.
+- Incluir ou não o endereço europeu do Lever.
 - Manter, baixar ou adiar a meta de 85%, com a contagem em mãos.
