@@ -339,6 +339,17 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
     await sleep(200)
     check(await run(title) === 'Software Engineer Jr' && keepCalls.length + releaseCalls.length === 1, `toque repetido em ${name} não mexe na vaga que abriu`, await run(title))
   }
+  // "Cancelar" fica no lugar de "Manter": o segundo toque não pode decidir a vaga
+  await start('rev-1')
+  await run(`${button('Liberar esta vaga')}.click()`)
+  await until(`!!${button('Cancelar')}`)
+  const cancelAgain = await click('Cancelar')
+  await until(`!!${button('Manter')}`)
+  await sleep(80)
+  await cancelAgain()
+  await sleep(300)
+  check(keepCalls.length === 0 && await run(title) === 'Desenvolvedora Full Stack Júnior', 'dois toques em Cancelar não mantêm a vaga', keepCalls.join())
+
   await start('rev-3')
   await click('Manter')
   await until(`document.querySelectorAll('.queue .row').length === 2 && ${title} === 'Desenvolvedora Full Stack Júnior'`)

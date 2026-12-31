@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Índice
 
-> Última atualização: 2026-12-30 · 144 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 145 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -172,6 +172,7 @@ updated: 2026-12-30
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143
 - [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: completed · issues: #24, #19
 - [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138
+- [[ui-reavaliar-toque-e-volta]] — Um toque por vaga em Reavaliar e volta sempre visível no celular · vertical: base · status: completed · issues: #148, #149
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

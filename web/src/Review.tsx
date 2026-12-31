@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { call, type CompanySummary, type FoundJob, type Minimums, type PointKey } from './api'
 import { closeItem } from './nav'
 import { CompanyCard, type RatingKind } from './Ratings'
-import { DetailBar, Failure, Icon, capital, place, toDate } from './ui'
+import { DetailBar, Failure, Icon, SETTLE, capital, place, toDate } from './ui'
 
 const points: { key: PointKey; minKey: keyof Minimums; name: string }[] = [
   { key: 'horario', minKey: 'hours', name: 'horário' },
@@ -114,6 +114,8 @@ export function ReviewDetail({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const sending = useRef(false) // vale já no segundo toque, antes de a tela redesenhar
+  const cancelledAt = useRef(-SETTLE) // "Cancelar" fica no lugar de "Manter": o segundo toque não decide
+  const waiting = () => settling() || performance.now() - cancelledAt.current < SETTLE
   const [actionError, setActionError] = useState('')
   const [editing, setEditing] = useState<RatingKind | null>(null)
   const [copyState, setCopyState] = useState<'' | 'ok'>('')
@@ -137,7 +139,7 @@ export function ReviewDetail({
   }
 
   function decide(action: 'keep' | 'release', done: string, body?: unknown) {
-    if (sending.current || settling()) return
+    if (sending.current || waiting()) return
     sending.current = true
     setBusy(true)
     setActionError('')
@@ -149,6 +151,12 @@ export function ReviewDetail({
 
   const keep = () => decide('keep', 'Vaga mantida fora da fila Decidir.')
 
+  function cancel() {
+    cancelledAt.current = performance.now()
+    setReleasing(false)
+    setActionError('')
+  }
+
   function release() {
     const trimmed = reason.trim()
     if (trimmed) decide('release', 'Vaga liberada para Decidir.', { reason: trimmed })
@@ -158,7 +166,7 @@ export function ReviewDetail({
     return (
       <>
         <article className="scroll" key={`${item.id}-release`}>
-          <DetailBar onBack={() => { setReleasing(false); setActionError('') }} position={position} items={[]} />
+          <DetailBar onBack={cancel} position={position} items={[]} />
           <Failure text={actionError} />
           <header className="title">
             <p>{subtitle}</p>
@@ -180,7 +188,7 @@ export function ReviewDetail({
           </form>
         </article>
         <div className="bar">
-          <button className="btn" type="button" disabled={busy} onClick={() => { setReleasing(false); setActionError('') }}>
+          <button className="btn" type="button" disabled={busy} onClick={cancel}>
             Cancelar
           </button>
           <button className="btn go" type="submit" form="release-form" disabled={busy || !reason.trim()}>
@@ -254,7 +262,7 @@ export function ReviewDetail({
       </article>
       <div className="bar">
         <button className="btn" disabled={busy} onClick={keep}>Manter</button>
-        <button className="btn go" disabled={busy} onClick={() => { if (settling()) return; setReason(''); setActionError(''); setReleasing(true) }}>
+        <button className="btn go" disabled={busy} onClick={() => { if (waiting()) return; setReason(''); setActionError(''); setReleasing(true) }}>
           Liberar esta vaga
         </button>
         {nextItem && <span className="then">A seguir: {nextItem.title}</span>}

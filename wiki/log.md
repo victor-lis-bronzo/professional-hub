@@ -416,3 +416,6 @@ type: log
 
 ## [2026-12-30] increment | alertas ativos em produção
 - Concluídas: [[alertas-do-servidor]] e [[auditoria-e-logs]] (#24): os três avisos chegaram por e-mail. Concluída também [[deploy-24x7]] (#19); a ressalva dos créditos no orçamento fica na #35.
+
+## [2026-12-31] implement | toque duplo em Reavaliar e volta no celular
+- Entregue [[ui-reavaliar-toque-e-volta]] (#148, #149). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
