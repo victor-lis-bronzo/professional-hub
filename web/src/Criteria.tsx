@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, type Change, type Criteria, type Minimums, type Params, type Rules } from './api'
 import { CriteriaFlow } from './CriteriaFlow'
 import { scrollToIfCompact } from './nav'
-import { Failure, Head, capital, day, hour, list } from './ui'
+import { Failure, Head, LoadFailure, capital, day, hour, list } from './ui'
 
 // O que o critério define. "A empresa" e "a vaga" são obrigatórios; o tamanho só ordena.
 type Kind = 'vaga' | 'empresa' | 'tamanho'
@@ -66,6 +66,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
   const current = useRef<Criteria | null>(null) // o critério aberto agora, para respostas que chegam depois
   const [history, setHistory] = useState<Change[]>([])
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState<Error | null>(null)
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const top = useRef<HTMLElement>(null)
@@ -73,7 +74,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
   const flow = view === 'fluxo'
 
   const load = useCallback(() => call<{ criteria: Criteria[]; rules: Rules }>('GET', '/criteria')
-    .then((d) => { setItems(d.criteria); setRules(d.rules); setError('') }).catch((e: Error) => setError(e.message)), [])
+    .then((d) => { setItems(d.criteria); setRules(d.rules); setError(''); setLoadError(null) }).catch(setLoadError), [])
   useEffect(() => { load() }, [load])
 
   const open = (c: Criteria | null) => { current.current = c; setEditing(c) }
@@ -173,6 +174,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
       </div>
     )
   }
+  const loadFailure = <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
   const head = <Head n={rules ? on : undefined} title={!rules ? 'Critérios' : on === 1 ? 'critério em uso' : 'critérios em uso'} sub="Obrigatórios e tamanho de empresa" />
   const tabs = (
     <nav className="views" aria-label="Modo de ver os critérios">
@@ -186,6 +188,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
       <div className="page flow-page">
         <div className="flow-head">{head}{tabs}</div>
         <Failure text={error} />
+        {loadFailure}
         {rules && <CriteriaFlow rules={rules} />}
       </div>
     )
@@ -195,6 +198,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
       <section className="queue" ref={top} aria-label="Critérios de busca">
         {head}{tabs}
         <Failure text={error} />
+        {loadFailure}
         {required.length > 0 && <section><h2 className="kindh">Toda vaga precisa cumprir</h2>{required.map(item)}</section>}
         {sizes.length > 0 && <section><h2 className="kindh">Tamanho da empresa, em ordem</h2>{sizes.map(item)}</section>}
         {rules && items.length === 0 && <p className="empty">Nenhum critério ainda. Crie o primeiro para o agente saber o que buscar.</p>}

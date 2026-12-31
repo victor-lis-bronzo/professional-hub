@@ -70,6 +70,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Faixa escura | o que fazer agora, com "Preparar com o agente" | `banner` em `Applications.tsx` |
 | Etapas | quatro traços, de pendente a oferta | `Steps` em `Applications.tsx` |
 | Caixa de confirmação | no lugar das caixas do navegador | `ask` em `ui.tsx` |
+| Falha ao carregar | o que faltou e "Tentar de novo"; falha de uma ação mostra a mensagem do hub | `LoadFailure` e `Failure` em `ui.tsx` |
 | Menu "⋯" | ações raras, como editar, ajustar nota e apagar | `Menu` em `ui.tsx` |
 
 ## Navegação
@@ -84,6 +85,7 @@ Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfi
 - **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
 - **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.
 - **No celular, dentro de um item,** o menu dá lugar à barra de decisão. O botão de voltar aparece sempre, também enquanto o item carrega ou quando ele não existe mais. Se o item aberto sai da lista, a tela volta para ela.
+- **Falha ao carregar:** "Não foi possível carregar. Tentar de novo", no lugar do que faltou. A tela não mostra zero, texto de vazio nem "Carregando…" quando não sabe; se uma atualização falha, o que já estava na tela fica. Um item apagado diz que não existe mais, sem "Tentar de novo".
 - **Perfil:** categorias na fila e itens na leitura. O número do topo é o de dúvidas do agente ou, sem dúvidas, o de itens. Cada dúvida é uma pergunta direta, com o antes e o depois e as duas respostas em botões iguais. Texto digitado e não salvo é guardado enquanto a página estiver aberta.
 
 | Fila | Vaga | Candidaturas |

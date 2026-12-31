@@ -3,7 +3,7 @@ import { call, scopeName, type ApiToken } from './api'
 import { scrollToIfCompact } from './nav'
 import { SubHead } from './More'
 import OAuthClients from './OAuthClients'
-import { Failure, ask, day, hour } from './ui'
+import { Failure, LoadFailure, ask, day, hour } from './ui'
 
 // Tokens de API dos clientes MCP (Claude, Codex, Gemini): um por cliente, com
 // escopo e validade. O segredo aparece só uma vez, na criação.
@@ -15,12 +15,13 @@ export default function TokensPage() {
   const [chosen, setChosen] = useState<string[]>([])
   const [secret, setSecret] = useState('')
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState<Error | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [version, setVersion] = useState(0)
   const top = useRef<HTMLElement>(null)
 
   const load = () => call<{ tokens: ApiToken[]; scopes: string[] }>('GET', '/tokens')
-    .then((r) => { setTokens(r.tokens ?? []); setScopes(r.scopes); setLoaded(true) }).catch((e: Error) => setError(e.message))
+    .then((r) => { setTokens(r.tokens ?? []); setScopes(r.scopes); setLoaded(true); setLoadError(null) }).catch(setLoadError)
   useEffect(() => { load() }, [])
   const run = (p: Promise<unknown>) => p.then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))
 
@@ -36,6 +37,7 @@ export default function TokensPage() {
       <SubHead title="Acesso do MCP" sub="Um token por cliente, com escopo mínimo e validade. O segredo aparece uma única vez." />
       <div className="body">
         <Failure text={error} />
+        <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
         {secret && (
           <div role="status" className="note secret">
             <div><b>Copie agora, ele não aparece de novo</b><code>{secret}</code></div>

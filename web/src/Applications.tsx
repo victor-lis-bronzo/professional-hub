@@ -8,7 +8,7 @@ import { Process, noteTitle } from './Process'
 import { RatingNotes } from './Ratings'
 import { call, type Application, type ApplicationDetail } from './api'
 import type { Stage } from './pdf'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, dayMonth, daysAgo, hour, place, plural, toDate, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, daysAgo, hour, place, plural, toDate, type Action } from './ui'
 
 // Espelho da matriz do servidor (que continua sendo a autoridade).
 const next: Record<string, string[]> = {
@@ -73,7 +73,9 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const [pdf, setPdf] = useState<{ url: string; name: string; pages: number; download: boolean } | null>(null)
   const [stage, setStage] = useState<Stage | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const [failed, setFailed] = useState('')
+  const [listError, setListError] = useState<Error | null>(null)
+  const [itemError, setItemError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a candidatura outra vez
   // o JSON como estava quando o editor abriu; false com ele fechado
   const [editingCV, setEditingCV] = useState<string | false>(false)
   const [cvWarnings, setCvWarnings] = useState<string[]>([])
@@ -93,13 +95,13 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
 
   const load = useCallback(() => {
     call<{ applications: Application[] }>('GET', '/applications')
-      .then((d) => { setItems(d.applications); setLoaded(true) }).catch((e: Error) => setError(e.message))
+      .then((d) => { setItems(d.applications); setLoaded(true); setListError(null) }).catch(setListError)
   }, [])
   useEffect(load, [load])
   // A candidatura aberta vem do endereço (#/candidaturas/ID).
   useEffect(() => {
     compilation.current++
-    setStage(null); setPdf(null); setEditingCV(false); setCvWarnings([]); setFailed(''); setError('')
+    setStage(null); setPdf(null); setEditingCV(false); setCvWarnings([]); setItemError(null); setError('')
     setChecking(false); setFileError(''); tried.current = ''
     // nunca deixa a candidatura anterior na tela enquanto a nova carrega
     setDetail((d) => (d?.application.id === focusId ? d : null))
@@ -107,9 +109,9 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     let live = true
     call<ApplicationDetail>('GET', `/applications/${focusId}`)
       .then((d) => { if (live) setDetail(d) })
-      .catch((e: Error) => { if (live) { setDetail(null); setFailed(e.message) } })
+      .catch((e: Error) => { if (live) { setDetail(null); setItemError(e) } })
     return () => { live = false }
-  }, [focusId])
+  }, [focusId, attempt])
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url) }, [pdf])
   // o PDF gerado vale só para o currículo de onde saiu: se o agente o mudar, sai da tela
   const shownCv = JSON.stringify(detail?.application.cv_data)
@@ -246,8 +248,9 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     <div className={focusId ? 'split wide has-item' : 'split wide'}>
       <section className="queue" aria-label="Candidaturas">
         <Head n={loaded ? you.length : undefined} title={!loaded ? 'Candidaturas' : you.length === 1 ? 'espera por você' : 'esperam por você'}
-          sub={loaded ? `${plural(you.length + company.length, 'candidatura', 'candidaturas')} em andamento` : 'Carregando…'} />
+          sub={loaded ? `${plural(you.length + company.length, 'candidatura', 'candidaturas')} em andamento` : listError ? '' : 'Carregando…'} />
         {!focusId && <Failure text={error} />}
+        <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
         <Group title="Com você" count={you.length}>{you.map(row)}</Group>
         <Group title="Com a empresa" count={company.length}>{company.map(row)}</Group>
         <Group title="Encerradas" id="encerradas" count={over.length} force={over.some((i) => i.id === focusId)}>{over.map(row)}</Group>
@@ -338,7 +341,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         </>) : (
           <div className="scroll">
             {focusId && <DetailBar onBack={() => closeItem('candidaturas')} items={[]} />}
-            {failed ? <Failure text={failed} /> : <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Nenhuma candidatura em andamento.'}</p>}
+            {itemError ? <LoadFailure error={itemError} onRetry={() => setAttempt((n) => n + 1)} />
+              : (focusId || loaded || !listError) && <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Nenhuma candidatura em andamento.'}</p>}
           </div>
         )}
       </div>

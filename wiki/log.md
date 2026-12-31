@@ -422,3 +422,6 @@ type: log
 
 ## [2026-12-31] implement | toque duplo em Reavaliar e volta no celular
 - Entregue [[ui-reavaliar-toque-e-volta]] (#148, #149). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | falha de carregamento visível
+- Entregue [[ui-falha-de-carregamento]] (#150). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

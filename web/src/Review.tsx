@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { call, type CompanySummary, type FoundJob, type Minimums, type PointKey } from './api'
 import { closeItem } from './nav'
 import { CompanyCard, type RatingKind } from './Ratings'
@@ -98,6 +98,7 @@ export function ReviewDetail({
   position,
   nextItem,
   settling,
+  notice,
   onChanged,
   onDone,
 }: {
@@ -107,6 +108,7 @@ export function ReviewDetail({
   position: string
   nextItem?: FoundJob
   settling: () => boolean // a vaga acabou de abrir: o toque ainda é da anterior
+  notice?: ReactNode
   onChanged: () => void
   onDone: (toast: string) => void
 }) {
@@ -206,6 +208,7 @@ export function ReviewDetail({
       <article className="scroll" key={item.id}>
         <DetailBar onBack={() => closeItem('empresas/reavaliar')} position={position} items={[]} />
         <Failure text={actionError} />
+        {notice}
         <header className="title">
           <p>{subtitle}. Fora da fila Decidir</p>
           <h1 tabIndex={-1}>{item.title}</h1>

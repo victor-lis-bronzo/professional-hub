@@ -4,7 +4,7 @@ import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
-import { DetailBar, Failure, Group, Head, Icon, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
 
 type Filter = 'todas' | 'alvos' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -14,6 +14,7 @@ const filterOptions: { key: Filter; label: string }[] = [
   { key: 'sem_nota', label: 'sem nota' },
 ]
 
+type Failed = { companies?: Error; review?: Error; watchlist?: Error; criteria?: Error }
 const emptyWatchlist: WatchlistOverview = {
   companies: [],
   totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 },
@@ -126,25 +127,27 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
 
 // Item do endereço que não está na tela: carregando, com falha ou fora da lista. No celular
 // o menu some dentro de um item, então a volta aparece sempre.
-function ItemAway({ section, position, loading, error, text }: { section: string; position: string; loading: boolean; error: string; text: string }) {
+function ItemAway({ section, position, loading, error, onRetry, text }: { section: string; position: string; loading: boolean; error: Error | null; onRetry: () => void; text: string }) {
   return (
     <div className="scroll">
       <DetailBar onBack={() => closeItem(section)} position={position} items={[]} />
-      {error ? <Failure text={error} /> : <p className="placeholder">{loading ? 'Carregando…' : text}</p>}
+      {error ? <LoadFailure error={error} onRetry={onRetry} /> : <p className="placeholder">{loading ? 'Carregando…' : text}</p>}
     </div>
   )
 }
 
 export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?: string; reviewId?: string; watchId?: string }) {
-  const [companies, setCompanies] = useState<CompanySummary[]>([])
-  const [reviewItems, setReviewItems] = useState<FoundJob[]>([])
-  const [watchlist, setWatchlist] = useState<WatchlistOverview>(emptyWatchlist)
+  // null até a primeira carga: falhar não é o mesmo que não ter nada.
+  const [companyData, setCompanyData] = useState<CompanySummary[] | null>(null)
+  const [reviewData, setReviewData] = useState<FoundJob[] | null>(null)
+  const [watchData, setWatchData] = useState<WatchlistOverview | null>(null)
   const [minimums, setMinimums] = useState<Minimums | undefined>()
   const [filter, setFilter] = useState<Filter>('todas')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState<Failed>({})
+  const round = useRef(0) // só a carga mais recente vale
   const [detail, setDetail] = useState<CompanyDetail | null>(null)
-  const [detailError, setDetailError] = useState('')
+  const [detailError, setDetailError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a empresa outra vez
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
   const [toggling, setToggling] = useState(false)
@@ -152,7 +155,13 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const isReview = focusId === 'reavaliar'
   const isWatchlist = focusId === 'watchlist'
   const hasItem = isReview ? !!reviewId : isWatchlist ? !!watchId : !!focusId
+  const companies = companyData ?? [], reviewItems = reviewData ?? [], watchlist = watchData ?? emptyWatchlist
   const reviewCount = reviewItems.length
+  // o que a visão aberta precisa para aparecer
+  const known = !!(isReview ? reviewData : isWatchlist ? watchData : companyData)
+  const error = (isReview ? failed.review : isWatchlist ? failed.watchlist : failed.companies) ?? null
+  const loading = !known && !error
+  const unsure = !known || !!error // sem carga boa agora, a tela não afirma nem zero nem vazio
   const openId = useRef(focusId)
   openId.current = focusId
   const openReview = useRef(reviewId)
@@ -160,47 +169,42 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const advanced = useRef(false) // a vaga de Reavaliar abriu sozinha depois de uma decisão
   const shownAt = useRef(-SETTLE) // quando ela apareceu
 
-  const refreshList = useCallback(() => {
-    return Promise.all([
-      call<{ companies: CompanySummary[] }>('GET', '/companies'),
-      call<{ items: FoundJob[] }>('GET', '/review').catch(() => ({ items: [] })),
-      call<WatchlistOverview>('GET', '/watchlist').catch(() => emptyWatchlist),
-      call<{ rules: Rules }>('GET', '/criteria').catch(() => null),
-    ]).then(([comp, rev, watch, crit]) => {
-      setCompanies(comp.companies ?? [])
-      setReviewItems(rev.items ?? [])
-      setWatchlist({
-        companies: watch?.companies ?? [],
-        totals: watch?.totals ?? emptyWatchlist.totals,
-      })
-      setMinimums(crit?.rules?.minimums)
-    })
+  // Cada parte carrega por si. A que falhar mantém o que já estava na tela e avisa.
+  const refreshList = useCallback(async () => {
+    const run = ++round.current
+    const failures: Failed = {}
+    const get = <T,>(key: keyof Failed, path: string) => call<T>('GET', path).catch((e: Error) => { failures[key] = e; return null })
+    const [comp, rev, watch, crit] = await Promise.all([
+      get<{ companies: CompanySummary[] }>('companies', '/companies'),
+      get<{ items: FoundJob[] }>('review', '/review'),
+      get<WatchlistOverview>('watchlist', '/watchlist'),
+      get<{ rules: Rules }>('criteria', '/criteria'),
+    ])
+    if (run !== round.current) return
+    if (comp) setCompanyData(comp.companies ?? [])
+    if (rev) setReviewData(rev.items ?? [])
+    if (watch) setWatchData({ companies: watch.companies ?? [], totals: watch.totals ?? emptyWatchlist.totals })
+    if (crit) setMinimums(crit.rules?.minimums)
+    setFailed(failures)
   }, [])
+  const retry = () => { setFailed({}); refreshList() }
 
-  const load = useCallback(() => {
-    setLoading(true)
-    setError('')
-    refreshList()
-      .catch(() => setError('Não foi possível carregar.'))
-      .finally(() => setLoading(false))
-  }, [refreshList])
-
-  useEffect(() => { load() }, [load])
+  useEffect(() => { refreshList() }, [refreshList])
   const scrollSection = isReview ? 'empresas/reavaliar' : isWatchlist ? 'empresas/watchlist' : 'empresas'
   const scrollId = isReview ? reviewId : isWatchlist ? watchId : focusId
   useListScroll(scrollSection, scrollId, !loading)
-  useFirstOpen('empresas/reavaliar', isReview ? reviewId : 'skip', isReview && !loading ? reviewItems[0]?.id : undefined)
+  useFirstOpen('empresas/reavaliar', isReview ? reviewId : 'skip', isReview ? reviewItems[0]?.id : undefined)
 
   const watchedCompanies = watchlist.companies.filter((c) => c.watched)
   const highWatched = watchedCompanies.filter((c) => c.watch_priority === 'alta')
   const normalWatched = watchedCompanies.filter((c) => c.watch_priority !== 'alta')
   const firstWatched = highWatched[0]?.id ?? normalWatched[0]?.id
-  useFirstOpen('empresas/watchlist', isWatchlist ? watchId : 'skip', isWatchlist && !loading ? firstWatched : undefined)
+  useFirstOpen('empresas/watchlist', isWatchlist ? watchId : 'skip', isWatchlist ? firstWatched : undefined)
 
   useEffect(() => {
     setRating(null)
     setActionError('')
-    setDetailError('')
+    setDetailError(null)
     if (!focusId || focusId === 'reavaliar' || focusId === 'watchlist') {
       setDetail(null)
       return
@@ -209,9 +213,9 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     let live = true
     call<CompanyDetail>('GET', `/companies/${focusId}`)
       .then((d) => { if (live) setDetail(d) })
-      .catch((e: Error) => { if (live) setDetailError(e.message) })
+      .catch((e: Error) => { if (live) setDetailError(e) })
     return () => { live = false }
-  }, [focusId])
+  }, [focusId, attempt])
 
   const refreshDetail = useCallback((id: string) => {
     call<CompanyDetail>('GET', `/companies/${id}`)
@@ -222,7 +226,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
         setActionError('')
       })
       .catch((e: Error) => { if (openId.current === id) setActionError(e.message) })
-    refreshList().catch(() => undefined)
+    refreshList()
   }, [refreshList])
 
   const toggleTarget = (c: CompanyDetail) => {
@@ -232,7 +236,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     call<CompanyDetail>('PUT', `/companies/${c.id}/target`, { target: !c.is_target })
       .then((updated) => {
         if (openId.current === c.id) setDetail(updated)
-        refreshList().catch(() => undefined)
+        refreshList()
       })
       .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
       .finally(() => setToggling(false))
@@ -285,14 +289,14 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const handleReviewDone = (id: string, msg: string) => {
     const at = reviewItems.findIndex((i) => i.id === id)
     const remaining = reviewItems.filter((i) => i.id !== id)
-    setReviewItems(remaining)
+    setReviewData(remaining)
     setToast(msg)
     const following = remaining[at] ?? remaining[0]
     if (following && openReview.current === id) {
       advanced.current = true
       openItem('empresas/reavaliar', following.id, id)
     }
-    refreshList().catch(() => undefined)
+    refreshList()
   }
   // A vaga abriu sozinha: leva o foco para ela, e por um instante a barra não responde.
   const currentReviewId = currentReview?.id
@@ -315,13 +319,19 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     else if (listItem && seen.current === listItem) { seen.current = ''; closeItem(scrollSection) }
   }, [listItem, listed, scrollSection])
   const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
+  // Sem os critérios ou as empresas, faltam as linhas "abaixo do mínimo": diz por quê.
+  const partial = isWatchlist ? null : failed.criteria ?? (isReview ? failed.companies : null) ?? null
+  const failure = error ? <LoadFailure error={error} onRetry={retry} /> : partial && <LoadFailure error={partial} onRetry={retry}
+    text={failed.criteria ? 'Não foi possível carregar as notas mínimas dos critérios.' : 'Não foi possível carregar as notas das empresas.'} />
+  // no celular, dentro de um item, a fila some: o aviso aparece no item
+  const itemFailure = failure && <div className="only-compact">{failure}</div>
   const watchTotals = watchlist.totals
   const watchSub = `${plural(watchTotals.watched_companies, 'empresa observada', 'empresas observadas')}, ${plural(watchTotals.sources, 'fonte', 'fontes')}. ${plural(watchTotals.without_source, 'empresa sem fonte', 'empresas sem fonte')}`
 
   const handleWatchChanged = (msg?: string) => {
     if (msg) setToast(msg)
     if (currentDetail) refreshDetail(currentDetail.id)
-    else refreshList().catch(() => undefined)
+    else refreshList()
   }
 
   const mergeDuplicate = async (c: CompanyDetail) => {
@@ -355,7 +365,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
       .then((merged) => {
         if (openId.current === c.id) setDetail(merged)
         setToast(`${otherName} unida a ${c.name}.`)
-        refreshList().catch(() => undefined)
+        refreshList()
       })
       .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
   }
@@ -365,21 +375,21 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
       <section className="queue" aria-label={isReview ? 'Reavaliar' : isWatchlist ? 'Watchlist' : 'Empresas'}>
         {isReview ? (
           <Head
-            n={loading || error ? undefined : reviewCount}
-            title={loading || error ? 'Reavaliar' : 'para reavaliar'}
-            sub={loading || error ? '' : 'Boas vagas em empresas barradas'}
+            n={unsure ? undefined : reviewCount}
+            title={unsure ? 'Reavaliar' : 'para reavaliar'}
+            sub={unsure ? '' : 'Boas vagas em empresas barradas'}
           />
         ) : isWatchlist ? (
           <Head
-            n={loading || error ? undefined : watchTotals.problems}
-            title={loading || error ? 'Watchlist' : watchTotals.problems === 1 ? 'fonte com problema' : 'fontes com problema'}
-            sub={loading || error ? '' : watchSub}
+            n={unsure ? undefined : watchTotals.problems}
+            title={unsure ? 'Watchlist' : watchTotals.problems === 1 ? 'fonte com problema' : 'fontes com problema'}
+            sub={unsure ? '' : watchSub}
           />
         ) : (
           <Head
-            n={loading || error ? undefined : companies.length}
-            title={loading || error ? 'Empresas' : companies.length === 1 ? 'empresa' : 'empresas'}
-            sub={loading || error ? '' : `${targetCount} ${targetCount === 1 ? 'é alvo' : 'são alvo'}`}
+            n={unsure ? undefined : companies.length}
+            title={unsure ? 'Empresas' : companies.length === 1 ? 'empresa' : 'empresas'}
+            sub={unsure ? '' : `${targetCount} ${targetCount === 1 ? 'é alvo' : 'são alvo'}`}
           />
         )}
         <nav className="views" aria-label="Visões">
@@ -391,14 +401,10 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
         </nav>
         {!isReview && !isWatchlist && <FilterMenu value={filter} onChange={setFilter} />}
         {loading && <p className="placeholder">Carregando…</p>}
-        {error && (
-          <div role="alert" className="alert err">
-            {error} <button className="link" onClick={load}>Tentar de novo</button>
-          </div>
-        )}
-        {!loading && !error && !isReview && !isWatchlist && (
+        {failure}
+        {known && !isReview && !isWatchlist && (
           <>
-            {companies.length === 0 ? (
+            {companies.length === 0 ? !unsure && (
               <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga.</p>
             ) : visible.length === 0 ? (
               <p className="empty">Nenhuma empresa neste filtro.</p>
@@ -410,8 +416,8 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
             )}
           </>
         )}
-        {!loading && !error && isWatchlist && (
-          watchedCompanies.length === 0 ? (
+        {known && isWatchlist && (
+          watchedCompanies.length === 0 ? !unsure && (
             <p className="empty">Nada observado. Escolha uma empresa e diga onde ela publica vagas.</p>
           ) : (
             <>
@@ -438,8 +444,8 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
             </>
           )
         )}
-        {!loading && !error && isReview && (
-          reviewCount === 0 ? (
+        {known && isReview && (
+          reviewCount === 0 ? !unsure && (
             <p className="empty">Nada a rever.</p>
           ) : (
             <section className="group">
@@ -462,6 +468,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
         {isReview ? (
           currentReview ? (
             <ReviewDetail
+              notice={itemFailure}
               key={currentReview.id}
               item={currentReview}
               company={companyMap.get(currentReview.company_id)}
@@ -469,12 +476,12 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
               position={`${currentReviewIndex + 1} de ${reviewItems.length}`}
               nextItem={nextReview}
               settling={() => performance.now() - shownAt.current < SETTLE}
-              onChanged={() => { refreshList().catch(() => undefined) }}
+              onChanged={refreshList}
               onDone={(msg) => handleReviewDone(currentReview.id, msg)}
             />
           ) : reviewId ? (
-            <ItemAway section="empresas/reavaliar" position="Reavaliar" loading={loading} error={error} text="Esta vaga não está mais em Reavaliar." />
-          ) : reviewCount === 0 ? (
+            <ItemAway section="empresas/reavaliar" position="Reavaliar" loading={loading} error={error} onRetry={retry} text="Esta vaga não está mais em Reavaliar." />
+          ) : unsure ? null : reviewCount === 0 ? (
             <p className="placeholder">Nada a rever.</p>
           ) : (
             <p className="placeholder">Escolha uma vaga para reavaliar.</p>
@@ -488,12 +495,14 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
               watched={currentWatch.watched}
               priority={currentWatch.watch_priority}
               sources={currentWatch.sources}
+              loadError={failed.watchlist}
+              onRetry={retry}
               onBack={() => closeItem('empresas/watchlist')}
               onChanged={handleWatchChanged}
             />
           ) : watchId ? (
-            <ItemAway section="empresas/watchlist" position="Fonte" loading={loading} error={error} text="Esta empresa não está mais na watchlist." />
-          ) : watchedCompanies.length === 0 ? (
+            <ItemAway section="empresas/watchlist" position="Fonte" loading={loading} error={error} onRetry={retry} text="Esta empresa não está mais na watchlist." />
+          ) : unsure ? null : watchedCompanies.length === 0 ? (
             <p className="placeholder">Nada observado. Escolha uma empresa e diga onde ela publica vagas.</p>
           ) : (
             <p className="placeholder">Escolha uma empresa observada.</p>
@@ -506,6 +515,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
               items={companies.some((o) => o.id !== currentDetail.id) ? [{ label: 'Unir duplicada', run: () => { void mergeDuplicate(currentDetail) }, danger: true }] : []}
             />
             <Failure text={actionError} />
+            {itemFailure}
             <header className="title">
               {meta && <p>{meta}</p>}
               <h1>{currentDetail.name}</h1>
@@ -579,17 +589,19 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
               companyId={currentDetail.id}
               watched={detailWatch?.watched ?? !!currentDetail.watched}
               priority={detailWatch?.watch_priority ?? currentDetail.watch_priority ?? 'normal'}
-              sources={detailWatch?.sources ?? []}
+              sources={watchData ? detailWatch?.sources ?? [] : undefined}
+              loadError={failed.watchlist}
+              onRetry={retry}
               onChanged={handleWatchChanged}
             />
           </article>
         ) : hasItem ? (
           <div className="scroll">
             <DetailBar onBack={() => closeItem('empresas')} position="Empresa" items={[]} />
-            {detailError ? <Failure text={detailError} /> : <p className="placeholder">Carregando…</p>}
+            {detailError ? <LoadFailure error={detailError} onRetry={() => setAttempt((n) => n + 1)} /> : <p className="placeholder">Carregando…</p>}
           </div>
         ) : (
-          <p className="placeholder">{isReview ? 'Escolha uma vaga para reavaliar.' : 'Escolha uma empresa na lista.'}</p>
+          !unsure && <p className="placeholder">Escolha uma empresa na lista.</p>
         )}
       </div>
       <Toast text={toast} onEnd={() => setToast('')} />
