@@ -42,6 +42,7 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     for (const [to, label] of [['para_revisar', 'Para revisar'], ['aprovada', 'Aprovada'], ['descartada', 'Descartada']]) {
       events = [{ id: `e-${to}`, kind: 'status', actor: 'sistema', from: 'candidatada', to, at: now }]
       await show('comum')
+      await until(`document.querySelector('.read')?.innerText.includes('O hub corrigiu a situação da vaga')`)
       const said = await run(`document.querySelector('.read').innerText`)
       check(said.includes(`O hub corrigiu a situação da vaga para "${label}"`) && !said.includes('para para'), `${at}: histórico lê bem a correção para ${label}`)
     }
@@ -50,6 +51,8 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     // tentativas
     const both = async () => {
       await show('pronta')
+      // a lista e o detalhe carregam separados: espera a linha e o texto do detalhe antes de ler
+      await until(`document.querySelector('[data-row="pronta"]')?.textContent.includes('Cooperativa Exemplo') && document.querySelector('.read')?.innerText.includes('Cooperativa Exemplo')`)
       return [await run(`document.querySelector('[data-row="pronta"]').textContent`), await run(`document.querySelector('.read').innerText`)]
     }
     apps = [app('p1', 'pronta', 'pendente'), app('p2', 'pronta', 'pendente')]
