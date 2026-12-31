@@ -38,11 +38,11 @@ type Source struct {
 // interessa se ele é da instância europeia do Lever; a URL visitada sai sempre da
 // plataforma e do identificador. Na página própria, o endereço é o que se visita.
 func NewSource(platform, identifier, registeredURL string) Source {
-	// mesma leitura de store.DetectSourcePlatform
-	u, err := url.Parse(strings.TrimSpace(registeredURL))
 	if platform == store.SourcePlatformPage {
 		return Source{Platform: platform, URL: registeredURL}
 	}
+	// mesma leitura de store.DetectSourcePlatform
+	u, err := url.Parse(strings.TrimSpace(registeredURL))
 	return Source{Platform: platform, Identifier: identifier,
 		EU: platform == Lever && err == nil && strings.ToLower(u.Hostname()) == "jobs.eu.lever.co"}
 }
