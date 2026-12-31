@@ -55,18 +55,18 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     ['vaga', '#/vagas/v1', '/api/jobs/v1', /Carregando/, 'Desenvolvedora Júnior'],
     ['Candidaturas', '#/candidaturas', '/api/applications', /Carregando|Nada para enviar|Quando você aprovar/, 'Enviadas'],
     ['candidatura', '#/candidaturas/a1', '/api/applications/a1', /Carregando/, 'Analista Júnior'],
-    ['Empresas', '#/empresas', '/api/companies', /Carregando|Nenhuma empresa|\b0\b/, 'Empresa Aurora'],
+    ['Empresas', '#/empresas/todas', '/api/companies', /Carregando|Nenhuma empresa|\b0\b/, 'Empresa Aurora'],
     ['empresa', '#/empresas/c1', '/api/companies/c1', /Carregando/, 'Vagas e candidaturas'],
-    ['Watchlist', '#/empresas/watchlist', '/api/watchlist', /Carregando|Nada observado|fontes? com problema|\b0\b/, 'Empresa Aurora'],
-    ['item da Watchlist', '#/empresas/watchlist/c1', '/api/watchlist', /Carregando|Nada observado|não está mais|\b0\b/, 'Empresa Aurora'],
+    ['Acompanhadas', '#/empresas', '/api/watchlist', /Carregando|não acompanha nenhuma|páginas? com problema|\b0\b/, 'Empresa Aurora'],
+    ['item de Acompanhadas', '#/empresas/c1', '/api/watchlist', /Carregando|não acompanha nenhuma|não existe mais|\b0\b/, 'Empresa Aurora'],
     ['Reavaliar', '#/empresas/reavaliar', '/api/review', /Carregando|Nada a rever|para reavaliar|\b0\b/, 'Vaga para rever'],
     ['item de Reavaliar', '#/empresas/reavaliar/r1', '/api/review', /Carregando|Nada a rever|não está mais|\b0\b/, 'Vaga para rever'],
     ['Critérios', '#/criterio', '/api/criteria', /Carregando|Nenhum critério/, 'Boa empresa'],
     ['Fluxo dos critérios', '#/criterio/fluxo', '/api/criteria', /Carregando|Nenhum critério/, 'Boa empresa'],
-    ['Perfil', '#/perfil', '/api/profile', /Carregando|Peça a um agente/, 'Projetos'],
+    ['Perfil', '#/perfil', '/api/profile', /Carregando|Peça ao Claude/, 'Projetos'],
     ['categoria do Perfil', '#/perfil/projetos', '/api/profile', /Carregando|não existe mais/, 'Projetos'],
     ['Lixeira', '#/lixeira', '/api/trash', /Carregando|está vazia/, 'A lixeira está vazia.'],
-    ['Acesso', '#/acesso', '/api/tokens', /Carregando|Nenhum token/, 'Nenhum token'],
+    ['Acesso', '#/acesso', '/api/tokens', /Carregando|Nenhuma chave/, 'Nenhuma chave'],
     ['Conexão por login', '#/acesso', '/api/oauth-clients', /Carregando|Nenhum cliente/, 'Nenhum cliente'],
   ]
   for (const [width, height] of [[1440, 900], [390, 844]]) {
@@ -92,7 +92,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
     // os mínimos dos critérios somem da lista: a tela diz por quê
     broken = ['/api/criteria']
-    for (const [name, hash] of [['Empresas', '#/empresas'], ['empresa', '#/empresas/c1'], ['Reavaliar', '#/empresas/reavaliar/r1']]) {
+    for (const [name, hash] of [['Empresas', '#/empresas/todas'], ['empresa', '#/empresas/c1'], ['Reavaliar', '#/empresas/reavaliar/r1']]) {
       broken = ['/api/criteria']
       await open(hash)
       await until(`!!${retry}`)
@@ -103,21 +103,21 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
       await until(`!${retry} && ${screen}.includes('mínimo')`)
     }
 
-    // a página da empresa não diz que não há fonte quando a watchlist falhou
+    // a página da empresa não diz que não há fonte quando as acompanhadas falharam
     broken = ['/api/watchlist']
     await open('#/empresas/c1')
-    await until(`${screen}.includes('Fontes de vagas') && !!${retry}`)
-    check(!(await run(screen)).includes('Nenhuma fonte cadastrada'), `${width}: sem a watchlist, a empresa não aparece sem fonte`)
+    await until(`${screen}.includes('Páginas de vagas') && !!${retry}`)
+    check(!(await run(screen)).includes('Nenhuma página de vagas cadastrada'), `${width}: sem as acompanhadas, a empresa não aparece sem página de vagas`)
 
     // com a lista na tela, uma atualização que falha não a apaga nem fecha o item
     broken = []
-    await open('#/empresas/watchlist/c1')
+    await open('#/empresas/c1')
     await until(`!!document.querySelector('.switch')`)
     broken = ['/api/watchlist']
     await run(`document.querySelector('.switch input').click()`)
     await until(`!!${retry}`)
-    check(await run(`location.hash === '#/empresas/watchlist/c1' && document.querySelector('.read h1')?.innerText === 'Empresa Aurora'`), `${width}: falha ao atualizar mantém o item aberto`)
-    check(!/\d+ (empresas?|fontes?)|\b0\b/.test(await run(`document.querySelector('.queue .head').textContent`)), `${width}: falha ao atualizar não mostra zero`)
+    check(await run(`location.hash === '#/empresas/c1' && document.querySelector('.read h1')?.innerText === 'Empresa Aurora'`), `${width}: falha ao atualizar mantém o item aberto`)
+    check(!/\d+ (empresas?|páginas?)|\b0\b/.test(await run(`document.querySelector('.queue .head').textContent`)), `${width}: falha ao atualizar não mostra zero`)
     broken = []
   }
 

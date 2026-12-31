@@ -26,23 +26,23 @@ export default function TokensPage() {
   const run = (p: Promise<unknown>) => p.then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))
 
   async function revoke(t: ApiToken) {
-    if (await ask({ title: `Revogar o token "${t.name}"?`, body: 'O cliente perde o acesso na hora.', confirm: 'Revogar', danger: true })) run(call('DELETE', `/tokens/${t.id}`))
+    if (await ask({ title: `Revogar a chave "${t.name}"?`, body: 'O aplicativo perde o acesso na hora.', confirm: 'Revogar', danger: true })) run(call('DELETE', `/tokens/${t.id}`))
   }
   async function revokeAll() {
-    if (await ask({ title: 'Revogar todos os acessos?', body: 'Derruba todos os tokens, os clientes e as outras sessões.', confirm: 'Revogar tudo', danger: true })) run(call('POST', '/tokens/revoke-all').then(() => setVersion((v) => v + 1)))
+    if (await ask({ title: 'Revogar todos os acessos?', body: 'Derruba todas as chaves, os aplicativos conectados e as outras sessões.', confirm: 'Revogar tudo', danger: true })) run(call('POST', '/tokens/revoke-all').then(() => setVersion((v) => v + 1)))
   }
 
   return (
     <section className="page" ref={top}>
-      <SubHead title="Acesso do MCP" sub="Um token por cliente, com escopo mínimo e validade. O segredo aparece uma única vez." />
+      <SubHead title="Acesso do Claude" sub="Uma chave por aplicativo, com o mínimo de permissões e validade. A chave aparece uma única vez." />
       <div className="body">
         <Failure text={error} />
         <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
         {secret && (
           <div role="status" className="note secret">
-            <div><b>Copie agora, ele não aparece de novo</b><code>{secret}</code></div>
+            <div><b>Copie agora, ela não aparece de novo</b><code>{secret}</code></div>
             <div className="acts">
-              <button className="btn dark" onClick={() => navigator.clipboard.writeText(secret).catch(() => setError('O navegador não deixou copiar: selecione o token e copie.'))}>Copiar</button>
+              <button className="btn dark" onClick={() => navigator.clipboard.writeText(secret).catch(() => setError('O navegador não deixou copiar: selecione a chave e copie.'))}>Copiar</button>
               <button className="btn" onClick={() => setSecret('')}>Já copiei</button>
             </div>
           </div>
@@ -56,17 +56,17 @@ export default function TokensPage() {
               {t.revoked_at ? <span className="off">Revogado</span> : <button className="ghost red" aria-label={`Revogar ${t.name}`} onClick={() => revoke(t)}>Revogar</button>}
             </li>
           ))}
-          {loaded && tokens.length === 0 && <li className="none">Nenhum token.</li>}
+          {loaded && tokens.length === 0 && <li className="none">Nenhuma chave.</li>}
         </ul>
 
         <section>
-          <h2>Novo token</h2>
+          <h2>Nova chave</h2>
           <form className="form" onSubmit={(e) => {
             e.preventDefault()
             run(call<{ secret: string }>('POST', '/tokens', { name, scopes: chosen, days }).then((r) => { setSecret(r.secret); setName(''); setChosen([]); scrollToIfCompact(top.current) }))
           }}>
             <div className="inline">
-              <label className="f">Cliente <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: claude" required /></label>
+              <label className="f">Aplicativo <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: claude" required /></label>
               <label className="f">Validade (dias) <input type="number" min={1} max={90} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
             </div>
             <div className="scopes" role="group" aria-label="Escopos">{scopes.map((s) => (
@@ -74,7 +74,7 @@ export default function TokensPage() {
                 <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s] : chosen.filter((x) => x !== s))} /> {scopeName(s)}
               </label>
             ))}</div>
-            <div className="acts"><button className="btn dark">Criar token</button></div>
+            <div className="acts"><button className="btn dark">Criar chave</button></div>
           </form>
         </section>
 
@@ -82,7 +82,7 @@ export default function TokensPage() {
 
         <section>
           <h2>Interruptor de emergência</h2>
-          <p className="help">Derruba todos os tokens, os clientes e as outras sessões de uma vez.</p>
+          <p className="help">Derruba todas as chaves, os aplicativos conectados e as outras sessões de uma vez.</p>
           <button className="btn danger" onClick={revokeAll}>Revogar tudo</button>
         </section>
       </div>

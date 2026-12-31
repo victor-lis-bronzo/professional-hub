@@ -39,7 +39,7 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
 
     // histórico
     jobs = [plain]
-    for (const [to, label] of [['para_revisar', 'Para revisar'], ['aprovada', 'Aprovada'], ['descartada', 'Descartada']]) {
+    for (const [to, label] of [['para_revisar', 'Para decidir'], ['aprovada', 'Aprovada'], ['descartada', 'Descartada']]) {
       events = [{ id: `e-${to}`, kind: 'status', actor: 'sistema', from: 'candidatada', to, at: now }]
       await show('comum')
       await until(`document.querySelector('.read')?.innerText.includes('O hub corrigiu a situação da vaga')`)

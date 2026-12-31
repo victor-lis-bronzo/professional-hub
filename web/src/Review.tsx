@@ -53,7 +53,7 @@ function researchPrompt(item: FoundJob, company: CompanySummary | undefined, min
     `Faça uma nova pesquisa sobre a empresa ${item.company_name} e atualize as notas dela no hub (horário, benefícios e reputação).`,
     details ? `Ponto(s) abaixo do mínimo hoje: ${details}.` : '',
     `Vaga em reavaliação: ${item.title}.`,
-    'Se houver evidência recente do time de TI ou do setor da vaga, informe o escopo e as fontes.',
+    'Se houver evidência recente do time de TI ou do setor da vaga, informe o escopo e de onde veio.',
   ].filter(Boolean).join('\n')
 }
 
@@ -229,7 +229,7 @@ export function ReviewDetail({
           onChange={() => { setEditing(null); onChanged() }}
           extraActions={
             <>
-              <a className="ghost flush" href={`#/empresas/${item.company_id}`}>Ver as fontes</a>
+              <a className="ghost flush" href={`#/empresas/${item.company_id}`}>Ver a pesquisa</a>
               <button type="button" className="ghost flush" onClick={copyResearch}>
                 {copyState === 'ok' ? 'Pedido copiado' : 'Pedir nova pesquisa'}
               </button>
@@ -262,7 +262,7 @@ export function ReviewDetail({
             <p>{item.compat_note || 'Sem justificativa.'}</p>
           </div>
         </section>
-        <p className="help">Liberar cria uma exceção só para esta vaga, com o seu motivo. O agente nunca libera sozinho.</p>
+        <p className="help">Liberar cria uma exceção só para esta vaga, com o seu motivo. O Claude nunca libera sozinho.</p>
       </article>
       <div className="bar">
         <button className="btn" disabled={busy} onClick={keep}>Manter</button>

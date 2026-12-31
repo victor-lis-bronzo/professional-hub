@@ -17,9 +17,9 @@ export default function MorePage({ down, onLogout }: { down: boolean; onLogout: 
       <div className="body">
         {down && <div role="alert" className="alert err">O servidor não está respondendo. Tente de novo em instantes.</div>}
         <ul className="records menu-list">
-          <li><a href="#/criterio"><Icon name="filter" size={24} /><span><b>Critérios</b><small>O que o agente pode trazer</small></span><Icon name="next" /></a></li>
+          <li><a href="#/criterio"><Icon name="filter" size={24} /><span><b>Critérios</b><small>O que o Claude pode trazer</small></span><Icon name="next" /></a></li>
           <li><a href="#/lixeira"><Icon name="trash" size={24} /><span><b>Lixeira</b><small>Recuperar o que foi apagado</small></span><Icon name="next" /></a></li>
-          <li><a href="#/acesso"><Icon name="key" size={24} /><span><b>Acesso do MCP</b><small>Tokens dos agentes e interruptor de emergência</small></span><Icon name="next" /></a></li>
+          <li><a href="#/acesso"><Icon name="key" size={24} /><span><b>Acesso do Claude</b><small>Chaves do Claude e de outros aplicativos, e interruptor de emergência</small></span><Icon name="next" /></a></li>
           <li><button onClick={onLogout}><Icon name="out" size={24} /><span><b>Sair</b><small>Encerrar a sessão neste aparelho</small></span></button></li>
         </ul>
       </div>

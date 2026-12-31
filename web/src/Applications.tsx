@@ -384,7 +384,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     ...(preparing ? [{ label: 'Editar currículo', run: () => setEditingCV(JSON.stringify(a.cv_data, null, 2)) }] : []),
     ...(hideOthers ? others.map((s) => ({ label: s === 'reprovada' ? 'Marcar como reprovada' : verb[s], run: () => change(a, s), compact: !preparing })) : []),
   ]
-  const top = detail && banner(detail)
+  const top = a && detail && banner(detail) // ao trocar para uma vaga, o detalhe anterior ainda está na memória
   const person = (a?.cv_data as { name?: string } | undefined)?.name
   const gaps = review ? gapsOf(review) : []
   const openGaps = gaps.filter((g) => !g.accepted)

@@ -9,7 +9,7 @@ import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScr
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { Research } from './Research'
 import { Why, isBelow, pointName } from './Why'
-import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, statusText, type Action } from './ui'
 
 const decided = [
   { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
@@ -49,14 +49,14 @@ const count = (l: Job[]) => l.length >= LIMIT ? `${LIMIT} ou mais` : l.length
 // Maior compatibilidade primeiro; sem nota por último; empate, a mais nova.
 const byScore = (a: Job, b: Job) => (b.compat_score ?? -1) - (a.compat_score ?? -1) || b.created_at.localeCompare(a.created_at)
 
-const who = (actor: string) => actor === 'agente' ? 'O agente' : actor === 'usuario' ? 'Você' : 'O hub'
+const who = (actor: string) => actor === 'agente' ? 'O Claude' : actor === 'usuario' ? 'Você' : 'O hub'
 function eventText(e: JobDetail['events'][number]) {
   const w = who(e.actor)
   if (e.kind === 'descarte_sugerido') return `${w} sugeriu descartar`
   if (e.kind === 'descarte_recusado') return `${w} recusou o descarte sugerido`
-  if (e.actor === 'sistema' && e.from === 'candidatada') return `O hub corrigiu a situação da vaga para "${capital(e.to.replace('_', ' '))}"`
-  if (!e.from) return e.to === 'candidatada' ? 'A vaga entrou junto com uma candidatura' : `${w} enviou a vaga para revisar`
-  return { aprovada: `${w} aprovou a vaga`, descartada: `${w} descartou a vaga`, para_revisar: `${w} devolveu a vaga para revisar` }[e.to] ?? 'A vaga virou candidatura'
+  if (e.actor === 'sistema' && e.from === 'candidatada') return `O hub corrigiu a situação da vaga para "${capital(statusText(e.to))}"`
+  if (!e.from) return e.to === 'candidatada' ? 'A vaga entrou junto com uma candidatura' : `${w} enviou a vaga para decidir`
+  return { aprovada: `${w} aprovou a vaga`, descartada: `${w} descartou a vaga`, para_revisar: `${w} devolveu a vaga para decidir` }[e.to] ?? 'A vaga virou candidatura'
 }
 const eventNote = (e: JobDetail['events'][number]) => e.note && !['candidatura registrada', 'candidatura enviada'].includes(e.note) ? e.note : ''
 
@@ -298,9 +298,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
           const names = g.key === 'primeiro' || g.key === 'depois' ? [...new Set(items.map((j) => j.fit?.size_name || 'Outro tamanho'))] : []
           return <Group key={g.key} title={g.label} sub={list(names)} count={count(items)}>{items.map(row)}</Group>
         })}
-        <Group title="O agente sugere descartar" count={count(suggested)}
+        <Group title="O Claude sugere descartar" count={count(suggested)}
           action={<button className="ghost" onClick={confirmAll}>{suggested.length === 1 ? 'Confirmar' : `Confirmar os ${suggested.length}`}</button>}>{suggested.map(row)}</Group>
-        {loaded && queue.length === 0 && <p className="empty">Nenhuma vaga espera por você. Quando o agente trouxer novas, elas aparecem aqui.</p>}
+        {loaded && queue.length === 0 && <p className="empty">Nenhuma vaga espera por você. Quando o Claude trouxer novas, elas aparecem aqui.</p>}
         <div className="decided">
           {decided.map((d) => {
             const items = lists[d.key] ?? []
@@ -312,7 +312,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       <div className="read">
         {detail && job ? (<>
           <article className="scroll" key={job.id}>
-            <DetailBar onBack={() => closeItem('vagas')} position={at >= 0 ? `${at + 1} de ${queue.length}` : capital(job.status.replace('_', ' '))} items={editing ? [] : actions} />
+            <DetailBar onBack={() => closeItem('vagas')} position={at >= 0 ? `${at + 1} de ${queue.length}` : capital(statusText(job.status))} items={editing ? [] : actions} />
             <Failure text={error} />
             {editing ? (
               <form className="form" onSubmit={save}>
@@ -336,8 +336,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               </header>
               {job.discard_suggested_reason && (
                 <div className="note">
-                  <div><b>O agente sugere descartar</b><p>{job.discard_suggested_reason}</p></div>
-                  <button className="btn" onClick={() => act(job, '/discard/reject', 'Descarte recusado. A vaga continua para revisar.')}>Recusar sugestão</button>
+                  <div><b>O Claude sugere descartar</b><p>{job.discard_suggested_reason}</p></div>
+                  <button className="btn" onClick={() => act(job, '/discard/reject', 'Descarte recusado. A vaga continua para decidir.')}>Recusar sugestão</button>
                 </div>
               )}
               {pending && (review || job.status === 'aprovada') && (
@@ -350,7 +350,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               {!job.discard_suggested_reason && ((job.status === 'aprovada' && !pending) || job.status === 'candidatada') && (
                 <div className="banner">
                   <div><h2>{job.status === 'aprovada' ? 'Aprovada, ainda sem currículo' : 'Você se candidatou a esta vaga'}</h2>
-                    <p>{job.status === 'aprovada' ? 'Copie o contexto e peça ao agente para montar o currículo.' : 'Copie o contexto para preparar respostas ou uma nova candidatura.'}</p></div>
+                    <p>{job.status === 'aprovada' ? 'Copie o contexto e peça ao Claude para montar o currículo.' : 'Copie o contexto para preparar respostas ou uma nova candidatura.'}</p></div>
                   <CopyContext path={`/jobs/${job.id}`} />
                 </div>
               )}
@@ -360,7 +360,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                   <div>
                     <b>Você já tentou aqui {plural(pastAttempts, 'vez', 'vezes')}</b>
                     {pastAppsList.length > 0 && (
-                      <p>{pastAppsList.map((a) => `${dayMonth(a.sent_at || a.created_at)}, ${a.status.replace(/_/g, ' ')}`).join('. ')}.</p>
+                      <p>{pastAppsList.map((a) => `${dayMonth(a.sent_at || a.created_at)}, ${statusText(a.status)}`).join('. ')}.</p>
                     )}
                   </div>
                 </div>
@@ -370,7 +370,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               <Compat job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
               {detail.facts && <FactSheet facts={detail.facts} />}
               {(detail.duplicates ?? []).length > 0 && (
-                <div className="note"><div><b>Possível repetição</b><p>{detail.duplicates!.map((d, i) => <span key={d.id}>{i > 0 && ', '}<a href={`#/vagas/${d.id}`}>{d.title}</a> ({d.status.replace('_', ' ')})</span>)}. A vaga foi registrada mesmo assim.</p></div></div>
+                <div className="note"><div><b>Possível repetição</b><p>{detail.duplicates!.map((d, i) => <span key={d.id}>{i > 0 && ', '}<a href={`#/vagas/${d.id}`}>{d.title}</a> ({statusText(d.status)})</span>)}. A vaga foi registrada mesmo assim.</p></div></div>
               )}
               <div className="pair">
                 <section>
@@ -403,7 +403,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
             <div className="bar">
               {canDiscard && <button className="btn" onClick={() => discard(job)}>{job.discard_suggested_reason ? 'Confirmar descarte' : 'Descartar'} <kbd>D</kbd></button>}
               {review && <button className="btn go" onClick={() => approve(job)}>Aprovar <kbd>A</kbd></button>}
-              {job.status === 'descartada' && <button className="btn" onClick={() => act(job, '/restore', 'A vaga voltou para revisar.')}>Voltar para revisar</button>}
+              {job.status === 'descartada' && <button className="btn" onClick={() => act(job, '/restore', 'A vaga voltou para decidir.')}>Voltar para decidir</button>}
               {following && <span className="then">A seguir: {following.title}</span>}
             </div>
           )}

@@ -46,6 +46,8 @@ export function day(s: string) {
 }
 // "a", "a e b", "a, b e c".
 export const list = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0] ?? ''
+// A situação como a tela a escreve.
+export const statusText = (s: string) => s === 'para_revisar' ? 'para decidir' : s.replace(/_/g, ' ')
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 // "Remoto" no meio da frase fica em minúscula; nome de cidade continua como veio.
