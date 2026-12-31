@@ -19,4 +19,10 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/104
 Verify facts before building. Produce a short report as `wiki/synthesis/coletor-viabilidade.md`.
 
 ## Critérios de aceite
-- [ ] Report has a source link per claim and a go/no-go per platform.
+- [x] Report has a source link per claim and a go/no-go per platform.
+
+## Pendências
+- Contagem de fontes por plataforma: depende da [[watchlist-mover-listas-temporarias]] e só existe na produção.
+- Confirmação do usuário sobre as plataformas e a meta de 85%, antes da [[coletor-cliente-http-e-adaptadores]].
+
+Relatório: [[coletor-viabilidade]].

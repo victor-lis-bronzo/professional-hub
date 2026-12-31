@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # Índice
 
-> Última atualização: 2026-12-30 · 138 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 139 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -102,6 +102,7 @@ updated: 2026-12-30
 ## UI Specs
 
 ## Sínteses
+- [[coletor-viabilidade]] — Viabilidade do coletor: APIs, cobertura e memória · fontes: documentação das plataformas
 
 ## Tasks de Implementação
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
