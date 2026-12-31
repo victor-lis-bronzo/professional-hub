@@ -20,8 +20,8 @@ export function Research({ id, notes, links = [], onRemove, onAdd, onEditNotes, 
       </ul>
       {(onAdd || onEditNotes) && (
         <div className="research-actions">
-          {onAdd && <button className="ghost" disabled={busy} onClick={onAdd}><Icon name="plus" size={18} />Adicionar link</button>}
-          {onEditNotes && <button className="ghost" disabled={busy} onClick={onEditNotes}>{notes ? 'Editar anotações' : 'Escrever anotações'}</button>}
+          {onAdd && <button id="pesquisa-link" className="ghost" disabled={busy} onClick={onAdd}><Icon name="plus" size={18} />Adicionar link</button>}
+          {onEditNotes && <button id="pesquisa-notes" className="ghost" disabled={busy} onClick={onEditNotes}>{notes ? 'Editar anotações' : 'Escrever anotações'}</button>}
         </div>
       )}
     </section>

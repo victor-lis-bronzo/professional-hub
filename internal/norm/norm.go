@@ -239,6 +239,34 @@ func PublishAddress(raw string) string {
 	return Domain(raw)
 }
 
+// CompanySite é a identidade do site de uma empresa, para saber se dois cadastros são a mesma
+// (BR-005): o endereço dela no sistema de recrutamento (dominio/empresa), a página dela no
+// LinkedIn (linkedin.com/company/slug, em minúsculas, sem query, barra final nem subdomínio de
+// país), a chave do endereço em outro site de vagas, ou o domínio próprio. Não serve para
+// links de vaga: para eles vale PublishAddress.
+func CompanySite(raw string) string {
+	if d, slug, ok := atsSlug(raw); ok {
+		return d + "/" + slug
+	}
+	d := Domain(raw)
+	if d == "linkedin.com" {
+		if u, err := ParseURL(raw); err == nil {
+			parts := strings.Split(strings.Trim(strings.ToLower(u.EscapedPath()), "/"), "/")
+			if len(parts) >= 2 && parts[0] == "company" && parts[1] != "" {
+				return "linkedin.com/company/" + parts[1]
+			}
+		}
+	}
+	if jobBoards[d] {
+		k, err := URLKey(raw)
+		if err != nil {
+			return ""
+		}
+		return strings.ToLower(k)
+	}
+	return d
+}
+
 // CompanyFromURL deduz nome e site da empresa a partir do endereço da vaga
 // (BR-004). Devolve vazios quando não dá para saber (site de vagas genérico).
 func CompanyFromURL(raw string) (name, website string) {
