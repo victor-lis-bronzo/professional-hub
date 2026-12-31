@@ -1,7 +1,7 @@
 ---
 title: "Guardar o que o usuário quer ver"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 201
@@ -20,9 +20,9 @@ Peça 2.2 de [[plano-da-busca]], issue #201. A issue tem o passo a passo e o con
 Especificação: [[criterios-de-corte]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
