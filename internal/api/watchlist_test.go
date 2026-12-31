@@ -213,3 +213,13 @@ func TestWatchlistAuthEIsolamento(t *testing.T) {
 		}
 	}
 }
+
+// #110: sem vagas nem fontes, a resposta não traz porcentagem, e as listas vêm vazias, não nulas.
+func TestCoberturaVazia(t *testing.T) {
+	ts, _ := srv(t, "alice")
+	code, b := do(t, ts, "GET", "/api/coverage", "")
+	registered, _ := b["registered"].(map[string]any)
+	if code != 200 || b["sources_total"] != 0.0 || registered["percent"] != nil || registered["origins"] == nil || b["problems"] == nil || b["escapes"] == nil {
+		t.Errorf("GET /coverage: %d %v", code, b)
+	}
+}

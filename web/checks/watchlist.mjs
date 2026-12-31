@@ -249,9 +249,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     queueText,
   )
 
-  // Verify out-of-scope buttons are NOT present
   const bodyText = await run(`document.body.innerText`)
-  check(!bodyText.includes('Verificar agora') && !bodyText.includes('Ver cobertura'), 'botões fora de escopo não aparecem')
+  check(!bodyText.includes('Verificar agora') && bodyText.includes('Ver cobertura'), 'leva à cobertura, e o que está fora do escopo não aparece')
 
   // Detail has status tag, switch Observar, priority select and Parar de observar
   const tagText = await run(`document.querySelector('.records .tag')?.innerText.trim()`)
