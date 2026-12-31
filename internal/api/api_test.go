@@ -558,3 +558,32 @@ func TestSeguirSemTudoOQueFalta(t *testing.T) {
 		}
 	})
 }
+
+// Encerradas pede só as desistências: o filtro vale antes do corte de 100 vagas, e por dono.
+func TestDesistenciaAntigaContinuaNaLista(t *testing.T) {
+	ts, st := srv(t, "dono-1")
+	r := st.ForOwner("dono-1")
+	discard := func(repo *store.Repo, n int, reason string) string {
+		j, err := repo.CreateJob(t.Context(), store.JobInput{URL: fmt.Sprintf("https://vagas.example.com/%d", n), Title: fmt.Sprintf("Dev %d", n), CompanyName: "Empresa Aurora"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.TransitionJob(t.Context(), j.Job.ID, store.JobDiscarded, store.ActorUser, reason); err != nil {
+			t.Fatal(err)
+		}
+		return j.Job.ID
+	}
+	old := discard(r, 0, "Desisti desta vaga")
+	discard(st.ForOwner("dono-2"), 1000, "Desisti desta vaga")
+	for i := range 101 {
+		discard(r, i+1, "Salário")
+	}
+
+	t.Run("tela-candidaturas/T4 a desistência antiga continua em Encerradas", func(t *testing.T) {
+		code, b := do(t, ts, "GET", "/api/jobs?status=descartada&discard_reason=Desisti+desta+vaga", "")
+		jobs, _ := b["jobs"].([]any)
+		if code != 200 || len(jobs) != 1 || jobs[0].(map[string]any)["id"] != old {
+			t.Errorf("%d: %d vagas, quero só a antiga do dono", code, len(jobs))
+		}
+	})
+}

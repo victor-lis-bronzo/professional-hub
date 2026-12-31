@@ -29,10 +29,10 @@ export function pending(v: Review) {
 }
 // Resumo para a fila.
 export function reviewHint(v: Review) {
-  return v.state === 'corrigir' ? `${plural(v.fixes, 'ponto', 'pontos')} para corrigir`
-    : v.state === 'lacunas' ? `${plural(v.gaps, 'lacuna', 'lacunas')} para aceitar`
+  return v.state === 'corrigir' ? `Falta corrigir ${plural(v.fixes, 'coisa', 'coisas')}`
+    : v.state === 'lacunas' ? `${v.gaps === 1 ? 'Falta' : 'Faltam'} ${plural(v.gaps, 'coisa', 'coisas')}`
     : v.state === 'sem_revisao' ? 'Falta revisar' : v.state === 'desatualizada' ? 'Falta revisar de novo'
-    : v.state === 'falta_arquivo' ? 'Falta conferir o PDF' : 'Apta, falta enviar'
+    : v.state === 'falta_arquivo' ? 'Falta conferir o PDF' : 'Pronto para enviar'
 }
 
 // Copia o pedido para colar no agente; se o navegador não deixar, mostra o texto.

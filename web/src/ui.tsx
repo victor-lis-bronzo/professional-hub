@@ -158,15 +158,15 @@ export function DetailBar({ onBack, position, items }: { onBack: () => void; pos
 }
 
 // Aviso curto do que acabou de acontecer (a próxima vaga já abriu).
-export function Toast({ text, onEnd }: { text: string; onEnd: () => void }) {
+export function Toast({ text, onEnd, undo }: { text: string; onEnd: () => void; undo?: () => void }) {
   const end = useRef(onEnd)
   end.current = onEnd
   useEffect(() => {
     if (!text) return
-    const t = setTimeout(() => end.current(), 5000)
+    const t = setTimeout(() => end.current(), 6000)
     return () => clearTimeout(t)
   }, [text])
-  return <div role="status" className="toast">{text && <span>{text}</span>}</div>
+  return <div role="status" className="toast">{text && <span>{text}{undo && <button className="undo" onClick={undo}>Desfazer</button>}</span>}</div>
 }
 
 export const Failure = ({ text }: { text: string }) => text ? <div role="alert" className="alert err">{text}</div> : null

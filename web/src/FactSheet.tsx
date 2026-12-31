@@ -5,7 +5,7 @@ import { capital, day, daysAgo } from './ui'
 const origins: Record<Fact['origin'], string> = { campo: 'campo da plataforma', titulo: 'título', texto: 'texto do anúncio' }
 
 // Data que não dá para ler aparece como veio.
-function published(value: string): string {
+export function published(value: string): string {
   const n = daysAgo(value)
   if (Number.isNaN(n)) return value
   return n > 1 && n <= 30 ? `há ${n} dias` : day(value)

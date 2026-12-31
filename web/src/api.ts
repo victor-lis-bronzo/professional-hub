@@ -162,6 +162,11 @@ export type Application = {
   ats_review?: Review // só enquanto pendente
   scheduled?: { kind: string; happened_at: string }[] // só na lista: anotações de ontem em diante
 }
+// Vaga aprovada que ainda não tem currículo, com o andamento que o agente avisou.
+export type WaitingJob = {
+  job_id: string; title: string; company_name: string; approved_at: string
+  progress: { state: 'fazendo' | 'parou' | 'nao_deu_certo' | 'anuncio_fora_do_ar'; reason: string; started_at: string } | null
+}
 export type Finding = { term: string; detail: string; accepted?: boolean; choice?: 'incluir' | 'fora' }
 export type Criterion = { key: string; status: 'passou' | 'corrigir' | 'lacuna' | 'lacuna_aceita' | 'aguardando'; detail?: string; present?: string[]; fixes?: Finding[]; gaps?: Finding[]; could?: Finding[] }
 export type ScorePart = { key: string; points: number; max: number; detail: string; waiting?: boolean }

@@ -27,6 +27,7 @@ const answers = {
   '/api/criteria': () => ({ criteria: [criterion], rules: { must: ['Boa empresa'], minimums, by_size: false, first: [], later: [] } }),
   '/api/jobs/v1': () => ({ job, company: { id: 'c1', name: 'Empresa Aurora' }, events: [], applications: [] }),
   '/api/applications': () => ({ applications: [application] }),
+  '/api/applications/waiting-resume': () => ({ items: [] }),
   '/api/applications/a1': () => ({ application, job: { ...job, id: 'v2' }, company: { id: 'c1', name: 'Empresa Aurora' }, annotations: [], events: [], files: [] }),
   '/api/profile': () => ({ categories: [{ id: 'p1', slug: 'projetos', name: 'Projetos', items: 0, hidden: false }], items: [], questions: [], imports: [] }),
   '/api/trash': () => ({ items: [] }),
@@ -52,7 +53,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const screens = [
     ['Decidir', '#/vagas', '/api/jobs', /Carregando|Fila em dia|Nenhuma vaga espera/, 'para decidir'],
     ['vaga', '#/vagas/v1', '/api/jobs/v1', /Carregando/, 'Desenvolvedora Júnior'],
-    ['Candidaturas', '#/candidaturas', '/api/applications', /Carregando|Nenhuma candidatura/, 'em andamento'],
+    ['Candidaturas', '#/candidaturas', '/api/applications', /Carregando|Nada para enviar|Quando você aprovar/, 'Enviadas'],
     ['candidatura', '#/candidaturas/a1', '/api/applications/a1', /Carregando/, 'Analista Júnior'],
     ['Empresas', '#/empresas', '/api/companies', /Carregando|Nenhuma empresa|\b0\b/, 'Empresa Aurora'],
     ['empresa', '#/empresas/c1', '/api/companies/c1', /Carregando/, 'Vagas e candidaturas'],
