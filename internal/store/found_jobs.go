@@ -30,8 +30,8 @@ type FoundJob struct {
 	Description string `json:"description,omitempty"`
 	State       string `json:"state"`
 	Reason      string `json:"reason,omitempty"`
-	// CutKind é o tipo do corte do coletor (area, nivel, contrato, lugar); InDoubt, que o
-	// título não diz a área (BR-048).
+	// CutKind é o tipo do corte do coletor (area, nivel, contrato, lugar) e fica quando o
+	// usuário traz a vaga de volta. InDoubt: o título não diz a área (BR-048).
 	CutKind     string `json:"cut_kind,omitempty"`
 	InDoubt     bool   `json:"in_doubt,omitempty"`
 	CompatScore *int   `json:"compat_score,omitempty"`

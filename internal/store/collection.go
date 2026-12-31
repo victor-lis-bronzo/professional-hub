@@ -235,7 +235,7 @@ func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (
 		if cur.State != from {
 			return fmt.Errorf("%w: a vaga coletada %s está %q, e só uma %q pode passar para %q", ErrTransition, id, cur.State, from, to)
 		}
-		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, cut_kind = '', updated_at = ? WHERE owner_id = ? AND id = ?`,
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
 			to, reason, r.ts(), r.owner, id); e != nil {
 			return e
 		}
