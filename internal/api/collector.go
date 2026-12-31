@@ -41,15 +41,10 @@ func (a *API) testSource(w http.ResponseWriter, r *http.Request, _ *store.Repo) 
 	if !ok {
 		return
 	}
-	platform, count, complete, err := a.collector.Test(r.Context(), url)
+	// não recebe o repo: o teste não guarda nada
+	result, err := a.collector.Test(r.Context(), url)
 	if err != nil {
-		// os erros do coletor já são textos para a tela, sem endereço nem detalhe interno
-		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
-		return
+		return // quem pediu desistiu
 	}
-	out := map[string]any{"platform": platform, "count": nil}
-	if platform != store.SourcePlatformPage {
-		out["count"], out["complete"] = count, complete // falso: a página tem mais (BR-051)
-	}
-	httpserver.WriteJSON(w, http.StatusOK, out)
+	httpserver.WriteJSON(w, http.StatusOK, result)
 }

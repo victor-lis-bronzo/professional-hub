@@ -390,7 +390,7 @@ func TestRedirecionamentoNoMesmoHostEspera(t *testing.T) {
 
 func TestIPDeRedeInterna(t *testing.T) {
 	for _, ip := range []string{"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.100.100.200", "0.0.0.0", "0.1.2.3",
-		"224.0.0.1", "255.255.255.255", "198.18.0.1", "::1", "::", "fe80::1", "fd00:ec2::254", "::ffff:127.0.0.1", "::ffff:10.0.0.1",
+		"224.0.0.1", "::7f00:1", "fec0::1", "fe80::1%eth0", "255.255.255.255", "198.18.0.1", "::1", "::", "fe80::1", "fd00:ec2::254", "::ffff:127.0.0.1", "::ffff:10.0.0.1",
 		"64:ff9b::7f00:1", "2002:7f00:1::", "ff02::1"} {
 		if err := refusePrivate("tcp", netip.AddrPortFrom(netip.MustParseAddr(ip), 443).String(), nil); !errors.Is(err, ErrBlockedAddress) {
 			t.Errorf("%s deveria ser recusado: %v", ip, err)
@@ -513,5 +513,324 @@ func TestTextoPuro(t *testing.T) {
 		if got := plainText(in); got != want {
 			t.Errorf("%q = %q, quer %q", in, got, want)
 		}
+	}
+}
+
+// pages responde pelos endereços do mapa (sem o "https://"). "->" no começo é um
+// redirecionamento; endereço fora do mapa é 404. asked guarda o que foi pedido.
+func pages(m map[string]string, asked *[]string) fake {
+	return func(r *http.Request) (*http.Response, error) {
+		key := r.URL.Host + r.URL.RequestURI()
+		if asked != nil {
+			*asked = append(*asked, key)
+		}
+		body, ok := m[key]
+		if !ok {
+			return reply(404, strings.NewReader("")), nil
+		}
+		if to, redirect := strings.CutPrefix(body, "->"); redirect {
+			res := reply(302, strings.NewReader(""))
+			res.Header.Set("Location", to)
+			return res, nil
+		}
+		return reply(200, strings.NewReader(body)), nil
+	}
+}
+
+// vaga é um JobPosting inventado.
+func vaga(n int) string {
+	return fmt.Sprintf(`{"@type":"JobPosting","title":"Vaga %d","identifier":"v%d","jobLocationType":"TELECOMMUTE","employmentType":"CONTRACTOR","description":"&lt;p&gt;Go e SQL.&lt;/p&gt;"}`, n, n)
+}
+
+func vagas(n int) string {
+	var out []string
+	for i := 1; i <= n; i++ {
+		out = append(out, vaga(i))
+	}
+	return strings.Join(out, ",")
+}
+
+// pagina monta o HTML com os blocos JSON-LD e o texto visível.
+func pagina(text string, blocks ...string) string {
+	out := "<html><head>"
+	for _, b := range blocks {
+		out += `<script type="application/ld+json">` + b + `</script>`
+	}
+	return out + "</head><body>" + text + "</body></html>"
+}
+
+func list(total int, items string) string {
+	return fmt.Sprintf(`{"@context":"https://schema.org","@type":"ItemList","numberOfItems":%d,"itemListElement":[%s]}`, total, items)
+}
+
+// testar roda o teste da fonte em tempo simulado.
+func testar(t *testing.T, rt fake, url string) (out TestResult, took time.Duration) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		var err error
+		if out, err = NewRunner(newClient(rt).Fetch).Test(t.Context(), url); err != nil {
+			t.Fatal(err)
+		}
+		took = time.Since(start)
+	})
+	return
+}
+
+const site = "https://aurora.example.com/vagas"
+
+func TestLeitorDePagina(t *testing.T) {
+	t.Run("leitor-de-pagina/T1 doze vagas na página: ok, 12, três exemplos", func(t *testing.T) {
+		got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": pagina("", list(12, vagas(12)))}, nil), site)
+		want := TestResult{Result: ResultOK, Count: 12, Announced: 12, Examples: []Example{
+			{"Vaga 1", "remoto", "CONTRACTOR"}, {"Vaga 2", "remoto", "CONTRACTOR"}, {"Vaga 3", "remoto", "CONTRACTOR"}}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v", got)
+		}
+	})
+
+	t.Run("leitor-de-pagina/T2 quarenta de sessenta: parcial com as duas contagens", func(t *testing.T) {
+		got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": pagina("<p>Mostrando 40 de 60 vagas</p>",
+			`{"@graph":[`+vagas(40)+`]}`)}, nil), site)
+		if got.Result != ResultPartial || got.Count != 40 || got.Announced != 60 ||
+			got.Reason != "Li 40 vagas, mas a página tem mais" || len(got.Examples) != 3 {
+			t.Errorf("%+v", got)
+		}
+	})
+
+	t.Run("leitor-de-pagina/T3 sem JobPosting: o hub não consegue ler", func(t *testing.T) {
+		for name, body := range map[string]string{
+			"só texto":      pagina("<h1>Trabalhe conosco</h1>"),
+			"outro tipo":    pagina("", `{"@type":"Organization","name":"Empresa Aurora"}`),
+			"JSON quebrado": pagina("", `{"@type":"JobPosting",`),
+			"em comentário": "<html><!-- " + `<script type="application/ld+json">` + vaga(1) + "</script> --></html>",
+		} {
+			got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": body}, nil), site)
+			if got.Result != ResultUnreadable || got.Count != 0 || got.Reason != errNoPostings.Error() || got.Examples == nil {
+				t.Errorf("%s: %+v", name, got)
+			}
+		}
+	})
+
+	t.Run("leitor-de-pagina/T4 redirecionamento para IP interno é recusado", func(t *testing.T) {
+		for _, to := range []string{"https://127.0.0.1/x", "https://10.0.0.1/x", "https://169.254.169.254/latest/meta-data",
+			"https://[::1]/x", "https://[fd00:ec2::254]/x", "https://[::ffff:192.168.0.1]/x", "https://[fe80::1%25eth0]/x", "http://10.0.0.1/x"} {
+			var asked []string
+			got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": "->" + to}, &asked), site)
+			want := []string{"aurora.example.com/robots.txt", "aurora.example.com/vagas"}
+			if got.Result != ResultUnreadable || got.Reason == "" || !reflect.DeepEqual(asked, want) {
+				t.Errorf("%s: %+v, pedidos %v", to, got, asked)
+			}
+			if strings.HasPrefix(to, "https:") && got.Reason != ErrBlockedAddress.Error() {
+				t.Errorf("%s: motivo %q", to, got.Reason)
+			}
+		}
+	})
+
+	t.Run("leitor-de-pagina/T5 robots.txt proíbe a página", func(t *testing.T) {
+		var asked []string
+		m := map[string]string{
+			"aurora.example.com/robots.txt": "User-agent: *\nDisallow:\n\nUser-agent: Professional-Hub\nDisallow: /vagas\n",
+			"aurora.example.com/vagas":      pagina("", list(1, vaga(1))),
+		}
+		got, _ := testar(t, pages(m, &asked), site)
+		if got.Result != ResultUnreadable || got.Reason != errRobots.Error() || !reflect.DeepEqual(asked, []string{"aurora.example.com/robots.txt"}) {
+			t.Errorf("%+v, pedidos %v", got, asked)
+		}
+	})
+}
+
+func TestPaginaRobotsNasLigadasENoRedirecionamento(t *testing.T) {
+	var asked []string
+	got, _ := testar(t, pages(map[string]string{
+		"aurora.example.com/robots.txt": "User-agent: *\nDisallow: /vagas/2\nDisallow: /privado",
+		"aurora.example.com/vagas":      pagina(`<a href="/vagas/1">a</a> <a href="/vagas/2">b</a> <a href="/vagas/3">c</a>`),
+		"aurora.example.com/vagas/1":    pagina("", vaga(1)),
+		"aurora.example.com/vagas/2":    pagina("", vaga(2)),
+		"aurora.example.com/vagas/3":    "->/privado/3",
+	}, &asked), site)
+	want := []string{"aurora.example.com/robots.txt", "aurora.example.com/vagas", "aurora.example.com/vagas/1", "aurora.example.com/vagas/3"}
+	if got.Result != ResultPartial || got.Count != 1 || !reflect.DeepEqual(asked, want) {
+		t.Errorf("%+v, pedidos %v", got, asked)
+	}
+}
+
+func TestPaginaVagasLigadas(t *testing.T) {
+	var asked []string
+	m := map[string]string{
+		"aurora.example.com/vagas": pagina(`<a href="/sobre">Sobre</a>
+			<a href="vagas/1#topo">1</a> <a href='https://aurora.example.com/vagas/1'>1 de novo</a>
+			<a href="/vagas/2">2</a> <a href="https://brisa.example.com/vagas/9">fora</a>
+			<a href="http://aurora.example.com/vagas/8">sem https</a> <a href="https://10.0.0.1/vagas/7">interno</a>
+			<a href="https://aurora.example.com:8443/vagas/6">outra porta</a><p>2 vagas abertas</p>`),
+		"aurora.example.com/vagas/1": pagina("", vaga(1)),
+		"aurora.example.com/vagas/2": pagina("", "[isto não é JSON]", vaga(2)),
+	}
+	got, took := testar(t, pages(m, &asked), site)
+	if got.Result != ResultOK || got.Count != 2 || got.Announced != 2 {
+		t.Errorf("%+v", got)
+	}
+	want := []string{"aurora.example.com/robots.txt", "aurora.example.com/vagas", "aurora.example.com/vagas/1", "aurora.example.com/vagas/2"}
+	if !reflect.DeepEqual(asked, want) || took != 3*hostGap {
+		t.Errorf("pedidos %v em %v", asked, took)
+	}
+}
+
+func TestPaginaFimDaLista(t *testing.T) {
+	for name, c := range map[string]struct {
+		body, result string
+		count        int
+	}{
+		"sem total":              {pagina("", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"total em texto":         {pagina("<p>3 vagas abertas</p>", `[`+vagas(3)+`]`), ResultOK, 3},
+		"total menor que o lido": {pagina("<p>2 vagas abertas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"tem próxima página":     {pagina(`<a rel="next" href="?p=2">mais</a>`, list(3, vagas(3))), ResultPartial, 3},
+		"lista vazia declarada":  {pagina("", list(0, "")), ResultNone, 0},
+		"mesma vaga repetida":    {pagina("", list(1, vaga(1)+","+vaga(1))), ResultOK, 1},
+		"tipo em lista": {pagina("", list(1, `{"@type":"ListItem","item":{"@type":["https://schema.org/JobPosting"],"name":"Vaga"}}`)),
+			ResultOK, 1},
+		"sem título": {pagina("", list(2, vaga(1)+`,{"@type":"JobPosting"}`)), ResultPartial, 1},
+	} {
+		got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": c.body}, nil), site)
+		if got.Result != c.result || got.Count != c.count {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+// Com mais vagas ligadas do que cabem no prazo, o teste para nos 20 segundos e conta o que leu.
+func TestPaginaPrazoELimite(t *testing.T) {
+	m := map[string]string{}
+	var items []string
+	for i := 1; i <= 150; i++ {
+		items = append(items, fmt.Sprintf(`{"@type":"ListItem","url":"/vagas/%d"}`, i))
+		m[fmt.Sprintf("aurora.example.com/vagas/%d", i)] = pagina("", vaga(i))
+	}
+	m["aurora.example.com/vagas"] = pagina("", list(150, strings.Join(items, ",")))
+	got, took := testar(t, pages(m, nil), site)
+	if got.Result != ResultPartial || got.Count < 17 || got.Count > 19 || got.Announced != 150 || took != testTimeout {
+		t.Errorf("%+v em %v", got, took)
+	}
+	// sem o prazo do teste, o limite é o número de vagas ligadas
+	synctest.Test(t, func(t *testing.T) {
+		var asked []string
+		r, err := newClient(pages(m, &asked)).Fetch(t.Context(), Source{Platform: store.SourcePlatformPage, URL: site})
+		if err != nil || len(r.Postings) != maxLinked || r.Complete || len(asked) != maxLinked+2 {
+			t.Errorf("%d vagas, %d pedidos, %v", len(r.Postings), len(asked), err)
+		}
+	})
+}
+
+func TestPaginaNaoRespondeATempo(t *testing.T) {
+	got, took := testar(t, func(r *http.Request) (*http.Response, error) {
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	}, site)
+	if got.Result != ResultUnreadable || got.Reason != errTestTimeout.Error() || took != testTimeout {
+		t.Errorf("%+v em %v", got, took)
+	}
+}
+
+func TestPaginaGrandeDemaisERobotsFora(t *testing.T) {
+	big := func(path string, status int, size int) fake {
+		return func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path != path {
+				return reply(404, strings.NewReader("")), nil
+			}
+			return reply(status, io.LimitReader(endlessBody{}, int64(size))), nil
+		}
+	}
+	for name, c := range map[string]struct {
+		rt     fake
+		reason string
+	}{
+		"página grande":     {big("/vagas", 200, maxPage+1), ErrTooLarge.Error()},
+		"robots grande":     {big("/robots.txt", 200, maxRobots+1), ErrTooLarge.Error()},
+		"robots com erro":   {big("/robots.txt", 503, 0), errRobotsUnread.Error()},
+		"robots com recusa": {big("/robots.txt", 403, 0), errRobotsUnread.Error()},
+		"página com recusa": {big("/vagas", 403, 0), errRefused.Error()},
+		"página que não há": {big("/outra", 200, 0), errPageGone.Error()},
+	} {
+		if got, _ := testar(t, c.rt, site); got.Result != ResultUnreadable || got.Reason != c.reason {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+func TestPaginaEnderecoDigitado(t *testing.T) {
+	for url, reason := range map[string]error{
+		"https://aurora.example.com:8443/vagas": errAddress,
+		"https://maria@aurora.example.com/x":    errAddress,
+		"http://aurora.example.com/vagas":       errAddress,
+		"https://127.0.0.1/vagas":               ErrBlockedAddress,
+		"https://[::127.0.0.1]/vagas":           ErrBlockedAddress,
+	} {
+		var asked []string
+		if got, _ := testar(t, pages(nil, &asked), url); got.Reason != reason.Error() || len(asked) != 0 {
+			t.Errorf("%s: %+v, pedidos %v", url, got, asked)
+		}
+	}
+	// a porta 443 escrita e o "www" não mudam de site
+	got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": "->https://www.aurora.example.com/vagas",
+		"www.aurora.example.com/vagas": pagina("", list(1, vaga(1)))}, nil), "https://Aurora.example.com:443/vagas")
+	if got.Result != ResultOK {
+		t.Errorf("www: %+v", got)
+	}
+	got, _ = testar(t, pages(map[string]string{"aurora.example.com/vagas": "->https://brisa.example.com/vagas"}, nil), site)
+	if got.Reason != errOtherSite.Error() {
+		t.Errorf("outro site: %+v", got)
+	}
+}
+
+// Depois do DNS: um nome que resolve para a rede interna é recusado na conexão, também no
+// redirecionamento e na vaga ligada. A origem é de mentira; o destino usa a conexão de verdade.
+func TestPaginaNomeQueResolveParaARedeInterna(t *testing.T) {
+	real := NewClient()
+	for name, origin := range map[string]string{"direto": "", "redirecionamento": "->https://localhost/vagas"} {
+		origin := origin
+		c := newClient(fake(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host != "www.localhost" || origin == "" {
+				return real.http.Transport.RoundTrip(r)
+			}
+			if r.URL.Path == "/robots.txt" {
+				return reply(404, strings.NewReader("")), nil
+			}
+			res := reply(302, strings.NewReader(""))
+			res.Header.Set("Location", strings.TrimPrefix(origin, "->"))
+			return res, nil
+		}))
+		url := "https://localhost/vagas"
+		if origin != "" {
+			url = "https://www.localhost/vagas"
+		}
+		got, err := NewRunner(c.Fetch).Test(t.Context(), url)
+		if err != nil || got.Result != ResultUnreadable || got.Reason != ErrBlockedAddress.Error() {
+			t.Errorf("%s: %+v %v", name, got, err)
+		}
+	}
+}
+
+func TestRobots(t *testing.T) {
+	const txt = `# comentário
+User-agent: outro
+Disallow: /
+
+User-agent: *
+User-agent: mais-um
+Disallow: /a
+Allow: /a/b
+Disallow: /*.pdf$
+Disallow: /busca?q=
+`
+	for path, want := range map[string]bool{"/x": true, "/a": false, "/a/b/c": true, "/x/y.pdf": false, "/x/y.pdf?1": true,
+		"/busca?q=go": false, "/busca": true, "/%61": false} {
+		u, _ := url.Parse("https://aurora.example.com" + path)
+		if got := parseRobots(txt).allows(u); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
+	}
+	u, _ := url.Parse("https://aurora.example.com/a")
+	if !parseRobots(txt + "\nUser-agent: professional-hub-collector\nDisallow: /z\n").allows(u) {
+		t.Error("o grupo do hub vale no lugar do *")
 	}
 }
