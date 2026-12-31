@@ -26,7 +26,7 @@ let items = structuredClone(seed)
 let sources = []
 let job = null
 const calls = []
-const source = (id, status, more = {}) => ({ id, company_id: 'c', url: 'https://boards.greenhouse.io/aurora', platform: 'greenhouse', active: true, created_by: 'usuario', last_checked_at: today, last_result: 'ok', last_count: 107, usual_count: 100, created_at: today, status, ...more })
+const source = (id, status, more = {}) => ({ id, company_id: 'c', url: 'https://boards.greenhouse.io/aurora', platform: 'greenhouse', active: true, created_by: 'usuario', last_checked_at: today, collected_at: today, last_result: 'ok', last_count: 107, usual_count: 100, created_at: today, status, ...more })
 
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
@@ -63,13 +63,14 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   const title = `document.querySelector('.read h1')?.innerText`
   const group = (name) => `[...document.querySelectorAll('.group')].find((g) => g.innerText.startsWith('${name}'))`
 
-  sources = [source('s-1', 'em_dia'), source('s-2', 'em_dia'), source('s-3', 'em_dia', { platform: 'pagina' })]
+  sources = [source('s-1', 'em_dia'), source('s-2', 'em_dia'), source('s-3', 'em_dia', { platform: 'pagina', collected_at: undefined }),
+    source('s-4', 'em_dia', { platform: 'lever', collected_at: undefined })] // s-4: quem verificou hoje foi o agente
   job = { id: 'j1', company_id: 'c-1', company_name: 'Empresa Aurora', title: 'Dev React', url: 'https://vagas.example.com/j1', status: 'para_revisar', origin: 'agente', created_at: today }
   await size(1440, 900, false)
   await open('#/vagas/coletadas')
   await until(`${title} === 'Desenvolvedor Júnior Node.js' && document.querySelector('.views').innerText.includes('Para decidir 1') && document.querySelector('.head p').innerText !== ''`)
   await shot('Coletadas')
-  check((await text('.head')).includes('coletadas novas 214 lidas hoje em 2 fontes'), 'topo soma o que as fontes com leitor leram hoje', await text('.head'))
+  check((await text('.head')).includes('coletadas novas 214 lidas hoje em 2 fontes'), 'topo soma só o que o coletor leu hoje, sem a verificação do agente', await text('.head'))
   check(await text('.views') === 'Para decidir 1 Coletadas 3' && await text('.views a[aria-current]') === 'Coletadas 3', 'abas com as duas contagens', await text('.views'))
   const row = await text('[data-row="n1"] .me')
   check(row === 'Empresa Aurora, remoto, CLT, jornada não informada', 'linha com os fatos conhecidos e a jornada', row)
@@ -140,11 +141,12 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
 
   // a ficha na tela da vaga
   await open('#/vagas/j1')
-  await until(`document.querySelector('.facts2') && document.querySelector('.views').innerText.includes('Coletadas 3')`)
+  await until(`document.querySelector('.facts2') && document.querySelector('.views').innerText.replace(/\\s+/g, ' ').trim() === 'Para decidir 1 Coletadas 3'`)
   check(await text('.views a[aria-current]') === 'Para decidir 1' && (await text('.facts2')).includes('Contrato CLT'), 'vaga que veio do coletor mostra a ficha em Decidir', await text('.views'))
 
   // celular
   items = structuredClone(seed)
+  await run('sessionStorage.clear()') // grupos fechados de novo
   for (const [width, height] of [[390, 844], [360, 640]]) {
     await size(width, height, true)
     await open('#/vagas/coletadas')

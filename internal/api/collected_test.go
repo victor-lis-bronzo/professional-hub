@@ -19,10 +19,11 @@ func TestColetadas(t *testing.T) {
 		t.Fatal(err)
 	}
 	facts := `{"work_mode":{"value":"Home Office","origin":"texto"}}`
-	if err := r.RecordCollection(t.Context(), src.ID, 2, []store.CollectedJob{
+	read := []store.CollectedJob{
 		{Title: "Dev Go", URL: "https://boards.greenhouse.io/aurora/jobs/1", Description: "Texto do anúncio", Facts: facts},
 		{Title: "Dev Sênior", URL: "https://boards.greenhouse.io/aurora/jobs/2", Facts: `{}`, Reason: "O título pede nível \"Sênior\""},
-	}); err != nil {
+	}
+	if err := r.RecordCollection(t.Context(), src.ID, 2, read); err != nil {
 		t.Fatal(err)
 	}
 	list := func() map[string]map[string]any {
@@ -61,6 +62,17 @@ func TestColetadas(t *testing.T) {
 	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/recover", ""); code != 422 {
 		t.Errorf("recuperar uma nova: %d", code)
 	}
+	// a leitura seguinte traz o mesmo anúncio, com o mesmo motivo, e não desfaz a escolha
+	again := func(want string) {
+		t.Helper()
+		if err := r.RecordCollection(t.Context(), src.ID, 2, read); err != nil {
+			t.Fatal(err)
+		}
+		if got := list()["Dev Sênior"]; got["state"] != want || got["reason"] != nil {
+			t.Errorf("depois de outra leitura = %v, queria %s", got, want)
+		}
+	}
+	again("nova")
 	// o usuário dispensa sem explicar
 	if code, b := do(t, ts, "POST", "/api/collected/"+barred+"/dismiss", ""); code != 200 || b["state"] != "dispensada" {
 		t.Errorf("dispensar: %d %v", code, b)
@@ -68,6 +80,7 @@ func TestColetadas(t *testing.T) {
 	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/dismiss", ""); code != 422 {
 		t.Errorf("dispensar de novo: %d", code)
 	}
+	again("dispensada")
 
 	// virou vaga: sai da lista e leva a ficha para a tela da vaga
 	res, err := r.CreateJob(t.Context(), store.JobInput{FoundID: id})

@@ -96,11 +96,15 @@ func (r *Repo) ListReview(ctx context.Context) ([]FoundJob, error) {
 }
 
 // ListFound lista as vagas guardadas em um estado, a que mudou por último primeiro.
-func (r *Repo) ListFound(ctx context.Context, state string) (out []FoundJob, err error) {
+func (r *Repo) ListFound(ctx context.Context, state string) ([]FoundJob, error) {
+	return r.queryFound(ctx, foundJobCols, `f.state = ?`, state)
+}
+
+func (r *Repo) queryFound(ctx context.Context, cols, where string, args ...any) (out []FoundJob, err error) {
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx,
-			`SELECT `+foundJobCols+foundJobFrom+`WHERE f.owner_id = ? AND f.state = ? ORDER BY f.updated_at DESC, f.id DESC`,
-			r.owner, state)
+			`SELECT `+cols+foundJobFrom+`WHERE f.owner_id = ? AND `+where+` ORDER BY f.updated_at DESC, f.id DESC`,
+			append([]any{r.owner}, args...)...)
 		if e != nil {
 			return e
 		}

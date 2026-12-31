@@ -86,7 +86,7 @@ export type SourcePlatform = 'greenhouse' | 'lever' | 'ashby' | 'pagina'
 export type SourceStatus = 'sem_adaptador' | 'com_erro' | 'vazia_suspeita' | 'vencida' | 'em_dia' | 'sem_fonte'
 export type CompanySource = {
   id: string; company_id: string; url: string; platform: SourcePlatform; identifier?: string
-  active: boolean; created_by: 'agente' | 'usuario'; last_checked_at?: string; last_result: '' | 'ok' | 'erro'
+  active: boolean; created_by: 'agente' | 'usuario'; last_checked_at?: string; collected_at?: string; collect_failed?: boolean; last_result: '' | 'ok' | 'erro'
   last_count: number; usual_count: number; error_text?: string; created_at: string
 }
 export type WatchlistSource = CompanySource & { status: SourceStatus }

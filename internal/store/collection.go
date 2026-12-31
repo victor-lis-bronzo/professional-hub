@@ -37,10 +37,10 @@ func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err e
 	soon := r.s.now().UTC().Add(collectAhead)
 	for _, e := range all {
 		deadline := e.WatchPriority
-		if e.collectFailed {
+		if e.CollectFailed {
 			deadline = WatchPriorityHigh
 		}
-		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.collectedAt, deadline, soon) {
+		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.CollectedAt, deadline, soon) {
 			out = append(out, e.CompanySource)
 		}
 	}
@@ -189,20 +189,9 @@ func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []
 // ListCollectedStates devolve as vagas lidas pelo coletor que ainda não viraram vaga: novas,
 // filtradas e dispensadas, a mais recente primeiro. O texto do anúncio não vem.
 func (r *Repo) ListCollectedStates(ctx context.Context) (out []FoundJob, err error) {
-	out = []FoundJob{}
-	for _, state := range []string{FoundNew, FoundFiltered, FoundDismissed} {
-		found, err := r.ListFound(ctx, state)
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range found {
-			if len(f.Facts) > 0 { // uma vaga de Reavaliar mantida barrada também fica dispensada
-				f.Description = ""
-				out = append(out, f)
-			}
-		}
-	}
-	return out, nil
+	// facts <> '': uma vaga de Reavaliar mantida barrada também fica dispensada
+	return r.queryFound(ctx, strings.Replace(foundJobCols, "f.description", "''", 1),
+		`f.state IN (?, ?, ?) AND f.facts <> ''`, FoundNew, FoundFiltered, FoundDismissed)
 }
 
 // GetCollected devolve uma vaga coletada, com o texto do anúncio.

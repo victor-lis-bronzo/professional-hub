@@ -72,13 +72,13 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
   )
 }
 
-// O que o coletor leu: só fontes ativas, de empresa observada e com leitor.
+// O que o coletor leu (a verificação feita pelo agente não conta): só fontes ativas, de empresa observada e com leitor.
 function readings(w: WatchlistOverview | null) {
   const sources = (w?.companies ?? []).filter((c) => c.watched).flatMap((c) => c.sources).filter((s) => s.active && s.platform !== 'pagina')
-  const today = sources.filter((s) => s.last_result === 'ok' && s.last_checked_at && daysAgo(s.last_checked_at) === 0)
+  const today = sources.filter((s) => s.last_result === 'ok' && s.collected_at && !s.collect_failed && daysAgo(s.collected_at) === 0)
   return {
-    read: sources.filter((s) => s.last_checked_at).length,
-    problems: sources.filter((s) => s.status !== 'em_dia').length,
+    read: sources.filter((s) => s.collected_at).length,
+    problems: sources.filter((s) => s.collected_at && s.status !== 'em_dia').length,
     today: today.length,
     jobs: today.reduce((n, s) => n + s.last_count, 0),
   }
