@@ -404,3 +404,6 @@ type: log
 
 ## [2026-12-30] orchestrate | alertas-do-servidor
 - Código entregue de [[alertas-do-servidor]] (PR #163, cycle 0, ci_retries 0). A task segue em andamento até a ativação no servidor. Wiki delta: [[contencao-de-dano]]. UI: na (só o servidor).
+
+## [2026-12-30] query | viabilidade do coletor
+- Criada: [[coletor-viabilidade]] (issue #104): Greenhouse, Lever e Ashby viáveis; Gupy e Workable não. O usuário aprovou as três e o Lever Europa; a meta de 85% espera a contagem por plataforma.
