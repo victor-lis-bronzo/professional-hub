@@ -233,7 +233,7 @@ updated: 2026-12-31
 - [[aprovadas-sem-curriculo]] — Listar as vagas aprovadas que não têm currículo · vertical: vagas · status: completed · issue: #193
 - [[andamento-do-curriculo]] — Mostrar o andamento do currículo e por que um não terminou · vertical: vagas · status: completed · issue: #194
 - [[aceitar-tudo-o-que-falta]] — Aceitar de uma vez tudo o que falta em uma vaga · vertical: vagas · status: completed · issue: #195
-- [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: in_progress · issue: #196
+- [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: completed · issue: #196
 - [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: planned · issue: #197
 - [[ui-curriculo-no-celular]] — Conferir e enviar um currículo pelo celular · vertical: vagas · status: planned · issue: #198
 - [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: planned · issue: #199

@@ -1,7 +1,7 @@
 ---
 title: "Ligar cada afirmação do currículo ao item do Perfil"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 196
@@ -20,10 +20,10 @@ Peça 1.4 de [[plano-da-busca]], issue #196. A issue tem o passo a passo e o con
 Especificação: [[br-045-afirmacao-do-curriculo-aponta-a-origem]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] A recusa cita todas as afirmações com problema, e não só a primeira.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] A recusa cita todas as afirmações com problema, e não só a primeira.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
