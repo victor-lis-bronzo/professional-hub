@@ -122,6 +122,20 @@ func TestRegistrarColetadaDuasVezesNaoDuplica(t *testing.T) {
 	}
 }
 
+// O coletor só compara o endereço: a mesma vaga, já no hub por outro site, aparece em
+// checar_vaga por empresa e título.
+func TestColetadaJaNoHubPorOutroEndereco(t *testing.T) {
+	e := setup(t)
+	collect(t, e, collected("Dev Go Júnior", "1"))
+	reg := e.mustCall(t, "registrar_vaga", withNotes(map[string]any{"title": "Dev Go Júnior", "company_name": "Empresa Aurora", "url": "https://vagas.example.com/77"}))
+	j := e.mustCall(t, "consultar_coletadas", nil)["jobs"].([]any)[0].(map[string]any)
+	out := e.mustCall(t, "checar_vaga", map[string]any{"title": str(j, "title"), "company_name": str(j, "company_name")})
+	ms := out["matches"].([]any)
+	if len(ms) != 1 || str(ms[0].(map[string]any), "job", "id") != str(reg, "job", "id") {
+		t.Errorf("repetida = %v", out)
+	}
+}
+
 // Vaga registrada pelo endereço também sai da lista das coletadas.
 func TestRegistrarPeloEnderecoTiraDasColetadas(t *testing.T) {
 	e := setup(t)
@@ -229,7 +243,7 @@ func TestEscoposDasColetadas(t *testing.T) {
 // #108, passo 4: coletadas, depois as fontes que o hub não lê, depois a busca aberta.
 func TestOrdemDoProtocolo(t *testing.T) {
 	last := -1
-	for _, step := range []string{"1. Coletadas", "consultar_coletadas", "found_id", "dispensar_coletada", "2. Watchlist", "only_due=true", "sem_adaptador", "Nunca abra jobs.lever.co", "3. Busca aberta", "6 consultas"} {
+	for _, step := range []string{"1. Coletadas", "consultar_coletadas", "checar_vaga", "found_id", "dispensar_coletada", "2. Watchlist", "only_due=true", "sem_adaptador", "Nunca abra jobs.lever.co", "3. Busca aberta", "6 consultas"} {
 		i := strings.Index(searchProtocol, step)
 		if i <= last {
 			t.Errorf("%q fora de ordem ou ausente", step)

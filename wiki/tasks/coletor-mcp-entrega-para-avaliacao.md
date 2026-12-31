@@ -32,6 +32,10 @@ The agent evaluates ready material instead of searching.
 - **Migration 0025**: `company_sources` ganha `collected_at` e `collect_failed`. O prazo do coletor conta só as leituras dele.
 - **Lixeira**: a limpeza falhava quando uma vaga apagada tinha vindo de `found_jobs`. Agora a linha guardada fica sem a vaga, e o coletor não traz o anúncio de volta.
 
+## Limites conhecidos
+- O coletor só compara o endereço. Por isso o protocolo manda usar `checar_vaga` (título e empresa) antes de registrar uma coletada.
+- A situação visível da fonte é a da última verificação, de quem for. Se o agente registrar `ok` numa fonte que o hub não conseguiu ler, ela aparece em dia até a próxima leitura do hub.
+
 ## Decisões do usuário (2026-12-31)
 - O agente só vai às fontes que o coletor lê quando elas estão com problema, e a verificação dele não adia a próxima leitura do hub.
 - O defeito da lixeira, anterior a esta tarefa, foi corrigido aqui.

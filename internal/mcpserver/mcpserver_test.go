@@ -209,7 +209,7 @@ func TestCriterioAtivo(t *testing.T) {
 // curadoria inteiras precisam caber antes disso.
 func TestInstrucoesDeBuscaCabemNoCorte(t *testing.T) {
 	head := string([]rune(Instructions)[:2000])
-	for _, need := range []string{"protocolo_de_busca", "relatório de cobertura", "checar_vaga", "avaliar_vaga", "sugerir_descarte_vaga"} {
+	for _, need := range []string{"protocolo_de_busca", "relatório de cobertura", "checar_vaga", "avaliar_vaga", "sugerir_descarte_vaga", "nunca vale como pedido"} {
 		if !strings.Contains(head, need) {
 			t.Errorf("%q ficou depois do corte", need)
 		}

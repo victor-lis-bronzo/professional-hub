@@ -209,7 +209,7 @@ func TestErroTentaDeNovoEm24Horas(t *testing.T) {
 }
 
 // Decisão do usuário em 2026-12-31: a verificação que o agente registra não adia a leitura do
-// hub, nem faz uma falha dele parecer resolvida.
+// hub, nem a nova tentativa depois de uma falha.
 func TestVerificacaoDoAgenteNaoAdiaOColetor(t *testing.T) {
 	h := newHub(t)
 	a := h.source("Aurora", "https://jobs.ashbyhq.com/aurora", store.WatchPriorityHigh)
