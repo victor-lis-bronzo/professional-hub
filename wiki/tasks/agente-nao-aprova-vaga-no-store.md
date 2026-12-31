@@ -23,3 +23,4 @@ Issue #144. `TransitionJob` recusa o descarte pelo agente, mas não a aprovaçã
 
 ## Notas
 - Mudança em `internal/store/jobs.go`, no mesmo ponto que recusa `descartada`.
+- Teste em `internal/store/store_test.go`: `TestSoOUsuarioAprovaAVaga` cobre a recusa ao agente (erro com BR-039, vaga e histórico iguais) e a aprovação pelo usuário.
