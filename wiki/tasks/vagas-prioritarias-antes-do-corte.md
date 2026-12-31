@@ -1,7 +1,7 @@
 ---
 title: "Não perder vagas prioritárias no corte de 100"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: medium
 depends_on: ["[[agente-nao-aprova-vaga-no-store]]"]
