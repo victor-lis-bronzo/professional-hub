@@ -450,3 +450,105 @@ func TestMergeCompaniesRequiresRecentMFA(t *testing.T) {
 		t.Fatalf("merge com MFA recente: %d %v", code, out)
 	}
 }
+
+// #102: a empresa entra sem vaga, pode ser observada na hora e não se repete (BR-005).
+func TestAdicionarEmpresaSemVaga(t *testing.T) {
+	ts, st := srv(t, "alice")
+	add := func(body string) (int, map[string]any) { t.Helper(); return do(t, ts, "POST", "/api/companies", body) }
+	code, b := add(`{"name":"Empresa Aurora","website":"https://aurora.example.com"}`)
+	company, _ := b["company"].(map[string]any)
+	if code != 201 || b["created"] != true || company["name"] != "Empresa Aurora" || len(b["warnings"].([]any)) != 0 {
+		t.Fatalf("criar: %d %v", code, b)
+	}
+	id := company["id"].(string)
+
+	// aparece na lista e aceita observação e fonte, sem nenhuma vaga
+	if _, l := do(t, ts, "GET", "/api/companies", ""); len(l["companies"].([]any)) != 1 {
+		t.Errorf("lista = %v", l)
+	}
+	if code, b := do(t, ts, "PUT", "/api/companies/"+id+"/watch", `{"watched":true,"priority":"alta"}`); code != 200 {
+		t.Errorf("observar: %d %v", code, b)
+	}
+	if code, b := do(t, ts, "POST", "/api/companies/"+id+"/sources", `{"url":"https://jobs.lever.co/aurora"}`); code != 201 {
+		t.Errorf("fonte: %d %v", code, b)
+	}
+	if due, err := st.ForOwner("alice").SourcesToCollect(t.Context()); err != nil || len(due) != 1 {
+		t.Errorf("o coletor deveria ler a fonte: %v %v", due, err)
+	}
+
+	if code, b := add(`{"name":" empresa AURORA "}`); code != 200 || b["created"] != false || b["company"].(map[string]any)["id"] != id {
+		t.Errorf("repetida: %d %v", code, b)
+	}
+	if code, b := add(`{"name":"Empresa Aurora","website":"https://outra.example.org"}`); code != 201 || len(b["warnings"].([]any)) != 1 {
+		t.Errorf("mesmo nome e outro site avisa: %d %v", code, b)
+	}
+	count := func() int {
+		t.Helper()
+		_, l := do(t, ts, "GET", "/api/companies", "")
+		return len(l["companies"].([]any))
+	}
+	before := count()
+	for _, body := range []string{`{"name":"  "}`, `{"name":"X","website":"javascript:alert(1)"}`} {
+		if code, b := add(body); code != 422 {
+			t.Errorf("%s: %d %v", body, code, b)
+		}
+	}
+	if n := count(); n != before {
+		t.Errorf("recusa não cria nada: %d empresas, eram %d", n, before)
+	}
+	if code, _ := add("x"); code != 400 {
+		t.Errorf("corpo inválido: %d", code)
+	}
+	if other, err := st.ForOwner("bob").ListCompanySummaries(t.Context()); err != nil || len(other) != 0 {
+		t.Errorf("outro dono vê %v %v", other, err)
+	}
+	// o mesmo nome e site, em outro dono, é uma empresa nova e sem aviso
+	bob, bobCreated, bobWarns, err := st.ForOwner("bob").CreateCompany(t.Context(), "Empresa Aurora", "https://aurora.example.com")
+	if err != nil || !bobCreated || bob.ID == id || len(bobWarns) != 0 {
+		t.Errorf("outro dono: %+v %v %v %v", bob, bobCreated, bobWarns, err)
+	}
+}
+
+// #180: as anotações e os links de pesquisa mudam na página da empresa, sem nenhuma vaga.
+func TestPesquisaDaEmpresaSemVaga(t *testing.T) {
+	ts, st := srv(t, "alice")
+	_, b := do(t, ts, "POST", "/api/companies", `{"name":"Empresa Aurora"}`)
+	id := b["company"].(map[string]any)["id"].(string)
+	detail := func() map[string]any { t.Helper(); _, d := do(t, ts, "GET", "/api/companies/"+id, ""); return d }
+
+	if code, r := do(t, ts, "PUT", "/api/companies/"+id+"/notes", `{"notes":"  boa cultura  "}`); code != 200 || r["notes"] != "boa cultura" {
+		t.Fatalf("notas: %d %v", code, r)
+	}
+	if detail()["notes"] != "boa cultura" {
+		t.Errorf("a ficha não traz as notas: %v", detail())
+	}
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+id+"/notes", `{"notes":""}`); code != 200 || detail()["notes"] == "boa cultura" {
+		t.Errorf("texto vazio devia apagar: %v", detail()["notes"])
+	}
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+id+"/notes", `{}`); code != 400 {
+		t.Errorf("sem notes: %d", code)
+	}
+	if code, _ := do(t, ts, "PUT", "/api/companies/nao-existe/notes", `{"notes":"x"}`); code != 404 {
+		t.Errorf("empresa que não existe: %d", code)
+	}
+	if err := st.ForOwner("bob").SetCompanyNotes(t.Context(), id, "x"); err == nil {
+		t.Error("outro dono não muda as notas")
+	}
+
+	code, l := do(t, ts, "POST", "/api/companies/"+id+"/links", `{"label":"Avaliações","url":"https://reviews.example.com/aurora"}`)
+	if code != 201 {
+		t.Fatalf("link: %d %v", code, l)
+	}
+	if links, _ := detail()["links"].([]any); len(links) != 1 {
+		t.Fatalf("links = %v", detail()["links"])
+	}
+	if code, _ := do(t, ts, "DELETE", "/api/attachments/"+l["id"].(string), ""); code != 204 {
+		t.Errorf("remover link: %d", code)
+	}
+	if links, _ := detail()["links"].([]any); len(links) != 0 {
+		t.Errorf("o link devia sair: %v", links)
+	}
+	if code, _ := do(t, ts, "POST", "/api/companies/"+id+"/links", `{"label":"x","url":"javascript:alert(1)"}`); code != 422 {
+		t.Errorf("link inválido: %d", code)
+	}
+}

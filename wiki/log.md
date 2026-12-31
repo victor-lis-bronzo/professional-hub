@@ -460,3 +460,6 @@ type: log
 
 ## [2026-12-31] implement | entrevista na lista e etiquetas da revisão
 - Entregue [[ui-candidaturas-entrevista-e-etiquetas]] (#153, #154). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | adicionar empresa sem vaga
+- Concluída: [[ui-adicionar-empresa]] (issue #180): tela, API, ferramenta `registrar_empresa` e pesquisa editável na página da empresa; empresas do mesmo LinkedIn ou Gupy não se juntam mais. Atualizados: [[modelo-de-dominio]], [[integracoes-e-mcp]], wiki/index.md.

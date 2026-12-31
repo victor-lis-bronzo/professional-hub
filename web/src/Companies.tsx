@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Link, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
@@ -159,6 +159,10 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
   const [toast, setToast] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [researching, setResearching] = useState(false) // envio de link ou anotações em andamento
+  const [addError, setAddError] = useState('')
+  const draft = useRef({ name: '', website: '' }) // uma falha não apaga o que foi digitado
   const isReview = focusId === 'reavaliar'
   const isWatchlist = focusId === 'watchlist'
   const hasItem = isReview ? !!reviewId : isWatchlist ? !!watchId : !!focusId
@@ -235,6 +239,86 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
       .catch((e: Error) => { if (openId.current === id) setActionError(e.message) })
     refreshList()
   }, [refreshList])
+
+  // Pesquisa da empresa: o link entra como "pesquisa" e sai como na página da vaga (lixeira).
+  // Uma falha não apaga o que foi digitado: o rascunho de cada empresa fica até dar certo.
+  const linkDraft = useRef<Record<string, { label: string; url: string }>>({})
+  const notesDraft = useRef<Record<string, string>>({})
+  // Terminado o envio, o foco volta para onde o usuário estava: o botão que abriu o diálogo, ou o título da seção.
+  const saveResearch = async (c: CompanyDetail, send: () => Promise<unknown>, focus: string): Promise<boolean> => {
+    setResearching(true)
+    setActionError('')
+    let ok = false
+    try {
+      await send()
+      ok = true
+      refreshDetail(c.id)
+    } catch (e) { if (openId.current === c.id) setActionError((e as Error).message) } finally { setResearching(false) }
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(focus)?.focus()))
+    return ok
+  }
+  const addLink = async (c: CompanyDetail) => {
+    if (researching) return
+    const draft = linkDraft.current[c.id] ?? { label: '', url: '' }
+    const form = await ask({
+      title: 'Adicionar link de pesquisa',
+      body: (
+        <div className="form">
+          <label className="f">Nome do link<input name="label" required autoComplete="off" autoFocus defaultValue={draft.label} placeholder="Avaliações dos funcionários" /></label>
+          <label className="f">Endereço<input name="url" type="url" required defaultValue={draft.url} placeholder="https://example.com/empresa" autoComplete="off" /></label>
+        </div>
+      ),
+      confirm: 'Adicionar link',
+    })
+    if (!form) { document.querySelector<HTMLElement>('#pesquisa-link')?.focus(); return }
+    const sent = { label: String(form.get('label') ?? '').trim(), url: String(form.get('url') ?? '').trim() }
+    linkDraft.current[c.id] = sent
+    if (await saveResearch(c, () => call('POST', `/companies/${c.id}/links`, { ...sent, purpose: 'pesquisa' }), '#pesquisa-link')) delete linkDraft.current[c.id]
+  }
+  const removeLink = async (c: CompanyDetail, l: Link) => {
+    if (researching || !await ask({ title: 'Remover este link?', body: `${l.label} vai para a lixeira.`, confirm: 'Remover link', danger: true })) return
+    await saveResearch(c, () => call('DELETE', `/attachments/${l.id}`), '#pesquisa h2')
+  }
+  const editNotes = async (c: CompanyDetail) => {
+    if (researching) return
+    const form = await ask({
+      title: 'Anotações da pesquisa',
+      body: <label className="f">Anotações<textarea name="notes" rows={8} autoFocus defaultValue={notesDraft.current[c.id] ?? c.notes ?? ''} /></label>,
+      confirm: 'Salvar anotações',
+    })
+    if (!form) { document.querySelector<HTMLElement>('#pesquisa-notes')?.focus(); return }
+    const text = String(form.get('notes') ?? '')
+    notesDraft.current[c.id] = text
+    if (await saveResearch(c, () => call('PUT', `/companies/${c.id}/notes`, { notes: text }), '#pesquisa-notes')) delete notesDraft.current[c.id]
+  }
+
+  // Uma empresa pode entrar sem vaga, para ser observada. Se já existe, abre a que existe.
+  const addCompany = async () => {
+    if (adding) return
+    const form = await ask({
+      title: 'Adicionar empresa',
+      body: (
+        <div className="form">
+          <p>Depois, diga onde ela publica vagas para o hub observar.</p>
+          <label className="f">Nome<input name="name" required autoComplete="off" autoFocus defaultValue={draft.current.name} /></label>
+          <label className="f">Site (opcional)<input name="website" type="url" placeholder="https://example.com" autoComplete="off" defaultValue={draft.current.website} /></label>
+        </div>
+      ),
+      confirm: 'Adicionar',
+    })
+    if (!form) return
+    draft.current = { name: String(form.get('name') ?? '').trim(), website: String(form.get('website') ?? '').trim() }
+    setAdding(true)
+    setAddError('')
+    try {
+      const saved = await call<{ company: { id: string; name: string }; created: boolean; warnings: { message: string }[] }>('POST', '/companies', draft.current)
+      draft.current = { name: '', website: '' }
+      setToast(!saved.created ? `${saved.company.name} já estava no hub.` : saved.warnings.length ? `Empresa adicionada. Atenção: ${saved.warnings[0].message}.` : 'Empresa adicionada.')
+      refreshList()
+      nextFocus.current = ITEM_TITLE
+      openItem('empresas', saved.company.id, openId.current)
+    } catch (e) { setAddError((e as Error).message) } finally { setAdding(false) }
+  }
 
   const watchedCount = companies.filter((c) => c.watched).length
   const visible = companies.filter((c) => {
@@ -395,13 +479,17 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
           </a>
         </nav>
         {isWatchlist && <div className="filtro"><a className="ghost" href="#/empresas/cobertura">Ver cobertura</a></div>}
-        {!isReview && !isWatchlist && <FilterMenu value={filter} onChange={setFilter} />}
+        {!isReview && !isWatchlist && (<>
+          <div className="adicionar"><button className="ghost" disabled={adding} onClick={() => { void addCompany() }}><Icon name="plus" size={18} />Adicionar empresa</button></div>
+          <Failure text={addError} />
+          <FilterMenu value={filter} onChange={setFilter} />
+        </>)}
         {loading && <p className="empty">Carregando…</p>}
         {failure}
         {known && !isReview && !isWatchlist && (
           <>
             {companies.length === 0 ? !unsure && (
-              <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga.</p>
+              <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga ou quando você adiciona uma.</p>
             ) : visible.length === 0 ? (
               <p className="empty">Nenhuma empresa neste filtro.</p>
             ) : (
@@ -574,7 +662,8 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
                 </div>
               </div>
             </section>
-            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} /></div>
+            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} busy={researching}
+              onAdd={() => { void addLink(currentDetail) }} onEditNotes={() => { void editNotes(currentDetail) }} onRemove={(l) => { void removeLink(currentDetail, l) }} /></div>
             <SourcesSection
               companyId={currentDetail.id}
               watched={detailWatch?.watched ?? !!currentDetail.watched}

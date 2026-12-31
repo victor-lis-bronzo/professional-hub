@@ -450,7 +450,7 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .views { display: inline-flex; margin: 4px 20px 6px; padding: 4px; border-radius: 12px; background: #e4d9ca; }
 .views a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; color: var(--espresso); text-decoration: none; }
 .views a[aria-current] { background: var(--espresso); color: var(--on-dark); }
-.filtro { padding: 0 8px; }
+.filtro, .adicionar { padding: 0 8px; }
 .filtro.menu ul { left: 12px; right: auto; z-index: 6; min-width: 240px; }
 .filtro li button { display: flex; align-items: center; gap: 10px; }
 .filtro li i { width: 18px; }
@@ -533,3 +533,5 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
   .page .up + .head { padding-top: 24px; }
   .page .up ~ .body { padding-top: 20px; }
 }
+.research-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.research-actions .ghost { margin-left: -12px; }

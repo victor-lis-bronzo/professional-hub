@@ -57,6 +57,9 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 		if err := rows.Scan(&c.ID, &c.Name, &c.nameKey, &c.Website, &c.domain, &c.Notes, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
+		// o site é a fonte: a coluna pode ter sido gravada com o domínio simples de antes,
+		// que juntava empresas diferentes do mesmo LinkedIn ou Gupy
+		c.domain = norm.CompanySite(c.Website)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -178,7 +181,7 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 		if _, e := norm.ParseURL(website); e != nil {
 			return Company{}, false, nil, invalid("site da empresa: %v", e)
 		}
-		inDomain = norm.Domain(website)
+		inDomain = norm.CompanySite(website)
 	}
 	existing, err := r.companyRows(ctx, q)
 	if err != nil {
@@ -252,6 +255,16 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 		})
 	}
 	return c, true, warns, nil
+}
+
+// CreateCompany cadastra uma empresa sem vaga, para o usuário poder observá-la. Se ela já
+// existe (BR-005), devolve a que existe, com created falso.
+func (r *Repo) CreateCompany(ctx context.Context, name, website string) (c Company, created bool, warns []Warning, err error) {
+	err = r.tx(ctx, func(q querier) (e error) {
+		c, created, warns, e = r.ensureCompany(ctx, q, name, website, "")
+		return e
+	})
+	return
 }
 
 // AddCompanyLink guarda um link de pesquisa ou de divulgação da empresa.

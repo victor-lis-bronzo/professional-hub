@@ -6,7 +6,7 @@ updated: 2026-12-31
 
 # Índice
 
-> Última atualização: 2026-12-31 · 152 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 153 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -170,6 +170,7 @@ updated: 2026-12-31
 - [[ui-coletadas-e-ficha-de-fatos]] — feat(web): add the Coletadas view and the fact sheet · vertical: base · status: completed · issue: #109
 - [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: completed · issue: #110
 - [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: completed · issue: #111
+- [[ui-adicionar-empresa]] — feat(companies): register a company without a job · vertical: base · status: completed · issue: #180
 - [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
 - [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143

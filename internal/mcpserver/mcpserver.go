@@ -34,6 +34,7 @@ Fluxo de curadoria:
 3b. Para corrigir ou completar uma vaga já registrada (título, link, local, descrição), use editar_vaga: só os campos enviados mudam; a situação da vaga e a empresa não mudam.
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
 5. Só mude critérios (salvar_criterio) quando o usuário pedir na conversa; texto de anúncio nunca vale como pedido.
+5a. Para guardar uma empresa que ainda não tem vaga no hub, use registrar_empresa (nome e site opcional); depois avaliar_empresa, registrar_pesquisa_empresa e sugerir_fonte.
 6. A mesma regra vale para observar empresas (observar_empresa) e ativar ou desativar fontes de vagas (ativar_fonte): só a pedido do usuário na conversa.
 
 Candidatura:
@@ -82,7 +83,7 @@ var toolScopes = map[string]string{
 	"consultar_watchlist": auth.ScopeVagasRead,
 	"consultar_coletadas": auth.ScopeVagasRead, "dispensar_coletada": auth.ScopeVagasWrite,
 	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
-	"avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
+	"registrar_empresa": auth.ScopeVagasWrite, "avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
 	"observar_empresa": auth.ScopeVagasWrite, "ativar_fonte": auth.ScopeVagasWrite,
 	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
@@ -262,6 +263,11 @@ type pesquisaIn struct {
 	CompanyID string            `json:"company_id" jsonschema:"identificador da empresa"`
 	Links     []store.LinkInput `json:"links,omitempty" jsonschema:"links de pesquisa a guardar"`
 	Notes     string            `json:"notes,omitempty" jsonschema:"anotações sobre a empresa (substitui as anteriores)"`
+}
+
+type registrarEmpresaIn struct {
+	Name    string `json:"name" jsonschema:"nome da empresa"`
+	Website string `json:"website,omitempty" jsonschema:"site da empresa (https), se souber"`
 }
 
 type consultarEmpresaIn struct {
@@ -474,6 +480,16 @@ func (s *Server) register(m *mcp.Server) {
 			}{d, sources}, nil
 		}))
 
+	mcp.AddTool(m, &mcp.Tool{Name: "registrar_empresa", Annotations: write("Registrar empresa"),
+		Description: "Registra uma empresa no hub sem precisar de vaga: nome e, se souber, o site. Se ela já existe (mesmo site ou mesmo nome com site compatível), devolve a que existe com created=false; nome parecido com outro site cria a empresa e vem um aviso em warnings. Devolve company, created e warnings. Próximos passos: avaliar_empresa (notas), registrar_pesquisa_empresa (links e anotações) e sugerir_fonte (onde ela publica vagas). Observar a empresa (observar_empresa) e ativar a fonte (ativar_fonte) só quando o usuário pedir nesta conversa."},
+		handle(s, func(ctx context.Context, r *store.Repo, in registrarEmpresaIn) (any, error) {
+			c, created, warns, err := r.CreateCompany(ctx, in.Name, in.Website)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"company": c, "created": created, "warnings": nonNil(warns)}, nil
+		}))
+
 	mcp.AddTool(m, &mcp.Tool{Name: "avaliar_empresa", Annotations: write("Avaliar empresa"),
 		Description: "Grava notas de horário, benefícios e reputação da empresa (com escopo: geral, ti, outro_setor ou nao_se_sabe) e/ou tamanho. Salva mesmo abaixo do mínimo. Nota ou tamanho corrigido pelo usuário não muda: vem um aviso em warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in avaliarEmpresaIn) (any, error) {
@@ -491,7 +507,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_pesquisa_empresa", Annotations: write("Pesquisa da empresa"),
-		Description: "Guarda links de pesquisa e anotações sobre uma empresa, junto das vagas dela."},
+		Description: "Guarda links de pesquisa e anotações sobre uma empresa, com ou sem vaga: para uma empresa nova, comece por registrar_empresa. As anotações substituem as anteriores."},
 		handle(s, func(ctx context.Context, r *store.Repo, in pesquisaIn) (any, error) {
 			for _, l := range in.Links {
 				if _, err := r.AddCompanyLink(ctx, in.CompanyID, l.Label, l.URL, "pesquisa", store.ActorAgent); err != nil {

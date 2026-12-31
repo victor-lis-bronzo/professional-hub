@@ -15,7 +15,7 @@ updated: 2026-12-31
 O hub expõe um MCP que qualquer Claude (desktop, celular, remoto, terminal) usa. Operações de negócio:
 - ler os **critérios de busca** em uso e, com permissão separada, criar, editar, ligar e ocultar critérios a pedido do usuário ([[br-035-agente-muda-criterio-so-a-pedido]]);
 - observar **empresas** e ativar ou desativar **fontes de vagas**, só a pedido do usuário na conversa ([[watchlist-mcp-a-pedido-do-usuario]]); `consultar_watchlist` traz só fontes ativas de empresas observadas;
-- cadastrar e consultar **vagas** e **empresas**, com link e anexos/links de pesquisa;
+- cadastrar e consultar **vagas** e **empresas**, com link e anexos/links de pesquisa; uma empresa pode ser registrada sem vaga (`registrar_empresa`), e a ordem é `avaliar_empresa`, `registrar_pesquisa_empresa` e `sugerir_fonte` ([[ui-adicionar-empresa]]);
 - sugerir descarte de vaga, com motivo (o usuário confirma no hub);
 - obter o **template, as regras de ATS e as instruções** de CV;
 - cadastrar **candidaturas** com os dados do CV em JSON (validados), criando vaga e empresa se preciso;

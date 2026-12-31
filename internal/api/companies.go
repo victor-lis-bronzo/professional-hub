@@ -58,6 +58,30 @@ func (a *API) listCompanies(w http.ResponseWriter, r *http.Request, repo *store.
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"companies": cs})
 }
 
+func (a *API) createCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Name    string `json:"name"`
+		Website string `json:"website"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	c, created, warns, err := repo.CreateCompany(r.Context(), b.Name, b.Website)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	if warns == nil {
+		warns = []store.Warning{}
+	}
+	httpserver.WriteJSON(w, status, map[string]any{"company": c, "created": created, "warnings": warns})
+}
+
 func (a *API) getCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	d, err := repo.GetCompanyDetail(r.Context(), r.PathValue("id"), "")
 	if err != nil {
@@ -181,4 +205,21 @@ func (a *API) keepReview(w http.ResponseWriter, r *http.Request, repo *store.Rep
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, f)
+}
+
+// setCompanyNotes troca as anotações de pesquisa da empresa. Texto vazio apaga.
+func (a *API) setCompanyNotes(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Notes *string `json:"notes"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil || b.Notes == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe notes (texto; vazio apaga)")
+		return
+	}
+	notes := strings.TrimSpace(*b.Notes)
+	if err := repo.SetCompanyNotes(r.Context(), r.PathValue("id"), notes); err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"notes": notes})
 }
