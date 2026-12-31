@@ -66,7 +66,7 @@ updated: 2026-12-31
 - [[br-043-falha-de-leitura-fica-visivel]] — Uma falha na leitura de uma fonte de vagas deve ficar visível para o usuário · BR-043 · status: active
 - [[br-044-aceite-vale-para-o-que-o-usuario-viu]] — O aceite do que falta em um currículo só pode valer para os itens que o usuário viu · BR-044 · status: draft
 - [[br-045-afirmacao-do-curriculo-aponta-a-origem]] — Toda experiência, habilidade ou resultado escrito no currículo deve apontar o item do perfil que o comprova · BR-045 · status: draft
-- [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo · BR-046 · status: draft
+- [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo · BR-046 · status: active
 - [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou · BR-047 · status: draft
 - [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área · BR-048 · status: draft
 - [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram · BR-049 · status: draft
@@ -227,7 +227,7 @@ updated: 2026-12-31
 - [[docs-hub-atual]] — Documentação, diagramas e capturas do hub atual · vertical: base · status: completed · issue: #145
 - [[ui-candidaturas-entrevista-e-etiquetas]] — Entrevista na lista de Candidaturas e etiquetas da revisão · vertical: base · status: completed · issue: #153
 - [[aprovadas-sem-curriculo]] — Listar as vagas aprovadas que não têm currículo · vertical: vagas · status: completed · issue: #193
-- [[andamento-do-curriculo]] — Mostrar o andamento do currículo e por que um não terminou · vertical: vagas · status: planned · issue: #194
+- [[andamento-do-curriculo]] — Mostrar o andamento do currículo e por que um não terminou · vertical: vagas · status: in_progress · issue: #194
 - [[aceitar-tudo-o-que-falta]] — Aceitar de uma vez tudo o que falta em uma vaga · vertical: vagas · status: planned · issue: #195
 - [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: planned · issue: #196
 - [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: planned · issue: #197

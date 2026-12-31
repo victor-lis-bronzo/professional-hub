@@ -3,7 +3,7 @@ title: "Um currículo pedido que não ficou pronto deve aparecer para o usuário
 type: business-rule
 id: BR-046
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-029-uma-candidatura-so-e-enviada-com-revisao-aprovada]]"]

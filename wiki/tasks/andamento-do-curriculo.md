@@ -1,7 +1,7 @@
 ---
 title: "Mostrar o andamento do currículo e por que um não terminou"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 194
