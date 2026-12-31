@@ -19,7 +19,8 @@ Entrega também as issues #140 e #142.
 ## Critérios de aceite
 - [x] O histórico lê bem a correção para "Para revisar", "Aprovada" e "Descartada" (#140)
 - [x] A linha e a página da vaga mostram o mesmo número de tentativas, sem as pendentes da própria vaga (#141)
-- [x] Com currículos prontos, o subtítulo fala deles; sem eles, fica como era (#142)
+- [x] Com currículos prontos, o subtítulo fala deles: no computador, "Currículos prontos primeiro, depois a nota"; no celular, eles são contados à parte e fora das vagas novas. Sem eles, os dois ficam como eram (#142)
+- [x] Nenhum subtítulo fala em empresa-alvo: a marca saiu (#174)
 
 ## Resultado
 - O servidor devolve `past_attempts` em cada vaga, e as duas telas usam esse número. `company_applications` continua na API, com o total de candidaturas à empresa. Sem migration.

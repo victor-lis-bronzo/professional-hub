@@ -77,7 +77,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 
 Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do MCP e sair). O servidor só aparece quando está fora do ar.
 
-- **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta.
+- **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta. Com currículos prontos na fila, o grupo "Currículo pronto, falta enviar" vem primeiro; o subtítulo diz "Currículos prontos primeiro, depois a nota" no computador e, no celular, conta os currículos prontos à parte das vagas novas. Não há marca de empresa-alvo.
 - **Coletadas:** segunda aba de Decidir (`#/vagas/coletadas`), com o que o coletor leu. "Filtradas" e "Dispensadas" começam fechadas. A ficha mostra só o que o anúncio diz, e "Ver de onde veio" mostra a origem de cada fato. Código: `Collected.tsx` e `FactSheet.tsx`.
 - **Cobertura:** `#/empresas/cobertura`, aberta por "Ver cobertura" na Watchlist. Mostra se o coletor está perdendo vagas; período sem vagas não mostra porcentagem. Código: `Coverage.tsx`.
 - **Critérios:** "Lista" para editar e "Fluxo" (`#/criterio/fluxo`) para ver a relação entre eles. O fluxo usa o resumo da regra que o hub calcula, o mesmo da fila.
