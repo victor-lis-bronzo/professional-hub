@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # Índice
 
-> Última atualização: 2026-12-30 · 138 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 139 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -156,6 +156,7 @@ updated: 2026-12-30
 - [[ui-watchlist-e-formulario-de-fonte]] — feat(web): add the Watchlist view and source form · vertical: base · status: completed · issue: #99
 - [[watchlist-mcp-leitura-e-registro]] — feat(mcp): give the agent the watchlist and record each check · vertical: integracoes · status: completed · issue: #100
 - [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: completed · issue: #101
+- [[watchlist-mcp-a-pedido-do-usuario]] — feat(mcp): let the agent watch companies and activate job sources on request · vertical: integracoes · status: completed · issue: #137
 - [[watchlist-mover-listas-temporarias]] — chore(watchlist): move the temporary watchlists out of the search criteria · vertical: vagas · status: planned · issue: #102
 - [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: planned · issue: #104
 - [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: planned · issue: #105

@@ -6,7 +6,7 @@ tags: [integracoes, mcp]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Integrações e MCP
@@ -14,6 +14,7 @@ updated: 2026-12-27
 ## Servidor MCP do hub
 O hub expõe um MCP que qualquer Claude (desktop, celular, remoto, terminal) usa. Operações de negócio:
 - ler os **critérios de busca** em uso e, com permissão separada, criar, editar, ligar e ocultar critérios a pedido do usuário ([[br-035-agente-muda-criterio-so-a-pedido]]);
+- observar **empresas** e ativar ou desativar **fontes de vagas**, só a pedido do usuário na conversa ([[watchlist-mcp-a-pedido-do-usuario]]);
 - cadastrar e consultar **vagas** e **empresas**, com link e anexos/links de pesquisa;
 - sugerir descarte de vaga, com motivo (o usuário confirma no hub);
 - obter o **template, as regras de ATS e as instruções** de CV;

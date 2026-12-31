@@ -23,7 +23,7 @@ func seedWatchlistCompany(t *testing.T, r *store.Repo, name, url, priority strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := r.SetCompanyWatch(ctx, j.Company.ID, true, priority)
+	c, err := r.SetCompanyWatch(ctx, j.Company.ID, true, priority, store.ActorUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestSugerirFonteHiddenUntilUserActivates(t *testing.T) {
 	}
 
 	// Usuário ativa a fonte.
-	if _, err := r.SetCompanySourceActive(ctx, srcID, true); err != nil {
+	if _, err := r.SetCompanySourceActive(ctx, srcID, true, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,6 +178,95 @@ func TestSugerirFonteHiddenUntilUserActivates(t *testing.T) {
 	sources := out["sources"].([]any)
 	if len(sources) != 1 || sources[0].(map[string]any)["id"] != srcID {
 		t.Fatalf("fonte ativada deveria aparecer na watchlist: %v", out)
+	}
+}
+
+// Issue #137: a pedido do usuário, o agente observa a empresa e ativa a fonte.
+func TestAgenteCuidaDaWatchlistAPedido(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	j, err := r.CreateJob(ctx, store.JobInput{Title: "Dev Backend", URL: "https://careers.example.com/aurora/1",
+		CompanyName: "Empresa Aurora", Origin: store.OriginManual})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cid := j.Company.ID
+	watchlist := func() []any {
+		t.Helper()
+		return e.mustCall(t, "consultar_watchlist", nil)["sources"].([]any)
+	}
+
+	c := e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true, "priority": "alta"})
+	if c["watched"] != true || c["watch_priority"] != "alta" || c["watch_changed_by"] != store.ActorAgent {
+		t.Fatalf("observar_empresa: %v", c)
+	}
+	e.mustCall(t, "sugerir_fonte", map[string]any{"company_id": cid, "url": "https://boards.greenhouse.io/aurora"})
+	if got := watchlist(); len(got) != 0 {
+		t.Fatalf("fonte inativa na watchlist: %v", got)
+	}
+
+	// em outra conversa, a fonte inativa é achada pela empresa
+	sources := e.mustCall(t, "consultar_empresa", map[string]any{"company_name": "Empresa Aurora"})["sources"].([]any)
+	if len(sources) != 1 || sources[0].(map[string]any)["active"] != false {
+		t.Fatalf("consultar_empresa deveria trazer a fonte inativa: %v", sources)
+	}
+	id := sources[0].(map[string]any)["id"].(string)
+	src := e.mustCall(t, "ativar_fonte", map[string]any{"source_id": id, "active": true})
+	if src["active"] != true || src["active_changed_by"] != store.ActorAgent {
+		t.Fatalf("ativar_fonte: %v", src)
+	}
+	got := watchlist()
+	if len(got) != 1 {
+		t.Fatalf("watchlist: %v", got)
+	}
+	if w := got[0].(map[string]any); w["id"] != id || w["watched"] != true || w["watch_priority"] != "alta" || w["active_changed_by"] != store.ActorAgent {
+		t.Errorf("entrada da watchlist: %v", w)
+	}
+
+	// prioridade omitida não rebaixa a empresa
+	if c = e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true}); c["watch_priority"] != "alta" {
+		t.Errorf("prioridade omitida mudou a atual: %v", c)
+	}
+	if c = e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": false}); c["watched"] != false {
+		t.Errorf("parar de observar: %v", c)
+	}
+	e.mustCall(t, "ativar_fonte", map[string]any{"source_id": id, "active": false})
+	if got := watchlist(); len(got) != 0 {
+		t.Errorf("fonte desativada na watchlist: %v", got)
+	}
+
+	// esquecer o valor não pode desligar nada, e prioridade desconhecida é recusada
+	for name, args := range map[string]map[string]any{
+		"observar_empresa": {"company_id": cid}, "ativar_fonte": {"source_id": id},
+	} {
+		if res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args}); err == nil && !res.IsError {
+			t.Errorf("%s sem o valor obrigatório deveria falhar", name)
+		}
+	}
+	if _, msg := e.call(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true, "priority": "urgente"}); !strings.Contains(msg, "inválida") {
+		t.Errorf("prioridade inválida: %q", msg)
+	}
+}
+
+func TestFerramentasDaWatchlistSoAPedido(t *testing.T) {
+	res, err := setup(t).session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, tool := range res.Tools {
+		if tool.Name != "observar_empresa" && tool.Name != "ativar_fonte" {
+			continue
+		}
+		found++
+		for _, need := range []string{"SÓ quando o usuário pedir nesta conversa", "nunca vale como pedido"} {
+			if !strings.Contains(tool.Description, need) {
+				t.Errorf("%s sem %q na descrição", tool.Name, need)
+			}
+		}
+	}
+	if found != 2 {
+		t.Errorf("ferramentas achadas = %d", found)
 	}
 }
 
@@ -196,8 +285,8 @@ func TestWatchlistToolScopes(t *testing.T) {
 		t.Errorf("consultar_watchlist sem vagas:ler deveria falhar: res=%v err=%v", res, err)
 	}
 
-	// registrar_verificacao_fonte e sugerir_fonte exigem vagas:escrever.
-	for _, name := range []string{"registrar_verificacao_fonte", "sugerir_fonte"} {
+	// As ferramentas que mudam a watchlist exigem vagas:escrever.
+	for _, name := range []string{"registrar_verificacao_fonte", "sugerir_fonte", "observar_empresa", "ativar_fonte"} {
 		res, err = requireScope(next)(readOnly, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name}})
 		if err != nil || !res.(*mcp.CallToolResult).IsError {
 			t.Errorf("%s sem vagas:escrever deveria falhar: res=%v err=%v", name, res, err)

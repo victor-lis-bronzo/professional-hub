@@ -12,21 +12,22 @@ import (
 
 // Company é uma empresa com a pesquisa guardada.
 type Company struct {
-	ID            string       `json:"id"`
-	Name          string       `json:"name"`
-	Website       string       `json:"website,omitempty"`
-	Notes         string       `json:"notes,omitempty"`
-	Size          string       `json:"size,omitempty"`
-	SizeOrigin    string       `json:"size_origin,omitempty"`
-	IsTarget      bool         `json:"is_target"`
-	Watched       bool         `json:"watched"`
-	WatchPriority string       `json:"watch_priority"`
-	MyScore       *int         `json:"my_score,omitempty"`
-	MyNote        string       `json:"my_note,omitempty"`
-	Links         []Link       `json:"links,omitempty"`
-	Files         []Attachment `json:"files,omitempty"`
-	CreatedAt     string       `json:"created_at"`
-	UpdatedAt     string       `json:"updated_at"`
+	ID             string       `json:"id"`
+	Name           string       `json:"name"`
+	Website        string       `json:"website,omitempty"`
+	Notes          string       `json:"notes,omitempty"`
+	Size           string       `json:"size,omitempty"`
+	SizeOrigin     string       `json:"size_origin,omitempty"`
+	IsTarget       bool         `json:"is_target"`
+	Watched        bool         `json:"watched"`
+	WatchPriority  string       `json:"watch_priority"`
+	WatchChangedBy string       `json:"watch_changed_by,omitempty"` // vazio: desconhecido
+	MyScore        *int         `json:"my_score,omitempty"`
+	MyNote         string       `json:"my_note,omitempty"`
+	Links          []Link       `json:"links,omitempty"`
+	Files          []Attachment `json:"files,omitempty"`
+	CreatedAt      string       `json:"created_at"`
+	UpdatedAt      string       `json:"updated_at"`
 }
 
 // Link é um link de pesquisa ou de divulgação de vagas da empresa.
@@ -65,9 +66,9 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, error) {
 	var c Company
 	var isTarget, watched int
-	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, is_target, watched, watch_priority, my_score, my_note, created_at, updated_at
+	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, is_target, watched, watch_priority, watch_changed_by, my_score, my_note, created_at, updated_at
 		FROM companies WHERE owner_id = ? AND id = ?`, r.owner, id).
-		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &isTarget, &watched, &c.WatchPriority, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
+		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &isTarget, &watched, &c.WatchPriority, &c.WatchChangedBy, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Company{}, fmt.Errorf("%w: empresa %s", ErrNotFound, id)
 	}

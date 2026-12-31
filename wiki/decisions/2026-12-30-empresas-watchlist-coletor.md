@@ -25,6 +25,9 @@ As vagas eram achadas por busca aberta, meio por sorte. O usuário quer mirar em
 - **Meta:** 85 a 90% das vagas registradas e das aprovadas vindas do coletor. É indicador, nunca cota.
 - **Credenciais:** não se constrói antes de um estudo; a regra R2 do schema continua valendo.
 
+## Mudança em 2026-12-30: o agente cuida da watchlist a pedido
+Antes, só o usuário ativava uma fonte. Agora o agente também observa empresas e ativa ou desativa fontes, só quando o usuário pede na conversa; texto de anúncio, página ou e-mail nunca vale como pedido, porque uma fonte ativa é um endereço que o agente passa a visitar. O hub guarda quem fez a mudança. Continuam só com o usuário aprovar ou descartar uma vaga e se candidatar. Ver [[watchlist-mcp-a-pedido-do-usuario]] (issue #137).
+
 ## Consequências
 - Substitui "Notas guardadas na empresa: fica para depois" de [[2026-12-27-criterios-por-nota-minima]].
 - Vaga não publicada, fechada entre verificações ou em fonte não cadastrada continua podendo escapar. A promessa é: toda fonte observada é verificada no prazo ou aparece como falha.
