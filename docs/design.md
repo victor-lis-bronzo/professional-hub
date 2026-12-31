@@ -16,7 +16,7 @@ Todas as imagens desta página usam dados inventados.
 | Fila, celular | [a3](design/a3-celular-lista.png) | [12](ui/12-celular-decidir.png) |
 | Vaga, celular | [a4](design/a4-celular-vaga.png) | [13](ui/13-celular-vaga.png) |
 | Abertura do app | [a5](design/a5-abertura.png) | gerada pelo Android a partir do manifesto |
-| Empresas, Watchlist, Reavaliar, Coletadas e Cobertura | sem tela de referência, feitas a partir dos componentes acima | [24](ui/24-empresas.png) a [31](ui/31-curriculo-pronto.png) e [32](ui/32-celular-empresas.png) a [38](ui/38-celular-curriculo-pronto.png) |
+| Empresas, Acompanhadas, Reavaliar, Novas e Alcance da busca | sem tela de referência, feitas a partir dos componentes acima | [24](ui/24-empresas.png) a [31](ui/31-curriculo-pronto.png) e [32](ui/32-celular-empresas.png) a [38](ui/38-celular-curriculo-pronto.png) |
 
 **Desenho novo, ainda não construído:** [busca de vagas, empresas e currículos](design/busca/README.md), aprovado em 2026-12-31. Ele muda Decidir, Candidaturas, Empresas, Critérios e Mais, e cria Buscas. Para mexer nessas telas, siga o desenho novo.
 
@@ -70,9 +70,9 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
 | Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
 | Empresas | lista com a nota mais baixa de cada empresa e, ao lado, a ficha: notas, vagas e candidaturas, minha nota, pesquisa e fontes. "Adicionar empresa" cadastra uma sem vaga | `Companies.tsx` |
-| Watchlist | empresas observadas, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
+| Acompanhadas | empresas observadas, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
 | Reavaliar | boa vaga em empresa barrada, com a nota abaixo do mínimo em destaque. "Manter" fecha; "Liberar esta vaga" pede o motivo e vale só para ela | `Companies.tsx` |
-| Cobertura | de onde vieram as vagas registradas e as aprovadas, com a meta do coletor | `Coverage.tsx` |
+| Alcance da busca | de onde vieram as vagas registradas e as aprovadas, com a meta do coletor | `Coverage.tsx` |
 | Conferência completa | duas etapas: o que está escrito e o que o programa consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
 | Faixa escura | o que fazer agora, com "Preparar com o Claude"; no currículo pronto, os três passos do envio | `banner` em `Applications.tsx` e `Ready` em `Resume.tsx` |
 | Etapas | quatro traços, de pendente a oferta | `Steps` em `Applications.tsx` |
@@ -109,9 +109,9 @@ Cinco destinos e "Mais" no computador: **Decidir**, **Candidaturas**, **Empresas
 |---|---|
 | ![Fluxo dos critérios em uso](ui/22-criterios-fluxo.png) | ![Explicação da entrada da vaga](ui/23-por-que-entrou.png) |
 
-| Empresas | Watchlist | Reavaliar |
+| Empresas | Acompanhadas | Reavaliar |
 |---|---|---|
-| ![Empresas no celular](ui/32-celular-empresas.png) | ![Watchlist no celular](ui/34-celular-watchlist.png) | ![Reavaliar no celular](ui/35-celular-reavaliar.png) |
+| ![Empresas no celular](ui/32-celular-empresas.png) | ![Acompanhadas no celular](ui/34-celular-watchlist.png) | ![Reavaliar no celular](ui/35-celular-reavaliar.png) |
 
 ## Aplicativo instalado
 
