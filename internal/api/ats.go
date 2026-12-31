@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -40,6 +41,28 @@ func (a *API) setGapAccepted(w http.ResponseWriter, r *http.Request, repo *store
 		return
 	}
 	v, err := repo.SetGapAccepted(r.Context(), r.PathValue("id"), b.Criterion, b.Term, b.Accepted, b.Detail)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, v)
+}
+
+// setAllGapsAccepted aceita ou desfaz tudo o que falta de uma vez (BR-044).
+func (a *API) setAllGapsAccepted(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Accepted bool            `json:"accepted"`
+		Seen     []store.SeenGap `json:"seen"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	v, err := repo.SetAllGapsAccepted(r.Context(), r.PathValue("id"), b.Accepted, b.Seen)
+	if errors.Is(err, store.ErrReviewChanged) {
+		httpserver.WriteJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "review": v})
+		return
+	}
 	if err != nil {
 		fail(w, err)
 		return

@@ -508,3 +508,6 @@ type: log
 
 ## [2026-12-31] orchestrate | andamento-do-curriculo
 - Entregue [[andamento-do-curriculo]] (#194, PR #241, cycle 0, ci_retries 0): Mostrar o andamento do currículo e por que um não terminou. Wiki delta: [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | aceitar-tudo-o-que-falta
+- Entregue [[aceitar-tudo-o-que-falta]] (#195, PR #242, cycle 0, ci_retries 0): Aceitar de uma vez tudo o que falta em uma vaga. Wiki delta: nenhum. UI: na (sem tela).
