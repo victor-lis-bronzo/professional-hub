@@ -1,7 +1,7 @@
 ---
 title: "Uma palavra para cada coisa, com abas e endereços novos"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: high
 github_issue: 211
