@@ -441,3 +441,7 @@ type: log
 
 ## [2026-12-31] implement | tela Cobertura
 - Concluída: [[ui-cobertura-e-saude-das-fontes]] (issue #110): fontes em dia, parcela do coletor entre registradas e aprovadas, vagas que ele não achou e fontes com problema. O usuário decidiu o que entra na conta. Atualizados: `docs/design.md`, wiki/index.md.
+
+## [2026-12-31] grill-business | regras e limites do coletor
+- Concluída: [[docs-coletor-regras-e-limites]] (issue #111). Criadas: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]], [[br-043-falha-de-leitura-fica-visivel]].
+- Atualizados: [[catalog]], [[glossary]], [[req-001-revisar-vagas-encontradas]], [[modelo-de-dominio]], [[integracoes-e-mcp]], `docs/deploy.md`, wiki/index.md.

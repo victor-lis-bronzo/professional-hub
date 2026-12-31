@@ -112,4 +112,17 @@ flowchart LR
     DB -->|backup a cada 6 h| S[(S3)]
 ```
 
+### Ligar ou desligar o coletor
+
+O coletor lê as vagas das empresas observadas. `HUB_COLLECTOR` em `/etc/hub/hub.env` vale `1`
+(ligado, o padrão) ou `0` (desligado); com outro valor o hub não inicia. A mudança só vale depois
+de reiniciar o hub:
+
+```bash
+sudo systemctl restart hub
+```
+
+Desligado, nenhuma fonte é lida, e "verificar agora" e "testar endereço" são recusados. O que já
+foi coletado fica. As fontes passam do prazo e aparecem com problema na Watchlist e em Cobertura.
+
 Portas e instância: [seguranca/rede.md](seguranca/rede.md).
