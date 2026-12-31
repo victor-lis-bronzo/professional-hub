@@ -1,0 +1,121 @@
+package api
+
+import (
+	"testing"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
+)
+
+// #109: o que foi coletado, por estado; dispensar, recuperar e a ficha na tela da vaga.
+func TestColetadas(t *testing.T) {
+	ts, st := srv(t, "alice")
+	r := st.ForOwner("alice")
+	j, err := r.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := r.AddCompanySource(t.Context(), j.Company.ID, "https://boards.greenhouse.io/aurora", store.ActorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := `{"work_mode":{"value":"Home Office","origin":"texto"}}`
+	read := []store.CollectedJob{
+		{Title: "Dev Go", URL: "https://boards.greenhouse.io/aurora/jobs/1", Description: "Texto do anúncio", Facts: facts},
+		{Title: "Dev Sênior", URL: "https://boards.greenhouse.io/aurora/jobs/2", Facts: `{}`, Reason: "O título pede nível \"Sênior\""},
+	}
+	if err := r.RecordCollection(t.Context(), src.ID, 2, read); err != nil {
+		t.Fatal(err)
+	}
+	list := func() map[string]map[string]any {
+		t.Helper()
+		code, b := do(t, ts, "GET", "/api/collected", "")
+		if code != 200 {
+			t.Fatalf("GET /collected: %d %v", code, b)
+		}
+		out := map[string]map[string]any{}
+		for _, i := range b["items"].([]any) {
+			m := i.(map[string]any)
+			out[m["title"].(string)] = m
+		}
+		return out
+	}
+	items := list()
+	junior, senior := items["Dev Go"], items["Dev Sênior"]
+	if len(items) != 2 || junior["state"] != "nova" || junior["work_mode"] != "remoto" || junior["platform"] != "greenhouse" || junior["description"] != nil {
+		t.Errorf("nova = %v", junior)
+	}
+	if senior["state"] != "filtrada" || senior["reason"] != `O título pede nível "Sênior"` || senior["work_mode"] != nil {
+		t.Errorf("filtrada = %v", senior)
+	}
+	id, barred := junior["id"].(string), senior["id"].(string)
+	if code, b := do(t, ts, "GET", "/api/collected/"+id, ""); code != 200 || b["description"] != "Texto do anúncio" {
+		t.Errorf("detalhe: %d %v", code, b)
+	}
+	if code, _ := do(t, ts, "GET", "/api/collected/nada", ""); code != 404 {
+		t.Errorf("inexistente: %d", code)
+	}
+
+	// a recuperada volta às novas, sem o motivo
+	if code, b := do(t, ts, "POST", "/api/collected/"+barred+"/recover", ""); code != 200 || b["state"] != "nova" || b["reason"] != nil {
+		t.Errorf("recuperar: %d %v", code, b)
+	}
+	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/recover", ""); code != 422 {
+		t.Errorf("recuperar uma nova: %d", code)
+	}
+	// a leitura seguinte traz o mesmo anúncio, com o mesmo motivo, e não desfaz a escolha
+	again := func(want string) {
+		t.Helper()
+		if err := r.RecordCollection(t.Context(), src.ID, 2, read); err != nil {
+			t.Fatal(err)
+		}
+		if got := list()["Dev Sênior"]; got["state"] != want || got["reason"] != nil {
+			t.Errorf("depois de outra leitura = %v, queria %s", got, want)
+		}
+	}
+	again("nova")
+	// o usuário dispensa sem explicar
+	if code, b := do(t, ts, "POST", "/api/collected/"+barred+"/dismiss", ""); code != 200 || b["state"] != "dispensada" {
+		t.Errorf("dispensar: %d %v", code, b)
+	}
+	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/dismiss", ""); code != 422 {
+		t.Errorf("dispensar de novo: %d", code)
+	}
+	again("dispensada")
+
+	// virou vaga: sai da lista e leva a ficha para a tela da vaga
+	res, err := r.CreateJob(t.Context(), store.JobInput{FoundID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items = list(); len(items) != 1 || items["Dev Sênior"]["state"] != "dispensada" {
+		t.Errorf("depois: %v", items)
+	}
+	if code, b := do(t, ts, "GET", "/api/jobs/"+res.Job.ID, ""); code != 200 || b["facts"].(map[string]any)["work_mode"].(map[string]any)["value"] != "Home Office" {
+		t.Errorf("ficha na vaga: %d %v", code, b["facts"])
+	}
+	if _, b := do(t, ts, "GET", "/api/jobs/"+j.Job.ID, ""); b["facts"] != nil {
+		t.Errorf("vaga que não veio do coletor não tem ficha: %v", b["facts"])
+	}
+}
+
+// Vaga de Reavaliar mantida barrada também fica "dispensada", mas não veio do coletor.
+func TestMantidaBarradaNaoEColetada(t *testing.T) {
+	ts, st := srv(t, "alice")
+	r := st.ForOwner("alice")
+	seven, three, eight := 7, 3, 8
+	if _, err := r.SaveCriteria(t.Context(), store.CriteriaInput{Name: "Horário", Description: "bom", Activate: true, Minimums: &store.Minimums{Hours: &seven}}); err != nil {
+		t.Fatal(err)
+	}
+	r.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora", Ratings: map[string]store.Rating{
+		store.RatingHours: {Score: &three, Note: "x"}, store.RatingBenefits: {Note: "x"}, store.RatingQuality: {Note: "x"}, store.RatingCompat: {Score: &eight, Note: "x"}}})
+	review, err := r.ListReview(t.Context())
+	if err != nil || len(review) != 1 {
+		t.Fatal(review, err)
+	}
+	if _, err := r.KeepBlocked(t.Context(), review[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, b := do(t, ts, "GET", "/api/collected", ""); len(b["items"].([]any)) != 0 {
+		t.Errorf("coletadas = %v", b)
+	}
+}

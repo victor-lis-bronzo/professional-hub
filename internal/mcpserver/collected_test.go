@@ -255,3 +255,19 @@ func TestOrdemDoProtocolo(t *testing.T) {
 		t.Error("a busca aberta não pode mandar o agente ao site da Lever")
 	}
 }
+
+// O pedido copiado na tela cita uma vaga: ela precisa chegar mesmo fora da primeira página.
+func TestConsultarUmaColetada(t *testing.T) {
+	e := setup(t)
+	barred := collected("Dev Sênior", "2")
+	barred.Reason = "nível sênior"
+	collect(t, e, collected("Dev Go", "1"), barred)
+	id := foundIn(t, e, store.FoundNew)[0].ID
+	out := e.mustCall(t, "consultar_coletadas", map[string]any{"found_id": id})
+	if jobs := out["jobs"].([]any); len(jobs) != 1 || str(jobs[0].(map[string]any), "id") != id || str(jobs[0].(map[string]any), "description") != collectedText {
+		t.Errorf("uma só = %v", out)
+	}
+	if _, msg := e.call(t, "consultar_coletadas", map[string]any{"found_id": foundIn(t, e, store.FoundFiltered)[0].ID}); !strings.Contains(msg, "filtrada") {
+		t.Errorf("filtrada = %q", msg)
+	}
+}

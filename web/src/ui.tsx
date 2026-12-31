@@ -130,16 +130,18 @@ export function Head({ n, title, sub }: { n?: number | string; title: string; su
   )
 }
 
-// Grupo com contagem. Com `id`, começa fechado e lembra a escolha durante a sessão.
-export function Group({ title, sub, count, action, id, force, children }: { title: string; sub?: string; count: number | string; action?: ReactNode; id?: string; force?: boolean; children: ReactNode }) {
+// Grupo com contagem. Com `id`, começa fechado e lembra a escolha durante a sessão;
+// `closedSub` só aparece enquanto está fechado.
+export function Group({ title, sub, closedSub, count, action, id, force, children }: { title: string; sub?: string; closedSub?: string; count: number | string; action?: ReactNode; id?: string; force?: boolean; children: ReactNode }) {
   const key = 'hub-grupo-' + id
   const [open, setOpen] = useState(() => !id || sessionStorage.getItem(key) === '1')
   const shown = open || !!force
   if (!count) return null
+  const note = sub || (shown ? '' : closedSub)
   const toggle = () => { sessionStorage.setItem(key, shown ? '' : '1'); setOpen(!shown) }
   return (
     <section className="group">
-      <div className="gh"><div><h2>{title}, {count}</h2>{sub && <p>{sub}</p>}</div>{action}{id && !force && <button className="ghost" aria-expanded={shown} aria-label={`${shown ? 'Ocultar' : 'Mostrar'} ${title.toLowerCase()}`} onClick={toggle}>{shown ? 'Ocultar' : 'Mostrar'}</button>}</div>
+      <div className="gh"><div><h2>{title}, {count}</h2>{note && <p>{note}</p>}</div>{action}{id && !force && <button className="ghost" aria-expanded={shown} aria-label={`${shown ? 'Ocultar' : 'Mostrar'} ${title.toLowerCase()}`} onClick={toggle}>{shown ? 'Ocultar' : 'Mostrar'}</button>}</div>
       {shown && children}
     </section>
   )
