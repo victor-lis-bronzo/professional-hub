@@ -305,7 +305,7 @@ var (
 		`\b(?:n[ií]vel|senioridade|vaga|posi[cç][aã]o|level|seniority)(?:\s+(?:de senioridade|da vaga|para|é|is))*\s*[:*–—-]*\s+(@)`,
 		`(@)\s+(?:role|position)\b`)
 	// falam de vendas e de banco de dados, não de nível
-	notLevel = regexp.MustCompile(`(?i)\blead gen(?:eration)?\b|\bpl[ /-]?sql\b`)
+	notLevel = regexp.MustCompile(`(?i)\blead gen(?:eration)?\b|\bpl[ /-]?(?:pg)?sql\b`)
 
 	digits      = regexp.MustCompile(`\d+`)
 	weeklyHours = []*regexp.Regexp{

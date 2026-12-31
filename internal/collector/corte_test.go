@@ -75,7 +75,7 @@ func TestCorte(t *testing.T) {
 		{"um dos locais escolhido", onSite("Recife", "São Paulo"), sp, "", ""},
 		{"cidade sem acento", onSite("Sao Paulo - SP"), sp, "", ""},
 		{"cidade digitada com UF", onSite("São Paulo"), saved(cities("São Paulo - SP")), "", ""},
-		{"cidade com UF fora da lista", onSite("Cidade Exemplo/MG"), sp, CutPlace, "Cidade Exemplo"},
+		{"cidade com UF fora da lista", onSite("Cidade Exemplo/MG"), sp, "", ""},
 		{"estado com a UF", onSite("Pernambuco - PE"), sp, "", ""},
 		{"bairro com a UF", onSite("Vila Exemplo, SP"), sp, "", ""},
 		{"sem cidade escolhida", onSite("Recife"), saved(), "", ""},
@@ -138,6 +138,87 @@ func TestAreaMarcadaNuncaCorta(t *testing.T) {
 			if cut, doubt := Filter(Posting{Title: a}, Facts{}, saved(areas(area))); cut.Kind != "" || doubt {
 				t.Errorf("%s marcado, %q: corte = %+v, dúvida = %v", area, a, cut, doubt)
 			}
+		}
+	}
+}
+
+// Na dúvida, a vaga continua: UF nunca é cidade e só cidade conhecida corta.
+func TestBR047CidadeNaDuvidaNaoCorta(t *testing.T) {
+	ad := func(place string) Posting {
+		return Posting{Title: "Dev", WorkMode: "hybrid", Locations: []string{place}}
+	}
+	check := func(place, chosen, word string) {
+		t.Helper()
+		p := ad(place)
+		if got, _ := Filter(p, ExtractFacts(p), saved(cities(chosen))); got.Word != word {
+			t.Errorf("escolhida %q, local %q: corte = %+v, quer %q", chosen, place, got, word)
+		}
+	}
+	for _, place := range []string{"SP/RJ", "SP, RJ", "SP - RJ", "Híbrido SP/RJ", "Capital - SP", "Unidade Centro - SP", "Faria Lima - SP", "Pinheiros, SP"} {
+		check(place, "São Paulo", "")
+	}
+	for _, place := range []string{"Recife", "Recife, PE", "Recife - PE", "Recife-PE", "Recife/PE", "Recife (PE)"} {
+		check(place, "São Paulo", "Recife")
+	}
+	// texto livre: a cidade conhecida vale dentro da escolha
+	for _, chosen := range []string{"Grande São Paulo", "São Paulo e região", "São Paulo capital", "São Paulo, Brasil", "SP", "São Paulo SP"} {
+		check("São Paulo, SP", chosen, "")
+		check("São Paulo", chosen, "")
+	}
+	for _, chosen := range []string{"São Paulo capital", "São Paulo, Brasil", "São Paulo SP"} {
+		check("Recife", chosen, "Recife")
+	}
+	check("Recife", "Campo Grande", "Recife")
+	// região ou escolha sem cidade reconhecida: não corta por cidade
+	for _, chosen := range []string{"SP", "Grande São Paulo", "São Paulo e região", "Região Metropolitana de São Paulo", "Cidade Exemplo"} {
+		check("Osasco, SP", chosen, "")
+	}
+	p := ad("Recife")
+	if got, _ := Filter(p, ExtractFacts(p), saved(cities("São Paulo", "SP"))); got.Kind != "" {
+		t.Errorf("uma escolha não reconhecida: corte = %+v", got)
+	}
+}
+
+// Só Desenvolvimento marcado: título de desenvolvimento ao lado de outra área continua.
+func TestBR047AreaDeDesenvolvimentoNaoCorta(t *testing.T) {
+	dev := saved(areas("desenvolvimento"))
+	for _, title := range []string{"Engenheiros de Software - Dados", "Arquiteto de Software - Cloud", "Software Development Engineer, Data",
+		"Web Development Intern - Product", "Programadores Suporte", "Programadoras Suporte", "iOS Engineer - Product", "Devs - Dados"} {
+		if got, doubt := Filter(Posting{Title: title}, Facts{}, dev); got.Kind != "" || doubt {
+			t.Errorf("%q: corte = %+v, dúvida = %v", title, got, doubt)
+		}
+	}
+	for area, list := range map[string][]string{
+		"dados": {"DBAs"}, "testes": {"Testador", "Testadora", "Testadores", "Testadoras"},
+		"infraestrutura": {"Platform Engineers", "Platform Engineering", "Sysadmins"}, "produto": {"Designers", "Products"},
+	} {
+		for _, title := range list {
+			if got, doubt := Filter(Posting{Title: title}, Facts{}, saved(areas(area))); got.Kind != "" || doubt {
+				t.Errorf("%s marcado, %q: corte = %+v, dúvida = %v", area, title, got, doubt)
+			}
+		}
+	}
+	// "development" e "desenvolvimento" também falam de outra coisa
+	for _, title := range []string{"Business Development Representative", "Sales Development Representative", "Learning & Development Analyst",
+		"Training and Development Specialist", "People Development Partner", "Talent Development Lead", "Organizational Development",
+		"Desenvolvedoras de Negócios"} {
+		if got, _ := Filter(Posting{Title: title}, Facts{}, saved(areas("dados"))); got.Kind == CutArea {
+			t.Errorf("%q cortado por %q", title, got.Word)
+		}
+	}
+}
+
+// Palavra de área ou de nível dentro de outra expressão não corta.
+func TestBR047ExpressaoNaoEAreaNemNivel(t *testing.T) {
+	for _, title := range []string{"Programa de Estágio - inscrições até a data limite", "Programa de Estágio - data de início em março",
+		"Programa de Estágio - data final 10/03"} {
+		if got, doubt := Filter(Posting{Title: title}, Facts{}, saved(areas("desenvolvimento"))); got.Kind != "" || !doubt {
+			t.Errorf("%q: corte = %+v, dúvida = %v", title, got, doubt)
+		}
+	}
+	for title, word := range map[string]string{"Dev PL/pgSQL": "", "Dev PL/SQL": "", "Dev Pl - SQL": "Pl", "Dev Pl": "Pl"} {
+		if got, _ := Filter(Posting{Title: title}, Facts{}, saved(levels("junior"))); got.Word != word {
+			t.Errorf("%q: corte = %+v, quer %q", title, got, word)
 		}
 	}
 }

@@ -68,19 +68,20 @@ func words(name, alternatives string) option {
 // As palavras de cada área. Palavra genérica ("analista", "engenheiro", "banco") fica de
 // fora: sem palavra conhecida o título fica em dúvida, nunca cortado.
 var areaWords = []option{
-	words("desenvolvimento", `desenvolvedor(?:es|a|as)?|desenvolvimento|developers?|dev|programador(?:a)?|programacao|`+
+	words("desenvolvimento", `desenvolvedor(?:es|a|as)?|desenvolvimento|developers?|devs?|programador(?:es|a|as)?|programacao|`+
 		`(?:engenheir[oa](?: a| o)?|engenharia) (?:de )?software|software (?:engineer(?:ing)?|developer)|product engineer|`+
-		`back ?end|front ?end|full ?stack|mobile|android`),
-	words("dados", `dados|data|analytics|bi|business intelligence|machine learning|dba`),
-	words("testes", `qa|quality assurance|testes?|testers?|testing|sdet`),
-	words("infraestrutura", `infraestrutura|infrastructure|infra|devops|sre|site reliability|cloud|redes|network(?:ing)?|sysadmin|platform engineer`),
+		`back ?end|front ?end|full ?stack|mobile|android|ios|software|development`),
+	words("dados", `dados|data|analytics|bi|business intelligence|machine learning|dbas?`),
+	words("testes", `qa|quality assurance|testes?|testers?|testing|testador(?:es|a|as)?|sdet`),
+	words("infraestrutura", `infraestrutura|infrastructure|infra|devops|sre|site reliability|cloud|redes|network(?:ing)?|sysadmins?|platform engineer(?:s|ing)?`),
 	words("suporte", `suporte|support|help ?desk|service desk`),
-	words("produto", `produtos?|product|design(?:er)?|ux|ui`),
+	words("produto", `produtos?|products?|design(?:ers?)?|ux|ui`),
 }
 
 // ignoredForArea são expressões que usam uma palavra de área para falar de outra coisa.
 var ignoredForArea = regexp.MustCompile(`\b(?:desenvolvimento (?:de negocios|humano|organizacional|comercial)|business development|` +
-	`(?:desenvolvedor(?:a)?|desenvolvimento) de (?:negocios|pessoas)|data ?center|redes sociais)\b`)
+	`(?:desenvolvedor(?:es|a|as)?|desenvolvimento) de (?:negocios|pessoas)|data ?center|redes sociais|data (?:limite|de|final)|` +
+	`(?:sales|talent|people|organizational|corporate|(?:learning|training)(?: and)?) development)\b`)
 
 // As palavras de nível que o hub sempre leu no título (issue #106), por opção marcável.
 var levelWords = []option{
@@ -172,21 +173,13 @@ var (
 		"santo andre", "sao caetano do sul", "sorocaba", "ribeirao preto", "sao jose dos campos", "jundiai", "niteroi", "joinville", "blumenau",
 		"londrina", "maringa", "caxias do sul", "uberlandia", "juiz de fora", "contagem", "olinda", "vila velha", "sao jose do rio preto",
 		"piracicaba", "sao carlos", "chapeco", "itajai", "anapolis", "pelotas")
-	// "Cidade, UF" também diz claramente uma cidade
-	cityState = regexp.MustCompile(`^\s*([^,;|/()]+?)\s*(?:[,/(]|\s[-–—]\s|-)\s*(?:AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b`)
-	// o que aparece antes da UF e não é cidade: país, modalidade, estado e parte de uma cidade
-	notCity = set("", "brasil", "brazil", "br", "remoto", "remote", "hibrido", "hybrid", "presencial", "on site", "onsite", "escritorio", "sede",
-		"matriz", "a combinar", "interior", "litoral", "centro", "acre", "alagoas", "amapa", "amazonas", "bahia", "ceara", "distrito federal",
-		"espirito santo", "goias", "maranhao", "mato grosso", "mato grosso do sul", "minas gerais", "para", "paraiba", "parana", "pernambuco", "piaui",
-		"rio grande do norte", "rio grande do sul", "rondonia", "roraima", "santa catarina", "sergipe", "tocantins")
-	district = regexp.MustCompile(`^(?:vila|jardim|bairro|zona|parque)\b`)
+	// uma escolha que fala de região não é uma cidade: as vizinhas também valem
+	region = regexp.MustCompile(`\b(?:regiao|metropolitana|interior|arredores)\b`)
 )
 
-// cityIn devolve a cidade que o local diz, como está escrita, ou vazio se ele não diz uma.
+// cityIn devolve a cidade conhecida que o local diz, como está escrita, ou vazio se ele não
+// diz uma. A sigla de um estado nunca é cidade.
 func cityIn(place string) string {
-	if m := cityState.FindStringSubmatch(place); m != nil && !notCity[norm.TitleKey(m[1])] && !district.MatchString(norm.TitleKey(m[1])) {
-		return m[1]
-	}
 	for _, part := range placeDivision.Split(place, -1) {
 		for _, piece := range strings.Split(part, "-") {
 			if knownCity[strings.TrimPrefix(norm.TitleKey(piece), "grande ")] {
@@ -197,16 +190,44 @@ func cityIn(place string) string {
 	return ""
 }
 
+// citiesChosen acha as cidades conhecidas dentro do texto livre das escolhas. ok é falso se
+// alguma escolha não é reconhecida como cidade.
+func citiesChosen(chosen []string) (keys []string, ok bool) {
+	for _, c := range chosen {
+		key := norm.TitleKey(c)
+		if key == "" {
+			continue
+		}
+		if region.MatchString(key) {
+			return nil, false
+		}
+		n := len(keys)
+		for city := range knownCity {
+			if !strings.Contains(" "+key+" ", " "+city+" ") {
+				continue
+			}
+			if strings.Contains(" "+key+" ", " grande "+city+" ") { // "Grande São Paulo"
+				return nil, false
+			}
+			keys = append(keys, city)
+		}
+		if len(keys) == n {
+			return nil, false
+		}
+	}
+	return keys, len(keys) > 0
+}
+
 // otherCity devolve a cidade do anúncio quando todos os locais dizem uma cidade e nenhum
 // cita uma das escolhidas. Na dúvida, devolve vazio.
 func otherCity(places, chosen []string) (city string) {
+	keys, ok := citiesChosen(chosen)
+	if !ok {
+		return ""
+	}
 	all := " " + norm.TitleKey(strings.Join(places, " ; ")) + " "
-	for _, c := range chosen {
-		// "São Paulo - SP" digitado pelo usuário vale como "São Paulo"
-		if m := cityState.FindStringSubmatch(c); m != nil {
-			c = m[1]
-		}
-		if key := norm.TitleKey(c); key != "" && strings.Contains(all, " "+key+" ") {
+	for _, key := range keys {
+		if strings.Contains(all, " "+key+" ") {
 			return ""
 		}
 	}

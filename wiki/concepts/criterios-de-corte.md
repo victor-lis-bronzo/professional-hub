@@ -35,7 +35,7 @@ Guardado pelo hub desde a peça 2.2 do [[plano-da-busca]] (issue #201). Desde a 
 - **Área:** só o título, por uma lista de palavras de cada área no servidor. Sem palavra conhecida, o título fica em dúvida; com duas áreas, basta uma marcada.
 - **Nível:** só o título. `Sênior`, `Staff`, `Principal` e `Especialista` são Sênior; `Lead`, `Líder` e `Gerente` são Liderança ("Gerente de Produto", "de Projetos" e "de Contas" não). Também lê `Sr`, `Pl` e `Jr`. Com dois níveis, basta um marcado.
 - **Contrato:** campo, título ou texto, como na ficha. Com duas opções, basta uma marcada. Trabalho autônomo não tem caixa e não corta.
-- **Lugar:** fora do Brasil; forma de trabalho desmarcada; e, em híbrido ou presencial, cidade não escolhida. A cidade só corta quando todos os locais dizem claramente uma cidade (conhecida, ou no formato "Cidade, UF").
+- **Lugar:** fora do Brasil; forma de trabalho desmarcada; e, em híbrido ou presencial, cidade não escolhida. A cidade só corta quando todos os locais dizem uma cidade da lista conhecida pelo servidor; sigla de estado nunca é cidade. Como as cidades escolhidas são texto livre, o hub reconhece a cidade conhecida dentro do texto ("São Paulo capital"). Se alguma escolha não for reconhecida ("SP") ou falar de região ("Grande São Paulo"), não há corte por cidade.
 - **Antes de o usuário salvar:** `Sr`, `Pl`, `Líder` e `Gerente` não são lidos, e um anúncio com duas formas de trabalho ou dois contratos passa, como antes.
 - Só a vaga lida pela primeira vez passa pelos cortes: a que já foi marcada, decidida ou trazida de volta não é cortada. Reaplicar nas já lidas é a #204.
 
