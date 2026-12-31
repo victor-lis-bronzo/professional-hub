@@ -1,0 +1,41 @@
+---
+title: "Resumo e ordem das vagas novas"
+type: concept
+status: draft
+tags: [vagas]
+sources: []
+related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
+created: 2026-12-31
+updated: 2026-12-31
+---
+
+# Resumo e ordem das vagas novas
+
+O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra.
+
+Ainda não construído: peça 2.8 do [[plano-da-busca]].
+
+## Regras
+**Resumo**, até 2.000 caracteres, só com palavras do anúncio:
+- fatos: modalidade, contrato, nível, jornada, salário, lugar e data;
+- "O que a vaga pede" e "O que a empresa oferece", até 8 itens cada.
+
+| Situação | O que o resumo diz |
+|---|---|
+| O campo foi procurado e o anúncio não diz | "O anúncio não informa: contrato e salário" |
+| O texto não tem partes reconhecíveis | "Não consegui separar o que a vaga pede", e o texto inteiro |
+| Algo ficou de fora do limite | "O texto foi encurtado" |
+
+**Ordem**
+1. As com interesse do usuário ficam em grupo próprio, antes de todas.
+2. Pontos: nível marcado escrito no anúncio 3; remoto 2, híbrido em cidade aceita 1; contrato marcado escrito 1; cada tecnologia do Perfil citada 1, até 3. Empate: a mais recente primeiro.
+3. De cada 10 posições, a 5ª e a 10ª são das vagas que esperam há mais tempo.
+4. O motivo mostrado é o que mais pontuou: "Júnior e remoto", "Usa Go" ou, nas posições 5 e 10, "Esperando há 8 dias".
+
+## Testes esperados
+- T1: Dado um anúncio com partes de requisitos e benefícios, quando o hub monta o resumo, então cada parte traz as frases do anúncio, sem reescrever.
+- T2: Dado um anúncio em um parágrafo só, quando o hub monta o resumo, então ele diz que não conseguiu separar e traz o texto inteiro.
+- T3: Dado um anúncio que não fala de salário, quando o hub monta o resumo, então salário aparece em "não informa", e não some calado.
+- T4: Dado um anúncio de 9.000 caracteres, quando o hub monta o resumo, então ele tem no máximo 2.000 e avisa que foi encurtado.
+- T5: Dadas 20 vagas novas, quando o hub ordena, então as posições 5, 10, 15 e 20 são das que esperam há mais tempo, com esse motivo.
+- T6: Dadas duas vagas com os mesmos pontos, quando o hub ordena, então a mais recente vem antes.

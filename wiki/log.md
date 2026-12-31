@@ -469,3 +469,28 @@ type: log
 
 ## [2026-12-31] implement | documentação do hub atual
 - Concluída: [[docs-hub-atual]] (issue #145): README, diagramas, capturas, `docs/design.md`, `docs/deploy.md` e `docs/deploy-aws.md`. Atualizados: [[overview]], [[integracoes-e-mcp]] e notas "mudou depois" em quatro tarefas antigas. Wiki index atualizado. UI: capturas em 390 px e 1440x900.
+
+## [2026-12-31] wiki:add | Busca de vagas em lotes auditáveis
+- Criada: [[2026-12-31-busca-em-lotes-auditaveis]] (proposta, sem código nem issue). Atualizados: [[2026-12-30-empresas-watchlist-coletor]] (relação), wiki/index.md.
+
+## [2026-12-31] wiki:increment | Busca de vagas em lotes auditáveis
+- [[2026-12-31-busca-em-lotes-auditaveis]]: o usuário escolheu o Groq, no plano gratuito, para triar títulos dentro do hub; o Claude avalia as vagas. Atualizado: wiki/index.md.
+
+## [2026-12-31] wiki:increment | Revisão crítica da busca em lotes
+- [[2026-12-31-busca-em-lotes-auditaveis]]: furos conferidos, correções e entrega em três fases com condição de parada.
+
+## [2026-12-31] wiki:increment | Economia de tokens na busca em lotes
+- [[2026-12-31-busca-em-lotes-auditaveis]]: fluxo final depois de três rodadas com um revisor: um corte só, ficha por regra, triagem na tela ou em lote, pesquisa só com interesse. Atualizado: wiki/index.md.
+
+## [2026-12-31] wiki:increment | As três conversas da busca
+- [[2026-12-31-busca-em-lotes-auditaveis]]: vagas da semana, currículos em lote e varredura de empresas, só a pedido; lista do que falta e do que não refazer.
+
+## [2026-12-31] wiki:increment | Aprovação na tela e currículos por subagentes
+- [[2026-12-31-busca-em-lotes-auditaveis]]: o usuário aprova no hub vendo notas e opiniões; os currículos saem em outra sessão, orquestrados em subagentes.
+
+## [2026-12-31] wiki:add | Regras, telas e plano da busca, das empresas e dos currículos
+- [[2026-12-31-busca-em-lotes-auditaveis]] aprovada, com quatro fluxogramas. Regra confirmada pelo usuário: o que não estiver marcado em Critérios é cortado; informação ausente nunca corta.
+- Criadas, em `draft` até a implementação: BR-044 a BR-056, REQ-010 a REQ-012, 4 conceitos e 18 especificações de tela. Criada: [[plano-da-busca]], com 42 peças em 6 etapas.
+- Desenho em `docs/design/busca/`: 60 telas com imagem, marcação e regras em texto. O de empresas ficou substituído em parte.
+- Atualizados: [[catalog]], [[glossary]], [[curadoria-de-vagas]], [[montagem-do-curriculo]], [[2026-12-21-claude-como-cerebro-hub-como-mcp]], [[2026-12-30-empresas-watchlist-coletor]], wiki/index.md.
+- Tarefas: [[coletor-spike-apis-e-memoria]] concluída (a contagem foi para a peça 2.1), [[spike-credenciais-de-terceiros]] cancelada, [[watchlist-mover-listas-temporarias]] ajustada.

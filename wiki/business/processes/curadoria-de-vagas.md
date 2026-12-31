@@ -51,6 +51,24 @@ flowchart TD
   H -- Descarta --> J[Vaga descartada]
 ```
 
+## Como vai ficar
+Aprovado em 2026-12-31 e ainda não em uso ([[2026-12-31-busca-em-lotes-auditaveis]]).
+```mermaid
+flowchart TD
+  A[Hub lê todo dia as páginas das empresas acompanhadas] --> B{O anúncio diz algo que o usuário não marcou?}
+  B -- Sim --> C[Vaga cortada, com o motivo]
+  C -- Usuário traz de volta --> D
+  B -- Não, ou não informa --> D[Vaga nova]
+  D --> E[Usuário chama o agente]
+  E --> F{O agente acha que serve?}
+  F -- Não --> G[Espera o usuário confirmar ou discordar]
+  F -- Sim --> H[Vaga para revisar, com nota e opinião]
+  H --> I{Usuário decide}
+  I -- Aprova --> J[Vaga aprovada]
+  I -- Descarta --> K[Vaga descartada]
+```
+Regras novas: [[br-047-anuncio-com-opcao-desmarcada-e-cortado]], [[br-048-titulo-em-duvida-fica-visivel]], [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]], [[br-050-mudanca-de-criterio-nao-desfaz-decisao]], [[br-051-leitura-incompleta-nao-parece-completa]], [[br-052-mesma-vaga-aparece-uma-vez]], [[br-053-agente-nao-encerra-vaga-nova]], [[br-054-so-o-usuario-escolhe-empresa-sugerida]], [[br-055-empresa-recusada-nao-volta]], [[br-056-falha-na-triagem-de-titulo-nao-corta]].
+
 ## Passos e regras aplicadas
 | # | Passo | Quem | Regras |
 |---|---|---|---|

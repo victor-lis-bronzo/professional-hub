@@ -14,6 +14,8 @@ updated: 2026-12-26
 
 > [!NOTE] Superada em parte em 2026-12-26: o hub passou a guardar o dossiê na aba Perfil ([[2026-12-26-perfil-no-hub]]). O resto continua valendo.
 
+> **Exceção prevista em 2026-12-31:** na etapa 5 do [[plano-da-busca]], e só se passar no teste, o hub chama um modelo para ler títulos em dúvida. Ver [[2026-12-31-busca-em-lotes-auditaveis]].
+
 ## Contexto
 O desenho de 2026-12-12 colocava agentes ADK dentro do hub, rodando local e sob demanda. O usuário quer fazer tudo pelo Claude, de qualquer lugar (desktop, celular, remoto, terminal), e usar o hub só para guardar e acompanhar.
 

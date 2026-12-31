@@ -18,6 +18,8 @@ Todas as imagens desta página usam dados inventados.
 | Abertura do app | [a5](design/a5-abertura.png) | gerada pelo Android a partir do manifesto |
 | Empresas, Watchlist, Reavaliar, Coletadas e Cobertura | sem tela de referência, feitas a partir dos componentes acima | [24](ui/24-empresas.png) a [31](ui/31-curriculo-pronto.png) e [32](ui/32-celular-empresas.png) a [38](ui/38-celular-curriculo-pronto.png) |
 
+**Desenho novo, ainda não construído:** [busca de vagas, empresas e currículos](design/busca/README.md), aprovado em 2026-12-31. Ele muda Decidir, Candidaturas, Empresas, Critérios e Mais, e cria Buscas. Para mexer nessas telas, siga o desenho novo.
+
 ![Decidir no computador](ui/02-decidir.png)
 
 As demais capturas estão em [`docs/ui`](ui).

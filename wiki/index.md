@@ -6,7 +6,7 @@ updated: 2026-12-31
 
 # Índice
 
-> Última atualização: 2026-12-31 · 154 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 194 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -64,6 +64,19 @@ updated: 2026-12-31
 - [[br-041-coletor-nao-inventa-fato]] — O coletor não pode completar uma informação que o anúncio não traz · BR-041 · status: active
 - [[br-042-vaga-filtrada-pode-ser-recuperada]] — Uma vaga filtrada pelo coletor deve continuar disponível para o usuário recuperar · BR-042 · status: active
 - [[br-043-falha-de-leitura-fica-visivel]] — Uma falha na leitura de uma fonte de vagas deve ficar visível para o usuário · BR-043 · status: active
+- [[br-044-aceite-vale-para-o-que-o-usuario-viu]] — O aceite do que falta em um currículo só pode valer para os itens que o usuário viu · BR-044 · status: draft
+- [[br-045-afirmacao-do-curriculo-aponta-a-origem]] — Toda experiência, habilidade ou resultado escrito no currículo deve apontar o item do perfil que o comprova · BR-045 · status: draft
+- [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo · BR-046 · status: draft
+- [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou · BR-047 · status: draft
+- [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área · BR-048 · status: draft
+- [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram · BR-049 · status: draft
+- [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu · BR-050 · status: draft
+- [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa · BR-051 · status: draft
+- [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas · BR-052 · status: draft
+- [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim · BR-053 · status: draft
+- [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu · BR-054 · status: draft
+- [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo · BR-055 · status: draft
+- [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga · BR-056 · status: draft
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -73,6 +86,9 @@ updated: 2026-12-31
 - [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer · REQ-007 · prioridade: must · status: active
 - [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora · REQ-008 · prioridade: must · status: active
 - [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou pela revisão de ATS · REQ-009 · prioridade: must · status: active
+- [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei · REQ-010 · prioridade: must · status: draft
+- [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião · REQ-011 · prioridade: must · status: draft
+- [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas · REQ-012 · prioridade: must · status: draft
 
 ## Entidades
 - [[dossie-linkedin-skill]] — Repo privado com os fatos profissionais; origem e destino do perfil do hub · fontes: 2
@@ -85,6 +101,10 @@ updated: 2026-12-31
 - [[regras-de-publicacao]] — O que nunca vai no CV e nas candidaturas · fontes: 1
 - [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1 (inclui o desenho de rede do servidor)
 - [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
+- [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: draft
+- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: draft
+- [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: draft
+- [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: draft
 
 ## Decisões
 - [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1
@@ -101,11 +121,31 @@ updated: 2026-12-31
 - [[2026-12-26-agente-ve-o-pdf]] — O servidor compila o PDF só quando um agente pede para ver; modelo v2 do currículo · fontes: conversa
 - [[2026-12-27-criterios-por-nota-minima]] — Nota mínima por ponto, tamanho só ordena, encaixe calculado pelo hub · fontes: conversa
 - [[2026-12-30-empresas-watchlist-coletor]] — Nota na empresa, watchlist de fontes e coletor no hub · fontes: conversa
+- [[2026-12-31-busca-em-lotes-auditaveis]] — Aprovada: o hub corta só o que não está marcado, guarda cada busca, e o Claude trabalha com três frases · fontes: conversa
 
 ## UI Specs
+- [[tela-candidaturas]] — O usuário vê o que falta enviar e o que ainda espera currículo · status: draft
+- [[tela-curriculo]] — O usuário decide sobre o que falta, vê o que mudou, baixa o PDF e marca como enviada · status: draft
+- [[tela-nomes-e-enderecos]] — Uma palavra para cada coisa em toda tela, e os endereços novos · status: draft
+- [[tela-para-decidir]] — O usuário lê a opinião e as notas, e aprova ou descarta · status: draft
+- [[tela-abaixo-do-minimo]] — O usuário libera uma vaga boa de empresa barrada, ou a descarta · status: draft
+- [[tela-novas]] — O usuário vê o que chegou sem nota e, se quiser, diz o que interessa · status: draft
+- [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: draft
+- [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: draft
+- [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: draft
+- [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: draft
+- [[tela-buscas]] — O usuário confere o que foi lido, o que ficou e por que o resto saiu · status: draft
+- [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: draft
+- [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: draft
+- [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: draft
+- [[tela-mais]] — Mais ganha Buscas; Coletadas, Cobertura e Reavaliar deixam de existir · status: draft
+- [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: draft
+- [[tela-sites]] — O usuário liga ou desliga os sites que o hub lê além das empresas · status: draft
+- [[tela-ajuste-avancado]] — Quando o teste não acha as vagas, dá para dizer onde cada informação está · status: draft
 
 ## Sínteses
 - [[coletor-viabilidade]] — Viabilidade do coletor: APIs, cobertura e memória · fontes: documentação das plataformas
+- [[plano-da-busca]] — As 42 peças da busca, das empresas e dos currículos: etapas, ordem e páginas de cada uma · fontes: conversa
 
 ## Tasks de Implementação
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
@@ -162,7 +202,7 @@ updated: 2026-12-31
 - [[watchlist-mcp-protocolo-de-busca]] — feat(mcp): change the search protocol to start at the watchlist · vertical: integracoes · status: completed · issue: #101
 - [[watchlist-mcp-a-pedido-do-usuario]] — feat(mcp): let the agent watch companies and activate job sources on request · vertical: integracoes · status: completed · issue: #137
 - [[watchlist-mover-listas-temporarias]] — chore(watchlist): move the temporary watchlists out of the search criteria · vertical: vagas · status: planned · issue: #102
-- [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: planned · issue: #104
+- [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: completed · issue: #104
 - [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: completed · issue: #105
 - [[coletor-extracao-de-fatos-e-filtro]] — feat(collector): extract job facts and filter deterministically · vertical: integracoes · status: completed · issue: #106
 - [[coletor-armazenamento-e-agendamento]] — feat(collector): store collected jobs and run on a schedule · vertical: vagas · status: completed · issue: #107
@@ -172,7 +212,7 @@ updated: 2026-12-31
 - [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: completed · issue: #111
 - [[ui-adicionar-empresa]] — feat(companies): register a company without a job · vertical: base · status: completed · issue: #180
 - [[ui-observar-da-vaga-e-da-candidatura]] — Observar a empresa na página da vaga e da candidatura · vertical: vagas · status: completed · issue: #181
-- [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
+- [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: cancelled · issue: #113
 - [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143
 - [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: completed · issues: #24, #19
