@@ -24,11 +24,13 @@ Peça 2.9 do [[plano-da-busca]]: o teste de um endereço está construído (`POS
 
 ## Como o teste decide
 - **Fim da lista** ([[br-051-leitura-incompleta-nao-parece-completa]]): o resultado só é `ok` quando a página declara o total (`numberOfItems` de um `ItemList`, ou um texto como "12 vagas abertas" ou "40 de 60 vagas") e o hub leu exatamente esse número, sem `rel="next"`. Total aproximado ("mais de 12") ou dois totais diferentes não provam nada. Sem isso, é `parcial`, com o motivo.
+  Mesmo com a contagem fechada, é `parcial` se uma vaga ligada seguida falhou (erro, 404 ou `robots.txt`) ou veio sem `JobPosting`, pelo `ItemList` ou por um link `<a>`: outra vaga pode ter entrado no lugar dela. Vale o mesmo quando, seguindo as ligadas, o hub descarta sem pedir um endereço do `ItemList` ou um link longo demais, quando o prazo ou o limite de 100 ligadas é atingido, e quando uma página passa de 1000 vagas. Um bloco JSON inválido solto, em uma página cujas vagas foram lidas, não impede o `ok`.
 - `nenhuma`: a página declara uma lista de vagas vazia (`numberOfItems: 0`) e não tem link com cara de vaga; um texto "0 vagas" não basta. `nao_le`: não há `JobPosting`, ou a página não pôde ser aberta; o motivo vem em `reason`.
 - **Vagas ligadas:** os endereços do `ItemList` e, depois, os links com cara de vaga (`/vagas/...`, `/jobs/...` ou abaixo do caminho da página). Só são seguidos quando a página não traz todas as vagas que declara.
 - **Mesmo site:** o mesmo nome, com ou sem `www.`, também nos redirecionamentos (no máximo 3).
 - **robots.txt:** vale o grupo `professional-hub` ou, sem ele, o `*`; é conferido para cada página, vaga ligada e redirecionamento. Um 4xx libera, menos 401, 403 e 429; erro do site não libera. `Crawl-delay` não é lido.
 - **Limites:** 5 MiB por página e 500 KiB de robots.txt. Com 1 s entre chamadas, cabem cerca de 18 vagas ligadas nos 20 s; o que não coube deixa o teste `parcial`.
+- **Limites do conteúdo:** endereço de até 8 KiB (digitado, link, `Location` e `url` do anúncio); em cada anúncio, título, local, país, salário, identificador e cada tipo de contrato têm até 300 bytes, com até 10 tipos de contrato e 20 locais; a descrição, até 100 KiB; até 1000 vagas por página; até 5000 links `<a>` e 5000 itens de `ItemList` examinados por página. A conferência do `robots.txt` para quando o prazo vence, e na ficha a frase em volta da modalidade é lida até 500 bytes de cada lado.
 - **Modalidade e contrato:** só o que o anúncio diz ([[br-041-coletor-nao-inventa-fato]]). `TELECOMMUTE` é remoto; `FULL_TIME` não diz se é CLT.
 
 ## Testes esperados
