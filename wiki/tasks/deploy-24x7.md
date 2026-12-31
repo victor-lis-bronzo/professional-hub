@@ -49,4 +49,4 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 ## Reinício e memória (2026-12-30)
 - Reinício automático comprovado em produção. Memória: 149 MB em uso de 910 MB, com swap de 1 GiB.
 - Timer de 6 horas ativo no servidor, com backup manual bem-sucedido.
-- Falta o alarme de memória e swap: [[alertas-do-servidor]].
+- O alarme de memória e swap está em [[alertas-do-servidor]]; falta ativar no servidor.

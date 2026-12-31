@@ -52,4 +52,4 @@ Ver [[contencao-de-dano]].
 ## Conclusão (2026-12-30)
 - **AWS:** disco criptografado, função IAM mínima e acesso por SSM sem SSH em `docs/seguranca/rede.md`. Backups no S3 a cada 6 horas, com restauração testada fora da produção ([[deploy-24x7]]); configuração do bucket confirmada pelo usuário.
 - **Falha de serviço externo:** banco indisponível gera erro sem detalhes internos (`TestOpenFalhaComMensagemClara`, `TestErroInternoEhMascarado`). Backup ou ensaio com falha recusa o deploy, com o hub no ar (`deploy/test-hub-deploy.sh`). O item fica aberto porque a falha do armazenamento de anexos não tem teste próprio.
-- O aviso externo de pico e de falhas de login fica em [[alertas-do-servidor]].
+- O aviso externo de falhas de login fica em [[alertas-do-servidor]]. O de pico de uso continua só no log do hub.
