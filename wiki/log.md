@@ -403,4 +403,4 @@ type: log
 - Criada: [[watchlist-mcp-a-pedido-do-usuario]] (issue #137). Atualizadas: [[2026-12-30-empresas-watchlist-coletor]] (o agente também ativa fontes, só a pedido) e [[integracoes-e-mcp]].
 
 ## [2026-12-30] query | viabilidade do coletor
-- Criada: [[coletor-viabilidade]] (issue #104): Greenhouse, Lever e Ashby viáveis; Gupy e Workable não. Falta contar as fontes por plataforma e o usuário confirmar a meta.
+- Criada: [[coletor-viabilidade]] (issue #104): Greenhouse, Lever e Ashby viáveis; Gupy e Workable não. O usuário aprovou as três e o Lever Europa; a meta de 85% espera a contagem por plataforma.

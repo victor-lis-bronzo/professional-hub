@@ -14,7 +14,7 @@ updated: 2026-12-30
 Estudo da issue #104, feito em 2026-12-30. As chamadas de teste usaram só o quadro de vagas da própria plataforma (no Lever, o de demonstração).
 
 ## Resposta curta
-| Plataforma | Decisão proposta | Motivo |
+| Plataforma | Decisão | Motivo |
 |---|---|---|
 | Greenhouse | **Sim** | API pública documentada; leitura sem chave |
 | Lever | **Sim**, com ressalva | API pública documentada, sem chave; o site `jobs.lever.co` veta agentes de IA |
@@ -73,8 +73,8 @@ Contar quantas fontes observadas estão em cada plataforma (só números, sem no
 
 O coletor alcança, no máximo, as vagas publicadas em Greenhouse, Lever e Ashby. **Exemplo:** se 6 de 10 fontes estão nessas três e todas publicam o mesmo tanto, o teto é 60%, e 85% não é alcançável sem outra plataforma.
 
-## Decisões do usuário antes da #105
-- Aprovar as plataformas: Greenhouse, Lever e Ashby.
-- Subir o limite de resposta da #105 de 5 para 20 MiB.
-- Incluir ou não o endereço europeu do Lever.
-- Manter, baixar ou adiar a meta de 85%, com a contagem em mãos.
+## Decisões do usuário (2026-12-30)
+- **Plataformas:** Greenhouse, Lever e Ashby. Gupy e Workable ficam com o agente.
+- **Limite de resposta da #105:** pode passar de 20 MiB, se for preciso. O valor sai na #105, no lugar dos 5 MiB da issue.
+- **Lever Europa:** entra no coletor.
+- **Meta de 85%:** continua em aberto até a contagem; a #105 começa sem ela.

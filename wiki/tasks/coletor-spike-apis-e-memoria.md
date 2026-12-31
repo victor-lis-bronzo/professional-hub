@@ -23,6 +23,6 @@ Verify facts before building. Produce a short report as `wiki/synthesis/coletor-
 
 ## Pendências
 - Contagem de fontes por plataforma: depende da [[watchlist-mover-listas-temporarias]] e só existe na produção.
-- Confirmação do usuário sobre as plataformas e a meta de 85%, antes da [[coletor-cliente-http-e-adaptadores]].
+- Meta de 85%: o usuário decide com a contagem. As plataformas foram aprovadas em 2026-12-30, e a [[coletor-cliente-http-e-adaptadores]] pode começar.
 
 Relatório: [[coletor-viabilidade]].
