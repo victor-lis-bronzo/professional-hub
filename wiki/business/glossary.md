@@ -46,7 +46,7 @@ updated: 2026-12-30
 | Triagem automática | Programa que muitas empresas usam para ler e filtrar currículos antes de uma pessoa vê-los (sigla ATS). | ~~robô de RH~~ | O currículo precisa ser lido corretamente pela triagem automática. |
 | Usuário | A pessoa dona dos dados e das decisões no hub. | Agente | O usuário aprova a vaga. |
 | Vaga | Oportunidade de trabalho em uma empresa, com endereço de divulgação. Pode existir sem candidatura. | ~~oportunidade~~ | Vaga de Analista Júnior, CLT, remota. |
-| Vaga coletada | Vaga que o coletor leu e que o agente ainda não avaliou. Pode ser **nova**, **filtrada** (o anúncio contraria um critério) ou **dispensada**. | Vaga | A vaga coletada foi filtrada porque o título pede nível sênior. |
+| Vaga coletada | Vaga que o coletor leu e que ainda não entrou na fila de revisão. Pode ser **nova** (espera a avaliação do agente), **filtrada** (o anúncio contraria um critério, ou o agente avaliou e ela não cumpre o mínimo) ou **dispensada**. | Vaga | A vaga coletada foi filtrada porque o título pede nível sênior. |
 
 ## Termos em discussão
 - **Perfil de critério:** "um perfil por fase" foi entendido como "um critério de busca ativo por vez". Confirmar.

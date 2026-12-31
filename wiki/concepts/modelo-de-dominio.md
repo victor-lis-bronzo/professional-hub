@@ -52,7 +52,7 @@ Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (pla
 | `nova` | Espera a avaliação do agente | coletor; usuário, ao recuperar |
 | `filtrada` | O anúncio contraria um critério, ou o agente avaliou e ela ficou abaixo do mínimo; guarda o motivo | coletor ou agente |
 | `reavaliar_empresa` | Barrada só pela nota da empresa | agente, ao registrar |
-| `virou_vaga` | Já está em `jobs`, com `found_via = coletor` | agente, ao registrar |
+| `virou_vaga` | Já está em `jobs`. Com `found_via = coletor`, salvo quando o agente a registrou pelo endereço, com outra origem | agente, ao registrar; usuário, ao liberar em Reavaliar |
 | `dispensada` | Descartada antes de virar vaga | agente, com motivo; usuário |
 
 O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
