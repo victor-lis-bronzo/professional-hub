@@ -419,3 +419,6 @@ type: log
 
 ## [2026-12-31] implement | fatos e filtro do coletor
 - Concluída: [[coletor-extracao-de-fatos-e-filtro]] (issue #106): ficha com a origem de cada fato, em valor literal, e filtro que só barra o que o anúncio afirma.
+
+## [2026-12-31] implement | toque duplo em Reavaliar e volta no celular
+- Entregue [[ui-reavaliar-toque-e-volta]] (#148, #149). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

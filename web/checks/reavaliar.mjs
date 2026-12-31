@@ -1,5 +1,6 @@
-// Tela Reavaliar: lista, detalhe, nota antiga, liberar com motivo, manter, vazio e celular.
+// Tela Reavaliar: lista, detalhe, nota antiga, liberar com motivo, manter, toque repetido, volta, vazio e celular.
 // Dados inventados: Empresa Aurora, Ateliê Dados, Oficina Sol, example.com.
+import { setTimeout as sleep } from 'node:timers/promises'
 import { withPage } from './pagina.mjs'
 
 const now = new Date()
@@ -99,6 +100,9 @@ let reviewItems = [
   },
 ]
 
+const seedReview = structuredClone(reviewItems)
+let hold = null // enquanto existir, GET /review espera por ela
+
 let jobs = []
 const releaseCalls = []
 const keepCalls = []
@@ -116,6 +120,7 @@ async function api(req, url, send) {
     return send(200, { companies })
   }
   if (url.pathname === '/api/review' && req.method === 'GET') {
+    await hold
     return send(200, { items: reviewItems })
   }
   const relMatch = url.pathname.match(/^\/api\/review\/([\w-]+)\/release$/)
@@ -172,7 +177,7 @@ async function api(req, url, send) {
   return send(200, { applications: [], categories: [], items: [], questions: [], imports: [] })
 }
 
-await withPage(api, async ({ cdp, run, until, button, open, check }) => {
+await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   // 1. Desktop 1440x900
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   await open('#/empresas/reavaliar')
@@ -285,8 +290,99 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`${button('Manter')}.click()`)
   await until(`document.querySelectorAll('.queue .row').length === 1`)
   await until(`!!${button('Manter')}`) // o detalhe carrega depois da lista
+  await sleep(700) // a barra não responde logo depois de a próxima vaga aparecer
   await run(`${button('Manter')}.click()`)
   await until(`document.querySelectorAll('.queue .row').length === 0 && document.body.innerText.includes('Nada a rever.')`)
   const emptyText = await run(`document.querySelector('.queue .empty')?.innerText.trim()`)
   check(emptyText === 'Nada a rever.' && keepCalls.length === 2, 'estado vazio mostra "Nada a rever."', JSON.stringify({ emptyText, keepCalls }))
+
+  // Uma decisão por toque, e abre a vaga anunciada (#148)
+  const title = `document.querySelector('.title h1')?.innerText`
+  const focused = `document.activeElement === document.querySelector('.title h1')`
+  const start = async (id) => {
+    reviewItems = structuredClone(seedReview); keepCalls.length = 0; releaseCalls.length = 0
+    await open(`#/empresas/reavaliar/${id}`)
+    await until(`${title} === ${JSON.stringify(seedReview.find((i) => i.id === id).title)} && !!${button('Manter')}`)
+  }
+  await start('rev-1')
+  const again = await click('Manter')
+  await until(`${title} === 'Analista de Sistemas Júnior'`)
+  await sleep(80)
+  await again()
+  await sleep(400)
+  check(keepCalls.join() === 'rev-1', 'dois toques em Manter decidem uma vaga só', keepCalls.join())
+  await sleep(400)
+  await again()
+  await until(`${title} === 'Software Engineer Jr'`)
+  check(keepCalls.join() === 'rev-1,rev-2', 'passada a espera, o próximo toque vale', keepCalls.join())
+
+  const release = async () => {
+    await run(`${button('Liberar esta vaga')}.click()`)
+    await until(`${title} === 'Liberar esta vaga'`)
+    await run(`(() => {
+      const el = document.querySelector('#release-form textarea')
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Outro time.')
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await until(`!${button('Liberar')}.disabled`)
+    return click('Liberar')
+  }
+  for (const [name, decide] of [['Manter', () => click('Manter')], ['Liberar', release]]) {
+    await start('rev-2')
+    const announced = await run(`document.querySelector('.then').innerText`)
+    const repeat = await decide()
+    await until(`document.querySelectorAll('.queue .row').length === 2 && ${title} !== 'Analista de Sistemas Júnior' && ${title} !== 'Liberar esta vaga'`)
+    const opened = await run(title)
+    check(announced === 'A seguir: Software Engineer Jr' && opened === 'Software Engineer Jr', `depois de ${name} na 2ª de 3, abre a 3ª, a anunciada`, `${announced}; abriu ${opened}`)
+    check(await run(focused), `depois de ${name}, o foco vai para o título da vaga que abriu`)
+    await repeat()
+    await sleep(200)
+    check(await run(title) === 'Software Engineer Jr' && keepCalls.length + releaseCalls.length === 1, `toque repetido em ${name} não mexe na vaga que abriu`, await run(title))
+  }
+  // "Cancelar" fica no lugar de "Manter": o segundo toque não pode decidir a vaga
+  await start('rev-1')
+  await run(`${button('Liberar esta vaga')}.click()`)
+  await until(`!!${button('Cancelar')}`)
+  const cancelAgain = await click('Cancelar')
+  await until(`!!${button('Manter')}`)
+  await sleep(80)
+  await cancelAgain()
+  await sleep(300)
+  check(keepCalls.length === 0 && await run(title) === 'Desenvolvedora Full Stack Júnior', 'dois toques em Cancelar não mantêm a vaga', keepCalls.join())
+
+  await start('rev-3')
+  await click('Manter')
+  await until(`document.querySelectorAll('.queue .row').length === 2 && ${title} === 'Desenvolvedora Full Stack Júnior'`)
+  check(true, 'sem próxima, abre a primeira da lista')
+
+  // No celular, sempre há volta (#149)
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
+    const back = `(() => { const b = document.querySelector('.read .back'); return !!b && b.getBoundingClientRect().height >= 44 })()`
+    const goBack = async () => {
+      await run(`document.querySelector('.read .back').click()`)
+      await until(`location.hash === '#/empresas/reavaliar' && getComputedStyle(document.querySelector('.queue')).display !== 'none'`)
+    }
+    let free
+    hold = new Promise((ok) => { free = ok })
+    await open('#/empresas/reavaliar/rev-1')
+    await until(`document.querySelector('.read')?.innerText.includes('Carregando…')`)
+    check(await run(back), `celular ${width}x${height}: vaga ainda carregando mostra a volta`)
+    free(); hold = null
+    await until(`${title} === 'Desenvolvedora Full Stack Júnior'`)
+
+    await open('#/empresas/reavaliar/rev-antiga')
+    await until(`document.querySelector('.read')?.innerText.includes('não está mais em Reavaliar')`)
+    check(await run(back), `celular ${width}x${height}: vaga que saiu da lista mostra a volta`)
+    await goBack()
+  }
+  // a última vaga decidida no celular leva à lista
+  reviewItems = structuredClone(seedReview.slice(0, 1))
+  await open('#/empresas/reavaliar')
+  await until(`document.querySelectorAll('.queue .row').length === 1`)
+  await run(`document.querySelector('.queue .row').click()`)
+  await until(`!!${button('Manter')}`)
+  await run(`${button('Manter')}.click()`)
+  await until(`location.hash === '#/empresas/reavaliar' && document.querySelector('.queue .empty')?.innerText === 'Nada a rever.'`)
+  check(await run(`getComputedStyle(document.querySelector('.queue')).display !== 'none'`), 'celular: depois da última vaga, volta para a lista')
 })

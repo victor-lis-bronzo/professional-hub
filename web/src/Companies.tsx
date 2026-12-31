@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, dayMonth, list, plural } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
 
 type Filter = 'todas' | 'alvos' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -124,6 +124,17 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
   )
 }
 
+// Item do endereço que não está na tela: carregando, com falha ou fora da lista. No celular
+// o menu some dentro de um item, então a volta aparece sempre.
+function ItemAway({ section, position, loading, error, text }: { section: string; position: string; loading: boolean; error: string; text: string }) {
+  return (
+    <div className="scroll">
+      <DetailBar onBack={() => closeItem(section)} position={position} items={[]} />
+      {error ? <Failure text={error} /> : <p className="placeholder">{loading ? 'Carregando…' : text}</p>}
+    </div>
+  )
+}
+
 export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?: string; reviewId?: string; watchId?: string }) {
   const [companies, setCompanies] = useState<CompanySummary[]>([])
   const [reviewItems, setReviewItems] = useState<FoundJob[]>([])
@@ -144,6 +155,10 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const reviewCount = reviewItems.length
   const openId = useRef(focusId)
   openId.current = focusId
+  const openReview = useRef(reviewId)
+  openReview.current = reviewId
+  const advanced = useRef(false) // a vaga de Reavaliar abriu sozinha depois de uma decisão
+  const shownAt = useRef(-SETTLE) // quando ela apareceu
 
   const refreshList = useCallback(() => {
     return Promise.all([
@@ -265,19 +280,40 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const currentReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex] : null
   const nextReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex + 1] : undefined
 
-  const handleReviewDone = (msg: string) => {
-    const remaining = reviewItems.filter((i) => i.id !== reviewId)
+  // Tira da lista a vaga decidida e abre a anunciada na barra ou, sem próxima, a primeira.
+  // Sem nenhuma, a tela volta para a lista (efeito abaixo).
+  const handleReviewDone = (id: string, msg: string) => {
+    const at = reviewItems.findIndex((i) => i.id === id)
+    const remaining = reviewItems.filter((i) => i.id !== id)
     setReviewItems(remaining)
     setToast(msg)
-    if (remaining.length > 0) {
-      openItem('empresas/reavaliar', remaining[0].id, reviewId)
-    } else {
-      closeItem('empresas/reavaliar')
+    const following = remaining[at] ?? remaining[0]
+    if (following && openReview.current === id) {
+      advanced.current = true
+      openItem('empresas/reavaliar', following.id, id)
     }
     refreshList().catch(() => undefined)
   }
+  // A vaga abriu sozinha: leva o foco para ela, e por um instante a barra não responde.
+  const currentReviewId = currentReview?.id
+  useLayoutEffect(() => {
+    if (!currentReviewId || !advanced.current) return
+    advanced.current = false
+    shownAt.current = performance.now()
+    document.querySelector<HTMLElement>('.read .title h1')?.focus({ preventScroll: true })
+  }, [currentReviewId])
 
   const currentWatch = isWatchlist ? watchlist.companies.find((c) => c.id === watchId) ?? null : null
+
+  // O item aberto saiu da lista: volta para ela. Um endereço antigo, que nunca esteve
+  // na lista, fica como está, com o aviso e o botão de voltar.
+  const listItem = isReview ? reviewId : watchId
+  const listed = !!(isReview ? currentReview : currentWatch)
+  const seen = useRef('')
+  useEffect(() => {
+    if (listItem && listed) seen.current = listItem
+    else if (listItem && seen.current === listItem) { seen.current = ''; closeItem(scrollSection) }
+  }, [listItem, listed, scrollSection])
   const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
   const watchTotals = watchlist.totals
   const watchSub = `${plural(watchTotals.watched_companies, 'empresa observada', 'empresas observadas')}, ${plural(watchTotals.sources, 'fonte', 'fontes')}. ${plural(watchTotals.without_source, 'empresa sem fonte', 'empresas sem fonte')}`
@@ -426,16 +462,18 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
         {isReview ? (
           currentReview ? (
             <ReviewDetail
+              key={currentReview.id}
               item={currentReview}
               company={companyMap.get(currentReview.company_id)}
               minimums={minimums}
               position={`${currentReviewIndex + 1} de ${reviewItems.length}`}
               nextItem={nextReview}
+              settling={() => performance.now() - shownAt.current < SETTLE}
               onChanged={() => { refreshList().catch(() => undefined) }}
-              onDone={handleReviewDone}
+              onDone={(msg) => handleReviewDone(currentReview.id, msg)}
             />
-          ) : reviewId && loading ? (
-            <p className="placeholder">Carregando…</p>
+          ) : reviewId ? (
+            <ItemAway section="empresas/reavaliar" position="Reavaliar" loading={loading} error={error} text="Esta vaga não está mais em Reavaliar." />
           ) : reviewCount === 0 ? (
             <p className="placeholder">Nada a rever.</p>
           ) : (
@@ -453,8 +491,8 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
               onBack={() => closeItem('empresas/watchlist')}
               onChanged={handleWatchChanged}
             />
-          ) : watchId && loading ? (
-            <p className="placeholder">Carregando…</p>
+          ) : watchId ? (
+            <ItemAway section="empresas/watchlist" position="Fonte" loading={loading} error={error} text="Esta empresa não está mais na watchlist." />
           ) : watchedCompanies.length === 0 ? (
             <p className="placeholder">Nada observado. Escolha uma empresa e diga onde ela publica vagas.</p>
           ) : (
