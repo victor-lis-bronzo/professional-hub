@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário decide sobre o que falta, vê o que mudou, baixa o PDF e marca como enviada.
 
-Ainda não construído: peça 1.6 do [[plano-da-busca]].
+Construído na peça 1.6 do [[plano-da-busca]] (`web/src/Applications.tsx` e `web/src/Resume.tsx`). A ordem abaixo vale para o currículo ainda não enviado; a candidatura enviada segue como antes.
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -37,6 +37,17 @@ Ordem na página: o que falta (ou "Pronto para enviar"), o que mudou, o que a va
 | Barra desligada | `Marcar como enviada` e `Antes, decida sobre as 2 coisas que faltam` |
 | Depois de seguir | aviso `Certo, seguir sem os 2` com `Desfazer`; o bloco vai para baixo, com `Você decidiu seguir sem os 2, hoje.` |
 | Pronto | `1. Baixe o currículo em PDF`, `2. Envie no site da empresa`, `3. Volte aqui e marque como enviada` |
+| Confirmar o envio | `Você já enviou no site da empresa?`, com `Ainda não` e `Já enviei`; depois abre o próximo da lista |
+
+## Outros topos e detalhes
+- **Falta corrigir:** `Falta corrigir 1 coisa`, o que corrigir e a frase `Corrige o currículo da Oficina Lume`, para copiar. Se também falta decidir, os dois blocos aparecem.
+- **Falta revisar** (o Claude ainda não leu esta versão) e **Falta conferir o PDF** também ficam no topo, com o que fazer.
+- **Lista que mudou:** nada é aceito; a tela mostra a lista atual e diz `A lista mudou desde que você abriu. Confira os itens de novo.`
+- O dia em `Você decidiu seguir sem os 2` é o da decisão (`accepted_at` da revisão).
+- Se um item novo aparece depois da decisão, só ele volta ao topo.
+- `O que mudou` mostra só as partes que mudaram; candidatura antiga, sem esses dados, não mostra a seção. `O que a vaga pede e você tem` só mostra o que um item do Perfil comprova.
+- A conferência completa e o andamento (com vaga, empresa e anexos) começam fechados.
+- Onde o navegador não mostra PDF dentro da página (Android), o botão é `Baixar PDF`: o arquivo é salvo e não há prévia.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.
