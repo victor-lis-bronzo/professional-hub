@@ -1,7 +1,7 @@
 ---
 title: "Leitor de página de vagas"
 type: concept
-status: draft
+status: active
 tags: [vagas]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]

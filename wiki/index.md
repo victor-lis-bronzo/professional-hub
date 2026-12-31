@@ -107,7 +107,7 @@ updated: 2026-12-31
 - [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: active
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: draft
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: draft
-- [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: draft
+- [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: active
 
 ## Decisões
 - [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1
@@ -244,7 +244,7 @@ updated: 2026-12-31
 - [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: completed · issue: #205
 - [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: completed · issue: #206
 - [[coletor-resumo-e-ordem-das-novas]] — Resumo curto e ordem explicada para as vagas novas · vertical: integracoes · status: planned · issue: #207
-- [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: planned · issue: #208
+- [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: in_progress · issue: #208
 - [[coletor-mesma-vaga-uma-vez]] — Contar a mesma vaga uma vez só · vertical: integracoes · status: planned · issue: #210
 - [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: planned · issue: #211
 - [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: planned · issue: #212
