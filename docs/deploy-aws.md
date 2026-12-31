@@ -141,7 +141,7 @@ admin**, Target → Include by pattern `v*`, marque **Restrict creations**, **Re
 
 **Main** (New branch ruleset): nome `main`, **Active**, Target → **Include default branch**,
 marque **Restrict deletions**, **Block force pushes** e **Require a pull request before
-merging** (0 aprovações) e **Require status checks to pass** com o check `test`. Esta importa: o `deploy.yml` da `main` é o que a AWS aceita.
+merging** (0 aprovações) e **Require status checks to pass** com o check `Testes aprovados`. É o último job do `ci.yml`: ele junta as quatro camadas (base, hub, telas e pacote) e falha se alguma falhar ou for pulada. Se mudar o nome dele no workflow, mude a regra. Esta importa: o `deploy.yml` da `main` é o que a AWS aceita.
 
 Em Settings → **Actions** → **General**: **Require approval for all external contributors** e,
 em Workflow permissions, **Read repository contents**.
