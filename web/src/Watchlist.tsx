@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { call, type CompanySource, type SourcePlatform, type SourceStatus, type WatchlistCompany, type WatchlistSource, type WatchPriority } from './api'
-import { DetailBar, Failure, capital, dayMonth, daysAgo, plural, toDate } from './ui'
+import { DetailBar, Failure, LoadFailure, capital, dayMonth, daysAgo, plural, toDate } from './ui'
 
 export function platformLabel(p: SourcePlatform): string {
   if (p === 'greenhouse') return 'Greenhouse'
@@ -213,6 +213,8 @@ export function SourcesSection({
   watched,
   priority,
   sources,
+  loadError = null,
+  onRetry = () => undefined,
   onChanged,
   onBack,
   isWatchlistView,
@@ -221,7 +223,9 @@ export function SourcesSection({
   companyId: string
   watched: boolean
   priority: WatchPriority
-  sources: WatchlistSource[]
+  sources?: WatchlistSource[] // ausente enquanto a watchlist não carregou
+  loadError?: Error | null
+  onRetry?: () => void
   onChanged: (msg?: string) => void
   onBack?: () => void
   isWatchlistView?: boolean
@@ -252,7 +256,8 @@ export function SourcesSection({
       <section className="pair">
         <div>
           <h2>{isWatchlistView ? 'Fontes' : 'Fontes de vagas'}</h2>
-          {sources.length === 0 ? (
+          <LoadFailure error={loadError} onRetry={onRetry} />
+          {!sources ? !loadError && <p className="none">Carregando…</p> : sources.length === 0 ? (
             <p className="none">Nenhuma fonte cadastrada.</p>
           ) : (
             <ul className="records">

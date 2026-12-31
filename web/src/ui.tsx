@@ -168,3 +168,11 @@ export function Toast({ text, onEnd }: { text: string; onEnd: () => void }) {
 }
 
 export const Failure = ({ text }: { text: string }) => text ? <div role="alert" className="alert err">{text}</div> : null
+
+// Falha ao carregar: diz o que faltou e oferece repetir. Falha de uma ação continua em Failure.
+// Se o item não existe mais (404), repetir não adianta.
+export function LoadFailure({ error, text = 'Não foi possível carregar.', onRetry }: { error: Error | null; text?: string; onRetry: () => void }) {
+  if (!error) return null
+  if ((error as { status?: number }).status === 404) return <Failure text="Este item não existe mais." />
+  return <div role="alert" className="alert err">{text} <button className="link" onClick={onRetry}>Tentar de novo</button></div>
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, scopeName, type OAuthClient } from './api'
-import { Failure, ask, day, hour } from './ui'
+import { Failure, LoadFailure, ask, day, hour } from './ui'
 
 function Copyable({ label, value, onFail }: { label: string; value: string; onFail: (m: string) => void }) {
   return (
@@ -21,10 +21,11 @@ export default function OAuthClients({ scopes, version }: { scopes: string[]; ve
   const [chosen, setChosen] = useState<string[]>([])
   const [created, setCreated] = useState<{ id: string; secret: string } | null>(null)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState<Error | null>(null)
   const [loaded, setLoaded] = useState(false)
 
   const load = () => call<{ clients: OAuthClient[] }>('GET', '/oauth-clients')
-    .then((r) => { setClients(r.clients); setLoaded(true) }).catch((e: Error) => setError(e.message))
+    .then((r) => { setClients(r.clients); setLoaded(true); setLoadError(null) }).catch(setLoadError)
   useEffect(() => { load() }, [version])
   const run = (p: Promise<unknown>) => p.then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))
 
@@ -37,6 +38,7 @@ export default function OAuthClients({ scopes, version }: { scopes: string[]; ve
       <h2>Conexão por login (OAuth)</h2>
       <p className="help">Para aplicativos que pedem ID e chave secreta do cliente, como o Gemini. Cole lá este endereço, copie a URI de redirecionamento do aplicativo e crie o cliente aqui.</p>
       <Failure text={error} />
+      <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
       <Copyable label="URL do servidor MCP" value={`${window.location.origin}/mcp`} onFail={setError} />
       {created && (
         <div role="status" className="note secret">

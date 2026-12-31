@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { call, type ItemChange, type Profile, type ProfileCategory, type ProfileItem, type ProfileQuestion } from './api'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dayMonth, plural, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, day, dayMonth, plural, type Action } from './ui'
 
 const statuses: Record<string, string> = { confirmado: 'Confirmado por mim', medido: 'Medido', falta_confirmar: 'Falta confirmar' }
 const places: Record<string, string> = { publico: 'Público', curriculo: 'Só em currículo', interno: 'Interno' }
@@ -53,11 +53,12 @@ const DOUBTS = '_duvidas', NEW = '_nova'
 export default function ProfilePage({ focusId }: { focusId?: string }) {
   const [data, setData] = useState<Profile | null>(null)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState<Error | null>(null)
   const [said, setSaid] = useState('')
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState<string | null>(null) // id do item, 'new' ou 'category'
 
-  const load = useCallback(() => call<Profile>('GET', '/profile').then((p) => { prune(p); setData(p) }).catch((e: Error) => setError(e.message)), [])
+  const load = useCallback(() => call<Profile>('GET', '/profile').then((p) => { prune(p); setData(p); setLoadError(null) }).catch(setLoadError), [])
   useEffect(() => { load() }, [load])
   // Para onde o foco vai depois que o formulário ou o botão usado sai da tela:
   // seletores separados por "|", do preferido ao de reserva.
@@ -124,14 +125,15 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
     } catch (e) { setError((e as Error).message) }
   }
 
-  const props = { data: data!, busy, editing, open, run }
+  const stale = <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
+  const props = { data: data!, busy, editing, open, run, stale }
   return (
     <div className={focusId ? 'split wide has-item' : 'split wide'}>
       <section className="queue" aria-label="Perfil">
         <Head n={data ? doubts.length || total : undefined}
           title={!data ? 'Perfil' : doubts.length ? (doubts.length === 1 ? 'dúvida do agente' : 'dúvidas do agente') : total === 1 ? 'item no perfil' : 'itens no perfil'}
-          sub={!data ? (error ? 'Não foi possível carregar' : 'Carregando…') : `${doubts.length ? plural(total, 'item', 'itens') + ' no perfil. ' : ''}O que os agentes usam nos seus currículos.`} />
-        {!focusId && <Failure text={error} />}
+          sub={!data ? (loadError ? '' : 'Carregando…') : `${doubts.length ? plural(total, 'item', 'itens') + ' no perfil. ' : ''}O que os agentes usam nos seus currículos.`} />
+        {!focusId && <><Failure text={error} />{stale}</>}
         {data && total === 0 && <p className="empty">Peça a um agente ligado ao hub para importar o que você já tem, ou abra uma categoria e adicione.</p>}
         {data && (<>
           {doubts.length > 0 && row(DOUBTS, 'Dúvidas do agente', 'Esperam a sua resposta', doubts.length, true)}
@@ -158,7 +160,7 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
               : data && category ? <Category {...props} error={error} category={category} />
                 : (<>
                   {focusId && <DetailBar onBack={() => closeItem('perfil')} items={[]} />}
-                  {error ? <Failure text={error} /> : <p className="placeholder">{data ? 'Esta categoria não existe mais.' : 'Carregando…'}</p>}
+                  {loadError ? focusId && stale : <p className="placeholder">{data ? 'Esta categoria não existe mais.' : 'Carregando…'}</p>}
                 </>)}
         </article>
       </div>
@@ -171,10 +173,11 @@ type Shared = {
   data: Profile; busy: boolean; error: string
   editing: string | null; open: (v: string | null, focus?: string) => void
   run: (p: Promise<unknown>, done: string, focus?: string) => Promise<boolean>
+  stale: ReactNode // aviso de que o perfil não foi recarregado
 }
 
 /* ---------- dúvidas do agente ---------- */
-function Doubts({ data, busy, error, run }: Shared) {
+function Doubts({ data, busy, error, run, stale }: Shared) {
   const [asked, setAsked] = useState('')
   const answer = (q: ProfileQuestion, accept: boolean) => {
     setAsked(q.id)
@@ -182,6 +185,7 @@ function Doubts({ data, busy, error, run }: Shared) {
   }
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={[]} />
+    {stale}
     <header className="title"><h1 tabIndex={-1}>Dúvidas do agente</h1><p>Ele guardou o que tinha certeza e parou nestes pontos. Nada muda até você responder.</p></header>
     {!data.questions.some((q) => q.id === asked) && <Failure text={error} />}
     {data.questions.length === 0 && <p className="none">Nenhuma dúvida. Quando o agente tiver uma, ela aparece aqui.</p>}
@@ -217,7 +221,7 @@ function Changes({ q }: { q: ProfileQuestion }) {
 }
 
 /* ---------- categoria ---------- */
-function Category({ data, busy, error, editing, open, run, category: c }: Shared & { category: ProfileCategory }) {
+function Category({ data, busy, error, editing, open, run, stale, category: c }: Shared & { category: ProfileCategory }) {
   const items = data.items.filter((i) => i.category_id === c.id)
   const menu: Action[] = [
     { label: 'Renomear categoria', run: () => open('category') },
@@ -238,6 +242,7 @@ function Category({ data, busy, error, editing, open, run, category: c }: Shared
   const add = '[data-add]', edit = (id: string) => `[data-edit="${id}"]|.read h1` // o item pode ter mudado de categoria
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={menu} />
+    {stale}
     {!editing && <Failure text={error} />}
     {editing === 'category'
       ? <CategoryForm title="Renomear categoria" draft={'name:' + c.id} category={c} busy={busy} error={error} submit="Salvar categoria" onCancel={cancel('name:' + c.id, '.read h1')}
@@ -345,10 +350,11 @@ function CategoryForm({ title, draft: key, category, busy, error, submit, onSave
   )
 }
 
-function NewCategory({ busy, error, run }: Shared) {
+function NewCategory({ busy, error, run, stale }: Shared) {
   const made = useRef('')
   return (<>
     <DetailBar onBack={() => closeItem('perfil')} position="Perfil" items={[]} />
+    {stale}
     <CategoryForm title="Nova categoria" draft="category" busy={busy} error={error} submit="Criar categoria" onCancel={() => { drafts.delete('category'); closeItem('perfil') }}
       onSave={async (body) => {
         const p = call<ProfileCategory>('POST', '/profile/categories', body).then((c) => { made.current = c.slug })

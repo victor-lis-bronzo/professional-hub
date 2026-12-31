@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from './api'
 import { SubHead } from './More'
-import { Failure, day, hour } from './ui'
+import { Failure, LoadFailure, day, hour } from './ui'
 
 type Item = { kind: string; id: string; label: string; deleted_at: string }
 const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', anotacao: 'Anotação', perfil: 'Item do perfil' }
@@ -10,7 +10,8 @@ const kinds: Record<string, string> = { vaga: 'Vaga', anexo: 'Anexo ou link', an
 export default function TrashPage() {
   const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState('')
-  const load = () => call<{ items: Item[] }>('GET', '/trash').then((r) => setItems(r.items ?? [])).catch((e: Error) => setError(e.message))
+  const [loadError, setLoadError] = useState<Error | null>(null)
+  const load = () => call<{ items: Item[] }>('GET', '/trash').then((r) => { setItems(r.items ?? []); setLoadError(null) }).catch(setLoadError)
   useEffect(() => { load() }, [])
   const restore = (i: Item) => call('POST', `/trash/${i.kind}/${i.id}/restore`).then(() => { setError(''); load() }).catch((e: Error) => setError(e.message))
   return (
@@ -18,6 +19,7 @@ export default function TrashPage() {
       <SubHead title="Lixeira" sub="O que foi apagado pode voltar até o fim da retenção (30 dias por padrão)." />
       <div className="body">
         <Failure text={error} />
+        <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
         <ul className="records">
           {(items ?? []).map((i) => (
             <li key={i.id}>
