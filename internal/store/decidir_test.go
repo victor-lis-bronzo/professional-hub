@@ -211,3 +211,49 @@ func TestColetadasENovoRegistroDaBarrada(t *testing.T) {
 		t.Fatalf("a barrada continua no grupo: %v %v", found(waiting), err)
 	}
 }
+
+// A vaga que entra junto com uma candidatura não é barrada pela nota mínima: o usuário já
+// decidiu se candidatar. A comum, mesmo com currículo pronto, é barrada se a empresa cair.
+func TestMinimoENaCandidatura(t *testing.T) {
+	s := newScene(t)
+	low := map[string]Rating{RatingHours: {n(3), "relato novo"}}
+	fitOf := func(t *testing.T, id string) Job {
+		t.Helper()
+		d, err := s.r.GetJob(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err = s.r.RateCompanyMany(ctx, d.Job.CompanyID, low, nil, nil, ActorUser); err != nil {
+			t.Fatal(err)
+		}
+		if d, err = s.r.GetJob(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		return d.Job
+	}
+	t.Run("BR-033 a que entrou com candidatura não é barrada", func(t *testing.T) {
+		res, err := s.r.CreateApplication(ctx, appInput("https://boreal.example.com/vaga/1", "Dev"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := fitOf(t, res.Application.JobID)
+		if got.Fit.Group == GroupBelow || !got.PendingApplication {
+			t.Fatalf("%+v", got.Fit)
+		}
+		if _, err = s.r.ReleaseJob(ctx, got.ID, "x"); !errors.Is(err, ErrTransition) {
+			t.Fatalf("não há o que liberar: %v", err)
+		}
+	})
+	t.Run("BR-033 a comum com currículo pronto é barrada", func(t *testing.T) {
+		j, err := s.register(s.big.ID, n(9), n(9), n(9), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.r.CreateApplication(ctx, ApplicationInput{JobID: j.ID, CVData: appInput("", "").CVData, TemplateVersion: "v1", CompilerVersion: "c"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := fitOf(t, j.ID); got.Fit.Group != GroupBelow || !got.PendingApplication {
+			t.Fatalf("%+v", got.Fit)
+		}
+	})
+}

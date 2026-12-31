@@ -35,6 +35,7 @@ Especificação: [[tela-para-decidir]].
 | `tela-para-decidir/T5` | `web/checks/decidir.mjs` | green | 8 a 10, 6 e 7, até 5 |
 | `tela-para-decidir/T6` | `web/checks/decidir.mjs` | green | "Manter na lista" |
 | `tela-para-decidir/T7` | `web/checks/decidir.mjs` | green | as duas frases |
+| `BR-006/E1` | `web/checks/decidir.mjs` | green | aviso de possível repetição, com link para a outra vaga |
 
 ## Arquivos previstos
 - `web/src/Jobs.tsx`

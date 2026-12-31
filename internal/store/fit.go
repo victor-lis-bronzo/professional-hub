@@ -164,7 +164,8 @@ func (ru rules) fit(j Job, companyRatings map[string]CompanyRating) Fit {
 		case p.Min == nil:
 		case p.Score == nil:
 			f.Missing = append(f.Missing, pointNames[p.Key])
-		case *p.Score < *p.Min && !j.released(p):
+		// quem entra junto com uma candidatura já decidiu: a nota mínima não barra (BR-033)
+		case *p.Score < *p.Min && j.Origin != OriginApplication && !j.released(p):
 			below = true
 		}
 	}

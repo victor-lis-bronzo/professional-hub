@@ -433,6 +433,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 watch={<CompanyWatch key={view.company.id} companyId={view.company.id} inCompany />}
                 research={<Research id="fontes" notes={view.company.notes} links={view.company.links} onRemove={removeLink} />} />
               {why && <Why job={job} entry={view.entry} onClose={() => setWhy(false)} />}
+              {(view.duplicates ?? []).length > 0 && (
+                <div className="note"><div><b>Possível repetição</b><p>{view.duplicates!.map((d, i) => <span key={d.id}>{i > 0 && ', '}<a href={`#/vagas/${d.id}`}>{d.title}</a> ({statusText(d.status)})</span>)}. A vaga foi registrada mesmo assim.</p></div></div>
+              )}
               <section className="pair"><div>
                 <h2>A vaga</h2>
                 {facts.length > 0

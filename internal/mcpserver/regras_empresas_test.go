@@ -73,7 +73,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 			Title:       "Dev 3",
 			CompanyName: "Empresa Aurora",
 			URL:         "https://vagas.example.com/aurora/e1-3",
-			Origin:      "candidatura",
+			Origin:      "manual",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -113,7 +113,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 			Title:       "Dev Outro Time",
 			CompanyName: "Empresa Aurora",
 			URL:         "https://vagas.example.com/aurora/e2-other",
-			Origin:      "candidatura",
+			Origin:      "manual",
 		})
 		if err != nil {
 			t.Fatal(err)

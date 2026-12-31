@@ -36,7 +36,7 @@ async function api(req, url, send) {
     if (action === 'discard/reject') delete one.discard_suggested_reason
     return send(200, one)
   }
-  if (one) return send(200, { job: one, company: { id: 'e', name: 'Empresa Aurora' }, events: [], applications: [], facts: { work_mode: { value: 'remoto' } } })
+  if (one) return send(200, { job: one, company: { id: 'e', name: 'Empresa Aurora' }, events: [], applications: [], facts: { work_mode: { value: 'remoto' } }, duplicates: one.duplicates })
   if (url.pathname === '/api/jobs') {
     await new Promise((ok) => setTimeout(ok, slow))
     const status = url.searchParams.get('status')
@@ -125,7 +125,26 @@ await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
     check(titles.join(';') === 'Combina com você;Combina em parte;Combina pouco', `tela-para-decidir/T5 ${at}: os títulos das notas 9, 6 e 4`, titles.join(';'))
     check(await fits() && !banned.test(await run(`document.body.innerText`)), `${at}: a vaga não vaza para o lado nem usa palavra proibida`)
 
+    // o aviso de possível repetição continua na página
+    reset(all())
+    jobs.find((j) => j.id === 'nove').duplicates = [job('seis')]
+    await show('nove')
+    const repeated = await run(`[...document.querySelectorAll('.read .note')].find((n) => n.innerText.includes('Possível repetição'))?.innerText.replace(/\\s+/g, ' ') ?? ''`)
+    const link = await run(`[...document.querySelectorAll('.read .note a')].find((a) => a.innerText === 'Vaga seis')?.getAttribute('href') ?? ''`)
+    check(repeated === 'Possível repetição Vaga seis (para decidir). A vaga foi registrada mesmo assim.' && link === '#/vagas/seis' && await fits(),
+      `BR-006/E1 ${at}: a vaga avisa a possível repetição, com link para a outra`, `${repeated} | ${link}`)
+
+    // quem entrou com uma candidatura não é barrada pela nota mínima
+    reset([job('junto', { origin: 'candidatura', pending_application: true, fit: fit('primeiro', { points: points({ horario: 3 }) }) })])
+    await show('junto')
+    await run(`document.querySelector('.dhead .menu > button').click()`)
+    await press('Por que entrou?')
+    await until(`!!document.querySelector('#por-que-entrou')`)
+    check((await headings()).join() === 'Já tem currículo, 1' && (await tab()).replace(/\D/g, '') === '1' && (await text('.bar')).includes('Aprovar')
+      && !(await text('#por-que-entrou')).includes('não entraria'), `BR-033 ${at}: entrou com candidatura, fica em "Já tem currículo" com "Aprovar"`, await text('.read'))
+
     // manter na lista
+    reset(all())
     await show('sugerida')
     check((await text('.banner.suggestion')).includes('O Claude sugere descartar') && !(await text('.bar')).includes('Aprovar'), `${at}: a sugerida mostra o motivo e não tem "Aprovar"`, await text('.bar'))
     await press('Manter na lista')

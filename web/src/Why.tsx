@@ -72,7 +72,7 @@ export function Why({ job, entry, onClose }: { job: Job; entry?: Entry; onClose:
       {entry && <ol className="trail">{steps(entry).map((s) => (
         <li key={s.title} className={'step-' + s.kind}><i><Icon name={icon[s.kind]} size={18} /></i><div><b>{s.title}</b><p>{s.text}</p></div></li>
       ))}</ol>}
-      {points.some(isBelow) && <p className="today"><b>Pela regra de hoje, não entraria.</b> {todayText(points)}</p>}
+      {job.origin !== 'candidatura' && points.some(isBelow) && <p className="today"><b>Pela regra de hoje, não entraria.</b> {todayText(points)}</p>}
       {decision[job.status] && <p className="help">{decision[job.status]}</p>}
       <p className="go"><a href="#/criterio/fluxo">Ver o fluxo dos critérios</a><a href="#/criterio">Mudar os critérios</a></p>
     </section>
