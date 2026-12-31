@@ -764,6 +764,23 @@ func TestPaginaPrazoELimite(t *testing.T) {
 	})
 }
 
+// A contagem fecha nas 100 primeiras ligadas, e a 101ª não é pedida.
+func TestPaginaLimiteDeLigadasComContagemFechadaNaoEOK(t *testing.T) {
+	m := map[string]string{}
+	first := fmt.Sprintf("<p>%d vagas abertas</p>", maxLinked)
+	for i := range maxLinked + 1 {
+		first += fmt.Sprintf(`<a href="/vagas/%d">x</a>`, i)
+		m[fmt.Sprintf("aurora.example.com/vagas/%d", i)] = pagina("", vaga(i))
+	}
+	m["aurora.example.com/vagas"] = pagina(first)
+	synctest.Test(t, func(t *testing.T) {
+		r, err := newClient(pages(m, nil)).Fetch(t.Context(), Source{Platform: store.SourcePlatformPage, URL: site})
+		if err != nil || len(r.Postings) != maxLinked || r.Announced != maxLinked || r.Complete || r.Reason == "" {
+			t.Errorf("BR-051: %d de %d, %v %q %v", len(r.Postings), r.Announced, r.Complete, r.Reason, err)
+		}
+	})
+}
+
 func TestPaginaNaoRespondeATempo(t *testing.T) {
 	got, took := testar(t, func(r *http.Request) (*http.Response, error) {
 		<-r.Context().Done()
@@ -1116,6 +1133,126 @@ func TestPaginaVagaSumidaNaoEOK(t *testing.T) {
 		got, _ := testar(t, pages(m, nil), site)
 		if got.Result != ResultPartial || got.Count != 3 {
 			t.Errorf("BR-051 %s: %+v", name, got)
+		}
+	}
+}
+
+// Cada ponto do leitor que descarta algo, com outra vaga (a 9) fechando a contagem em 3 de 3:
+// a leitura não pode aparecer como completa (BR-051).
+func TestPaginaDescarteNaoEOK(t *testing.T) {
+	const host = "aurora.example.com"
+	text := "<p>3 vagas abertas</p>"
+	a := func(links ...string) (out string) {
+		for _, l := range links {
+			out += `<a href="` + l + `">x</a>`
+		}
+		return
+	}
+	item := func(u string) string { return fmt.Sprintf(`{"@type":"ListItem","url":%q}`, u) }
+	job := func(fields string) string { return `{"@type":"JobPosting",` + fields + `}` }
+	three := vaga(1) + "," + vaga(2) + "," + vaga(9)
+	inline := "[" + three + "]"
+	all := a("/vagas/1", "/vagas/2", "/vagas/3", "/vagas/9")
+	linked := func(third string) map[string]string {
+		return map[string]string{"/vagas": pagina(text + all), "/vagas/3": third}
+	}
+	page := func(body string) map[string]string { return map[string]string{"/vagas": body} }
+	products := func(n int) string {
+		return `{"@type":"ItemList","itemListElement":[` + strings.Repeat(`"/produtos/1",`, n-1) + `"/produtos/1"]}`
+	}
+	noTitle := `{"@type":"JobPosting"}`
+	invalid := `{"@type":"JobPosting","title":"x`
+	long := strings.Repeat("a", maxField+1)
+
+	for name, m := range map[string]map[string]string{
+		// a contagem fecha na própria página
+		"itens de lista demais":                     page(pagina("", list(3, three), products(maxLinks-3), list(60, item("/vagas/4")))),
+		"links demais":                              page(pagina(text+strings.Repeat(`<a href="#">x</a>`, maxLinks+1), inline)),
+		"link longo demais":                         page(pagina(text+a("/vagas/"+strings.Repeat("a", maxURL)), inline)),
+		"link que não é um endereço":                page(pagina(text+a("/vagas/%zz"), inline)),
+		"lista com endereço de outro site":          page(pagina("", list(3, item("https://brisa.example.com/vagas/3")), inline)),
+		"lista com endereço sem https":              page(pagina("", list(3, item("http://aurora.example.com/vagas/3")), inline)),
+		"lista com item vazio":                      page(pagina("", list(3, three+`,{"@type":"ListItem","position":4}`))),
+		"lista com vaga que falha":                  page(pagina("", list(3, item("/vagas/3")), inline)),
+		"link <a> com vaga que falha":               page(pagina(text+a("/vagas/3"), inline)),
+		"lista de um texto só":                      page(pagina("", `{"@type":"ItemList","numberOfItems":3,"itemListElement":"/vagas/3"}`, inline)),
+		"vaga sem título":                           page(pagina("", list(3, vaga(1)+","+vaga(2)+","+noTitle), vaga(9))),
+		"vaga sem título fora da lista":             page(pagina(text, inline, noTitle)),
+		"vaga sem título dentro de outra":           page(pagina(text, "["+vaga(1)+","+vaga(2)+","+job(`"title":"Vaga 9","identifier":"v9","isRelatedTo":`+noTitle)+"]")),
+		"bloco inválido com JobPosting":             page(pagina(text, inline, invalid)),
+		"bloco inválido com ItemList":               page(pagina(text, inline, `{"@type":"ItemList","numberOfItems":60,`)),
+		"sobra depois do primeiro valor":            page(pagina(text, inline+vaga(3))),
+		"script sem fim":                            page(pagina(text, inline) + `<script type="application/ld+json">` + vaga(3)),
+		"comentário sem fim":                        page(pagina(text, inline) + `<!-- ` + a("/vagas/3")),
+		"vagas demais":                              page(pagina(fmt.Sprintf("<p>%d vagas abertas</p>", maxPostings), "["+distinct(maxPostings+1)+"]")),
+		"total que não é número":                    page(pagina(text, inline, `{"@type":"ItemList","numberOfItems":"60+"}`)),
+		"total em texto grande demais":              page(pagina(text+"<p>99999999999999999999 vagas abertas</p>", inline)),
+		"total zero e total três":                   page(pagina(text, inline, list(0, ""))),
+		"continua em outra página":                  page(pagina(text+`<a rel="next" href="?p=2">mais</a>`, inline)),
+		"título cortado":                            page(pagina(text, "["+vaga(1)+","+vaga(2)+","+job(`"identifier":"v9","title":"`+long+`"`)+"]")),
+		"identificador cortado":                     page(pagina(text, "["+vaga(1)+","+vaga(2)+","+job(`"title":"Vaga 9","identifier":"`+long+`"`)+"]")),
+		"repetida sem identificador":                page(pagina(text, "["+vaga(1)+","+job(`"title":"Dev"`)+","+job(`"title":"Dev"`)+"]")),
+		"mesmo identificador com títulos":           page(pagina(text, "["+vaga(1)+","+vaga(2)+","+job(`"title":"Vaga dois","identifier":"v2"`)+"]")),
+		"mesmo identificador em outro local":        page(pagina(text, "["+three+","+job(`"title":"Vaga 9","identifier":"v9","jobLocation":{"address":"Recife"}`)+"]")),
+		"mesmo identificador em endereço diferente": page(pagina(text, "["+vaga(1)+","+vaga(2)+","+job(`"title":"Dev","identifier":"d","url":"/x/3"`)+","+job(`"title":"Dev","identifier":"d","url":"/x/4"`)+"]")),
+
+		// a contagem fecha com as ligadas
+		"ligada que falha":                  linked(""),
+		"ligada sem JobPosting":             linked(pagina("<h1>Vaga</h1>")),
+		"ligada proibida no robots.txt":     {"/vagas": pagina(text + all), "/vagas/3": pagina("", vaga(3)), "/robots.txt": "User-agent: *\nDisallow: /vagas/3"},
+		"ligada que vai para outro site":    linked("->https://brisa.example.com/vagas/3"),
+		"ligada que vai para a rede":        linked("->https://10.0.0.1/vagas/3"),
+		"ligada que não para de ir":         linked("->/vagas/3"),
+		"ligada que volta para a lista":     linked("->/vagas"),
+		"ligada que vai para a vaga 2":      linked("->/vagas/2"),
+		"ligada que vai para a 2, antes":    {"/vagas": pagina(text + a("/vagas/3", "/vagas/1", "/vagas/2", "/vagas/9")), "/vagas/3": "->/vagas/2"},
+		"ligada grande demais":              linked(strings.Repeat("a", maxPage+1)),
+		"ligada com a vaga 2":               linked(pagina("", vaga(2))),
+		"ligada com bloco inválido e outra": {"/vagas": pagina(text + a("/vagas/1", "/vagas/2", "/vagas/3")), "/vagas/3": pagina("", invalid, vaga(9))},
+		"ligada sem título e outra":         {"/vagas": pagina(text + a("/vagas/1", "/vagas/2", "/vagas/3")), "/vagas/3": pagina("", noTitle, vaga(9))},
+		"ligada com links demais":           {"/vagas": pagina(text + a("/vagas/1", "/vagas/2", "/vagas/9")), "/vagas/9": pagina(strings.Repeat(`<a href="#">x</a>`, maxLinks+1), vaga(9))},
+		"ligada que lista outra vaga":       {"/vagas": pagina(text + a("/vagas/1", "/vagas/2", "/vagas/9")), "/vagas/9": pagina("", vaga(9), list(1, item("/vagas/3")))},
+		"ligada parecida com a da página": {"/vagas": pagina(text+a("/vagas/2", "/vagas/3", "/vagas/9"), job(`"title":"Dev"`)),
+			"/vagas/3": pagina("", job(`"title":"Dev","identifier":"v3"`))},
+	} {
+		site3 := map[string]string{host + "/vagas/1": pagina("", vaga(1)), host + "/vagas/2": pagina("", vaga(2)), host + "/vagas/9": pagina("", vaga(9))}
+		for path, body := range m {
+			if body != "" {
+				site3[host+path] = body
+			}
+		}
+		got, _ := testar(t, pages(site3, nil), site)
+		if got.Result != ResultPartial || got.Count != got.Announced || got.Reason == "" {
+			got.Examples = nil
+			t.Errorf("BR-051 %s: %+v", name, got)
+		}
+	}
+}
+
+// O que não esconde vaga nenhuma não impede o ok.
+func TestPaginaSemDescarteEOK(t *testing.T) {
+	text := "<p>3 vagas abertas</p>"
+	item := func(u string) string { return fmt.Sprintf(`{"@type":"ListItem","url":%q}`, u) }
+	listed := list(3, item("/vagas/1")+","+item("/vagas/2")+","+item("/vagas/3"))
+	slash := `<a href="/vagas/1/">1</a>`
+	for name, c := range map[string]struct{ first, slash string }{
+		"bloco ruim que não é de vaga":   {pagina(text, "["+vagas(3)+"]", `{"@type":"Organization",`, `{"@type":"BreadcrumbList","itemListElement":[`), ""},
+		"lista de produtos":              {pagina("", list(3, vagas(3)), list(60, `"/produtos/1"`)), ""},
+		"vagas na página e na lista":     {pagina("", listed, "["+vagas(3)+"]"), ""},
+		"comentário curto":               {"<!-->" + pagina(text, "["+vagas(3)+"]"), ""},
+		"barra no fim que redireciona":   {pagina(slash, listed), "->/vagas/1"},
+		"barra no fim, na ordem inversa": {pagina(text + slash + `<a href="/vagas/1">1</a><a href="/vagas/2">2</a><a href="/vagas/3">3</a>`), "->/vagas/1"},
+		"barra no fim, a mesma página":   {pagina(slash, listed), pagina("", vaga(1))},
+	} {
+		m := map[string]string{"aurora.example.com/vagas": c.first}
+		for i := 1; i <= 3; i++ {
+			m[fmt.Sprintf("aurora.example.com/vagas/%d", i)] = pagina("", vaga(i))
+		}
+		if c.slash != "" {
+			m["aurora.example.com/vagas/1/"] = c.slash
+		}
+		if got, _ := testar(t, pages(m, nil), site); got.Result != ResultOK || got.Count != 3 || got.Announced != 3 {
+			t.Errorf("%s: %+v", name, got)
 		}
 	}
 }

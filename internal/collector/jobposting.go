@@ -249,15 +249,18 @@ type page struct {
 	unsure    bool     // o total é aproximado ("mais de 12") ou há totais diferentes
 	none      bool     // a lista de vagas da página é declarada vazia
 	more      bool     // a lista continua em outra página (rel="next")
-	broken    bool     // um bloco ou uma vaga não deu para ler
+	broken    bool     // um bloco não deu para ler
+	lost      bool     // uma vaga da página não deu para ler
 	truncated bool     // passou de maxPostings
-	skipped   bool     // um link ou item de lista ficou sem ser examinado
+	skipped   bool     // um link, um item de lista ou um pedaço da página ficou sem ser examinado
 }
 
 var (
-	ldType   = regexp.MustCompile(`(?i)\btype\s*=\s*["']?application/ld\+json`)
-	anchor   = regexp.MustCompile(`(?is)<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
-	relNext  = regexp.MustCompile(`(?i)<(?:a|link)\b[^>]*?\brel\s*=\s*["']?(?:[^"'>]*\s)?next\b`)
+	ldType  = regexp.MustCompile(`(?i)\btype\s*=\s*["']?application/ld\+json`)
+	anchor  = regexp.MustCompile(`(?is)<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
+	relNext = regexp.MustCompile(`(?i)<(?:a|link)\b[^>]*?\brel\s*=\s*["']?(?:[^"'>]*\s)?next\b`)
+	// em um bloco que não deu para ler: pode ser uma vaga ou uma lista delas (e o total)
+	citesJob = regexp.MustCompile(`(?i)JobPosting|\bItemList\b`)
 	jobsPath = regexp.MustCompile(`(?i)/(?:(?:vagas?|jobs?|positions?|openings?|oportunidades?)/[^/]|(?:vaga|job)-)`)
 
 	// só formas que falam do total da lista ("2 vagas" sozinho pode ser de um anúncio); o
@@ -281,7 +284,7 @@ func (p *page) total(n int) {
 
 func parsePage(body string, at *url.URL) page {
 	p := page{url: at, address: at.String()}
-	markup := visible(body, func(attrs, block string) {
+	markup, whole := visible(body, func(attrs, block string) {
 		if !ldType.MatchString(attrs) {
 			return
 		}
@@ -293,11 +296,16 @@ func parsePage(body string, at *url.URL) page {
 		d := json.NewDecoder(bytes.NewReader([]byte(block)))
 		d.UseNumber()
 		if err := d.Decode(&data); err != nil {
-			p.broken = true
+			p.broken, p.lost = true, p.lost || citesJob.MatchString(block)
 			return
 		}
 		p.walk(data)
+		// o que sobra depois do primeiro valor não é lido
+		if rest := block[d.InputOffset():]; citesJob.MatchString(rest) {
+			p.broken, p.lost = true, true
+		}
 	})
+	p.skipped = p.skipped || !whole
 	p.more = relNext.MatchString(markup)
 	anchors := anchor.FindAllStringSubmatch(markup, maxLinks+1)
 	if len(anchors) > maxLinks {
@@ -313,7 +321,9 @@ func parsePage(body string, at *url.URL) page {
 		for _, m := range re.FindAllStringSubmatch(text, -1) {
 			n, err := strconv.Atoi(strings.NewReplacer(".", "", ",", "").Replace(m[2]))
 			switch {
-			case err != nil || n == 0: // "0 vagas" solto é o que aparece antes de a lista carregar
+			case err != nil: // um número grande demais
+				p.unsure = true
+			case n == 0: // "0 vagas" solto é o que aparece antes de a lista carregar
 			case m[1] != "":
 				p.unsure = true
 			default:
@@ -321,6 +331,7 @@ func parsePage(body string, at *url.URL) page {
 			}
 		}
 	}
+	p.unsure = p.unsure || p.none && p.announced != 0
 	// com links de vaga, um zero declarado não é de confiança
 	p.none = p.none && p.announced == 0 && len(p.anchors) == 0
 	return p
@@ -334,8 +345,12 @@ func (p *page) resolve(ref string) *url.URL {
 		p.skipped = p.skipped || !strings.HasPrefix(ref, "data:")
 		return nil
 	}
+	if ref == "" {
+		return nil
+	}
 	u, err := p.url.Parse(strings.TrimSpace(ref))
-	if err != nil || ref == "" {
+	if err != nil {
+		p.skipped = true
 		return nil
 	}
 	if err := checkPage(u); err != nil || !sameSite(p.url, u) {
@@ -365,7 +380,6 @@ func (p *page) walk(v any) {
 	case map[string]any:
 		if typed(v, "JobPosting") {
 			p.add(v)
-			return
 		}
 		if typed(v, "ItemList") {
 			p.list(v)
@@ -383,7 +397,7 @@ func (p *page) list(m map[string]any) {
 	switch e := m["itemListElement"].(type) {
 	case []any:
 		items = e
-	case map[string]any:
+	case map[string]any, string:
 		items = []any{e}
 	}
 	jobs := len(items) == 0
@@ -404,9 +418,8 @@ func (p *page) list(m map[string]any) {
 			if typed(v, "JobPosting") || ok && typed(inner, "JobPosting") {
 				jobs = true
 			}
-			if typed(v, "JobPosting") || ok && typed(inner, "JobPosting") && inner["title"] != nil {
-				skipped = skipped || typed(v, "JobPosting") && !named(v)
-				continue // a vaga está aqui mesmo
+			if typed(v, "JobPosting") || ok && typed(inner, "JobPosting") && named(inner) {
+				continue // a vaga está aqui mesmo, e quem a lê é add
 			}
 			if ref = str(v["url"]); ref == "" {
 				if ref = str(v["item"]); ok {
@@ -435,8 +448,11 @@ func (p *page) list(m map[string]any) {
 	}
 	p.listed = append(p.listed, urls...)
 	p.skipped = p.skipped || skipped
-	switch n, err := strconv.Atoi(str(m["numberOfItems"])); {
-	case err != nil || n < 0:
+	total := str(m["numberOfItems"])
+	switch n, err := strconv.Atoi(total); {
+	case total == "" && m["numberOfItems"] == nil:
+	case err != nil || n < 0: // há um total, e o hub não o entende
+		p.unsure = true
 	case n == 0:
 		p.none = true
 	default:
@@ -464,14 +480,19 @@ func (p *page) add(m map[string]any) {
 		p.truncated = true
 		return
 	}
-	title := plain(cut(str(m["title"]), maxTitle))
+	full := str(m["title"])
+	title := plain(cut(full, maxTitle))
 	if title == "" {
-		title = plain(cut(str(m["name"]), maxTitle))
+		full = str(m["name"])
+		title = plain(cut(full, maxTitle))
 	}
 	if title == "" {
-		p.broken = true
+		p.lost = true
 		return
 	}
+	// cortados, o título e o identificador já não separam uma vaga da outra
+	code := identifier(m["identifier"])
+	p.skipped = p.skipped || len(full) > maxTitle || len(code) > maxField
 	f := found{Posting: Posting{Title: title, URL: p.address, Text: plain(cut(str(m["description"]), maxText))}}
 	if ref := str(m["url"]); ref != "" && len(ref) <= maxURL {
 		if u, err := p.url.Parse(ref); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
@@ -480,7 +501,7 @@ func (p *page) add(m map[string]any) {
 			}
 		}
 	}
-	if f.identifier = cut(identifier(m["identifier"]), maxField); f.identifier != "" {
+	if f.identifier = cut(code, maxField); f.identifier != "" {
 		f.ID, f.key = f.identifier, "id:"+f.identifier+"\n"+title
 	} else if f.ownURL != "" {
 		f.ID, f.key = f.ownURL, "url:"+f.ownURL+"\n"+title
@@ -616,6 +637,85 @@ func strs(v any) []string {
 	return out
 }
 
+// slashless é o endereço sem a barra do fim: com ou sem ela, é a mesma vaga.
+func slashless(address string) string { return strings.TrimSuffix(address, "/") }
+
+// counted é o que se guarda de uma vaga já contada, para comparar com uma repetida.
+type counted struct{ content, address string }
+
+// sameTitle resume as vagas contadas com um mesmo título.
+type sameTitle struct {
+	n         int
+	anonymous bool // uma delas não tem identificador
+}
+
+// tally junta as vagas da página e das ligadas sem repetir. Só o identificador prova que
+// duas parecidas são a mesma ou não; sem a prova, doubt fica ligado: a contagem pode ter
+// uma vaga a mais ou a menos.
+type tally struct {
+	out    []Posting
+	doubt  bool
+	seen   map[string]*counted
+	inline map[string][]string // vagas da página sem endereço próprio, por título e local: os identificadores
+	titles map[string]*sameTitle
+	codes  map[string]string // o título de cada identificador
+}
+
+// add conta f, salvo se ela já foi lida. from é a página ligada de onde veio; vazio, a
+// própria página.
+func (l *tally) add(f found, from string) {
+	content, address := f.content(), slashless(f.ownURL)
+	if address == "" {
+		address = slashless(from)
+	}
+	if f.key != "" {
+		if old := l.seen[f.key]; old != nil {
+			l.doubt = l.doubt || old.content != content || old.address != "" && address != "" && old.address != address
+			if old.address == "" {
+				old.address = address
+			}
+			return
+		}
+		l.seen[f.key] = &counted{content, address}
+	}
+	switch {
+	case from != "" && l.twin(content, f.identifier):
+		l.doubt = true
+		return
+	case from == "" && f.ownURL == "":
+		l.inline[content] = append(l.inline[content], f.identifier)
+	}
+	l.out = append(l.out, f.Posting)
+
+	title := strings.ToLower(f.Title)
+	same := l.titles[title]
+	if same == nil {
+		same = &sameTitle{}
+		l.titles[title] = same
+	}
+	same.n++
+	same.anonymous = same.anonymous || f.identifier == ""
+	l.doubt = l.doubt || same.n > 1 && same.anonymous
+	if f.identifier != "" {
+		if other, ok := l.codes[f.identifier]; ok && other != f.Title {
+			l.doubt = true
+		}
+		l.codes[f.identifier] = f.Title
+	}
+}
+
+// twin acha a vaga da página que parece a mesma de uma ligada e a gasta. Dois
+// identificadores diferentes são duas vagas.
+func (l *tally) twin(content, id string) bool {
+	ids := l.inline[content]
+	i := slices.IndexFunc(ids, func(other string) bool { return other == "" || id == "" || other == id })
+	if i < 0 {
+		return false
+	}
+	l.inline[content] = slices.Delete(ids, i, i+1)
+	return true
+}
+
 // readPage lê as vagas de uma página e das ligadas a ela no mesmo site. Se o prazo de ctx
 // acabar no meio, o que foi lido vale, como leitura incompleta. Sem vaga nenhuma, é erro,
 // salvo se a própria página diz que não há vaga.
@@ -633,95 +733,80 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 		return Reading{}, err
 	}
 
-	var out []Posting
-	seen := map[string]bool{}
+	l := &tally{inline: map[string][]string{}, seen: map[string]*counted{}, titles: map[string]*sameTitle{}, codes: map[string]string{}}
 	opened := map[string]bool{first.url.String(): true}
-	// endereços de onde as páginas vieram, depois dos redirecionamentos
-	served := map[string]bool{first.url.String(): true}
-	// vagas da página sem endereço próprio, por título e local: os identificadores delas
-	inline := map[string][]string{}
-	// twin acha a vaga da página que é a mesma de uma ligada e a gasta. Dois identificadores
-	// diferentes são duas vagas.
-	twin := func(f found) bool {
-		ids := inline[f.content()]
-		i := slices.IndexFunc(ids, func(id string) bool { return id == "" || f.identifier == "" || id == f.identifier })
-		if i < 0 {
-			return false
-		}
-		inline[f.content()] = slices.Delete(ids, i, i+1)
-		return true
-	}
-	add := func(f found) {
-		if f.key != "" {
-			if seen[f.key] {
-				return
-			}
-			seen[f.key] = true
-		}
-		out = append(out, f.Posting)
-	}
 	for _, f := range first.postings {
-		add(f)
-		if f.ownURL == "" {
-			inline[f.content()] = append(inline[f.content()], f.identifier)
-		}
+		l.add(f, "")
 		opened[f.ownURL] = true
 	}
+	// Todas as ligadas são seguidas, mesmo com a contagem já fechada na página: ela pode ter
+	// fechado com outra vaga no lugar de uma da lista.
+	links := append(slices.Clone(first.listed), first.anchors...)
+	known := map[string]bool{}
+	for _, link := range slices.Concat(links, slices.Collect(maps.Keys(opened))) {
+		known[slashless(link)] = true
+	}
 
-	// missed: uma vaga ligada não foi lida. Separado de broken, que também conta um bloco
-	// ruim solto em uma página cujas vagas foram lidas.
-	broken, missed, truncated := first.broken, false, first.truncated
+	// missed: algo da página ou de uma ligada não foi lido
+	broken, missed, truncated := first.broken, first.lost || first.skipped, first.truncated
 	timedOut, over := false, false
 	var failure error // a última, para quando nada foi lido
-	if first.announced == 0 || first.unsure || len(out) < first.announced {
-		missed = first.skipped
-		followed := 0
-	links:
-		for _, link := range append(slices.Clone(first.listed), first.anchors...) {
-			if opened[link] {
-				continue
-			}
-			opened[link] = true
-			if followed == maxLinked {
-				over = true
-				break
-			}
-			followed++
-			target, err := url.Parse(link)
-			if err != nil {
-				missed = true
-				continue
-			}
-			next, err := r.open(ctx, target)
+	// de onde as páginas vieram, depois dos redirecionamentos, e por qual link
+	served := map[string]string{first.url.String(): ""}
+	followed := 0
+links:
+	for _, link := range links {
+		if opened[link] {
+			continue
+		}
+		opened[link] = true
+		if followed == maxLinked {
+			over = true
+			break
+		}
+		followed++
+		target, err := url.Parse(link)
+		if err != nil {
+			missed = true
+			continue
+		}
+		next, err := r.open(ctx, target)
+		if ctx.Err() != nil {
+			timedOut = true
+			break
+		}
+		if err != nil {
+			failure, missed = err, true
+			continue
+		}
+		// Um redirecionamento para uma página já lida (a lista, outra vaga) não leu esta;
+		// só a barra no fim não faz outra vaga.
+		if by, again := served[next.address]; again {
+			missed = missed || by != slashless(link)
+			continue
+		}
+		served[next.address] = slashless(link)
+		broken = broken || next.broken
+		truncated = truncated || next.truncated
+		missed = missed || next.lost || next.skipped || len(next.postings) == 0 ||
+			// a ligada lista uma vaga que a página não mostra
+			slices.ContainsFunc(next.listed, func(u string) bool { return !known[slashless(u)] })
+		for _, f := range next.postings {
 			if ctx.Err() != nil {
 				timedOut = true
-				break
+				break links
 			}
-			if err != nil {
-				failure, missed = err, true
-				continue
-			}
-			broken = broken || next.broken
-			// um redirecionamento para uma página já lida (a lista, outra vaga) não leu esta
-			final := next.url.String()
-			missed = missed || len(next.postings) == 0 || served[final]
-			served[final] = true
-			truncated = truncated || next.truncated
-			for _, f := range next.postings {
-				if ctx.Err() != nil {
-					timedOut = true
-					break links
-				}
-				if !twin(f) {
-					add(f)
-				}
-			}
+			l.add(f, next.address)
 		}
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return Reading{}, ctx.Err()
 	}
 
+	// A única prova do fim da lista é ler o total que a página declara, sem deixar nada pelo
+	// caminho (BR-051): a contagem pode fechar com outra vaga no lugar da perdida.
+	out := l.out
+	whole := !missed && !timedOut && !over && !truncated && !l.doubt && !first.unsure && !first.more
 	result := Reading{Postings: out, Announced: first.announced}
 	if len(out) == 0 {
 		switch {
@@ -729,17 +814,14 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 			return Reading{}, errTestTimeout
 		case failure != nil:
 			return Reading{}, failure
-		case first.none && !broken && !first.more && !missed && !over && !truncated:
+		case first.none && whole && !broken:
 			result.Complete = true
 			return result, nil
 		}
 		return Reading{}, errNoPostings
 	}
-	// a única prova do fim da lista é ler o total que a página declara, sem deixar nenhuma
-	// vaga pelo caminho (BR-051): a contagem pode fechar com outra no lugar da perdida
-	whole := !missed && !timedOut && !over && !truncated
 	switch {
-	case first.announced == len(out) && !first.unsure && !first.more && whole:
+	case first.announced == len(out) && whole:
 		result.Complete = true
 	case first.announced > len(out):
 		noun := "vagas"
@@ -753,8 +835,10 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 		result.Reason = fmt.Sprintf("a página liga mais de %d vagas, e o hub lê até esse número", maxLinked)
 	case truncated:
 		result.Reason = fmt.Sprintf("a página tem vagas demais, e o hub lê até %d por página", maxPostings)
-	case missed || broken:
+	case missed:
 		result.Reason = "algumas vagas não puderam ser lidas"
+	case l.doubt:
+		result.Reason = "há vagas parecidas, e o hub não sabe se são a mesma"
 	case first.more:
 		result.Reason = "a lista de vagas continua em outras páginas"
 	case first.unsure:
