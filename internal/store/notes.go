@@ -108,6 +108,34 @@ func (r *Repo) getNote(ctx context.Context, q querier, id string) (ApplicationNo
 	return n, err
 }
 
+// ScheduledNote é o que a lista de candidaturas precisa saber de uma etapa marcada.
+type ScheduledNote struct {
+	Kind       string `json:"kind"`
+	HappenedAt string `json:"happened_at"` // AAAA-MM-DD ou data e hora UTC
+}
+
+// scheduledNotes devolve, por candidatura, as anotações de ontem (UTC) em diante: assim
+// entra o "hoje" de qualquer fuso.
+func (r *Repo) scheduledNotes(ctx context.Context, q querier) (map[string][]ScheduledNote, error) {
+	since := r.s.now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	rows, err := q.QueryContext(ctx, `SELECT application_id, kind, happened_at FROM application_notes
+		WHERE owner_id = ? AND deleted_at IS NULL AND happened_at >= ? ORDER BY happened_at, id`, r.owner, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]ScheduledNote{}
+	for rows.Next() {
+		var id string
+		var n ScheduledNote
+		if err := rows.Scan(&id, &n.Kind, &n.HappenedAt); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], n)
+	}
+	return out, rows.Err()
+}
+
 func (r *Repo) notes(ctx context.Context, q querier, applicationID string) ([]ApplicationNote, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+noteCols+` FROM application_notes
 		WHERE owner_id = ? AND application_id = ? AND deleted_at IS NULL ORDER BY happened_at, id`, r.owner, applicationID)

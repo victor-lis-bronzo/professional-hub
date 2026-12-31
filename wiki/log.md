@@ -457,3 +457,6 @@ type: log
 
 ## [2026-12-31] implement | textos da fila e do histórico
 - Entregue [[ui-textos-da-fila]] (#140, #141, #142). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | entrevista na lista e etiquetas da revisão
+- Entregue [[ui-candidaturas-entrevista-e-etiquetas]] (#153, #154). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

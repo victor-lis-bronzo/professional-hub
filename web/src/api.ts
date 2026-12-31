@@ -160,6 +160,7 @@ export type Application = {
   cv_data?: unknown; cv_filename: string; cv_template_version: string; cv_compiler_version: string; cv_hash?: string; sent_at?: string
   created_at: string; updated_at: string
   ats_review?: Review // só enquanto pendente
+  scheduled?: { kind: string; happened_at: string }[] // só na lista: anotações de ontem em diante
 }
 export type Finding = { term: string; detail: string; accepted?: boolean; choice?: 'incluir' | 'fora' }
 export type Criterion = { key: string; status: 'passou' | 'corrigir' | 'lacuna' | 'lacuna_aceita' | 'aguardando'; detail?: string; present?: string[]; fixes?: Finding[]; gaps?: Finding[]; could?: Finding[] }
