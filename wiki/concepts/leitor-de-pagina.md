@@ -23,8 +23,8 @@ Peça 2.9 do [[plano-da-busca]]: o teste de um endereço está construído (`POS
 - **O teste não salva nada.** Resultado: `ok`, `parcial`, `nenhuma` ou `nao_le`, com a contagem e até 3 exemplos (título, modalidade e contrato).
 
 ## Como o teste decide
-- **Fim da lista** ([[br-051-leitura-incompleta-nao-parece-completa]]): o resultado só é `ok` quando a página declara o total (`numberOfItems` de um `ItemList`, ou um texto como "12 vagas abertas" ou "40 de 60 vagas") e o hub leu exatamente esse número, sem `rel="next"`. Sem isso, é `parcial`, com o motivo.
-- `nenhuma`: a própria página diz que não há vaga. `nao_le`: não há `JobPosting`, ou a página não pôde ser aberta; o motivo vem em `reason`.
+- **Fim da lista** ([[br-051-leitura-incompleta-nao-parece-completa]]): o resultado só é `ok` quando a página declara o total (`numberOfItems` de um `ItemList`, ou um texto como "12 vagas abertas" ou "40 de 60 vagas") e o hub leu exatamente esse número, sem `rel="next"`. Total aproximado ("mais de 12") ou dois totais diferentes não provam nada. Sem isso, é `parcial`, com o motivo.
+- `nenhuma`: a página declara uma lista de vagas vazia (`numberOfItems: 0`) e não tem link com cara de vaga; um texto "0 vagas" não basta. `nao_le`: não há `JobPosting`, ou a página não pôde ser aberta; o motivo vem em `reason`.
 - **Vagas ligadas:** os endereços do `ItemList` e, depois, os links com cara de vaga (`/vagas/...`, `/jobs/...` ou abaixo do caminho da página). Só são seguidos quando a página não traz todas as vagas que declara.
 - **Mesmo site:** o mesmo nome, com ou sem `www.`, também nos redirecionamentos (no máximo 3).
 - **robots.txt:** vale o grupo `professional-hub` ou, sem ele, o `*`; é conferido para cada página, vaga ligada e redirecionamento. Um 4xx libera, menos 401, 403 e 429; erro do site não libera. `Crawl-delay` não é lido.

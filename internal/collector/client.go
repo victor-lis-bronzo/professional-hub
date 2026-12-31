@@ -35,10 +35,10 @@ var allowedHosts = map[string]bool{
 }
 
 var (
-	ErrNotAllowed     = errors.New("endereço fora da lista de plataformas")
+	ErrNotAllowed     = errors.New("o endereço não é uma página de vagas que o hub abre")
 	ErrBlockedAddress = errors.New("o endereço aponta para uma rede interna, que o hub não abre")
 	ErrTooLarge       = errors.New("resposta maior que o limite")
-	ErrNotFound       = errors.New("página de vagas não encontrada na plataforma")
+	ErrNotFound       = errors.New("a página de vagas não foi encontrada")
 	ErrIncomplete     = errors.New("leitura incompleta das vagas")
 )
 
@@ -183,7 +183,7 @@ func (c *Client) get(ctx context.Context, u *url.URL, read func(io.Reader) error
 	case res.StatusCode == http.StatusNotFound:
 		return ErrNotFound
 	case res.StatusCode != http.StatusOK:
-		return fmt.Errorf("a plataforma respondeu com o código %d", res.StatusCode)
+		return fmt.Errorf("o site respondeu com o código %d", res.StatusCode)
 	case res.ContentLength > maxBody:
 		return ErrTooLarge
 	}
@@ -200,7 +200,7 @@ func friendly(err error) error {
 	case errors.Is(err, context.Canceled):
 		return err
 	case errors.As(err, &timeout) && timeout.Timeout():
-		return errors.New("a plataforma demorou demais para responder")
+		return errors.New("o site demorou demais para responder")
 	}
 	for _, known := range []error{ErrNotAllowed, ErrBlockedAddress, ErrTooLarge, ErrIncomplete} {
 		if errors.Is(err, known) {
@@ -209,7 +209,7 @@ func friendly(err error) error {
 	}
 	var transport *url.Error
 	if errors.As(err, &transport) {
-		return errors.New("não foi possível falar com a plataforma")
+		return errors.New("não foi possível falar com o site")
 	}
 	return err
 }

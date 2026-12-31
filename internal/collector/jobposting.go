@@ -29,6 +29,10 @@ const (
 	maxRobots = 500 << 10 // o mínimo que a RFC 9309 manda ler
 	maxLinked = 100       // vagas ligadas seguidas em uma leitura
 	maxHops   = 3         // redirecionamentos por endereço
+	// cortes de um anúncio, para a ficha não custar tempo sem limite
+	maxText   = 100 << 10
+	maxTitle  = 300
+	maxPlaces = 20
 )
 
 // Erros da leitura de uma página; o texto pode aparecer na tela.
@@ -205,8 +209,9 @@ func (r *siteReader) open(ctx context.Context, u *url.URL) (page, error) {
 // found é uma vaga lida da página. key vazia: nada a distingue de outra igual.
 type found struct {
 	Posting
-	key    string
-	ownURL string
+	key        string
+	identifier string // o declarado no anúncio
+	ownURL     string
 }
 
 func (f found) content() string {
@@ -220,35 +225,44 @@ type page struct {
 	listed    []string // endereços de um ItemList
 	anchors   []string // links <a> com cara de vaga
 	announced int      // quantas vagas a página diz ter; 0, não se sabe
-	none      bool     // a página diz que não há vaga
+	unsure    bool     // o total é aproximado ("mais de 12") ou há totais diferentes
+	none      bool     // a lista de vagas da página é declarada vazia
 	more      bool     // a lista continua em outra página (rel="next")
 	broken    bool     // um bloco ou uma vaga não deu para ler
 }
 
 var (
-	// o que vier primeiro: um comentário é pulado inteiro, com os scripts dentro dele
-	scripts  = regexp.MustCompile(`(?is)<!--.*?-->|<script\b([^>]*)>(.*?)</script\s*>`)
 	ldType   = regexp.MustCompile(`(?i)\btype\s*=\s*["']?application/ld\+json`)
 	anchor   = regexp.MustCompile(`(?is)<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
 	relNext  = regexp.MustCompile(`(?i)<(?:a|link)\b[^>]*?\brel\s*=\s*["']?(?:[^"'>]*\s)?next\b`)
 	jobsPath = regexp.MustCompile(`(?i)/(?:(?:vagas?|jobs?|positions?|openings?|oportunidades?)/[^/]|(?:vaga|job)-)`)
 
-	// só formas que falam do total da lista; "2 vagas" sozinho pode ser de um anúncio
+	// só formas que falam do total da lista ("2 vagas" sozinho pode ser de um anúncio); o
+	// primeiro grupo diz se o número é aproximado
 	totals = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b(?:de|of)\s+(` + number + `)\s+(?:vagas|oportunidades|jobs|positions|openings)\b`),
-		regexp.MustCompile(`(?i)\b(` + number + `)\s+(?:(?:vagas|oportunidades)\s+(?:abertas|dispon[ií]veis|encontradas)|open\s+(?:positions|jobs|roles)|openings|jobs\s+(?:found|available))\b`),
+		regexp.MustCompile(`(?i)\b\d+\s+(?:de|of)\s+` + approximate + `(` + number + `)\s+(?:vagas|oportunidades|jobs|positions|openings)\b`),
+		regexp.MustCompile(`(?i)` + approximate + `\b(` + number + `)\s+(?:(?:vagas|oportunidades)\s+(?:abertas|dispon[ií]veis|encontradas)|open\s+(?:positions|jobs|roles)|openings|jobs\s+(?:found|available))\b`),
 	}
 )
 
-const number = `\d{1,3}(?:[.,]\d{3})+|\d+`
+const (
+	number      = `\d{1,3}(?:[.,]\d{3})+|\d+`
+	approximate = `((?:(?:mais de|cerca de|quase|over|more than|about)\s+|\+\s*)?)`
+)
+
+// total junta um total declarado pela página; dois diferentes não provam nada.
+func (p *page) total(n int) {
+	p.unsure = p.unsure || p.announced != 0 && n != p.announced
+	p.announced = max(p.announced, n)
+}
 
 func parsePage(body string, at *url.URL) page {
 	p := page{url: at}
-	for _, m := range scripts.FindAllStringSubmatch(body, -1) {
-		if !ldType.MatchString(m[1]) {
-			continue
+	markup := visible(body, func(attrs, block string) {
+		if !ldType.MatchString(attrs) {
+			return
 		}
-		block := strings.TrimSpace(m[2])
+		block = strings.TrimSpace(block)
 		for _, wrap := range []string{"<!--", "//<![CDATA[", "<![CDATA[", "-->", "//]]>", "]]>"} {
 			block = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(block, wrap), wrap))
 		}
@@ -257,11 +271,10 @@ func parsePage(body string, at *url.URL) page {
 		d.UseNumber()
 		if err := d.Decode(&data); err != nil {
 			p.broken = true
-			continue
+			return
 		}
 		p.walk(data)
-	}
-	markup := hidden.ReplaceAllString(body, " ")
+	})
 	p.more = relNext.MatchString(markup)
 	for _, m := range anchor.FindAllStringSubmatch(markup, -1) {
 		if u := p.resolve(html.UnescapeString(m[1] + m[2] + m[3])); u != nil && p.looksLikeJob(u) {
@@ -271,14 +284,18 @@ func parsePage(body string, at *url.URL) page {
 	text := plainText(body)
 	for _, re := range totals {
 		for _, m := range re.FindAllStringSubmatch(text, -1) {
-			n, err := strconv.Atoi(strings.NewReplacer(".", "", ",", "").Replace(m[1]))
-			if err != nil {
-				continue
+			n, err := strconv.Atoi(strings.NewReplacer(".", "", ",", "").Replace(m[2]))
+			switch {
+			case err != nil || n == 0: // "0 vagas" solto é o que aparece antes de a lista carregar
+			case m[1] != "":
+				p.unsure = true
+			default:
+				p.total(n)
 			}
-			p.announced, p.none = max(p.announced, n), p.none || n == 0
 		}
 	}
-	p.none = p.none && p.announced == 0
+	// com links de vaga, um zero declarado não é de confiança
+	p.none = p.none && p.announced == 0 && len(p.anchors) == 0
 	return p
 }
 
@@ -366,29 +383,33 @@ func (p *page) list(m map[string]any) {
 		return
 	}
 	p.listed = append(p.listed, urls...)
-	if n, err := strconv.Atoi(str(m["numberOfItems"])); err == nil && n >= 0 {
-		p.announced, p.none = max(p.announced, n), p.none || n == 0
+	switch n, err := strconv.Atoi(str(m["numberOfItems"])); {
+	case err != nil || n < 0:
+	case n == 0:
+		p.none = true
+	default:
+		p.total(n)
 	}
 }
 
 // add monta a vaga. O que o anúncio não traz fica vazio (BR-041).
 func (p *page) add(m map[string]any) {
-	title := plain(str(m["title"]))
+	title := plain(cut(str(m["title"]), maxTitle))
 	if title == "" {
-		title = plain(str(m["name"]))
+		title = plain(cut(str(m["name"]), maxTitle))
 	}
 	if title == "" {
 		p.broken = true
 		return
 	}
-	f := found{Posting: Posting{Title: title, URL: p.url.String(), Text: plain(str(m["description"]))}}
+	f := found{Posting: Posting{Title: title, URL: p.url.String(), Text: plain(cut(str(m["description"]), maxText))}}
 	if u, err := p.url.Parse(str(m["url"])); str(m["url"]) != "" && err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
 		if u = normalize(u); u.String() != f.URL {
 			f.URL, f.ownURL = u.String(), u.String()
 		}
 	}
-	if id := str(m["identifier"]); id != "" {
-		f.ID, f.key = id, "id:"+id+"\n"+title
+	if f.identifier = identifier(m["identifier"]); f.identifier != "" {
+		f.ID, f.key = f.identifier, "id:"+f.identifier+"\n"+title
 	} else if f.ownURL != "" {
 		f.ID, f.key = f.ownURL, "url:"+f.ownURL+"\n"+title
 	} else {
@@ -398,7 +419,7 @@ func (p *page) add(m map[string]any) {
 	if !ok {
 		places = []any{m["jobLocation"]}
 	}
-	for _, place := range places {
+	for _, place := range places[:min(maxPlaces, len(places))] {
 		where, _ := place.(map[string]any)
 		address, ok := where["address"].(map[string]any)
 		if !ok {
@@ -441,6 +462,30 @@ func salary(m map[string]any) string {
 		return ""
 	}
 	return strings.TrimSpace(currency + " " + amount + " " + str(value["unitText"]))
+}
+
+// identifier lê só o código da vaga: em um PropertyValue, o name costuma ser o da empresa.
+func identifier(v any) string {
+	switch v := v.(type) {
+	case []any:
+		for _, item := range v {
+			if id := identifier(item); id != "" {
+				return id
+			}
+		}
+		return ""
+	case map[string]any:
+		return identifier(v["value"])
+	}
+	return str(v)
+}
+
+// cut corta s sem partir uma letra ao meio.
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "")
 }
 
 // plain tira o HTML, que costuma vir escapado dentro do JSON.
@@ -510,7 +555,19 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 	var out []Posting
 	seen := map[string]bool{}
 	opened := map[string]bool{first.url.String(): true}
-	inline := map[string]int{}    // vagas da página sem endereço próprio, por título e local
+	// vagas da página sem endereço próprio, por título e local: os identificadores delas
+	inline := map[string][]string{}
+	// twin acha a vaga da página que é a mesma de uma ligada e a gasta. Dois identificadores
+	// diferentes são duas vagas.
+	twin := func(f found) bool {
+		ids := inline[f.content()]
+		i := slices.IndexFunc(ids, func(id string) bool { return id == "" || f.identifier == "" || id == f.identifier })
+		if i < 0 {
+			return false
+		}
+		inline[f.content()] = slices.Delete(ids, i, i+1)
+		return true
+	}
 	add := func(f found) {
 		if f.key != "" {
 			if seen[f.key] {
@@ -523,14 +580,14 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 	for _, f := range first.postings {
 		add(f)
 		if f.ownURL == "" {
-			inline[f.content()]++
+			inline[f.content()] = append(inline[f.content()], f.identifier)
 		}
 		opened[f.ownURL] = true
 	}
 
 	broken, timedOut, over := first.broken, false, false
 	var failure error
-	if first.announced == 0 || len(out) < first.announced {
+	if first.announced == 0 || first.unsure || len(out) < first.announced {
 		listed := map[string]bool{}
 		for _, link := range first.listed {
 			listed[link] = true
@@ -561,11 +618,9 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 			}
 			broken = broken || next.broken || listed[link] && len(next.postings) == 0
 			for _, f := range next.postings {
-				if inline[f.content()] > 0 {
-					inline[f.content()]--
-					continue
+				if !twin(f) {
+					add(f)
 				}
-				add(f)
 			}
 		}
 	}
@@ -588,10 +643,14 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 	}
 	// a única prova do fim da lista é ler o total que a página declara (BR-051)
 	switch {
-	case first.announced == len(out) && !first.more:
+	case first.announced == len(out) && !first.unsure && !first.more:
 		result.Complete = true
 	case first.announced > len(out):
-		result.Reason = fmt.Sprintf("Li %d vagas, mas a página tem mais", len(out))
+		noun := "vagas"
+		if len(out) == 1 {
+			noun = "vaga"
+		}
+		result.Reason = fmt.Sprintf("Li %d %s, mas a página tem mais", len(out), noun)
 	case timedOut:
 		result.Reason = "o teste passou do tempo antes de ler todas as vagas"
 	case over:
@@ -600,6 +659,8 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 		result.Reason = "algumas vagas não puderam ser lidas"
 	case first.more:
 		result.Reason = "a lista de vagas continua em outras páginas"
+	case first.unsure:
+		result.Reason = "o total que a página informa não é certo"
 	case first.announced == 0:
 		result.Reason = "a página não diz quantas vagas tem"
 	default:

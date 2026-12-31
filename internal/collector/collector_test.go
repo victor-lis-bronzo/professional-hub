@@ -689,12 +689,54 @@ func TestPaginaFimDaLista(t *testing.T) {
 		"mesma vaga repetida":    {pagina("", list(1, vaga(1)+","+vaga(1))), ResultOK, 1},
 		"tipo em lista": {pagina("", list(1, `{"@type":"ListItem","item":{"@type":["https://schema.org/JobPosting"],"name":"Vaga"}}`)),
 			ResultOK, 1},
-		"sem título": {pagina("", list(2, vaga(1)+`,{"@type":"JobPosting"}`)), ResultPartial, 1},
+		"sem título":        {pagina("", list(2, vaga(1)+`,{"@type":"JobPosting"}`)), ResultPartial, 1},
+		"mais de":           {pagina("<p>mais de 3 vagas abertas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"x de mais de":      {pagina("<p>3 de mais de 3 vagas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"de sem x":          {pagina("<p>uma de 3 vagas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"totais diferentes": {pagina("<p>2 vagas abertas</p>", list(3, vagas(3))), ResultPartial, 3},
+		"zero em texto":     {pagina("<p>0 vagas encontradas</p>"), ResultUnreadable, 0},
+		"zero com link":     {pagina(`<a href="/vagas/1">1</a>`, list(0, "")), ResultUnreadable, 0},
 	} {
 		got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": c.body}, nil), site)
 		if got.Result != c.result || got.Count != c.count {
 			t.Errorf("%s: %+v", name, got)
 		}
+	}
+}
+
+func TestPaginaVagasParecidas(t *testing.T) {
+	igual := func(id string) string {
+		return `{"@type":"JobPosting","title":"Dev",` + id + `"description":"Go"}`
+	}
+	for name, c := range map[string]struct {
+		inline, linked string
+		count          int
+	}{
+		"identificadores diferentes": {`"identifier":"v1",`, `"identifier":"v2",`, 2},
+		"só um tem identificador":    {`"identifier":"v1",`, ``, 1},
+		"name não é identificador":   {`"identifier":{"name":"Empresa Aurora"},`, `"identifier":{"value":"v2"},`, 1},
+	} {
+		got, _ := testar(t, pages(map[string]string{
+			"aurora.example.com/vagas":   pagina(`<a href="/vagas/1">1</a>`, igual(c.inline)),
+			"aurora.example.com/vagas/1": pagina("", igual(c.linked)),
+		}, nil), site)
+		if got.Count != c.count {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+// Comentários sem fim não podem custar tempo quadrático: o prazo não interrompe a análise.
+func TestPaginaHostilNaoTravaALeitura(t *testing.T) {
+	for _, unit := range []string{"<!--<script></script>", "<script><!--", "<style></style><!--"} {
+		start := time.Now()
+		parsePage(strings.Repeat(unit, maxPage/len(unit)), &url.URL{Scheme: "https", Host: "aurora.example.com", Path: "/"})
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("%q: %v", unit, took)
+		}
+	}
+	if got := plainText("a<SCRIPT type=x>b</Script >c<!-- d -->e<scripts>f</scripts><!-- g"); got != "a c ef" {
+		t.Errorf("%q", got)
 	}
 }
 
@@ -786,8 +828,8 @@ func TestPaginaEnderecoDigitado(t *testing.T) {
 // redirecionamento e na vaga ligada. A origem é de mentira; o destino usa a conexão de verdade.
 func TestPaginaNomeQueResolveParaARedeInterna(t *testing.T) {
 	real := NewClient()
-	for name, origin := range map[string]string{"direto": "", "redirecionamento": "->https://localhost/vagas"} {
-		origin := origin
+	for name, origin := range map[string]string{"direto": "", "redirecionamento": "->https://localhost/vagas",
+		"vaga ligada": pagina(`<a href="https://localhost/vagas/1">1</a>`)} {
 		c := newClient(fake(func(r *http.Request) (*http.Response, error) {
 			if r.URL.Host != "www.localhost" || origin == "" {
 				return real.http.Transport.RoundTrip(r)
@@ -795,8 +837,12 @@ func TestPaginaNomeQueResolveParaARedeInterna(t *testing.T) {
 			if r.URL.Path == "/robots.txt" {
 				return reply(404, strings.NewReader("")), nil
 			}
+			to, redirect := strings.CutPrefix(origin, "->")
+			if !redirect {
+				return reply(200, strings.NewReader(origin)), nil
+			}
 			res := reply(302, strings.NewReader(""))
-			res.Header.Set("Location", strings.TrimPrefix(origin, "->"))
+			res.Header.Set("Location", to)
 			return res, nil
 		}))
 		url := "https://localhost/vagas"
