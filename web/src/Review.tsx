@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { call, type CompanySummary, type FoundJob, type Minimums, type PointKey } from './api'
 import { closeItem } from './nav'
 import { CompanyCard, type RatingKind } from './Ratings'
@@ -97,6 +97,7 @@ export function ReviewDetail({
   minimums,
   position,
   nextItem,
+  settling,
   onChanged,
   onDone,
 }: {
@@ -105,26 +106,18 @@ export function ReviewDetail({
   minimums?: Minimums
   position: string
   nextItem?: FoundJob
+  settling: () => boolean // a vaga acabou de abrir: o toque ainda é da anterior
   onChanged: () => void
   onDone: (toast: string) => void
 }) {
   const [releasing, setReleasing] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const sending = useRef(false) // vale já no segundo toque, antes de a tela redesenhar
   const [actionError, setActionError] = useState('')
   const [editing, setEditing] = useState<RatingKind | null>(null)
   const [copyState, setCopyState] = useState<'' | 'ok'>('')
   const [copyFallback, setCopyFallback] = useState('')
-
-  useEffect(() => {
-    setReleasing(false)
-    setReason('')
-    setBusy(false)
-    setActionError('')
-    setEditing(null)
-    setCopyState('')
-    setCopyFallback('')
-  }, [item.id])
 
   const subtitle = [item.company_name, place(item.location)].filter(Boolean).join(', ')
   const low = blockingPoints(company, minimums)
@@ -143,25 +136,22 @@ export function ReviewDetail({
     }
   }
 
-  function keep() {
-    if (busy) return
+  function decide(action: 'keep' | 'release', done: string, body?: unknown) {
+    if (sending.current || settling()) return
+    sending.current = true
     setBusy(true)
     setActionError('')
-    call('POST', `/review/${item.id}/keep`)
-      .then(() => onDone('Vaga mantida fora da fila Decidir.'))
+    call('POST', `/review/${item.id}/${action}`, body)
+      .then(() => onDone(done))
       .catch((e: Error) => setActionError(e.message))
-      .finally(() => setBusy(false))
+      .finally(() => { sending.current = false; setBusy(false) })
   }
+
+  const keep = () => decide('keep', 'Vaga mantida fora da fila Decidir.')
 
   function release() {
     const trimmed = reason.trim()
-    if (busy || !trimmed) return
-    setBusy(true)
-    setActionError('')
-    call('POST', `/review/${item.id}/release`, { reason: trimmed })
-      .then(() => onDone('Vaga liberada para Decidir.'))
-      .catch((e: Error) => setActionError(e.message))
-      .finally(() => setBusy(false))
+    if (trimmed) decide('release', 'Vaga liberada para Decidir.', { reason: trimmed })
   }
 
   if (releasing) {
@@ -210,7 +200,7 @@ export function ReviewDetail({
         <Failure text={actionError} />
         <header className="title">
           <p>{subtitle}. Fora da fila Decidir</p>
-          <h1>{item.title}</h1>
+          <h1 tabIndex={-1}>{item.title}</h1>
           {item.url && (
             <a className="out" href={safeExternalUrl(item.url)} target="_blank" rel="noreferrer noopener">
               <Icon name="link" size={18} />
@@ -264,7 +254,7 @@ export function ReviewDetail({
       </article>
       <div className="bar">
         <button className="btn" disabled={busy} onClick={keep}>Manter</button>
-        <button className="btn go" disabled={busy} onClick={() => { setReason(''); setActionError(''); setReleasing(true) }}>
+        <button className="btn go" disabled={busy} onClick={() => { if (settling()) return; setReason(''); setActionError(''); setReleasing(true) }}>
           Liberar esta vaga
         </button>
         {nextItem && <span className="then">A seguir: {nextItem.title}</span>}
