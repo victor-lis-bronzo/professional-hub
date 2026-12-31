@@ -28,12 +28,14 @@ Make it visible when the collector is missing jobs.
 - **"Vaga que o coletor não achou" é só a registrada depois da fonte**, em empresa observada. A empresa nasce no hub com uma vaga; sem essa regra, a primeira vaga de cada empresa seria sempre um alarme falso.
 
 ## Outras escolhas
+- Vaga que o coletor já tinha guardado não conta como "não achada", mesmo registrada pelo endereço. A liberada em Reavaliar conta como do coletor, se veio dele.
+- Limite: a vaga liberada em Reavaliar que não veio do coletor fica "sem origem registrada", porque a lista não guarda como ela foi achada.
 - Uma vaga é aprovada no período pela data da primeira aprovação, ou da candidatura direta, e só conta se continua aprovada ou candidatada.
 - Vaga na lixeira não conta.
 - O desenho diz "Com erro desde hoje". O hub não guarda quando o erro começou, então a tela diz "Com erro na última verificação", com a data.
 
 ## Critérios de aceite
-- [x] Numbers checked by a store test with a seeded set. `TestCobertura` e `TestMetaDaCobertura`, em `internal/store/coverage_test.go`.
+- [x] Numbers checked by a store test with a seeded set. `TestCobertura`, `TestCoberturaVagaQueOColetorAchou` e `TestMetaDaCobertura`, em `internal/store/coverage_test.go`.
 - [x] Empty period shows no percentages. `TestCobertura`, `TestCoberturaVazia` e `web/checks/cobertura.mjs`.
 
 ## Fora do escopo

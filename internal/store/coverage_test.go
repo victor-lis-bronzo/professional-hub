@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -119,6 +120,55 @@ func TestCobertura(t *testing.T) {
 	// outra pessoa não vê nada disso
 	if other, err := st.ForOwner("u2").GetCoverage(ctx); err != nil || other.SourcesTotal != 0 || other.Registered.Total != 0 || len(other.Escapes) != 0 {
 		t.Errorf("outro dono = %+v %v", other, err)
+	}
+}
+
+// O coletor achou estas duas, mesmo que o agente não as tenha registrado por ele.
+func TestCoberturaVagaQueOColetorAchou(t *testing.T) {
+	s := newScene(t)
+	first, err := s.r.CreateJob(ctx, JobInput{Title: "Dev", URL: "https://vagas.example.com/0", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.r.SetCompanyWatch(ctx, first.Company.ID, true, WatchPriorityHigh, ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	src, err := s.r.AddCompanySource(ctx, first.Company.ID, "https://boards.greenhouse.io/aurora", ActorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.r.DeleteJob(ctx, first.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	const byAddress, barred = "https://boards.greenhouse.io/aurora/jobs/1", "https://boards.greenhouse.io/aurora/jobs/2"
+	if err := s.r.RecordCollection(ctx, src.ID, 2, []CollectedJob{{Title: "Dev Go", URL: byAddress, Facts: `{}`}, {Title: "Dev Web", URL: barred, Facts: `{}`}}); err != nil {
+		t.Fatal(err)
+	}
+	// registrada pelo endereço, como se viesse da busca aberta
+	if _, err := s.r.CreateJob(ctx, JobInput{Title: "Dev Go", URL: byAddress, CompanyName: "Empresa Aurora", FoundVia: FoundViaOpenSearch}); err != nil {
+		t.Fatal(err)
+	}
+	// barrada só pela nota da empresa e liberada pelo usuário
+	found, err := s.r.ListFound(ctx, FoundNew)
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+	three, eight := 3, 8
+	bad := ratings(&three, &eight, &eight)
+	bad[RatingCompat] = Rating{Score: &eight, Note: "combina"}
+	if _, err := s.r.CreateJob(ctx, JobInput{FoundID: found[0].ID, Ratings: bad}); !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("queria barrada: %v", err)
+	}
+	released, err := s.r.Release(ctx, found[0].ID, "o time é outro")
+	if err != nil || released.FoundVia != FoundViaCollector {
+		t.Fatalf("liberada = %q %v", released.FoundVia, err)
+	}
+	c, err := s.r.GetCoverage(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Escapes) != 0 || c.Registered.Total != 2 {
+		t.Errorf("cobertura = %+v", c)
 	}
 }
 

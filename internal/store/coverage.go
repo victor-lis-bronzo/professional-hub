@@ -94,12 +94,13 @@ func (r *Repo) GetCoverage(ctx context.Context) (out Coverage, err error) {
 			return e
 		}
 		// só conta a vaga registrada depois de cadastrada uma fonte que o coletor lê: antes
-		// disso ele não tinha como achar
+		// disso ele não tinha como achar. A que ele já tinha coletado também não conta
 		rows, e := q.QueryContext(ctx, `SELECT j.id, j.title, c.name, j.found_via FROM jobs j
 			JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id
 			WHERE j.owner_id = ? AND j.deleted_at IS NULL AND j.created_at >= ? AND j.found_via <> ? AND c.watched = 1
 				AND EXISTS (SELECT 1 FROM company_sources s WHERE s.owner_id = j.owner_id AND s.company_id = j.company_id
 					AND s.active = 1 AND s.platform <> ? AND s.created_at <= j.created_at)
+				AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.job_id = j.id AND f.facts <> '')
 			ORDER BY j.created_at DESC, j.id DESC`, r.owner, since, FoundViaCollector, SourcePlatformPage)
 		if e != nil {
 			return e
