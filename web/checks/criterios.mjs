@@ -114,8 +114,12 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   rules = { must: ['CLT, remoto, júnior'], minimums: min(5, 6, 7), by_size: true, first: ['Pequena e local'], later: ['Média'] }
   await open('#/criterio/fluxo'); await until(`!!document.querySelector('.flow-wide .fc')`)
   const flow = await run(`document.querySelector('.flow-wide').innerText.replace(/\\s+/g, ' ')`)
-  const parts = ['A vaga CLT, remoto, júnior', 'Horário Nota 5 ou mais', 'Benefícios Nota 6 ou mais', 'Reputação Nota 7 ou mais', 'Tamanho Não barra, só ordena', 'Aparece primeiro Pequena e local', 'Aparece depois Média', 'Não entra Alguma nota abaixo do mínimo', 'Falta confirmar Grupo próprio']
+  const parts = ['A vaga CLT, remoto, júnior', 'Horário Nota 5 ou mais', 'Benefícios Nota 6 ou mais', 'Reputação Nota 7 ou mais', 'Tamanho Não barra, só ordena', 'Aparece primeiro Pequena e local', 'Aparece depois Média', 'Não entra Alguma nota abaixo do mínimo', 'Falta saber algo Grupo próprio']
   check(parts.every((x) => flow.includes(x)), 'REQ-003/C3: o fluxo mostra o que barra, o que só ordena e onde fica o dado faltando', parts.filter((x) => !flow.includes(x)).join('; '))
+  const whole = await run(`document.querySelector('.flow').textContent`)
+  const narrow = await run(`document.querySelector('.flow-narrow').textContent`)
+  check(narrow.split('Falta um dado: vai para “Falta saber algo”').length === 3 && whole.split('a vaga também vai para “Falta saber algo”').length === 3 && !whole.includes('Falta confirmar'),
+    'o fluxo usa o nome do grupo que está em Decidir, também na lista vertical e na nota', narrow)
 
   for (const [where, width, height, mobile] of [['notebook', 1366, 768, false], ['celular pequeno', 360, 640, true]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })

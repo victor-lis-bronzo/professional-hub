@@ -74,7 +74,7 @@ await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
     // aprovar
     await show('nove')
     await press('Aprovar')
-    await until(`${heading} !== 'Vaga nove' && !!document.querySelector('.toast .undo')`)
+    await until(`${heading} === 'Vaga seis' && document.activeElement === document.querySelector('.title h1') && !!document.querySelector('.toast .undo')`)
     check(!(await rows()).includes('nove') && await run(heading) === 'Vaga seis' && (await text('.toast')).includes('Aprovada. Está em Candidaturas') && (await text('.toast .undo')) === 'Desfazer',
       `tela-para-decidir/T2 ${at}: aprovada sai, a próxima abre e o aviso traz "Desfazer"`, `${await run(heading)} | ${await text('.toast')}`)
     check(await run(`document.activeElement === document.querySelector('.title h1')`), `${at}: o foco vai para o título da que abriu`)
@@ -153,6 +153,12 @@ await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
     const kept = await run(`document.querySelector('[data-row="sugerida"]').closest('.group').querySelector('h2').innerText`)
     check(kept === 'Empresa média, 4' && posts.join() === 'sugerida discard/reject', `tela-para-decidir/T6 ${at}: a sugestão some e a vaga volta ao grupo dela`, kept)
 
+    // a aprovada com descarte sugerido espera a resposta do usuário aqui
+    reset([job('aprovada', { status: 'aprovada', discard_suggested_reason: 'O anúncio saiu do ar.' })])
+    await show('aprovada')
+    check((await headings()).join() === 'O Claude sugere descartar, 1' && (await tab()).replace(/\D/g, '') === '1' && (await text('.bar')).startsWith('Manter na lista Descartar'),
+      `BR-011 ${at}: a aprovada com descarte sugerido fica em "O Claude sugere descartar" até a resposta`, `${(await headings()).join()} | ${await text('.bar')}`)
+
     // descartar pelo teclado não pergunta o motivo
     reset(all())
     await show('nove')
@@ -165,7 +171,7 @@ await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
     await show('ultima')
     await press('Aprovar')
     await until(`document.querySelector('.queue').innerText.includes('Você decidiu tudo') && document.querySelectorAll('.ph-say').length === 2`)
-    await until(`document.querySelector('.queue').innerText.includes('3 vagas aprovadas esperam currículo.')`)
+    await until(`document.querySelector('.queue').innerText.includes('3 vagas aprovadas esperam currículo.') && document.querySelector('.queue').innerText.includes('Há 2 vagas novas')`)
     const done = await text('.queue')
     check(done.includes('Você decidiu tudo') && done.includes('Há 2 vagas novas ainda sem nota.') && done.includes('“Busca vagas para mim”') && done.includes('“Faz os currículos das aprovadas”') && await fits(),
       `tela-para-decidir/T7 ${at}: "Você decidiu tudo" e as duas frases para o Claude`, done)

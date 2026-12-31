@@ -64,10 +64,10 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Topo da fila | um número grande e o que ele quer dizer | `Head` em `ui.tsx` |
 | Grupo | título com contagem; o que não entra na soma começa fechado | `Group` em `ui.tsx` |
 | Linha da fila | título, empresa, local, data e nota; "sem nota" quando falta; em caramelo, o que falta saber ou o que ficou abaixo do mínimo | `Jobs.tsx`, `RowScore` |
-| A empresa | no topo da vaga: horário, benefícios e reputação, sempre com nota e texto | `CompanyCard` em `Ratings.tsx` |
+| A empresa | na vaga, logo depois da opinião do Claude e do aviso de empresa abaixo do mínimo, quando há: horário, benefícios e reputação, sempre com nota e texto | `CompanyCard` em `Ratings.tsx` |
 | Por que entrou? | fechado por padrão, dentro da vaga: uma frase e três passos, com as notas e os mínimos do dia da entrada | `Why.tsx` |
 | Fluxo dos critérios | só mostra, não simula; até 1240 px vira lista vertical, que é também a versão para leitor de tela | `CriteriaFlow.tsx` |
-| Parecer | nota grande e a frase que a justifica, antes da descrição | `Ratings.tsx` |
+| Opinião do Claude | primeiro bloco da vaga: nota grande, título pela faixa da nota e a frase que a justifica. Só os avisos, como o descarte sugerido, vêm antes | `Ratings.tsx` |
 | Barra de decisão | fixa no rodapé do detalhe, com a próxima vaga | `Jobs.tsx`, `Applications.tsx` |
 | Empresas | lista com a nota mais baixa de cada empresa e, ao lado, a ficha: notas, vagas e candidaturas, minha nota, pesquisa e fontes. "Adicionar empresa" cadastra uma sem vaga | `Companies.tsx` |
 | Acompanhadas | empresas observadas, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
@@ -84,7 +84,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 
 Cinco destinos e "Mais" no computador: **Decidir**, **Candidaturas**, **Empresas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do Claude e sair). No celular são quatro destinos mais "Mais", e **Critérios** passa para dentro de "Mais". O servidor só aparece quando está fora do ar.
 
-- **Para decidir:** em grupos, nesta ordem: "Já tem currículo", um por tamanho de empresa (sem critério de tamanho em uso, um só, "Vagas"), "Falta saber algo", "O Claude sugere descartar", "Empresa abaixo do seu mínimo" e "Descartadas". Os dois últimos começam fechados e ficam fora da soma da aba. Dentro de cada grupo, maior compatibilidade primeiro. Aprovadas e candidatadas saem daqui e vivem em Candidaturas. No computador, a primeira já vem aberta. Não há marca de empresa-alvo.
+- **Para decidir:** em grupos, nesta ordem: "Já tem currículo", um por tamanho de empresa (sem critério de tamanho em uso, um só, "Vagas"), "Falta saber algo", "O Claude sugere descartar", "Empresa abaixo do seu mínimo" e "Descartadas". Os dois últimos começam fechados e ficam fora da soma da aba. Dentro de cada grupo, maior compatibilidade primeiro. Aprovadas e candidatadas saem daqui e vivem em Candidaturas, menos a aprovada em que o Claude sugere o descarte: ela aparece em "O Claude sugere descartar" até você responder. No computador, a primeira já vem aberta. Não há marca de empresa-alvo.
 - **Na vaga:** a opinião do Claude ("Combina com você", "Combina em parte" ou "Combina pouco"), "A empresa" com a chave "Acompanhar esta empresa", "A vaga", o que ela pede, o texto do anúncio e a barra. "Aprovar" e "Descartar" trazem "Desfazer" no aviso; "Descartar" não pergunta o motivo.
 - **Empresas:** abas **Acompanhadas** (`#/empresas`) e **Todas** (`#/empresas/todas`); o alcance da busca se abre por um link em Acompanhadas. Todas pode ser filtrada por "Mostrar". A ficha (`#/empresas/ID`) tem a pesquisa da empresa, com anotações e links, e as páginas de vagas. A marca de alvo não existe.
 - **Abaixo do seu mínimo:** vagas com compatibilidade 7 ou mais que ficaram fora da fila por uma nota da empresa, e as da fila cuja empresa passou a ficar abaixo. Só eu libero uma, com o motivo, e a exceção vale só para aquela vaga; o Claude não libera. "Descartar" leva a Descartadas, e "Voltar para decidir" devolve a este grupo. O endereço antigo (`#/empresas/reavaliar`) leva a Decidir.

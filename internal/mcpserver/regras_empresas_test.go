@@ -184,7 +184,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		}
 	})
 
-	t.Run("BR-037/E1: crítica de outro setor não barra e entra em Falta confirmar", func(t *testing.T) {
+	t.Run("BR-037/E1: crítica de outro setor não barra e entra em Falta saber algo", func(t *testing.T) {
 		_, big, _, vaga := regras(t)
 		j, msg := vaga(big, 2, map[string]any{
 			"company_name": "Empresa Aurora",
@@ -196,7 +196,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		}
 		fit := j["fit"].(map[string]any)
 		if fit["group"] != store.GroupConfirm || !slices.Contains(fit["missing"].([]any), any("horário")) {
-			t.Errorf("esperava Falta confirmar com horário, veio %v", fit)
+			t.Errorf("esperava Falta saber algo com horário, veio %v", fit)
 		}
 	})
 

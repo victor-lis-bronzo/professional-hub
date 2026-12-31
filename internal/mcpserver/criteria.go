@@ -22,7 +22,7 @@ Notas da empresa, de 0 a 10, sempre com um texto que o usuário vai ler e a font
 - Horário (hours): 9 = relatos de cobrança só no prazo combinado; 7 = em geral respeitado; 4 ou menos = queixas repetidas de mensagem, cobrança ou plantão fora do horário.
 - Benefícios (benefits): 9 = saúde, alimentação e vários extras; 7 = bons; 4 = só o básico da lei. Diga quais são.
 - Reputação (quality): 9 = muito boa em mais de uma fonte; 7 = mais elogios do que queixas; 4 = mais queixas do que elogios.
-Escreva o texto mesmo quando a nota é 10. Sem evidência em um ponto, NÃO dê a nota: mande só o texto dizendo o que procurou. A vaga entra em "Falta confirmar".`
+Escreva o texto mesmo quando a nota é 10. Sem evidência em um ponto, NÃO dê a nota: mande só o texto dizendo o que procurou. A vaga entra em "Falta saber algo".`
 
 type paramsIn struct {
 	Contrato *string   `json:"contrato,omitempty" jsonschema:"CLT, PJ ou vazio (qualquer)"`
