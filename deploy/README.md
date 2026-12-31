@@ -2,7 +2,7 @@
 
 Atualizar versão é automático: crie uma tag `vX.Y.Z` ([como funciona](../docs/deploy.md),
 [configuração única](../docs/deploy-aws.md)). O caminho manual abaixo serve para a primeira
-instalação e para mudar serviços, Caddy, backup ou o `hub-deploy`.
+instalação e para mudar serviços, Caddy, backup, avisos ou o `hub-deploy`.
 
 Situação: grupo de segurança, instância e IP fixo criados (ver `../docs/seguranca/rede.md`).
 Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
@@ -16,6 +16,7 @@ Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 | `hub.env.example` | Modelo de `/etc/hub/hub.env` (root, 0600) |
 | `Caddyfile` | HTTPS sem load balancer |
 | `backup.sh`, `hub-backup.*` | Backup do banco e dos anexos no S3 a cada 6 horas; o S3 apaga os antigos ([regra](../docs/deploy-aws.md#5-expirar-pacotes-e-backups-antigos)) |
+| `alerta.sh`, `hub-alerta*`, `test-alertas.sh` | Aviso por e-mail (SNS) de logins com falha, backup com falha e memória ou swap altos; [como ativar](../docs/deploy-aws.md#10-avisos-por-e-mail); testes |
 | `hub-deploy.sh`, `test-hub-deploy.sh` | Faz backup, ensaia as migrações, troca o binário no servidor e desfaz se falhar; testes |
 | `ssm-deploy-document.json` | Documento SSM `professional-hub-deploy` |
 | `iam-deploy-confianca.json`, `iam-deploy-permissoes.json` | Função assumida pelo GitHub Actions |
@@ -87,11 +88,11 @@ Faça antes de iniciar o Caddy, que precisa dele para emitir o certificado.
 ## 5. Iniciar
 
 ```bash
-sudo systemctl enable hub caddy hub-backup.timer
+sudo systemctl enable hub caddy hub-backup.timer hub-alerta.timer
 ```
 
 ```bash
-sudo systemctl restart hub caddy hub-backup.timer
+sudo systemctl restart hub caddy hub-backup.timer hub-alerta.timer
 ```
 
 Para atualizar depois, repita os passos 1, 2 e 5: sem o `restart`, a versão antiga continua no ar.
@@ -105,6 +106,9 @@ Confira o horário do próximo backup:
 ```bash
 systemctl list-timers hub-backup.timer
 ```
+
+Os avisos por e-mail só saem depois do [passo 10 da configuração](../docs/deploy-aws.md#10-avisos-por-e-mail).
+Sem ele, o servidor funciona igual.
 
 Token do MCP:
 
@@ -146,7 +150,7 @@ temporário, como no passo 1. No servidor: pare o hub, extraia em uma pasta vazi
 ## Limites conhecidos
 
 - O endereço de origem vem do `X-Forwarded-For` só em conexão local: o Caddy precisa estar na mesma máquina.
-- Ainda não há alarme de memória nem alerta externo (#24).
+- Os avisos saem do próprio servidor: se ele cair, ficar sem rede ou o timer parar, nada chega. [Outros limites](../docs/deploy-aws.md#limites-dos-avisos).
 - O servidor começa com o banco vazio; os dados locais não são migrados.
-- Falha de backup só aparece no journal (#24).
+- Sem o tópico configurado, falha de backup e de login só aparece no journal, e memória ou swap altos não ficam registrados (#24).
 - O teto de 30 registros de falha por minuto pode esconder outra tentativa durante uma enxurrada; o alerta no log continua.
