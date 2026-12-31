@@ -523,3 +523,6 @@ type: log
 
 ## [2026-12-31] orchestrate | ui-curriculo-no-celular
 - Entregue [[ui-curriculo-no-celular]] (#198, PR #246, cycle 0, ci_retries 0): Conferir e enviar um currículo pelo celular. Wiki delta: [[tela-curriculo]]. UI: pass.
+
+## [2026-12-31] orchestrate | criterios-do-que-quero-ver
+- Entregue [[criterios-do-que-quero-ver]] (#201, PR #247, cycle 1, ci_retries 0): Guardar o que o usuário quer ver. Wiki delta: [[criterios-de-corte]], [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).

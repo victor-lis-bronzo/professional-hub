@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
@@ -251,6 +252,28 @@ func (c *Criteria) apply(in CriteriaInput) error {
 		c.Active = *in.Active
 	}
 	return nil
+}
+
+// CutConditions são as condições dos critérios em uso que um anúncio pode contrariar.
+type CutConditions struct {
+	Remote bool // só serve home office
+	CLT    bool
+}
+
+// ConditionsFrom lê os params dos critérios obrigatórios em uso e junta todos: basta um pedir
+// (BR-022). O que não dá para ler não vira condição.
+func ConditionsFrom(params ...json.RawMessage) (c CutConditions) {
+	for _, raw := range params {
+		var m map[string]any
+		if json.Unmarshal(raw, &m) != nil {
+			continue
+		}
+		remote, _ := m["remoto"].(bool)
+		contract, _ := m["contrato"].(string)
+		c.Remote = c.Remote || remote
+		c.CLT = c.CLT || strings.EqualFold(strings.TrimSpace(contract), "CLT")
+	}
+	return
 }
 
 // hasConditions diz se params pede algo da vaga; valor vazio quer dizer "qualquer".

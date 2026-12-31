@@ -1,7 +1,7 @@
 ---
 title: "Guardar o que o usuário quer ver"
 type: task
-status: planned
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 201
@@ -20,16 +20,18 @@ Peça 2.2 de [[plano-da-busca]], issue #201. A issue tem o passo a passo e o con
 Especificação: [[criterios-de-corte]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `criterios-de-corte/T1`: Dado que o usuário nunca salvou, quando o hub lê as escolhas, então elas equivalem aos cortes de hoje, com todas as áreas marcadas.
-- `criterios-de-corte/T2`: Dado um grupo sem nenhuma opção, quando o usuário salva, então o hub recusa e diz qual grupo falta, como "Marque ao menos uma área".
-- `criterios-de-corte/T3`: Dada uma mudança salva, quando o usuário desfaz, então os valores anteriores voltam e o histórico guarda os dois passos.
-- `criterios-de-corte/T4`: Dado que o usuário pediu na conversa, quando o agente muda um campo, então os outros campos continuam iguais e o autor fica como agente.
-- `criterios-de-corte/T5`: Dados dois usuários, quando um muda as escolhas, então as do outro não mudam.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `criterios-de-corte/T1` | internal/store/preferences_test.go | green | O acordo com o corte do coletor é conferido em `internal/collector/preferences_test.go`. |
+| `criterios-de-corte/T2` | internal/store/preferences_test.go | green |  |
+| `criterios-de-corte/T3` | internal/store/preferences_test.go | green |  |
+| `criterios-de-corte/T4` | internal/mcpserver/preferences_test.go | green | Pela ferramenta MCP. |
+| `criterios-de-corte/T5` | internal/store/preferences_test.go | green |  |
 
 ## Arquivos previstos
 - `internal/db/migrations/` (next free number)

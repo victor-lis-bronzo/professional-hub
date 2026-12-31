@@ -424,13 +424,17 @@ func write(title string) *mcp.ToolAnnotations {
 func (s *Server) register(m *mcp.Server) {
 	s.registerProfile(m)
 	mcp.AddTool(m, &mcp.Tool{Name: "ler_criterio_ativo", Annotations: ro("Critério de busca ativo"),
-		Description: "Devolve os critérios de busca em uso (o usuário pode ter mais de um ligado; os ocultos não vêm). Devolve também como_decidir (o que barra, o que só ordena, e a régua das notas da empresa) e protocolo_de_busca: siga os dois ao procurar vagas."},
+		Description: "Devolve os critérios de busca em uso (o usuário pode ter mais de um ligado; os ocultos não vêm). Devolve também quero_ver (área, nível, contrato, onde e cidades que o usuário quer; saved = false: ainda não conferidos por ele), como_decidir (o que barra, o que só ordena, e a régua das notas da empresa) e protocolo_de_busca: siga os dois ao procurar vagas."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
 			cs, err := r.ActiveCriteria(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"criterios": cs, "como_decidir": howToDecide, "protocolo_de_busca": searchProtocol}, nil
+			p, err := r.Preferences(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"criterios": cs, "quero_ver": p, "como_decidir": howToDecide, "protocolo_de_busca": searchProtocol}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "checar_vaga", Annotations: ro("Checar se a vaga já existe"),
