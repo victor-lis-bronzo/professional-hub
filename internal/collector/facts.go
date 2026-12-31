@@ -37,18 +37,10 @@ type Facts struct {
 // ordem campo, título e texto; se ela se contradiz, o fato fica vazio.
 func ExtractFacts(p Posting) Facts {
 	f := Facts{
-		WorkMode: first(
-			workMode.read(OriginField, p.WorkMode, workMode.anywhere),
-			workMode.read(OriginField, strings.Join(p.Locations, "\n"), workMode.anywhere),
-			workMode.read(OriginTitle, p.Title, modeInTitle),
-			workMode.read(OriginText, p.Text, modeInText)),
-		// "FullTime" e "Part-time" não estão no vocabulário: não dizem se é CLT ou PJ
-		Contract: first(
-			contract.read(OriginField, p.Contract, contract.anywhere),
-			contract.read(OriginTitle, p.Title, contractInTitle),
-			contract.read(OriginText, p.Text, contractInText)),
+		WorkMode: first(workModeReadings(p)...),
+		Contract: first(contractReadings(p)...),
 		Level: first(
-			level.read(OriginTitle, withoutSalesLead(p.Title), level.anywhere),
+			level.read(OriginTitle, levelTitle(p.Title), level.anywhere),
 			level.read(OriginText, p.Text, levelInText)),
 		WeeklyHours: first(
 			single(OriginTitle, p.Title, weeklyHours, onlyDigits),
@@ -71,27 +63,52 @@ func ExtractFacts(p Posting) Facts {
 	return f
 }
 
-// reading é o que uma origem diz sobre um fato. spoke com value vazio = contradição.
+func workModeReadings(p Posting) []reading {
+	return []reading{
+		workMode.read(OriginField, p.WorkMode, workMode.anywhere),
+		workMode.read(OriginField, strings.Join(p.Locations, "\n"), workMode.anywhere),
+		workMode.read(OriginTitle, p.Title, modeInTitle),
+		workMode.read(OriginText, p.Text, modeInText),
+	}
+}
+
+// "FullTime" e "Part-time" não estão no vocabulário: não dizem se é CLT ou PJ
+func contractReadings(p Posting) []reading {
+	return []reading{
+		contract.read(OriginField, p.Contract, contract.anywhere),
+		contract.read(OriginTitle, p.Title, contractInTitle),
+		contract.read(OriginText, p.Text, contractInText),
+	}
+}
+
+// reading é o que uma origem diz sobre um fato. spoke com value vazio, ou com mais de uma
+// classe, é contradição na ficha. O corte olha as classes: "CLT ou PJ" são duas opções.
 type reading struct {
 	Fact
-	spoke bool
+	spoke   bool
+	classes map[string]bool
+}
+
+// speaker é a primeira origem que informa o fato.
+func speaker(readings []reading) reading {
+	for _, r := range readings {
+		if r.spoke {
+			return r
+		}
+	}
+	return reading{}
 }
 
 func first(readings ...reading) Fact {
-	for _, r := range readings {
-		if r.spoke {
-			if r.Value == "" {
-				return Fact{}
-			}
-			return r.Fact
-		}
+	if r := speaker(readings); r.Value != "" && len(r.classes) <= 1 {
+		return r.Fact
 	}
 	return Fact{}
 }
 
 func field(value string) reading {
 	value = strings.TrimSpace(value)
-	return reading{Fact{value, OriginField}, value != ""}
+	return reading{Fact: Fact{value, OriginField}, spoke: value != ""}
 }
 
 // single lê o grupo 1 de res. Dois achados com chaves diferentes são uma contradição.
@@ -221,10 +238,7 @@ func (v *vocabulary) read(origin, text string, contexts []*regexp.Regexp) readin
 			}
 		}
 	}
-	if len(classes) > 1 {
-		return reading{spoke: true}
-	}
-	return reading{Fact{value, origin}, at >= 0}
+	return reading{Fact: Fact{value, origin}, spoke: at >= 0, classes: classes}
 }
 
 // rivalNear procura a primeira classe na frase que contém text[start:end].
@@ -280,17 +294,18 @@ var (
 		`\b(?:contrato|contrata[cç][aã]o|regime|v[ií]nculo|vaga|modalidade|modelo)(?:\s+(?:de|contrata[cç][aã]o|trabalho|contrato|regime|é|como|via|no|em))*\s*[:*–—-]*\s+(@)`,
 		`(@)\s+(?:role|position|basis)\b`)
 
-	// As palavras que barram são só as da issue #106; juntas são um nível só, para que
-	// "Senior Staff" não pareça contradição.
+	// Os níveis altos são uma classe só, para que "Senior Staff" não pareça contradição; o
+	// corte os separa (filter.go).
 	level = newVocabulary(
-		class{levelHigh, `s[eê]nior|staff|lead|principal|especialista`},
-		class{"pleno", `plen[oa]|mid(?:[ -]?level)?`},
+		class{levelHigh, `s[eê]nior|sr|staff|lead|principal|especialista`},
+		class{"pleno", `plen[oa]|pl|mid(?:[ -]?level)?`},
 		class{"junior", `j[uú]nior|jr|entry[ -]level`},
 		class{"estagio", `est[aá]gio|estagi[aá]ri[oa]|intern(?:ship)?|trainee`})
 	levelInText = level.in(inText,
 		`\b(?:n[ií]vel|senioridade|vaga|posi[cç][aã]o|level|seniority)(?:\s+(?:de senioridade|da vaga|para|é|is))*\s*[:*–—-]*\s+(@)`,
 		`(@)\s+(?:role|position)\b`)
-	salesLead = regexp.MustCompile(`(?i)\blead gen(?:eration)?\b`)
+	// falam de vendas e de banco de dados, não de nível
+	notLevel = regexp.MustCompile(`(?i)\blead gen(?:eration)?\b|\bpl[ /-]?sql\b`)
 
 	digits      = regexp.MustCompile(`\d+`)
 	weeklyHours = []*regexp.Regexp{
@@ -309,8 +324,8 @@ const (
 	maybeMoney = currency + `?\s?` + amount
 )
 
-// withoutSalesLead tira "lead generation", que fala de vendas e não de nível.
-func withoutSalesLead(title string) string { return salesLead.ReplaceAllString(title, "") }
+// levelTitle tira do título o que parece nível e não é.
+func levelTitle(title string) string { return notLevel.ReplaceAllString(title, " ") }
 
 // tech é um nome que só pode ser a tecnologia. Os vizinhos separam Java de JavaScript e
 // SQL de PostgreSQL.

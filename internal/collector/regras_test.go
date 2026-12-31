@@ -2,6 +2,8 @@ package collector
 
 import (
 	"encoding/json"
+	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -104,4 +106,72 @@ func TestRegrasDoColetor(t *testing.T) {
 			t.Errorf("cobertura = %+v", c)
 		}
 	})
+}
+
+// sample é um exemplo inventado de uma regra: o que o usuário marcou, o anúncio e o que o
+// hub deve guardar.
+type sample struct {
+	ID      string `json:"id"`
+	Choices store.PreferencesInput
+	Posting struct {
+		Title     string
+		Text      string
+		WorkMode  string `json:"work_mode"`
+		Locations []string
+	}
+	Want struct {
+		State, Kind, Word, Reason string
+		InDoubt                   bool `json:"in_doubt"`
+	}
+}
+
+// checkSample salva as escolhas, lê o anúncio pelo coletor e confere o que ficou guardado.
+func checkSample(t *testing.T, id string) {
+	t.Helper()
+	b, err := os.ReadFile("testdata/regras.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []sample
+	if err := json.Unmarshal(b, &all); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(all, func(s sample) bool { return s.ID == id })
+	if i < 0 {
+		t.Fatalf("sem exemplo %s em testdata/regras.json", id)
+	}
+	s := all[i]
+	h := newHub(t)
+	prefs, err := h.SavePreferences(t.Context(), s.Choices)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	p := post(1, s.Posting.Title)
+	p.Text, p.WorkMode, p.Locations = s.Posting.Text, s.Posting.WorkMode, s.Posting.Locations
+	h.b.jobs["aurora"] = []Posting{p}
+	h.collect()
+	got := h.found(s.Want.State)
+	if len(got) != 1 {
+		t.Fatalf("%s: esperava a vaga em %q; novas = %+v, cortadas = %+v", id, s.Want.State, h.found(store.FoundNew), h.found(store.FoundFiltered))
+	}
+	if g := got[0]; g.CutKind != s.Want.Kind || g.Reason != s.Want.Reason || g.InDoubt != s.Want.InDoubt {
+		t.Errorf("corte = %q %q, dúvida = %v; quer %q %q %v", g.CutKind, g.Reason, g.InDoubt, s.Want.Kind, s.Want.Reason, s.Want.InDoubt)
+	}
+	if cut, _ := Filter(p, ExtractFacts(p), prefs); cut.Word != s.Want.Word {
+		t.Errorf("palavra = %q, quer %q", cut.Word, s.Want.Word)
+	}
+}
+
+// Exemplos das regras dos cortes (BR-047 e BR-048), um de testdata/regras.json por exemplo.
+func TestRegrasDosCortes(t *testing.T) {
+	t.Run("BR-047/E1: nível desmarcado corta, com a palavra do título", func(t *testing.T) { checkSample(t, "BR-047/E1") })
+	t.Run("BR-047/E2: em um par de níveis, basta um marcado", func(t *testing.T) { checkSample(t, "BR-047/E2") })
+	t.Run("BR-047/E3: contrato não informado não corta", func(t *testing.T) { checkSample(t, "BR-047/E3") })
+	t.Run("BR-047/E4: só PJ no anúncio e só CLT marcado corta", func(t *testing.T) { checkSample(t, "BR-047/E4") })
+	t.Run("BR-047/E5: presencial em cidade não escolhida corta", func(t *testing.T) { checkSample(t, "BR-047/E5") })
+	t.Run("BR-047/E6: híbrido aceito na cidade escolhida continua", func(t *testing.T) { checkSample(t, "BR-047/E6") })
+	t.Run("BR-048/E1: título sem área fica em dúvida", func(t *testing.T) { checkSample(t, "BR-048/E1") })
+	t.Run("BR-048/E2: área desmarcada corta", func(t *testing.T) { checkSample(t, "BR-048/E2") })
+	t.Run("BR-048/E3: uma das áreas marcada mantém a vaga", func(t *testing.T) { checkSample(t, "BR-048/E3") })
 }
