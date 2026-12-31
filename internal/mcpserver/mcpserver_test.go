@@ -324,7 +324,7 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 	if str(edited, "application", "cv_data", "summary") != "Resumo novo" || str(edited, "application", "status") != "pendente" {
 		t.Errorf("editar_candidatura: %v", edited)
 	}
-	if _, msg := e.call(t, "marcar_candidatura_enviada", map[string]any{"id": id}); !strings.Contains(msg, "revisão de ATS") {
+	if _, msg := e.call(t, "marcar_candidatura_enviada", map[string]any{"id": id}); !strings.Contains(msg, "revisão do currículo") {
 		t.Errorf("sem revisão deveria recusar: %q", msg)
 	}
 	approve(t, e.st, "dono-1", id)

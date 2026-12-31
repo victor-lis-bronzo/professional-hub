@@ -8,7 +8,7 @@ const info: Record<RatingKind, { title: string; ph: string }> = {
   compatibilidade: { title: 'Compatibilidade', ph: 'Em que se baseou (stack, nível, local, critério...)' },
   horario: { title: 'Horário', ph: 'O que se sabe do horário e de onde veio' },
   beneficios: { title: 'Benefícios', ph: 'Quais são e de onde veio' },
-  qualidade: { title: 'Reputação', ph: 'Cite as fontes e o que viu (ex.: 3,9 de 5 em 112 avaliações)' },
+  qualidade: { title: 'Reputação', ph: 'Cite onde viu e o que viu (ex.: 3,9 de 5 em 112 avaliações)' },
   minha: { title: 'Minha nota', ph: '' },
 }
 const companyPoints: { key: PointKey; minKey: keyof Minimums }[] = [
@@ -140,7 +140,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
           <dt>{info[k].title}</dt>
           <dd>
             <b className={score == null ? 'grade none' : score >= HIGH ? 'grade high' : 'grade'}>{score ?? 'Sem dado'}</b>
-            <span>{note || 'O agente ainda não avaliou.'}</span>
+            <span>{note || 'O Claude ainda não avaliou.'}</span>
             {p && isBelow(p) && <b className="flag">Abaixo do mínimo de hoje, {p.min}</b>}
             {p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
             {meta && <small>{meta}</small>}
@@ -181,7 +181,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
   )
 }
 
-// Parecer do agente: o número grande e a frase que o justifica.
+// Parecer do Claude: o número grande e a frase que o justifica.
 export function Compat({ job, editing, onEdit, onChange }: Props) {
   const { score, note, origin } = values(job, 'compatibilidade')
   return (
@@ -191,7 +191,7 @@ export function Compat({ job, editing, onEdit, onChange }: Props) {
         <h2>Compatibilidade</h2>
         {editing === 'compatibilidade' ? <RatingForm path={`/jobs/${job.id}/ratings/compatibilidade`} kind="compatibilidade" score={score} note={note} onDone={onChange} onCancel={() => onEdit(null)} />
           : score != null ? <><p>{note}</p>{origin !== 'agente' && <small>Ajustada por você</small>}</>
-          : <><p className="help">O quanto a vaga bate com o seu perfil e os seus critérios. O agente ainda não avaliou.</p><button className="ghost flush" onClick={() => onEdit('compatibilidade')}><Icon name="plus" size={18} />Dar esta nota</button></>}
+          : <><p className="help">O quanto a vaga bate com o seu perfil e os seus critérios. O Claude ainda não avaliou.</p><button className="ghost flush" onClick={() => onEdit('compatibilidade')}><Icon name="plus" size={18} />Dar esta nota</button></>}
       </div>
     </section>
   )

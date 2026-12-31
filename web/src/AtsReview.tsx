@@ -13,7 +13,7 @@ const stage1 = [
 // Partes da nota e o critério que trava o envio quando a parte falha.
 const parts: Record<string, { name: string; crit?: string }> = {
   texto: { name: 'Texto inteiro e na ordem', crit: 'texto' }, termos: { name: 'Termos da vaga achados no PDF' },
-  secoes: { name: 'Seções reconhecidas' }, cargos: { name: 'Cargo, empresa e datas', crit: 'secoes_datas' },
+  secoes: { name: 'Seções achadas' }, cargos: { name: 'Cargo, empresa e datas', crit: 'secoes_datas' },
   contato: { name: 'Contato', crit: 'contato' }, pagina: { name: 'Página', crit: 'pagina' },
 }
 const tags: Record<Criterion['status'], { label: string; tone: 'ok' | 'fix'; icon: IconName }> = {

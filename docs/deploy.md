@@ -55,7 +55,7 @@ com ele, restaure um backup ([deploy/README.md](../deploy/README.md)).
 
 Versões anteriores à `v0.4.0` não conhecem os clientes OAuth (ex.: Gemini): enquanto uma delas
 roda, eles ficam sem acesso, mas o **Revogar tudo** feito nela não os revoga. Se você o usou,
-clique de novo em **Mais > Acesso do MCP > Revogar tudo** depois de voltar à versão nova.
+clique de novo em **Mais > Acesso do Claude > Revogar tudo** depois de voltar à versão nova.
 
 ## Antes de trocar a versão
 
@@ -137,6 +137,6 @@ sudo systemctl restart hub
 ```
 
 Desligado, nenhuma fonte é lida, e "verificar agora" e "testar endereço" são recusados. O que já
-foi coletado fica. As fontes passam do prazo e aparecem com problema na Watchlist e em Cobertura.
+foi coletado fica. As fontes passam do prazo e aparecem com problema em Acompanhadas e em Alcance da busca.
 
 Portas e instância: [seguranca/rede.md](seguranca/rede.md).

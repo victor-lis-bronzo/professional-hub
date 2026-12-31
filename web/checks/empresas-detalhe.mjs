@@ -135,13 +135,13 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     cardText,
   )
 
-  // "Ver as fontes" mostra de onde vieram as notas
+  // "Ver a pesquisa" mostra de onde vieram as notas
   const research = `document.getElementById('pesquisa')`
   const seeSources = async (label) => {
-    await run(`[...document.querySelectorAll('.company button')].find((b) => b.innerText === 'Ver as fontes').click()`)
+    await run(`[...document.querySelectorAll('.company button')].find((b) => b.innerText === 'Ver a pesquisa').click()`)
     await until(`(() => { const r = ${research}.getBoundingClientRect(), bar = document.querySelector('.dhead .back').offsetParent ? document.querySelector('.dhead').getBoundingClientRect().bottom : 0; return r.top >= bar && r.top < innerHeight - 100 })()`)
     const said = await run(`${research}.innerText`)
-    check(said.includes('Pesquisa da empresa') && said.includes('relatos lidos em dezembro') && said.includes('Relatos de funcionários') && await run(`${research}.contains(document.activeElement)`), `${label}: "Ver as fontes" leva à pesquisa da empresa`, said)
+    check(said.includes('Pesquisa da empresa') && said.includes('relatos lidos em dezembro') && said.includes('Relatos de funcionários') && await run(`${research}.contains(document.activeElement)`), `${label}: "Ver a pesquisa" leva à pesquisa da empresa`, said)
   }
   await seeSources('computador')
 
@@ -220,14 +220,14 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   // Back button on phone returns to the list at the same scroll position
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
-  await open('#/empresas')
+  await open('#/empresas/todas')
   await until(`document.querySelectorAll('.queue .row').length === 15`)
   await run(`window.scrollTo(0, 420)`)
   const scrollBefore = await run(`window.scrollY`)
   await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Empresa Exemplo 10')).click()`)
   await until(`location.hash === '#/empresas/c-extra-10' && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo 10'`)
   await run(`document.querySelector('.dhead .back').click()`)
-  await until(`location.hash === '#/empresas' && document.querySelectorAll('.queue .row').length === 15`)
+  await until(`location.hash === '#/empresas/todas' && document.querySelectorAll('.queue .row').length === 15`)
   const scrollAfter = await run(`window.scrollY`)
   check(
     scrollBefore > 0 && Math.abs(scrollAfter - scrollBefore) <= 2,

@@ -71,7 +71,7 @@ async function sceneApi(req, url, send) {
   if (c && rest === '/review/file') return send(422, { error: 'o hub não conseguiu ler o PDF' })
   if (c && req.method === 'POST' && rest === '/status' && scene.refuse) {
     scene.refuse(c)
-    return send(409, { error: 'a revisão de ATS não está aprovada: há 1 lacuna(s) para o usuário aceitar na tela do hub' })
+    return send(409, { error: 'a revisão do currículo não está aprovada: há 1 ponto(s) em "O que falta" para o usuário aceitar na tela do hub' })
   }
   if (c && req.method === 'POST' && rest === '/status') {
     posts.push({ path: `${id}${rest}`, ...JSON.parse(body) })

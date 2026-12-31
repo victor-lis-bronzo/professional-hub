@@ -49,7 +49,7 @@ func (r *Repo) UnknownURLs(ctx context.Context, urls []string) (out []string, er
 		for _, u := range urls {
 			key, e := norm.URLKey(u)
 			if e != nil {
-				return invalid("a fonte trouxe uma vaga com endereço inválido")
+				return invalid("a página trouxe uma vaga com endereço inválido")
 			}
 			if seen[key] {
 				continue
@@ -235,6 +235,19 @@ func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error
 	return r.moveCollected(ctx, id, FoundFiltered, FoundNew, "")
 }
 
+// stateName é a situação de uma vaga lida como o usuário a lê.
+func stateName(s string) string {
+	switch s {
+	case FoundNew:
+		return "nova"
+	case FoundFiltered:
+		return "cortada"
+	case FoundDismissed:
+		return "dispensada"
+	}
+	return "já registrada"
+}
+
 func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (out FoundJob, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		cur, e := r.getFoundJob(ctx, q, id)
@@ -242,7 +255,7 @@ func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (
 			return e
 		}
 		if cur.State != from {
-			return fmt.Errorf("%w: a vaga coletada %s está %q, e só uma %q pode passar para %q", ErrTransition, id, cur.State, from, to)
+			return fmt.Errorf("%w: a vaga nova %s está %s, e só uma %s pode passar para %s", ErrTransition, id, stateName(cur.State), stateName(from), stateName(to))
 		}
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
 			to, reason, r.ts(), r.owner, id); e != nil {

@@ -48,7 +48,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const esc = async () => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }) }
   const lists = [
     ['Decidir', '#/vagas'], ['Candidaturas', '#/candidaturas'], ['Empresas', '#/empresas'],
-    ['Watchlist', '#/empresas/watchlist'], ['Reavaliar', '#/empresas/reavaliar'], ['Perfil', '#/perfil'],
+    ['Acompanhadas', '#/empresas'], ['Reavaliar', '#/empresas/reavaliar'], ['Perfil', '#/perfil'],
   ]
 
   latency = 40 // o item demora: o foco espera por ele e não fica no anterior

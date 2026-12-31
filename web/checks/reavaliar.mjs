@@ -170,6 +170,7 @@ async function api(req, url, send) {
     const company = companies.find((c) => c.id === job.company_id)
     return send(200, { job, company, events: [] })
   }
+  if (url.pathname === '/api/watchlist') return send(200, { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } })
   if (url.pathname === '/api/criteria') return send(200, { criteria: [], rules })
   return send(200, { applications: [], categories: [], items: [], questions: [], imports: [] })
 }
@@ -180,8 +181,14 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   await open('#/empresas/reavaliar')
   await until(`document.querySelectorAll('.queue .row').length === 3 && document.querySelector('.title h1')?.innerText === 'Desenvolvedora Full Stack Júnior'`)
 
-  const navTab = await run(`document.querySelector('.views a[aria-current="page"]')?.innerText.trim()`)
-  check(navTab === 'Reavaliar 3', 'aba mostra Reavaliar 3', navTab)
+  const head = await run(`document.querySelector('.queue .head').innerText.replace(/\\s+/g, ' ')`)
+  check(head.startsWith('3 3 para reavaliar'), 'topo mostra 3 para reavaliar', head)
+  await open('#/empresas')
+  const link = `document.querySelector('.filtro a[href="#/empresas/reavaliar"]')`
+  await until(`${link}?.innerText.trim() === 'Reavaliar 3'`)
+  await run(`${link}.click()`)
+  await until(`document.querySelectorAll('.queue .row').length === 3 && !!document.querySelector('.company')`)
+  check(true, 'Acompanhadas leva à reavaliação, com a contagem')
 
   const row0 = await run(`document.querySelector('.queue .row').innerText`)
   check(
@@ -197,7 +204,7 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   check(
     cardText.includes('Setor não informado') &&
       cardText.includes('Corrigir uma nota') &&
-      cardText.includes('Ver as fontes') &&
+      cardText.includes('Ver a pesquisa') &&
       cardText.includes('Pedir nova pesquisa'),
     'cartão da empresa mostra escopo e ações',
     cardText,

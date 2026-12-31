@@ -52,7 +52,7 @@ func sourceURL(w http.ResponseWriter, raw string) (string, bool) {
 	clean := strings.TrimSpace(raw)
 	u, err := url.Parse(clean)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
-		httpserver.WriteError(w, http.StatusBadRequest, "url da fonte inválida: use um endereço https completo")
+		httpserver.WriteError(w, http.StatusBadRequest, "endereço da página de vagas inválido: use um endereço https completo")
 		return "", false
 	}
 	return clean, true

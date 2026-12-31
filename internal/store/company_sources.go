@@ -259,7 +259,7 @@ func (r *Repo) getCompanySource(ctx context.Context, q querier, id string) (Comp
 	src, err := scanCompanySource(q.QueryRowContext(ctx,
 		`SELECT `+companySourceCols+` FROM company_sources WHERE owner_id = ? AND id = ?`, r.owner, id))
 	if errors.Is(err, sql.ErrNoRows) {
-		return CompanySource{}, fmt.Errorf("%w: fonte %s", ErrNotFound, id)
+		return CompanySource{}, fmt.Errorf("%w: página de vagas %s", ErrNotFound, id)
 	}
 	return src, err
 }
@@ -341,13 +341,13 @@ func (r *Repo) addCompanySource(ctx context.Context, companyID, rawURL, createdB
 	cleanURL := strings.TrimSpace(rawURL)
 	u, e := url.Parse(cleanURL)
 	if e != nil || u.Scheme != "https" || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
-		return CompanySource{}, invalid("url da fonte inválida: use um endereço https completo")
+		return CompanySource{}, invalid("endereço da página de vagas inválido: use um endereço https completo")
 	}
 	if createdBy == "" {
 		createdBy = ActorUser
 	}
 	if createdBy != ActorAgent && createdBy != ActorUser {
-		return CompanySource{}, invalid("autor %q inválido para fonte (use %q ou %q)", createdBy, ActorAgent, ActorUser)
+		return CompanySource{}, invalid("autor %q inválido para página de vagas (use %q ou %q)", createdBy, ActorAgent, ActorUser)
 	}
 	activeFlag, activeChangedBy := 0, ""
 	if active {
@@ -365,7 +365,7 @@ func (r *Repo) addCompanySource(ctx context.Context, companyID, rawURL, createdB
 			VALUES (?,?,?,?,?,?,?,?,?,'','',0,0,'',?)`,
 			id, r.owner, companyID, cleanURL, platform, identifier, activeFlag, createdBy, activeChangedBy, now); e != nil {
 			if strings.Contains(strings.ToLower(e.Error()), "unique") {
-				return invalid("fonte já cadastrada para esta empresa")
+				return invalid("página de vagas já cadastrada para esta empresa")
 			}
 			return e
 		}
@@ -483,7 +483,7 @@ func (r *Repo) DeleteCompanySource(ctx context.Context, id string) error {
 			return e
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: fonte %s", ErrNotFound, id)
+			return fmt.Errorf("%w: página de vagas %s", ErrNotFound, id)
 		}
 		return nil
 	})

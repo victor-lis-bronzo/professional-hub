@@ -93,7 +93,7 @@ func scoreText(got string, m map[string]any) Part {
 func scoreTerms(in ScoreInput) Part {
 	p := Part{Key: "termos", Max: maxTerms}
 	if !in.Reviewed {
-		p.Waiting, p.Detail = true, "Falta o agente listar os termos do anúncio."
+		p.Waiting, p.Detail = true, "Falta o Claude listar os termos do anúncio."
 		return p
 	}
 	if len(in.Terms) == 0 {

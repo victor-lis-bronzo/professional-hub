@@ -67,7 +67,7 @@ export function Process({ appId, detail, onChange }: { appId: string; detail: Ap
         {items.map(({ ev, note }) => ev ? (
           <li key={ev.id}>
             <time dateTime={ev.at} title={`${day(ev.at)}, ${hour(ev.at)}`}>{dayMonth(ev.at)}</time>
-            <div><b>{reached[ev.to] ?? ev.to}</b><p>{ev.note || about[ev.to] || (ev.actor === 'agente' ? 'Marcada pelo agente.' : 'Marcada por você.')}</p></div>
+            <div><b>{reached[ev.to] ?? ev.to}</b><p>{ev.note || about[ev.to] || (ev.actor === 'agente' ? 'Marcada pelo Claude.' : 'Marcada por você.')}</p></div>
           </li>
         ) : note && (
           <li key={note.id}>
@@ -76,7 +76,7 @@ export function Process({ appId, detail, onChange }: { appId: string; detail: Ap
               <div>
                 <div className="sh"><b>{noteTitle(note)}</b><button className="ghost" aria-label={`Editar a anotação ${noteTitle(note)}`} onClick={() => setEditing(note.id)}>Editar</button></div>
                 {note.body && <p className="long">{note.body}</p>}
-                <small>{noteKinds[note.kind]}, {note.origin === 'agente' ? 'anotada pelo agente' : 'anotada por você'}{note.happened_at.length > 10 && `, ${hour(note.happened_at)}`}</small>
+                <small>{noteKinds[note.kind]}, {note.origin === 'agente' ? 'anotada pelo Claude' : 'anotada por você'}{note.happened_at.length > 10 && `, ${hour(note.happened_at)}`}</small>
               </div>
             )}
           </li>

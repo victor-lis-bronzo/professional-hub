@@ -1,0 +1,330 @@
+// Nenhuma palavra proibida em tela nenhuma (tela-nomes-e-enderecos, docs/design/busca/regras/palavras.md):
+// percorre as telas, os diálogos, os menus e os estados vazio, carregando e erro, e lê o texto e os
+// rótulos (aria-label, title, placeholder, alt, nome da aba). Dado do usuário e texto de anúncio não contam.
+// Dados inventados: Empresa Aurora, example.com.
+import { setTimeout as sleep } from 'node:timers/promises'
+import { withPage } from './pagina.mjs'
+
+// A lista "Nunca apareçam na tela", com plurais e formas, e os nomes antigos "agente" e "observar".
+const forbidden = new RegExp('^(' + [
+  'fontes?', 'watchlists?', 'adaptador(es)?', 'plataformas?', 'coletor(es)?', 'coletadas?', 'filtradas?', 'lotes?', 'funil|funis', 'triage(m|ns)', 'fichas?',
+  'coberturas?', 'prioridades?', 'focos?', 'reconhec\\w*', 'lacunas?', 'mcp', 'groq', 'tokens?', 'agentes?', 'observad[ao]s?', 'observar',
+].join('|') + ')$')
+// texto de anúncio: tem palavras da lista e não conta
+const ad = 'Trabalhe na nossa plataforma, com foco em tokens.'
+
+const now = new Date().toISOString()
+const tomorrow = new Date(Date.now() + 86400000).toISOString()
+const rules = { must: ['Vaga júnior remota'], minimums: { hours: 7, benefits: 7, reputation: 7 }, by_size: true, first: ['Pequena'], later: ['Grande'] }
+const rating = (kind, score, scope = 'ti') => ({ id: 'r-' + kind, company_id: 'c1', kind, score, note: 'Nota inventada.', origin: 'agente', scope, created_at: '2025-01-01T12:00:00Z' })
+const link = { id: 'l1', label: 'Avaliações', url: 'https://example.com/avaliacoes', purpose: 'pesquisa' }
+const file = { id: 'a1', label: 'Carta', filename: 'carta.pdf', mime_type: 'application/pdf', size_bytes: 2048, origin: 'agente', created_at: now }
+const source = (id, status, platform, more = {}) => ({
+  id, company_id: 'c1', url: `https://example.com/${id}`, platform, identifier: platform === 'pagina' ? '' : 'aurora-exemplo', active: true, created_by: 'agente', active_changed_by: 'agente',
+  last_checked_at: now, collected_at: now, last_result: status === 'parcial' ? 'parcial' : 'ok', last_count: 3, usual_count: 9, announced_count: 7, status, created_at: now, ...more,
+})
+const sources = [
+  source('s1', 'sem_adaptador', 'pagina'), source('s2', 'com_erro', 'lever'), source('s3', 'vazia_suspeita', 'ashby'), source('s4', 'parcial', 'greenhouse'),
+  source('s5', 'vencida', 'greenhouse'), source('s6', 'em_dia', 'greenhouse'), source('s7', 'sem_fonte', 'greenhouse', { active: false }),
+]
+const company = (id, name, more = {}) => ({ id, name, watched: true, ratings: {}, job_count: 2, application_count: 1, created_at: now, updated_at: now, ...more })
+const companies = [
+  company('c1', 'Empresa Aurora', { website: 'https://example.com', size: 'Pequena', notes: 'Anotação.', ratings: { horario: rating('horario', 4), beneficios: rating('beneficios', 9, 'outro_setor') } }),
+  company('c2', 'Casa Brisa'), company('c3', 'Instituto Modelo', { watched: false }),
+]
+const points = [
+  { key: 'horario', score: 4, min: 7, source: 'empresa' }, { key: 'beneficios', score: null, min: 7, source: 'empresa' }, { key: 'qualidade', score: 9, min: 7, source: 'vaga' },
+]
+const job = (id, status, more = {}) => ({
+  id, company_id: 'c1', company_name: 'Empresa Aurora', title: `Desenvolvedora ${id}`, url: `https://example.com/${id}`, location: 'Remoto', description: ad,
+  compat_score: 8, compat_note: 'Nota inventada.', compat_origin: 'agente', origin: 'agente', status, past_attempts: 1, pending_application: false,
+  fit: { group: 'confirmar', points, missing: ['benefícios'] }, created_at: now, ...more,
+})
+const jobs = [
+  job('j1', 'para_revisar'), job('j2', 'para_revisar', { fit: { group: 'abaixo', points } }), job('j3', 'para_revisar', { discard_suggested_reason: 'Pede muitos anos.' }),
+  job('j4', 'aprovada'), job('j5', 'candidatada'), job('j6', 'descartada', { discard_reason: 'Salário' }),
+]
+const events = [
+  { id: 'e1', kind: 'status', to: 'para_revisar', actor: 'agente', at: now }, { id: 'e2', kind: 'descarte_sugerido', to: 'para_revisar', actor: 'agente', at: now },
+  { id: 'e3', kind: 'status', from: 'aprovada', to: 'para_revisar', actor: 'usuario', at: now }, { id: 'e4', kind: 'status', from: 'candidatada', to: 'aprovada', actor: 'sistema', at: now },
+]
+const facts = { work_mode: { value: 'remoto', origin: 'campo' }, level: { value: 'júnior', origin: 'titulo' }, contract: { value: 'clt', origin: 'texto' } }
+const jobDetail = (j) => ({
+  job: j, company: { id: 'c1', name: 'Empresa Aurora', links: [link], files: [file] }, applications: [], duplicates: [jobs[1]], facts, events,
+  entry: { group: 'confirmar', points, missing: ['benefícios'], must: ['Vaga júnior remota'], required: 'nível', compat: 8, at: now },
+})
+const found = (id, state, more = {}) => ({
+  id, company_id: 'c1', company_name: 'Empresa Aurora', title: `Vaga ${id}`, url: `https://example.com/${id}`, state, description: ad, facts, platform: 'lever', created_at: now, updated_at: now, ...more,
+})
+const collected = [found('f1', 'nova'), found('f2', 'filtrada', { reason: 'O título pede nível "Sênior"' }), found('f3', 'dispensada'), found('f4', 'virou_vaga', { job_id: 'j1' })]
+const crit = (key, status, more = {}) => ({ key, status, detail: 'Texto inventado.', ...more })
+const gap = { term: 'Kubernetes', detail: 'Texto inventado.' }
+const review = (state, more = {}) => ({
+  state, cv_version: 'v1', fixes: state === 'corrigir' ? 1 : 0, gaps: state === 'lacunas' ? 1 : 0, reviewed_at: now, same_author: true, has_file: true,
+  criteria: [
+    crit('idioma', 'passou'), crit('palavras_chave', state === 'corrigir' ? 'corrigir' : 'passou', { present: ['Go'], fixes: [gap], could: [{ ...gap, term: 'Docker' }] }),
+    crit('exigencias', 'lacuna', { gaps: [gap, { ...gap, term: 'Java', accepted: true }] }), crit('fiel', 'passou'),
+  ],
+  score: { points: 60, max: 75, parts: ['texto', 'termos', 'secoes', 'cargos', 'contato', 'pagina'].map((key) => ({ key, points: 5, max: 10, detail: 'Texto inventado.', waiting: key === 'termos' })) },
+  ...more,
+})
+const app = (id, status, more = {}) => ({
+  id, job_id: 'j1', job_title: `Vaga ${id}`, company_name: 'Empresa Aurora', status, cv_data: { name: 'Maria Exemplo Silva' }, cv_filename: 'cv.pdf', cv_template_version: 'v1',
+  cv_compiler_version: 'c', cv_hash: 'abc123', created_at: now, updated_at: now, sent_at: status === 'pendente' ? undefined : now, ...more,
+})
+const apps = [
+  app('p1', 'pendente', { ats_review: review('corrigir') }), app('p2', 'pendente', { ats_review: review('lacunas') }), app('p3', 'pendente', { ats_review: review('sem_revisao') }),
+  app('p4', 'pendente', { ats_review: review('apto') }), app('n1', 'enviada'), app('o1', 'oferta'), app('t1', 'entrevista', { scheduled: [{ kind: 'teste', happened_at: tomorrow }] }),
+  app('z1', 'reprovada'),
+]
+const waiting = [null, 'fazendo', 'parou', 'nao_deu_certo', 'anuncio_fora_do_ar'].map((state, i) => ({
+  job_id: i ? `w${i}` : 'j4', title: `Vaga aprovada ${i}`, company_name: 'Casa Brisa', approved_at: now, progress: state && { state, reason: 'O site pede cadastro.', started_at: now },
+}))
+const note = (id, kind, origin) => ({ id, application_id: 'n1', kind, happened_at: now, origin, body: 'Texto.', created_at: now, updated_at: now })
+const appDetail = (a) => ({
+  application: a, job: jobs[0], company: { id: 'c1', name: 'Empresa Aurora', website: 'https://example.com', links: [link] }, files: [file],
+  events: [{ id: 'h1', kind: 'status', to: 'pendente', actor: 'agente', at: now }, { id: 'h2', kind: 'status', to: 'enviada', actor: 'usuario', at: now }],
+  annotations: [note('n1', 'entrevista', 'agente'), note('n2', 'nota', 'usuario')], mudancas: [{ parte: 'resumo', agora: 'Novo.' }], provas: [{ exigencia: 'Go', perfil_item_id: 'i1', titulo: 'Projeto' }],
+})
+const criteria = [
+  { id: 'k1', name: 'Vaga remota', description: 'Vaga júnior.', role: 'obrigatorio', minimums: rules.minimums, active: true, params: {}, updated_at: now },
+  { id: 'k2', name: 'Pequena', description: 'Até 50 pessoas.', role: 'tamanho', minimums: {}, shows_first: true, active: false, updated_at: now },
+]
+const history = [{ ...criteria[0], id: 'h2', action: 'editado', actor: 'agente', at: now, can_undo: true }, { ...criteria[0], id: 'h1', action: 'criado', actor: 'usuario', at: now, minimums: {} }]
+const coverage = {
+  sources_ok: 1, sources_total: 4, registered: { total: 9, percent: 60, below_target: true, origins: ['coletor', 'watchlist', 'busca_aberta', 'manual', 'candidatura', ''].map((found_via) => ({ found_via, count: 1, percent: 10 })) },
+  approved: { total: 0, below_target: false, origins: [] },
+  problems: ['sem_fonte', 'sem_adaptador', 'vazia_suspeita', 'com_erro', 'parcial', 'vencida'].map((status, i) => ({ company_id: 'c' + i, company_name: 'Casa Brisa', status, last_checked_at: now })),
+  escapes: [{ job_id: 'j1', title: 'Desenvolvedora', company_name: 'Empresa Aurora', found_via: 'watchlist' }],
+}
+const profile = {
+  categories: [{ id: 'p1', slug: 'projetos', name: 'Projetos', description: 'O que você fez', builtin: false, hidden: false, items: 1 }, { id: 'p2', slug: 'vazia', name: 'Vazia', builtin: false, hidden: true, items: 0 }],
+  items: [{ id: 'i1', category_id: 'p1', ref: 'x', title: 'Projeto', body: 'Texto.', status: 'falta_confirmar', visibility: 'interno', origin: 'agente', created_at: now, updated_at: now }],
+  questions: [{ id: 'q1', kind: 'mudar', question: 'Qual vale?', accept_label: 'A nova', reject_label: 'A atual', item_id: 'i1', changes: [{ field: 'status', from: 'medido', to: 'confirmado' }], created_at: now }],
+  imports: [{ id: 'm1', label: 'Primeira importação', items: 1, created_at: now }],
+}
+const token = { id: 't1', name: 'claude', scopes: ['vagas:ler'], created_at: now, expires_at: tomorrow }
+
+let mode = 'full' // full | empty | error | loading
+let pending = 0
+const held = []
+const empties = {
+  '/api/criteria': { criteria: [], rules: { must: [], minimums: {}, by_size: false, first: [], later: [] } },
+  '/api/watchlist': { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } },
+  '/api/coverage': { sources_ok: 0, sources_total: 0, registered: { total: 0, origins: [] }, approved: { total: 0, origins: [] }, problems: [], escapes: [] },
+  '/api/profile': { categories: [], items: [], questions: [], imports: [] },
+}
+const nothing = { jobs: [], applications: [], companies: [], items: [], tokens: [], clients: [], scopes: ['vagas:ler'] }
+
+function api(req, url, send) {
+  if (mode === 'loading') return held.push(send)
+  if (mode === 'error') return send(500, { error: 'falha no servidor' })
+  const path = url.pathname.slice(4), is = (re) => path.match(re)?.[1]
+  if (mode === 'empty') return send(200, empties[url.pathname] ?? nothing)
+  let id
+  if (path === '/jobs') {
+    const status = url.searchParams.get('status')
+    return send(200, { jobs: jobs.filter((j) => url.searchParams.has('suggested_discard') ? j.discard_suggested_reason : j.status === status) })
+  }
+  if ((id = is(/^\/jobs\/(\w+)\/context$/))) return send(200, { text: 'Contexto.' })
+  if ((id = is(/^\/jobs\/(\w+)$/))) return send(200, jobDetail(jobs.find((j) => j.id === id) ?? job(id, 'aprovada')))
+  if (path === '/applications') return send(200, { applications: apps })
+  if (path === '/applications/waiting-resume') return send(200, { items: waiting })
+  if ((id = is(/^\/applications\/(\w+)$/))) return send(200, appDetail(apps.find((a) => a.id === id)))
+  if (path === '/companies') return send(200, { companies })
+  if ((id = is(/^\/companies\/(\w+)$/))) {
+    const c = companies.find((x) => x.id === id)
+    return send(200, { ...c, links: [link], files: [file], rating_history: [rating('qualidade', 3, 'outro_setor')], jobs: [jobs[0]], applications: [apps[4]] })
+  }
+  if (path === '/watchlist') return send(200, { companies: [{ id: 'c1', name: 'Empresa Aurora', watched: true, status: 'sem_adaptador', sources }, { id: 'c2', name: 'Casa Brisa', watched: true, status: 'sem_fonte', sources: [] }], totals: { watched_companies: 2, sources: 7, problems: 1, without_source: 1 } })
+  if (path === '/review') return send(200, { items: [found('r1', 'reavaliar_empresa', { compat_score: 9 }), found('r2', 'reavaliar_empresa')] })
+  if (path === '/coverage') return send(200, coverage)
+  if (path === '/collected') return send(200, { items: collected })
+  if ((id = is(/^\/collected\/(\w+)$/))) return send(200, collected.find((f) => f.id === id))
+  if (path === '/criteria') return send(200, { criteria, rules })
+  if (is(/^\/criteria\/(\w+)\/history$/)) return send(200, { history })
+  if (path === '/profile') return send(200, profile)
+  if (is(/^\/profile\/items\/(\w+)\/history$/)) return send(200, { history: [{ ...profile.items[0], id: 'v1', action: 'editado', actor: 'agente', at: now }] })
+  if (path === '/trash') return send(200, { items: ['vaga', 'anexo', 'anotacao', 'perfil'].map((kind) => ({ kind, id: kind, label: 'Item apagado', deleted_at: now })) })
+  if (path === '/tokens') return req.method === 'POST' ? send(201, { secret: 'abc123' }) : send(200, { tokens: [token], scopes: ['vagas:ler', 'criterios:escrever'] })
+  if (path === '/oauth-clients') return req.method === 'POST' ? send(201, { client: { id: 'o1' }, secret: 'abc123' }) : send(200, { clients: [{ ...token, id: 'o1', name: 'gemini' }] })
+  return send(200, {})
+}
+
+await withPage((req, url, send) => {
+  pending++
+  api(req, url, (...a) => { pending--; send(...a) })
+}, async ({ cdp, run, until, open, check }) => {
+  await cdp('Page.enable')
+  // sem permissão de copiar: aparece o texto para copiar à mão, que também é tela
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.erros = []; window.addEventListener('error', (e) => window.erros.push(e.message)); Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('não')) } })` })
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+  const seen = new Map() // palavra → onde apareceu primeiro
+  let screens = 0
+  const settle = async () => {
+    for (let quiet = 0, i = 0; quiet < 3 && i < 300; i++) {
+      await sleep(10)
+      quiet = !pending || mode === 'loading' ? quiet + 1 : 0
+    }
+  }
+  const read = async (where) => {
+    await settle()
+    screens++
+    const broke = await run('window.erros.splice(0)')
+    if (broke.length) check(false, 'a tela não quebrou', where + ': ' + broke.join('; '))
+    const texts = await run(`(() => {
+      const out = [document.title]
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement.closest('script,style')) out.push(n.textContent)
+      for (const e of document.querySelectorAll('[aria-label],[title],[placeholder],[alt]')) for (const a of ['aria-label', 'title', 'placeholder', 'alt']) if (e.getAttribute(a)) out.push(e.getAttribute(a))
+      for (const t of document.querySelectorAll('textarea[readonly]')) out.push(t.value)
+      return out
+    })()`)
+    for (const text of texts) {
+      // um endereço é dado: o do servidor que o usuário copia termina em /mcp. Nome de ferramenta (com _) é uma palavra só.
+      const clean = text.replaceAll(ad, ' ').replace(/https?:\/\/\S+/g, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+      for (const word of clean.match(/[a-z0-9_]+/g) ?? []) if (forbidden.test(word) && !seen.has(word)) seen.set(word, `${where}: "${text.trim().slice(0, 90)}"`)
+    }
+  }
+  const go = async (hash) => {
+    await run(`location.hash = '${hash}'`)
+    await read(hash)
+  }
+  // clica no primeiro botão (ou aba, ou opção) cujo nome ou rótulo casa; devolve se achou
+  const press = async (name, scope = 'body') => {
+    const ok = await run(`(() => {
+      const b = [...document.querySelectorAll('${scope} button, ${scope} summary')].find((e) => !e.disabled && new RegExp(${JSON.stringify(name)}).test(e.getAttribute('aria-label') ?? e.textContent.trim()))
+      b?.click()
+      return !!b
+    })()`)
+    if (!ok) check(false, 'o roteiro achou o botão', `${name} em ${await run('location.hash')}`)
+    else await read(`${await run('location.hash')} (${name})`)
+    return ok
+  }
+  const dialog = async (name, scope) => { if (await press(name, scope)) await press('^(Cancelar|Ainda não)$', 'dialog') }
+  const openAll = async (selector) => { await run(`document.querySelectorAll('${selector}').forEach((e) => e.click())`); await read(selector) }
+
+  // telas cheias, com diálogos, menus e seções fechadas
+  await open('#/vagas/j1')
+  await until(`!!document.querySelector('.title h1')`)
+  await openAll('.group .gh button[aria-expanded="false"]')
+  await press('^Por que entrou')
+  await press('^Ver de onde veio')
+  await press('Preparar|Mais ações')
+  await press('^Editar vaga', '.menu')
+  await press('^Cancelar')
+  await dialog('^Descartar', '.bar')
+  await dialog('^Confirmar os|^Confirmar$', '.group')
+  await press('Mais ações')
+  await dialog('^Apagar vaga', '.menu')
+  for (const id of ['j2', 'j3', 'j4', 'j5', 'j6']) await go('#/vagas/' + id)
+  await go('#/vagas/novas/f1')
+  await openAll('.group .gh button[aria-expanded="false"]')
+  await press('^Mostrar:')
+  await press('^Pedir avaliação')
+  for (const id of ['f2', 'f3', 'f4']) await go('#/vagas/novas/' + id)
+
+  await go('#/candidaturas/p1')
+  await openAll('.group .gh button[aria-expanded="false"]')
+  await press('Ver a conferência completa')
+  await press('Andamento, anexos')
+  await press('^Anotar')
+  await press('^Cancelar')
+  await press('^Preparar com o Claude')
+  await press('Mais ações')
+  await dialog('^Já enviei', '.menu')
+  await press('Mais ações')
+  await press('^Editar currículo', '.menu')
+  await press('^Cancelar', 'form')
+  for (const id of ['p2', 'p3', 'p4', 'n1', 'o1', 't1', 'z1']) await go('#/candidaturas/' + id)
+  await go('#/candidaturas/n1')
+  await press('^Editar$|^Editar a anotação')
+  await dialog('^Apagar anotação')
+  await dialog('^Apagar o anexo')
+  await go('#/candidaturas/o1')
+  await dialog('^Reprovada|^Marcar como', '.bar')
+  for (const id of ['j4', 'w1', 'w2', 'w3', 'w4']) await go('#/candidaturas/vaga/' + id)
+
+  await go('#/empresas')
+  await go('#/empresas/c1')
+  await dialog('^Adicionar link')
+  await dialog('^(Editar|Escrever) anotações')
+  await dialog('^Apagar o anexo|^Remover o link')
+  await press('^Corrigir uma nota')
+  await press('^Cancelar', 'form')
+  await press('^Dar minha nota')
+  await press('^Cancelar', 'form')
+  await press('Mais ações')
+  await dialog('^Unir duplicada', '.menu')
+  await run(`(() => {
+    const el = document.querySelector('.read input[type="url"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://boards.greenhouse.io/aurora-exemplo')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.form.requestSubmit()
+  })()`)
+  await read('#/empresas/c1 (endereço conferido)')
+  await run(`(() => {
+    const el = document.querySelector('.read input[type="url"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://example.com/carreiras')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.form.requestSubmit()
+  })()`)
+  await read('#/empresas/c1 (página própria)')
+  await go('#/empresas/c2')
+  await go('#/empresas/todas')
+  await press('^Mostrar:')
+  await dialog('^Adicionar empresa')
+  await go('#/empresas/reavaliar/r1')
+  await press('^Pedir nova pesquisa')
+  await press('^Liberar esta vaga', '.bar')
+  await go('#/empresas/cobertura')
+
+  await go('#/criterio')
+  await press('^Editar Vaga remota')
+  await press('^Cancelar', 'form')
+  await press('^Editar Pequena')
+  await go('#/criterio/fluxo')
+
+  await go('#/perfil/projetos')
+  await openAll('.group .gh button[aria-expanded="false"]')
+  await press('^Editar Projeto')
+  await press('^Histórico')
+  await dialog('^Mandar para a lixeira', 'form')
+  await dialog('^Desfazer Primeira')
+  await go('#/perfil/_duvidas')
+  await go('#/perfil/_nova')
+  await go('#/perfil/vazia')
+  await press('Mais ações')
+  await dialog('^Apagar categoria', '.menu')
+
+  await go('#/mais')
+  await go('#/lixeira')
+  await go('#/acesso')
+  await dialog('^Revogar claude')
+  await dialog('^Revogar cliente')
+  await dialog('^Revogar tudo')
+  await run(`document.querySelectorAll('form').forEach((f) => { f.querySelectorAll('input[required]').forEach((i) => { i.value = i.type === 'url' ? 'https://example.com' : 'x'; i.dispatchEvent(new Event('input', { bubbles: true })) }) })`)
+  await run(`document.querySelectorAll('form').forEach((f) => f.requestSubmit())`)
+  await read('#/acesso (chaves criadas)')
+
+  // vazio, erro e carregando
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/reavaliar', '#/empresas/cobertura', '#/criterio', '#/criterio/fluxo', '#/perfil', '#/mais', '#/lixeira', '#/acesso']
+  const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/empresas/reavaliar/r1', '#/perfil/projetos']
+  for (const state of ['empty', 'error', 'loading']) {
+    mode = state
+    for (const hash of [...routes, ...(state === 'empty' ? [] : items)]) {
+      await open(hash)
+      await read(`${hash} (${state})`)
+      // solta o que ficou esperando, para não prender as conexões do Chrome
+      held.splice(0).forEach((send) => send(500, { error: 'falha no servidor' }))
+    }
+  }
+  mode = 'full'
+  await run(`sessionStorage.removeItem('hub-token'); location.hash = ''; window.antesDaRecarga = true`)
+  await cdp('Page.reload')
+  await until(`!window.antesDaRecarga && !!document.querySelector('.login')`)
+  await read('entrada')
+
+  check(!seen.size && screens > 100, `tela-nomes-e-enderecos/T1: nenhuma palavra proibida nas ${screens} telas e estados percorridos`,
+    [...seen].map(([word, where]) => `\n  "${word}" em ${where}`).join(''))
+})

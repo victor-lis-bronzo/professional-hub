@@ -1,4 +1,4 @@
-// Ativar e desativar fontes de vagas (#138), na watchlist e na página da empresa.
+// Ativar e desativar fontes de vagas (#138), em Acompanhadas e na página da empresa.
 // Dados inventados: Empresa Aurora, Loja Fictícia S.A., example.com.
 import { withPage } from './pagina.mjs'
 
@@ -58,65 +58,65 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
     const size = `${width}x${height}`
 
-    // uma fonte sugerida, na watchlist
+    // uma página sugerida, em Acompanhadas
     reset()
-    await open('#/empresas/watchlist')
+    await open('#/empresas')
     await until(`document.querySelectorAll('.queue .row').length === 2`)
-    check((await row('Loja Fictícia')).includes('Sem fonte'), `${size}: só com fonte inativa, a empresa está sem fonte`)
-    await open('#/empresas/watchlist/c-loja')
+    check((await row('Loja Fictícia')).includes('Sem página de vagas'), `${size}: só com página desativada, a empresa está sem página de vagas`)
+    await open('#/empresas/c-loja')
     await until(`!!${line('loja-sugerida')}`)
     const before = await text('loja-sugerida')
-    check(before.includes('inativa') && before.includes('Ativar') && !before.includes('ada por') && !before.includes('ada pelo'), `${size}: fonte inativa tem "Ativar" e, sem autor registrado, não diz quem mudou`, before)
-    check((await warning()).includes('Nenhuma vaga está sendo buscada aqui') && (await warning()).includes('Ative uma fonte'), `${size}: só com fonte inativa, avisa que nada é buscado`, await warning())
+    check(before.includes('Página desativada') && before.includes('Ativar') && !before.includes('ada por') && !before.includes('ada pelo'), `${size}: página desativada tem "Ativar" e, sem autor registrado, não diz quem mudou`, before)
+    check((await warning()).includes('Nenhuma vaga está sendo buscada aqui') && (await warning()).includes('Ative uma página de vagas'), `${size}: só com página desativada, avisa que nada é buscado`, await warning())
     await press('loja-sugerida')
     await until(`${line('loja-sugerida')}.innerText.includes('em dia')`)
     const after = await text('loja-sugerida')
-    check(!(await warning()), `${size}: com a fonte ativa, o aviso some`, await warning())
-    check(after.includes('Desativar') && after.includes('Ativada por você') && patches.join() === 'loja-sugerida true', `${size}: "Ativar" ativa a fonte e diz quem ativou`, after + patches)
-    check(await run(`${line('loja-sugerida')}.contains(document.activeElement)`), `${size}: o foco fica no botão da fonte`)
+    check(!(await warning()), `${size}: com a página ativada, o aviso some`, await warning())
+    check(after.includes('Desativar') && after.includes('Ativada por você') && patches.join() === 'loja-sugerida true', `${size}: "Ativar" ativa a página e diz quem ativou`, after + patches)
+    check(await run(`${line('loja-sugerida')}.contains(document.activeElement)`), `${size}: o foco fica no botão da página`)
     if (mobile) await run(`document.querySelector('.dhead .back').click()`)
     await until(`document.querySelector('.queue').offsetParent !== null`)
     const listed = await row('Loja Fictícia')
-    check(listed.includes('Greenhouse') && !listed.includes('Sem fonte'), `${size}: a fonte ativada aparece na watchlist`, listed)
+    check(listed.includes('Greenhouse') && !listed.includes('Sem página'), `${size}: a página ativada aparece em Acompanhadas`, listed)
 
     // na página da empresa
     reset()
     await open('#/empresas/c-aurora')
     await until(`!!${line('aurora-um')}`)
-    check((await text('aurora-um')).includes('Ativada pelo agente'), `${size}: mostra que o agente ativou`)
+    check((await text('aurora-um')).includes('Ativada pelo Claude'), `${size}: mostra que o Claude ativou`)
     const boxes = await run(`[...document.querySelectorAll('.records li button')].map((b) => { const r = b.getBoundingClientRect(); return [r.height, r.right] })`)
     check(boxes.length === 2 && boxes.every(([h, right]) => h >= 44 && right <= width) && await run(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), `${size}: botões com 44 px, dentro da tela`, JSON.stringify(boxes))
     let free
     hold = new Promise((ok) => { free = ok })
     await press('aurora-um'); await press('aurora-um')
     free(); hold = null
-    await until(`${line('aurora-um')}.innerText.includes('inativa')`)
+    await until(`${line('aurora-um')}.innerText.includes('Página desativada')`)
     const off = await text('aurora-um')
-    check(off.includes('Desativada por você') && off.includes('Ativar') && patches.join() === 'aurora-um false', `${size}: "Desativar" desativa a fonte, uma vez só com dois toques`, off + patches)
+    check(off.includes('Desativada por você') && off.includes('Ativar') && patches.join() === 'aurora-um false', `${size}: "Desativar" desativa a página, uma vez só com dois toques`, off + patches)
 
-    // aviso na página da empresa: sem nenhuma fonte e sem observar
+    // aviso na página da empresa: sem nenhuma página e sem acompanhar
     sources = sources.filter((s) => s.company_id !== 'c-loja')
     await open('#/empresas/c-loja')
-    await until(`document.querySelector('.read')?.innerText.includes('Nenhuma fonte cadastrada')`)
-    check((await warning()).includes('Adicione abaixo a página'), `${size}: sem nenhuma fonte, o aviso pede para adicionar`, await warning())
+    await until(`document.querySelector('.read')?.innerText.includes('Nenhuma página de vagas cadastrada')`)
+    check((await warning()).includes('Adicione abaixo a página'), `${size}: sem nenhuma página, o aviso pede para adicionar`, await warning())
     ignored = ['c-loja']
     await open('#/empresas/c-loja')
-    await until(`document.querySelector('.read')?.innerText.includes('Nenhuma fonte cadastrada')`)
+    await until(`document.querySelector('.read')?.innerText.includes('Nenhuma página de vagas cadastrada')`)
     check(!(await warning()) && !(await run(`document.querySelector('.switch input').checked`)), `${size}: com a busca desligada, não há aviso`, await warning())
     await run(`(() => { const el = document.querySelector('input[type="url"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://example.com/carreiras'); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await run(`[...document.querySelectorAll('.read button')].find((b) => b.innerText === 'Reconhecer').click()`)
-    await until(`document.querySelector('.read .note')?.innerText.includes('Sem coletor')`)
-    check((await warning()).includes('quando você ligar'), `${size}: com a busca desligada, o formulário diz quando a fonte será verificada`, await warning())
+    await run(`[...document.querySelectorAll('.read button')].find((b) => b.innerText === 'Conferir endereço').click()`)
+    await until(`document.querySelector('.read .note')?.innerText.includes('O hub não consegue ler este site')`)
+    check((await warning()).includes('ligue "Acompanhar"'), `${size}: com a busca desligada, o formulário diz quando a página será olhada`, await warning())
     ignored = ['c-aurora']
     sources = sources.map((s) => (s.id === 'aurora-um' ? { ...s, active: true } : s))
     await open('#/empresas/c-aurora')
-    await until(`${line('aurora-um')}?.innerText.includes('busca desligada')`)
-    check(!(await text('aurora-um')).includes('em dia'), `${size}: fonte ativa com a busca desligada não aparece como em dia`)
+    await until(`${line('aurora-um')}?.innerText.includes('Você não acompanha esta empresa')`)
+    check(!(await text('aurora-um')).includes('em dia'), `${size}: página ativada de empresa não acompanhada não aparece como em dia`)
 
     // falha
     refuse = true
     await press('aurora-dois')
     await until(`document.querySelector('.read .alert')?.innerText.includes('não deu para mudar a fonte')`)
-    check((await text('aurora-dois')).includes('inativa'), `${size}: se falhar, avisa e a fonte não muda`)
+    check((await text('aurora-dois')).includes('Página desativada'), `${size}: se falhar, avisa e a página não muda`)
   }
 })

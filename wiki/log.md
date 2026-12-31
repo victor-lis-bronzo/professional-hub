@@ -535,3 +535,6 @@ type: log
 
 ## [2026-12-31] orchestrate | coletor-leitor-de-pagina-com-teste
 - Entregue [[coletor-leitor-de-pagina-com-teste]] (#208, PR #250, cycle 2, ci_retries 0): Ler qualquer página com dados padrão de vaga, testando antes. Wiki delta: [[leitor-de-pagina]], [[integracoes-e-mcp]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | ui-nomes-e-enderecos
+- Entregue [[ui-nomes-e-enderecos]] (#211, PR #251, cycle 1, ci_retries 0): Uma palavra para cada coisa, com abas e endereços novos. Wiki delta: [[tela-nomes-e-enderecos]], [[integracoes-e-mcp]], [[pipeline-de-vagas]]. UI: pass.

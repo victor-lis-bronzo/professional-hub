@@ -39,7 +39,7 @@ export default function OAuthClients({ scopes, version }: { scopes: string[]; ve
       <p className="help">Para aplicativos que pedem ID e chave secreta do cliente, como o Gemini. Cole lá este endereço, copie a URI de redirecionamento do aplicativo e crie o cliente aqui.</p>
       <Failure text={error} />
       <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
-      <Copyable label="URL do servidor MCP" value={`${window.location.origin}/mcp`} onFail={setError} />
+      <Copyable label="Endereço do hub para aplicativos" value={`${window.location.origin}/mcp`} onFail={setError} />
       {created && (
         <div role="status" className="note secret">
           <b>Copie agora, a chave secreta não aparece de novo</b>

@@ -55,7 +55,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await open('#/empresas/c1')
   await until(`document.querySelector('.read h1')?.innerText === 'Empresa Aurora' && ${research}`)
   check(await run(`${research}.innerText.includes('Sem pesquisa registrada.')`), 'a página abre sem vagas, com a pesquisa vazia')
-  await open('#/empresas/watchlist')
+  await open('#/empresas')
   await until(`document.body.innerText.includes('Empresa Aurora')`)
   check(true, 'empresa sem vaga aparece na watchlist')
 
