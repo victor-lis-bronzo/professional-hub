@@ -1,15 +1,16 @@
 import { CompanyWatch } from './Watchlist'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AtsReview, pending, reviewHint } from './AtsReview'
+import { ApprovedPage, SayPhrase, approvedSince, goneAd } from './Approved'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { PdfPreview } from './PdfPreview'
 import { Process, noteTitle } from './Process'
 import { RatingNotes } from './Ratings'
-import { call, type Application, type ApplicationDetail } from './api'
+import { call, type Application, type ApplicationDetail, type Job, type JobDetail, type WaitingJob } from './api'
 import type { Stage } from './pdf'
-import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, daysAgo, hour, place, plural, toDate, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, daysAgo, hour, list, place, plural, toDate, type Action } from './ui'
 
 // Espelho da matriz do servidor (que continua sendo a autoridade).
 const next: Record<string, string[]> = {
@@ -20,15 +21,15 @@ const step: Record<string, string> = { pendente: 'enviada', enviada: 'entrevista
 const verb: Record<string, string> = {
   enviada: 'Marcar como enviada', entrevista: 'Passei para entrevista', oferta: 'Recebi uma oferta', reprovada: 'Reprovada', arquivada: 'Arquivar',
 }
-const stages = ['pendente', 'enviada', 'entrevista', 'oferta']
-// De quem é a vez. É só a forma de agrupar na tela: a situação continua a mesma no hub.
-const mine = ['entrevista', 'oferta', 'pendente'], closed = ['reprovada', 'arquivada']
+const talks = ['entrevista', 'oferta'], closed = ['reprovada', 'arquivada']
+// Motivo com que "Desistir desta vaga" fecha a vaga: é o que a leva a Encerradas.
+const GAVE_UP = 'Desisti desta vaga'
 
 const ago = (n: number) => n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`
 function hint(a: Application) {
   const n = closed.includes(a.status) ? undefined : upcoming(a.scheduled ?? [])
   if (n) return shortWhen(n.happened_at)
-  if (a.status === 'pendente') return a.ats_review ? reviewHint(a.ats_review) : 'Falta enviar'
+  if (a.status === 'pendente') return a.ats_review ? reviewHint(a.ats_review) : 'Pronto para enviar'
   if (a.status === 'enviada') return a.sent_at ? `Enviada ${ago(daysAgo(a.sent_at))}` : 'Enviada'
   return `Desde ${dayMonth(a.updated_at)}`
 }
@@ -71,13 +72,27 @@ function banner(d: ApplicationDetail): { title: string; text: string } | null {
   return { title: 'Você recebeu uma oferta', text: 'Anote os termos e o prazo de resposta.' }
 }
 
-function Steps({ status }: { status: string }) {
-  const n = stages.indexOf(status) + 1
-  return <span className="steps">{n > 0 && <i aria-hidden="true">{stages.map((s, i) => <i key={s} className={i < n ? 'on' : undefined} />)}</i>}{capital(status)}</span>
+// O problema do currículo de uma aprovada, na linha da lista.
+function trouble(w: WaitingJob) {
+  const p = w.progress
+  if (!p) return ''
+  if (p.state === 'anuncio_fora_do_ar') return 'O anúncio saiu do ar'
+  if (p.state === 'fazendo') return 'O Claude está fazendo'
+  return p.state === 'parou' ? 'Parou no meio' : p.reason
 }
+const nextDate = (a: Application) => { const n = upcoming(a.scheduled ?? []); return n ? toDate(n.happened_at).getTime() : Infinity }
 
+// `focusId` é o id de uma candidatura, ou "vaga/ID" para uma vaga aprovada sem currículo.
 export default function ApplicationsPage({ focusId }: { focusId?: string }) {
+  const jobId = focusId?.startsWith('vaga/') ? focusId.slice(5) : undefined
+  const appId = jobId ? undefined : focusId
   const [items, setItems] = useState<Application[]>([])
+  const [waiting, setWaiting] = useState<WaitingJob[]>([])
+  const [given, setGiven] = useState<Job[]>([]) // vagas de que o usuário desistiu
+  const [job, setJob] = useState<JobDetail | null>(null)
+  const [jobVersion, setJobVersion] = useState(0)
+  const [undo, setUndo] = useState<{ run: () => void } | undefined>()
+  const loads = useRef(0)
   const [detail, setDetail] = useState<ApplicationDetail | null>(null)
   const [error, setError] = useState('')
   const [pdf, setPdf] = useState<{ url: string; name: string; pages: number; download: boolean } | null>(null)
@@ -100,28 +115,52 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const compilation = useRef(0)
   const preview = useRef<HTMLDivElement>(null)
   // Candidatura aberta agora: respostas que chegam atrasadas de outra são descartadas.
-  const openId = useRef(focusId)
-  openId.current = focusId
+  const openId = useRef(appId)
+  openId.current = appId
 
-  const load = useCallback(() => {
-    call<{ applications: Application[] }>('GET', '/applications')
-      .then((d) => { setItems(d.applications); setLoaded(true); setListError(null) }).catch(setListError)
+  const load = useCallback(async () => {
+    const run = ++loads.current
+    try {
+      const [a, w, g] = await Promise.all([
+        call<{ applications: Application[] }>('GET', '/applications'),
+        call<{ items: WaitingJob[] }>('GET', '/applications/waiting-resume'),
+        call<{ jobs: Job[] }>('GET', '/jobs?status=descartada'),
+      ])
+      if (run !== loads.current) return
+      setItems(a.applications); setWaiting([...w.items].reverse()); // a aprovação mais nova primeiro
+      setGiven(g.jobs.filter((j) => j.discard_reason === GAVE_UP))
+      setLoaded(true); setListError(null)
+    } catch (e) { if (run === loads.current) setListError(e as Error) }
   }, [])
-  useEffect(load, [load])
+  useEffect(() => { load() }, [load])
+  // A vaga aberta (#/candidaturas/vaga/ID).
+  useEffect(() => {
+    setJob((d) => (d?.job.id === jobId ? d : null))
+    if (!jobId) return
+    let live = true
+    call<JobDetail>('GET', `/jobs/${jobId}`).then((d) => {
+      if (!live) return
+      // o currículo chegou: a página passa a ser a da candidatura
+      const made = d.applications?.find((a) => a.status !== 'arquivada')
+      if (made) window.location.replace(`#/candidaturas/${made.id}`)
+      else setJob(d)
+    }).catch((e: Error) => { if (live) { setJob(null); setItemError(e) } })
+    return () => { live = false }
+  }, [jobId, attempt, jobVersion])
   // A candidatura aberta vem do endereço (#/candidaturas/ID).
   useEffect(() => {
     compilation.current++
     setStage(null); setPdf(null); setEditingCV(false); setCvWarnings([]); setItemError(null); setError('')
     setChecking(false); setFileError(''); tried.current = ''
     // nunca deixa a candidatura anterior na tela enquanto a nova carrega
-    setDetail((d) => (d?.application.id === focusId ? d : null))
-    if (!focusId) return
+    setDetail((d) => (d?.application.id === appId ? d : null))
+    if (!appId) return
     let live = true
-    call<ApplicationDetail>('GET', `/applications/${focusId}`)
+    call<ApplicationDetail>('GET', `/applications/${appId}`)
       .then((d) => { if (live) setDetail(d) })
       .catch((e: Error) => { if (live) { setDetail(null); setItemError(e) } })
     return () => { live = false }
-  }, [focusId, attempt])
+  }, [focusId, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url) }, [pdf])
   // o PDF gerado vale só para o currículo de onde saiu: se o agente o mudar, sai da tela
   const shownCv = JSON.stringify(detail?.application.cv_data)
@@ -130,12 +169,34 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   // a prévia fica abaixo do andamento: leva a tela até ela
   useEffect(() => { if (pdf && !pdf.download) preview.current?.scrollIntoView({ block: 'nearest' }) }, [pdf])
 
-  const you = items.filter((i) => mine.includes(i.status)).sort((a, b) => mine.indexOf(a.status) - mine.indexOf(b.status))
-  const company = items.filter((i) => i.status === 'enviada').sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? ''))
+  const ready = items.filter((i) => i.status === 'pendente')
+  const interviews = items.filter((i) => talks.includes(i.status)).sort((a, b) => nextDate(a) - nextDate(b))
+  const sent = items.filter((i) => i.status === 'enviada').sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? ''))
   const over = items.filter((i) => closed.includes(i.status))
-  useFirstOpen('candidaturas', focusId, (you[0] ?? company[0])?.id)
+  const offers = interviews.filter((i) => i.status === 'oferta').length
+  const asking = waiting.filter((w) => !goneAd(w)).length
+  const first = ready[0]?.id ?? (waiting[0] && `vaga/${waiting[0].job_id}`) ?? interviews[0]?.id ?? sent[0]?.id
+  useFirstOpen('candidaturas', focusId, loaded ? first : undefined)
   useListScroll('candidaturas', focusId, loaded)
-  useItemFocus(focusId, !!detail && detail.application.id === focusId, loaded)
+  useItemFocus(focusId, jobId ? job?.job.id === jobId : !!detail && detail.application.id === focusId, loaded)
+
+  const copied = () => { setUndo(undefined); setSaid('Copiado. Cole no Claude') }
+  // Volta a vaga encerrada: ela passa por "para revisar" e é aprovada de novo.
+  async function bringBack(id: string) {
+    setSaid(''); setError('')
+    try {
+      await call('POST', `/jobs/${id}/restore`)
+      await call('POST', `/jobs/${id}/approve`)
+    } catch (e) { setError((e as Error).message) }
+    await load(); setJobVersion((v) => v + 1)
+  }
+  async function giveUp(id: string) {
+    setError('')
+    try { await call('POST', `/jobs/${id}/discard`, { reason: GAVE_UP }) } catch (e) { setError((e as Error).message); return }
+    await load()
+    setUndo({ run: () => bringBack(id) }); setSaid('Você desistiu desta vaga')
+    closeItem('candidaturas')
+  }
 
   // recarrega o detalhe sem fechar o PDF já compilado
   const refresh = (id: string) => call<ApplicationDetail>('GET', `/applications/${id}`)
@@ -182,10 +243,12 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     // só a versão sem conferência dispara
   }, [unchecked]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A revisão é gravada pelo agente em outro lugar: ao voltar para a aba, relê.
+  // A revisão e os currículos são gravados pelo agente em outro lugar: ao voltar para a aba, relê.
   useEffect(() => {
     const back = () => {
-      if (document.visibilityState === 'visible' && openId.current) { refresh(openId.current); load() }
+      if (document.visibilityState !== 'visible') return
+      load(); setJobVersion((v) => v + 1)
+      if (openId.current) refresh(openId.current)
     }
     document.addEventListener('visibilitychange', back)
     return () => document.removeEventListener('visibilitychange', back)
@@ -198,7 +261,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     })
     if (!f) return
     call('POST', `/applications/${a.id}/status`, { status: 'enviada', without_approval: true, note: String(f.get('text') ?? '') })
-      .then(() => { setError(''); setSaid(`${a.job_title}: enviada sem aprovação`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
+      .then(() => { setError(''); setUndo(undefined); setSaid(`${a.job_title}: enviada sem aprovação`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
   }
   async function change(a: Application, status: string) {
     // A situação não volta atrás: confirma, e cancelar não muda nada.
@@ -209,7 +272,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     })
     if (!f) return
     call('POST', `/applications/${a.id}/status`, { status, note: String(f.get('text') ?? '') })
-      .then(() => { setError(''); setSaid(`${a.job_title}: ${status}`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
+      .then(() => { setError(''); setUndo(undefined); setSaid(`${a.job_title}: ${status}`); load(); refresh(a.id) }).catch((e: Error) => setError(e.message))
   }
   async function makePdf(a: Application, download: boolean) {
     const run = ++compilation.current
@@ -231,14 +294,23 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     } catch (e) { if (current()) setError((e as Error).message) } finally { if (current()) setStage(null) }
   }
 
-  const a = detail?.application
-  const row = (i: Application) => (
-    <button key={i.id} data-row={i.id} className="row" onClick={() => openItem('candidaturas', i.id, focusId)} aria-current={focusId === i.id || undefined}>
-      <span className="tt">{i.job_title}</span>
-      <Steps status={i.status} />
-      <span className="me">{i.company_name}. <b className={mine.includes(i.status) ? 'due' : undefined}>{hint(i)}</b></span>
+  const a = appId ? detail?.application : undefined
+  const line = (id: string, title: string, meta: ReactNode) => (
+    <button key={id} data-row={id} className="row" onClick={() => openItem('candidaturas', id, focusId)} aria-current={focusId === id || undefined}>
+      <span className="tt">{title}</span>
+      <span className="me">{meta}</span>
     </button>
   )
+  const row = (i: Application) => line(i.id, i.job_title,
+    <>{i.company_name}. <b className={closed.includes(i.status) || i.status === 'enviada' ? undefined : 'due'}>{hint(i)}</b></>)
+  const waitingRow = (w: WaitingJob) => line(`vaga/${w.job_id}`, w.title,
+    trouble(w) ? <>{w.company_name}. <b className="due">{trouble(w)}</b></> : `${w.company_name}, ${approvedSince(w.approved_at)}`)
+  const rest = [
+    interviews.length > 0 && plural(interviews.length - offers, 'entrevista', 'entrevistas'),
+    offers > 0 && plural(offers, 'proposta', 'propostas'),
+    waiting.length > 0 && `${waiting.length} sem currículo`,
+  ].filter((p): p is string => !!p && !p.startsWith('0 '))
+  const nothing = loaded && items.length + waiting.length + given.length === 0
 
   const moves = a ? next[a.status] ?? [] : []
   const main = a && moves.includes(step[a.status]) ? step[a.status] : undefined
@@ -258,20 +330,33 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   return (
     <div className={focusId ? 'split wide has-item' : 'split wide'}>
       <section className="queue" aria-label="Candidaturas">
-        <Head n={loaded ? you.length : undefined} title={!loaded ? 'Candidaturas' : you.length === 1 ? 'espera por você' : 'esperam por você'}
-          sub={loaded ? `${plural(you.length + company.length, 'candidatura', 'candidaturas')} em andamento` : listError ? '' : 'Carregando…'} />
+        <Head n={loaded ? ready.length : undefined} title={loaded ? 'para enviar' : 'Candidaturas'}
+          sub={loaded ? list(rest) : listError ? '' : 'Carregando…'} />
         {!focusId && <Failure text={error} />}
         <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
-        <Group title="Com você" count={you.length}>{you.map(row)}</Group>
-        <Group title="Com a empresa" count={company.length}>{company.map(row)}</Group>
-        <Group title="Encerradas" id="encerradas" count={over.length} force={over.some((i) => i.id === focusId)}>{over.map(row)}</Group>
-        {loaded && items.length === 0 && <p className="empty">Nenhuma candidatura ainda. Aprove uma vaga e peça o currículo ao agente.</p>}
+        <Group title="Currículo pronto, falta enviar" count={ready.length}>{ready.map(row)}</Group>
+        <Group title="Aprovadas, sem currículo" count={waiting.length}>
+          {asking > 0 && <SayPhrase className="only-compact" sub="Leva alguns minutos. Eles aparecem aqui." onCopied={copied} />}
+          {waiting.map(waitingRow)}
+        </Group>
+        <Group title={offers ? 'Entrevistas e propostas' : 'Entrevistas'} count={interviews.length}>{interviews.map(row)}</Group>
+        <Group title="Enviadas" id="enviadas" count={sent.length} force={sent.some((i) => i.id === focusId)}>{sent.map(row)}</Group>
+        <Group title="Encerradas" id="encerradas" count={over.length + given.length}
+          force={over.some((i) => i.id === focusId) || given.some((j) => `vaga/${j.id}` === focusId)}>
+          {over.map(row)}
+          {given.map((j) => line(`vaga/${j.id}`, j.title, `${j.company_name}. Você desistiu`))}
+        </Group>
+        {nothing && <p className="empty">Quando você aprovar uma vaga, ela aparece aqui para o currículo.</p>}
       </section>
 
       <div className="read">
-        {a && detail ? (<>
+        {jobId && job?.job.id === jobId && loaded ? (
+          <ApprovedPage d={job} waiting={waiting.find((w) => w.job_id === jobId)} asking={asking} error={error}
+            actions={[{ label: 'Ver a vaga no hub', run: () => { window.location.hash = `/vagas/${jobId}` } }]}
+            onBack={() => closeItem('candidaturas')} onGiveUp={() => giveUp(jobId)} onReturn={() => bringBack(jobId)} onCopied={copied} />
+        ) : a && detail ? (<>
           <article className="scroll" key={a.id}>
-            <DetailBar onBack={() => closeItem('candidaturas')} position={capital(a.status)} items={actions} />
+            <DetailBar onBack={() => closeItem('candidaturas')} position={a.status === 'pendente' ? 'Falta enviar' : capital(a.status)} items={actions} />
             <Failure text={error} />
             <header className="title">
               <p>{a.company_name}{detail.job.location ? `, ${place(detail.job.location)}` : ''}</p>
@@ -354,11 +439,12 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
           <div className="scroll">
             {focusId && <DetailBar onBack={() => closeItem('candidaturas')} items={[]} />}
             {itemError ? <LoadFailure error={itemError} onRetry={() => setAttempt((n) => n + 1)} />
-              : (focusId || loaded || !listError) && <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Nenhuma candidatura em andamento.'}</p>}
+              : jobId && listError ? <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
+              : (focusId || loaded || !listError) && <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Nada para enviar agora.'}</p>}
           </div>
         )}
       </div>
-      <Toast text={said} onEnd={() => setSaid('')} />
+      <Toast text={said} undo={undo?.run} onEnd={() => { setSaid(''); setUndo(undefined) }} />
     </div>
   )
 }

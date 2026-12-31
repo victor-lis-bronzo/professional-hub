@@ -30,6 +30,7 @@ async function api(req, url, send) {
   if (kind === 'review' && action === 'keep') return send(200, {})
   if (kind === 'jobs' && id) return send(200, { job: jobs.find((j) => j.id === id), company: { id: 'c1', name: 'Empresa Aurora 1' }, events: [], applications: [] })
   if (kind === 'jobs') return send(200, { jobs: url.searchParams.get('status') === 'para_revisar' ? left : [] })
+  if (kind === 'applications' && id === 'waiting-resume') return send(200, { items: [] })
   if (kind === 'applications' && id) return send(200, { application: applications.find((a) => a.id === id), job: jobs[0], company: { id: 'c1', name: 'Empresa Aurora 1' }, annotations: [], events: [], files: [] })
   if (kind === 'applications') return send(200, { applications })
   if (kind === 'companies' && id) return send(200, { ...companies.find((c) => c.id === id), applications: [], jobs: [], links: [], files: [], rating_history: [] })

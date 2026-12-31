@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário vê o que falta enviar e o que ainda espera currículo.
 
-Ainda não construído: peça 1.5 do [[plano-da-busca]].
+Construído na peça 1.5 do [[plano-da-busca]]. A página do currículo ainda é a antiga até a peça 1.6.
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -36,6 +36,10 @@ Regras completas da área: [candidaturas](../../docs/design/busca/regras/candida
 | Linha aprovada | `Casa Brisa, aprovada hoje`; com problema, `O anúncio saiu do ar` ou o motivo da falha |
 | Vaga aprovada, bloco do topo | `Peça ao Claude`, `"Faz os currículos das aprovadas"`, `Ele faz os 3 de uma vez, revisa cada um e põe aqui. Você confere e envia.` |
 | Barra | `Desistir desta vaga` |
+
+Grupos, nesta ordem: `Currículo pronto, falta enviar`, `Aprovadas, sem currículo` (a aprovação mais nova primeiro), `Entrevistas` (ou `Entrevistas e propostas`), e `Enviadas` e `Encerradas`, que começam fechadas. A linha de uma aprovada também diz `O Claude está fazendo` ou `Parou no meio`, conforme o andamento. A página da vaga aprovada fica em `#/candidaturas/vaga/ID`; no celular, a frase para copiar aparece também na lista.
+
+`Desistir desta vaga` descarta a vaga com o motivo `Desisti desta vaga`, que é o que a põe em `Encerradas`. `Desfazer` e `Voltar para Candidaturas` a devolvem para revisar e a aprovam de novo.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.
