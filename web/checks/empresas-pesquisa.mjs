@@ -20,7 +20,9 @@ async function api(req, url, send) {
     if (failing) return send(500, { error: 'erro inventado ao salvar' })
     fn(b)
   }
-  if (path === '/companies' && req.method === 'GET') return send(200, { companies: [{ ...company, notes: undefined }] })
+  const other = { id: 'c2', name: 'Cooperativa Exemplo', website: 'https://coop.example.com', notes: '', watched: false, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now }
+  if (path === '/companies' && req.method === 'GET') return send(200, { companies: [{ ...company, notes: undefined }, { ...other, notes: undefined }] })
+  if (path === '/companies/c2' && req.method === 'GET') return send(200, { ...other, links: [], files: [], rating_history: [], jobs: [], applications: [] })
   if (path === '/companies/c1' && req.method === 'GET') return send(200, { ...company, links, files: [], rating_history: [], jobs: [], applications: [] })
   if (path === '/companies/c1/links' && req.method === 'POST') {
     return write((b) => { const l = { id: 'l' + (links.length + 1), label: b.label, url: b.url, purpose: 'pesquisa', origin: 'usuario' }; links = [...links, l]; send(201, l) })
@@ -109,6 +111,24 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   check(true, 'depois de salvar as anotações, o foco volta ao botão')
   check(company.notes === 'Anotação inventada sobre a Empresa Aurora', 'as anotações são salvas e mostradas')
   check(await run(`[...${research}.querySelectorAll('button')].some((b) => b.innerText === 'Editar anotações')`), 'com anotações, o botão passa a ser Editar')
+
+  // envio lento e troca de empresa: o foco não é puxado para a empresa que abriu depois
+  let later
+  slow = new Promise((ok) => { later = ok })
+  await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Editar anotações').click()`)
+  await until(`${dialog}?.querySelector('textarea[name=notes]')`)
+  await run(`${dialog}.querySelector('textarea').value = 'Outra anotação inventada'`)
+  await submit('Salvar anotações')
+  await until(`[...${research}.querySelectorAll('button')].every((b) => b.disabled)`)
+  await run(`location.hash = '#/empresas/c2'`)
+  await until(`document.querySelector('.read h1')?.innerText === 'Cooperativa Exemplo' && document.querySelector('#pesquisa-notes')`)
+  await run(`document.activeElement?.blur()`)
+  slow = null; later()
+  await new Promise((ok) => setTimeout(ok, 700))
+  check(await run(`document.activeElement?.id !== 'pesquisa-notes'`), 'com outra empresa aberta, o foco não vai para o botão dela')
+  check(company.notes === 'Outra anotação inventada', 'o envio lento terminou e salvou na empresa de origem')
+  await open('#/empresas/c1')
+  await until(`${research}`)
 
   // remover link
   await run(`${research}.querySelector('button[aria-label^="Remover o link"]').click()`)

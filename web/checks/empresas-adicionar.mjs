@@ -58,7 +58,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await fill('Empresa Aurora', 'https://aurora.example.com')
   await until(`${title} === 'Empresa Aurora' && ${toast('Empresa adicionada.')}`)
   check(sent.length === 1 && sent[0].website === 'https://aurora.example.com', 'envia o nome e o site uma vez', JSON.stringify(sent))
-  await until(`document.querySelector('[data-row="c2"]')`)
+  await until(`document.querySelector('[data-row="c2"]') && document.querySelector('.read')?.innerText.includes('Adicionar fonte')`)
   const text = await run(`document.querySelector('.read').innerText`)
   check(text.includes('Buscar vagas desta empresa') && text.includes('Adicionar fonte'), 'abre a empresa nova, pronta para buscar vagas e receber a fonte')
 

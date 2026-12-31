@@ -463,3 +463,6 @@ type: log
 
 ## [2026-12-31] implement | adicionar empresa sem vaga
 - Concluída: [[ui-adicionar-empresa]] (issue #180): tela, API, ferramenta `registrar_empresa` e pesquisa editável na página da empresa; empresas do mesmo LinkedIn ou Gupy não se juntam mais. Atualizados: [[modelo-de-dominio]], [[integracoes-e-mcp]], wiki/index.md.
+
+## [2026-12-31] implement | observar a empresa a partir da vaga e da candidatura
+- Entregue [[ui-observar-da-vaga-e-da-candidatura]] (#181): a chave "Buscar vagas desta empresa" nas páginas da vaga e da candidatura, com o aviso de falta de fonte e o caminho até "Fontes de vagas". Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

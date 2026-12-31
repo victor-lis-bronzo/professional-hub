@@ -1,3 +1,4 @@
+import { CompanyWatch } from './Watchlist'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AtsReview, pending, reviewHint } from './AtsReview'
 import { CopyContext } from './CopyContext'
@@ -331,6 +332,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
                   {detail.company.website && <li><a href={detail.company.website} target="_blank" rel="noreferrer noopener">Site da empresa</a></li>}
                   {(detail.company.links ?? []).map((l) => <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a></li>)}
                 </ul>
+                <CompanyWatch key={detail.company.id} companyId={detail.company.id} />
                 <RatingNotes job={detail.job} />
                 {!top && <CopyContext path={`/applications/${a.id}`} />}
               </section>

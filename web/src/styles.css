@@ -535,3 +535,5 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 }
 .research-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
 .research-actions .ghost { margin-left: -12px; }
+.company-watch { margin: 8px 0 16px; min-height: 44px; }
+.company-watch .note { margin-top: 8px; }

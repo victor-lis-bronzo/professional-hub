@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { call, type CompanySource, type SourcePlatform, type SourceStatus, type WatchlistCompany, type WatchlistSource, type WatchPriority } from './api'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { call, type CompanyDetail, type CompanySource, type SourcePlatform, type SourceStatus, type WatchlistCompany, type WatchlistSource, type WatchPriority } from './api'
 import { DetailBar, Failure, LoadFailure, capital, dayMonth, daysAgo, plural, toDate } from './ui'
 
 export function platformLabel(p: SourcePlatform): string {
@@ -220,6 +220,87 @@ export function SourceForm({
   )
 }
 
+// Salvar a observação de uma empresa. Quem usa decide o que fazer depois (onChanged); em erro, a
+// chave volta sozinha (ela é controlada por `watched`) e a mensagem fica em `error`.
+export function useCompanyWatch(companyId: string, onChanged: (msg?: string, saved?: { watched: boolean; priority: WatchPriority }) => void) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const update = (watched: boolean, priority: WatchPriority) => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    call('PUT', `/companies/${companyId}/watch`, { watched, priority })
+      .then(() => onChanged(watched ? undefined : 'Empresa removida da watchlist.', { watched, priority }))
+      .catch((err: Error) => setError(`Não foi possível salvar: ${err.message}`))
+      .finally(() => setBusy(false))
+  }
+  return { busy, error, update }
+}
+
+// A chave "Buscar vagas desta empresa", a mesma na página da empresa, da vaga e da candidatura.
+export function WatchSwitch({ watched, priority, watch }: { watched: boolean; priority: WatchPriority; watch: ReturnType<typeof useCompanyWatch> }) {
+  return (
+    <label className="switch">
+      <input type="checkbox" checked={watched} disabled={watch.busy} onChange={(e) => watch.update(e.target.checked, priority)} />
+      Buscar vagas desta empresa
+    </label>
+  )
+}
+
+// Aviso de empresa observada sem fonte ativa. Só aparece com as fontes carregadas.
+function NoActiveSource({ sources, elsewhere, children }: { sources: WatchlistSource[]; elsewhere?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className="note" style={{ marginTop: 16 }}>
+      <div>
+        <b>Nenhuma vaga está sendo buscada aqui</b>
+        <p>{sources.length === 0 ? (elsewhere ? 'Adicione uma fonte na página da empresa.' : 'Adicione abaixo a página onde a empresa publica vagas.') : 'Ative uma fonte para a busca começar.'}</p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+// Na página da vaga e da candidatura: a chave e, se faltar fonte, o aviso com o caminho até
+// "Fontes de vagas". Carrega por conta própria: se falhar, só este bloco mostra o erro. A
+// prioridade e as fontes se editam na página da empresa.
+export function CompanyWatch({ companyId }: { companyId: string }) {
+  const [state, setState] = useState<{ id: string; watched: boolean; priority: WatchPriority; sources?: WatchlistSource[] } | null>(null)
+  const [loadError, setLoadError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const load = useCallback((live: () => boolean) => {
+    Promise.all([call<CompanyDetail>('GET', `/companies/${companyId}`), call<{ companies: WatchlistCompany[] }>('GET', '/watchlist')])
+      .then(([c, w]) => {
+        if (!live()) return
+        const mine = (w.companies ?? []).find((x) => x.id === companyId)
+        setState({ id: companyId, watched: !!c.watched, priority: c.watch_priority ?? 'normal', sources: mine?.sources ?? [] })
+        setLoadError(null)
+      })
+      .catch((e: Error) => { if (live()) setLoadError(e) })
+  }, [companyId])
+  useEffect(() => {
+    let alive = true
+    load(() => alive)
+    return () => { alive = false }
+  }, [load, attempt])
+  // aplica o valor salvo assim que o PUT responde: se a recarga falhar, a chave não volta ao estado antigo
+  const watch = useCompanyWatch(companyId, (_msg, saved) => {
+    if (saved) setState((s) => (s && s.id === companyId ? { ...s, ...saved } : s))
+    load(() => true)
+  })
+  const mine = state?.id === companyId ? state : null
+
+  return (
+    <section className="company-watch" aria-label="Busca de vagas da empresa">
+      {mine ? <WatchSwitch watched={mine.watched} priority={mine.priority} watch={watch} /> : !loadError && <p className="none">Carregando…</p>}
+      <Failure text={watch.error} />
+      <LoadFailure error={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+      {mine?.watched && mine.sources && !mine.sources.some((s) => s.active) && (
+        <NoActiveSource sources={mine.sources} elsewhere><a href={`#/empresas/${companyId}/fontes`}>Ver as fontes de vagas</a></NoActiveSource>
+      )}
+    </section>
+  )
+}
+
 export function SourcesSection({
   companyId,
   watched,
@@ -243,18 +324,10 @@ export function SourcesSection({
   isWatchlistView?: boolean
   companyName?: string
 }) {
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  const updateWatch = (nextWatched: boolean, nextPriority: WatchPriority) => {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    call('PUT', `/companies/${companyId}/watch`, { watched: nextWatched, priority: nextPriority })
-      .then(() => onChanged(nextWatched ? undefined : 'Empresa removida da watchlist.'))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setBusy(false))
-  }
+  const watch = useCompanyWatch(companyId, onChanged)
+  const busy = watch.busy
+  const updateWatch = watch.update
 
   const toggling = useRef(false)
   // O botão não fica desativado enquanto espera, para não perder o foco.
@@ -270,7 +343,7 @@ export function SourcesSection({
 
   const content = (
     <>
-      <Failure text={error} />
+      <Failure text={error || watch.error} />
       {isWatchlistView && (
         <header className="title">
           <p>Watchlist, {priority === 'alta' ? 'prioridade alta' : 'prioridade normal'}</p>
@@ -278,8 +351,8 @@ export function SourcesSection({
         </header>
       )}
       <section className="pair">
-        <div>
-          <h2>{isWatchlistView ? 'Fontes' : 'Fontes de vagas'}</h2>
+        <div id={isWatchlistView ? undefined : 'fontes'}>
+          <h2 tabIndex={-1}>{isWatchlistView ? 'Fontes' : 'Fontes de vagas'}</h2>
           <LoadFailure error={loadError} onRetry={onRetry} />
           {!sources ? !loadError && <p className="none">Carregando…</p> : sources.length === 0 ? (
             <p className="none">Nenhuma fonte cadastrada.</p>
@@ -301,26 +374,11 @@ export function SourcesSection({
             </ul>
           )}
           {/* sem as fontes carregadas não dá para saber: não avisa */}
-          {watched && sources && !sources.some((s) => s.active) && (
-            <div className="note" style={{ marginTop: 16 }}>
-              <div>
-                <b>Nenhuma vaga está sendo buscada aqui</b>
-                <p>{sources.length === 0 ? 'Adicione abaixo a página onde a empresa publica vagas.' : 'Ative uma fonte para a busca começar.'}</p>
-              </div>
-            </div>
-          )}
+          {watched && sources && !sources.some((s) => s.active) && <NoActiveSource sources={sources} />}
         </div>
       </section>
       <div className="acts">
-        <label className="switch">
-          <input
-            type="checkbox"
-            checked={watched}
-            disabled={busy}
-            onChange={(e) => updateWatch(e.target.checked, priority)}
-          />
-          Buscar vagas desta empresa
-        </label>
+        <WatchSwitch watched={watched} priority={priority} watch={watch} />
         <label className="f" style={{ flex: '0 1 180px' }}>
           <span className="sr">Prioridade</span>
           <select
