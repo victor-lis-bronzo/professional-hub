@@ -434,3 +434,6 @@ type: log
 
 ## [2026-12-31] implement | lista e ficha de Empresas
 - Entregue [[ui-empresas-lista-e-ficha]] (#151, #155, #156, #157). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900. O usuário decidiu que "Ver as fontes" leva à pesquisa da empresa.
+
+## [2026-12-31] implement | ativar e desativar fontes na tela
+- Entregue [[ui-ativar-fontes]] (#138). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900. O usuário decidiu mostrar quem mudou a fonte por último.

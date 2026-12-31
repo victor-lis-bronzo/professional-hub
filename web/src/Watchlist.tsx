@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { call, type CompanySource, type SourcePlatform, type SourceStatus, type WatchlistCompany, type WatchlistSource, type WatchPriority } from './api'
 import { DetailBar, Failure, LoadFailure, capital, dayMonth, daysAgo, plural, toDate } from './ui'
 
@@ -71,6 +71,12 @@ function sourceDetailLine(s: WatchlistSource): string {
   }
   if (s.status === 'vencida') return s.last_checked_at ? `${when}Verificação atrasada.` : 'Ainda não verificada.'
   return `${when}${plural(s.last_count, 'vaga lida', 'vagas lidas')}.`
+}
+
+// Quem ativou ou desativou por último; vazio quando o servidor não sabe.
+function changedBy(s: WatchlistSource): string {
+  if (!s.active_changed_by) return ''
+  return `${s.active ? 'Ativada' : 'Desativada'} ${s.active_changed_by === 'agente' ? 'pelo agente' : 'por você'}.`
 }
 
 function primarySource(c: WatchlistCompany): WatchlistSource | undefined {
@@ -247,6 +253,18 @@ export function SourcesSection({
       .finally(() => setBusy(false))
   }
 
+  const toggling = useRef(false)
+  // O botão não fica desativado enquanto espera, para não perder o foco.
+  const toggleSource = (s: WatchlistSource) => {
+    if (toggling.current) return
+    toggling.current = true
+    setError('')
+    call('PATCH', `/sources/${s.id}`, { active: !s.active })
+      .then(() => onChanged(s.active ? 'Fonte desativada.' : 'Fonte ativada.'))
+      .catch((err: Error) => setError(err.message))
+      .finally(() => { toggling.current = false })
+  }
+
   const content = (
     <>
       <Failure text={error} />
@@ -269,6 +287,10 @@ export function SourcesSection({
                   <div>
                     <b>{sourceTitle(s)}</b>
                     <p>{sourceDetailLine(s)}</p>
+                    {changedBy(s) && <p>{changedBy(s)}</p>}
+                    <button type="button" className="ghost flush" aria-label={`${s.active ? 'Desativar' : 'Ativar'} a fonte ${sourceTitle(s)}`} onClick={() => toggleSource(s)}>
+                      {s.active ? 'Desativar' : 'Ativar'}
+                    </button>
                   </div>
                   <span className="tag">{s.active ? sourceStatusLabel(s.status) : 'inativa'}</span>
                 </li>
