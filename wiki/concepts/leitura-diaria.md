@@ -29,7 +29,7 @@ O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-
 - As leituras de um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". O dia vai das 6h de São Paulo às 6h seguintes.
 - Reler uma página no mesmo dia não soma de novo: ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
 - Uma falha depois de uma leitura boa mantém os números e marca a página com problema.
-- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas.
+- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas, e um endereço repetido na mesma página conta como lida e já vista.
 - Os números contam o que aconteceu na leitura: trazer de volta, decidir ou remover a página não os muda. A trazida de volta é contada à parte.
 
 ## Como o hub faz
