@@ -19,7 +19,7 @@ const all = () => [
   job('quatro', { compat_score: 4 }),
   job('falta', { compat_score: 8, fit: fit('confirmar', { missing: ['benefícios'], points: points({ beneficios: null }) }) }),
   job('sugerida', { discard_suggested_reason: 'Pede presença cinco dias por semana.' }),
-  job('abaixo', { fit: fit('abaixo', { points: points({ horario: 3 }) }) }),
+  job('abaixo', { pending_application: true, fit: fit('abaixo', { points: points({ horario: 3 }) }) }),
   job('velha', { status: 'descartada', created_at: old }),
   job('aprovada', { status: 'aprovada' }),
   job('enviada', { status: 'candidatada' }),
