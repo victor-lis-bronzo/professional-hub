@@ -39,10 +39,8 @@ func (a *API) addCompanySource(w http.ResponseWriter, r *http.Request, repo *sto
 		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
 		return
 	}
-	clean := strings.TrimSpace(b.URL)
-	u, err := url.Parse(clean)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
-		httpserver.WriteError(w, http.StatusBadRequest, "url da fonte inválida: use um endereço https completo")
+	clean, ok := sourceURL(w, b.URL)
+	if !ok {
 		return
 	}
 	src, err := repo.AddCompanySource(r.Context(), r.PathValue("id"), clean, store.ActorUser)
@@ -51,6 +49,17 @@ func (a *API) addCompanySource(w http.ResponseWriter, r *http.Request, repo *sto
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusCreated, src)
+}
+
+// sourceURL confere o endereço de uma fonte e responde 400 se não servir.
+func sourceURL(w http.ResponseWriter, raw string) (string, bool) {
+	clean := strings.TrimSpace(raw)
+	u, err := url.Parse(clean)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
+		httpserver.WriteError(w, http.StatusBadRequest, "url da fonte inválida: use um endereço https completo")
+		return "", false
+	}
+	return clean, true
 }
 
 func (a *API) updateCompanySource(w http.ResponseWriter, r *http.Request, repo *store.Repo) {

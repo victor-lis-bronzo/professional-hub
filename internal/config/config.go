@@ -22,6 +22,7 @@ type Config struct {
 	FilesDir            string // pasta dos arquivos anexados, fora do git (schema R1)
 	RequireHTTPS        bool   // recusa chamadas sem HTTPS (atrás do proxy)
 	OwnerID             string // dono dos dados enquanto o hub tem um único usuário (schema R6)
+	Collector           bool   // lê as fontes observadas no prazo (HUB_COLLECTOR=0 desliga)
 	Typst               string // compilador do PDF que o agente vê (nome ou caminho)
 	CognitoIssuer       string
 	CognitoClientID     string
@@ -52,6 +53,12 @@ func Load(envFile string) (Config, error) {
 		CognitoClientSecret: os.Getenv("HUB_COGNITO_CLIENT_SECRET"),
 		CognitoRedirectURL:  os.Getenv("HUB_COGNITO_REDIRECT_URL"),
 		CognitoAllowedEmail: os.Getenv("HUB_COGNITO_ALLOWED_EMAIL"),
+	}
+	switch v := get("HUB_COLLECTOR", "1"); v {
+	case "0", "1":
+		c.Collector = v == "1"
+	default:
+		return Config{}, fmt.Errorf("config: HUB_COLLECTOR deve ser 1 (ligado) ou 0 (desligado), veio %q", v)
 	}
 	if v := os.Getenv("HUB_AUDIT_RETENTION_DAYS"); v != "" {
 		n, err := strconv.Atoi(v)
