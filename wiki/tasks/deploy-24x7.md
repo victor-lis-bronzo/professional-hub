@@ -1,7 +1,7 @@
 ---
 title: "Publicar o hub em EC2 rodando 24/7"
 type: task
-status: in-progress
+status: completed
 vertical: "base"
 priority: medium
 depends_on: ["[[scaffold-projeto]]", "[[autenticacao-mcp-e-ui]]", "[[controles-de-custo-aws]]"]
@@ -23,7 +23,7 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 - [x] Modo de créditos de CPU `standard`; alarme de memória e de swap em uso constante
 - [x] HTTPS com Caddy e certificado gratuito, sem load balancer
 - [x] Acesso administrativo por SSM, sem SSH aberto; função IAM mínima
-- [ ] Controles de custo ativos antes de subir ([[controles-de-custo-aws]])
+- [x] Controles de custo ativos antes de subir ([[controles-de-custo-aws]]), com a ressalva dos créditos (#35)
 - [x] Backup leve do SQLite a cada 6 horas (tarefa agendada, sem processo residente) para S3 versionado e criptografado, com restauração testada uma vez; contínuo só se medido como leve
 - [x] Reinício automático após falha ou reboot
 - [x] Região escolhida e registrada na decisão
