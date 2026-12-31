@@ -390,7 +390,8 @@ func (p *page) list(m map[string]any) {
 	var urls []string
 	skipped := false // um endereço da lista que o hub não vai pedir
 	if left := maxLinks - p.items; len(items) > left {
-		items, skipped = items[:left], true
+		// já aqui: sem item examinado, a lista nem parece ser de vagas
+		items, p.skipped = items[:left], true
 	}
 	p.items += len(items)
 	for _, item := range items {
@@ -404,6 +405,7 @@ func (p *page) list(m map[string]any) {
 				jobs = true
 			}
 			if typed(v, "JobPosting") || ok && typed(inner, "JobPosting") && inner["title"] != nil {
+				skipped = skipped || typed(v, "JobPosting") && !named(v)
 				continue // a vaga está aqui mesmo
 			}
 			if ref = str(v["url"]); ref == "" {
@@ -414,6 +416,11 @@ func (p *page) list(m map[string]any) {
 					}
 				}
 			}
+		}
+		// sem endereço e sem a vaga no próprio item, não há o que ler
+		if m, _ := item.(map[string]any); ref == "" {
+			inner, _ := m["item"].(map[string]any)
+			skipped = skipped || !named(m) && !named(inner)
 		}
 		if u := p.resolve(ref); u != nil {
 			urls = append(urls, u.String())
@@ -435,6 +442,11 @@ func (p *page) list(m map[string]any) {
 	default:
 		p.total(n)
 	}
+}
+
+// named diz se m é uma vaga que add consegue ler.
+func named(m map[string]any) bool {
+	return typed(m, "JobPosting") && (str(m["title"]) != "" || str(m["name"]) != "")
 }
 
 // self diz se ref aponta para a própria página, como "#vaga-2".
@@ -624,6 +636,8 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 	var out []Posting
 	seen := map[string]bool{}
 	opened := map[string]bool{first.url.String(): true}
+	// endereços de onde as páginas vieram, depois dos redirecionamentos
+	served := map[string]bool{first.url.String(): true}
 	// vagas da página sem endereço próprio, por título e local: os identificadores delas
 	inline := map[string][]string{}
 	// twin acha a vaga da página que é a mesma de uma ligada e a gasta. Dois identificadores
@@ -688,7 +702,10 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 				continue
 			}
 			broken = broken || next.broken
-			missed = missed || len(next.postings) == 0
+			// um redirecionamento para uma página já lida (a lista, outra vaga) não leu esta
+			final := next.url.String()
+			missed = missed || len(next.postings) == 0 || served[final]
+			served[final] = true
 			truncated = truncated || next.truncated
 			for _, f := range next.postings {
 				if ctx.Err() != nil {

@@ -1087,3 +1087,35 @@ func TestRobotsPrazo(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// Mais três jeitos de uma vaga sumir enquanto outra fecha a contagem (BR-051).
+func TestPaginaVagaSumidaNaoEOK(t *testing.T) {
+	links := `<p>3 vagas abertas</p><a href="/vagas/1">1</a><a href="/vagas/2">2</a><a href="/vagas/banco">b</a>`
+	item := func(u string) string { return fmt.Sprintf(`{"@type":"ListItem","url":%q}`, u) }
+	three := func(third string) string {
+		return pagina("", list(3, item("/vagas/1")+","+item("/vagas/2")+","+third+","+item("/vagas/banco")))
+	}
+	products := list(1, strings.Repeat(`"/produtos/1",`, maxLinks-1)+`"/produtos/1"`)
+	for name, c := range map[string]struct{ first, third string }{
+		"lista depois do limite de itens": {pagina(links, products, list(3, item("/vagas/3"))), ""},
+		"item sem endereço":               {three(`{"@type":"ListItem","position":3}`), ""},
+		"vaga sem título nem endereço":    {three(`{"@type":"JobPosting"}`), ""},
+		"item com vaga sem nome":          {three(`{"@type":"ListItem","item":{"@type":"JobPosting"}}`), ""},
+		"volta para a lista":              {pagina("<p>3 vagas abertas</p>", vaga(1)) + `<a href="/vagas/3">3</a><a href="/vagas/banco">b</a><a href="/vagas/2">2</a>`, "->/vagas"},
+		"vai para outra vaga":             {pagina(links + `<a href="/vagas/3">3</a>`), "->/vagas/2"},
+	} {
+		m := map[string]string{
+			"aurora.example.com/vagas":       c.first,
+			"aurora.example.com/vagas/1":     pagina("", vaga(1)),
+			"aurora.example.com/vagas/2":     pagina("", vaga(2)),
+			"aurora.example.com/vagas/banco": pagina("", vaga(9)),
+		}
+		if c.third != "" {
+			m["aurora.example.com/vagas/3"] = c.third
+		}
+		got, _ := testar(t, pages(m, nil), site)
+		if got.Result != ResultPartial || got.Count != 3 {
+			t.Errorf("BR-051 %s: %+v", name, got)
+		}
+	}
+}
