@@ -5,7 +5,7 @@ import { withPage } from './pagina.mjs'
 const at = '2026-12-01T12:00:00Z'
 const score = (n) => ({ id: 'n' + n, score: n, note: 'Nota inventada.', scope: 'geral', actor: 'agente', created_at: at })
 const company = {
-  id: 'c1', name: 'Empresa Aurora', is_target: true, watched: true, watch_priority: 'alta', job_count: 1, application_count: 1,
+  id: 'c1', name: 'Empresa Aurora', watched: true, watch_priority: 'alta', job_count: 1, application_count: 1,
   ratings: { horario: score(5), beneficios: score(8), qualidade: score(8) },
 }
 const job = { id: 'v1', company_id: 'c1', company_name: 'Empresa Aurora', title: 'Desenvolvedora Júnior', url: 'https://example.com/v1', compat_score: 9, origin: 'agente', status: 'para_revisar', created_at: at }
@@ -111,7 +111,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     // com a lista na tela, uma atualização que falha não a apaga nem fecha o item
     broken = []
     await open('#/empresas/watchlist/c1')
-    await until(`!!${button('Parar de observar')}`)
+    await until(`!!document.querySelector('.switch')`)
     broken = ['/api/watchlist']
     await run(`document.querySelector('.read select').value = 'normal'; document.querySelector('.read select').dispatchEvent(new Event('change', { bubbles: true }))`)
     await until(`!!${retry}`)

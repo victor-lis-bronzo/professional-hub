@@ -18,7 +18,6 @@ const seedCompanies = [
   {
     id: 'c-aurora',
     name: 'Empresa Aurora',
-    is_target: true,
     ratings: {
       horario: rating('c-aurora', 'horario', 8),
       beneficios: rating('c-aurora', 'beneficios', 9),
@@ -32,7 +31,6 @@ const seedCompanies = [
   {
     id: 'c-coop',
     name: 'Cooperativa Exemplo',
-    is_target: true,
     ratings: {
       horario: rating('c-coop', 'horario', 9),
       beneficios: rating('c-coop', 'beneficios', 9),
@@ -46,7 +44,6 @@ const seedCompanies = [
   {
     id: 'c-horizonte',
     name: 'Consultoria Horizonte',
-    is_target: false,
     ratings: {
       beneficios: rating('c-horizonte', 'beneficios', 7),
       qualidade: rating('c-horizonte', 'qualidade', 7),
@@ -59,7 +56,6 @@ const seedCompanies = [
   {
     id: 'c-loja',
     name: 'Loja Fictícia S.A.',
-    is_target: false,
     ratings: {
       horario: rating('c-loja', 'horario', 5),
       beneficios: rating('c-loja', 'beneficios', 7),
@@ -71,9 +67,9 @@ const seedCompanies = [
     updated_at: now,
   },
   // Notas altas, mas sem a de horário, que tem mínimo (#151). A de reputação é de outro setor na Oficina.
-  { id: 'c-parcial', name: 'Ateliê Dados', is_target: false, watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
+  { id: 'c-parcial', name: 'Ateliê Dados', watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
     ratings: { beneficios: rating('c-parcial', 'beneficios', 8), qualidade: rating('c-parcial', 'qualidade', 9) } },
-  { id: 'c-setor', name: 'Oficina Sol', is_target: false, watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
+  { id: 'c-setor', name: 'Oficina Sol', watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
     ratings: { horario: rating('c-setor', 'horario', 8), beneficios: rating('c-setor', 'beneficios', 9), qualidade: rating('c-setor', 'qualidade', 9, 'outro_setor') } },
 ]
 
@@ -129,13 +125,12 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   check(true, 'no computador, a primeira empresa da lista já abre')
 
   const headText = await run(`document.querySelector('.head').innerText`)
-  check(headText.includes('6') && headText.includes('empresas') && headText.includes('2 são alvo, 2 observadas'), 'cabeçalho mostra contagem de empresas, alvos e observadas', headText)
+  check(headText.includes('6') && headText.includes('empresas') && headText.includes('2 observadas') && !headText.includes('alvo'), 'cabeçalho mostra contagem de empresas e observadas', headText)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
   check(JSON.stringify(views) === JSON.stringify(['Empresas', 'Watchlist', 'Reavaliar 2']), 'nav.views mostra Empresas, Watchlist e Reavaliar 2', JSON.stringify(views))
 
-  const groups = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText.trim())`)
-  check(JSON.stringify(groups) === JSON.stringify(['Alvo, 2', 'Outras, 4']), 'grupos Alvo e Outras aparecem com contagens', JSON.stringify(groups))
+  check(await run(`document.querySelectorAll('.queue .group').length === 1 && !document.querySelector('.queue .group h2')`), 'lista única, sem grupos')
 
   const queueText = await run(`document.querySelector('.queue').innerText`)
   check(
@@ -155,12 +150,12 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`document.querySelector('.filtro button.ghost').click()`)
   await until(`!!document.querySelector('.filtro ul')`)
   const options = await run(`[...document.querySelectorAll('.filtro ul button')].map((b) => b.innerText.trim())`)
-  check(JSON.stringify(options) === JSON.stringify(['todas', 'só alvos', 'só observadas', 'sem nota']), 'menu de filtro tem todas, só alvos, só observadas e sem nota', JSON.stringify(options))
+  check(JSON.stringify(options) === JSON.stringify(['todas', 'só observadas', 'sem nota']), 'menu de filtro tem todas, só observadas e sem nota', JSON.stringify(options))
 
-  // Select "só alvos"
-  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só alvos').click()`)
+  // Select "só observadas"
+  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só observadas').click()`)
   await until(`document.querySelectorAll('.queue .row').length === 2`)
-  check((await filterBtnText()) === 'Mostrar: só alvos', 'rótulo muda para Mostrar: só alvos', await filterBtnText())
+  check((await filterBtnText()) === 'Mostrar: só observadas', 'rótulo muda para Mostrar: só observadas', await filterBtnText())
 
   // Select "sem nota"
   await run(`document.querySelector('.filtro button.ghost').click()`)

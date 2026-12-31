@@ -7,19 +7,20 @@ const source = (id, company_id, active, more = {}) => ({
   id, company_id, url: `https://boards.greenhouse.io/${id}`, platform: 'greenhouse', identifier: id, active,
   created_by: 'agente', last_checked_at: now, last_result: 'ok', last_count: 4, usual_count: 4, status: 'em_dia', created_at: now, ...more,
 })
-let sources, patches, refuse, hold
+let sources, patches, refuse, hold, ignored
 const reset = () => {
   sources = [
     source('aurora-um', 'c-aurora', true, { active_changed_by: 'agente' }),
     source('aurora-dois', 'c-aurora', false),
     source('loja-sugerida', 'c-loja', false),
   ]
-  patches = []; refuse = false; hold = null
+  patches = []; refuse = false; hold = null; ignored = []
 }
 const names = { 'c-aurora': 'Empresa Aurora', 'c-loja': 'Loja Fictícia S.A.' }
 const watched = (id) => {
   const own = sources.filter((s) => s.company_id === id).sort((a, b) => b.active - a.active)
-  return { id, name: names[id], is_target: false, watched: true, watch_priority: 'normal', status: own.some((s) => s.active) ? 'em_dia' : 'sem_fonte', sources: own }
+  const on = !ignored.includes(id)
+  return { id, name: names[id], watched: on, watch_priority: 'normal', status: !on ? '' : own.some((s) => s.active) ? 'em_dia' : 'sem_fonte', sources: own }
 }
 
 async function api(req, url, send) {
@@ -38,7 +39,7 @@ async function api(req, url, send) {
     const companies = Object.keys(names).map(watched)
     return send(200, { companies, totals: { watched_companies: 2, sources: sources.filter((s) => s.active).length, problems: 0, without_source: companies.filter((c) => c.status === 'sem_fonte').length } })
   }
-  const summary = (id) => ({ id, name: names[id], is_target: false, watched: true, ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
+  const summary = (id) => ({ id, name: names[id], watched: !ignored.includes(id), ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
   if (url.pathname === '/api/companies') return send(200, { companies: Object.keys(names).map(summary) })
   const id = url.pathname.match(/^\/api\/companies\/([\w-]+)$/)?.[1]
   if (names[id]) return send(200, { ...summary(id), rating_history: [], jobs: [], applications: [] })
@@ -50,6 +51,7 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
   const line = (id) => `[...document.querySelectorAll('.records li')].find((l) => l.innerText.includes('${id}'))`
   const text = (id) => run(`${line(id)}?.innerText ?? ''`)
   const press = (id) => run(`(() => { const b = ${line(id)}.querySelector('button'); b.focus(); b.click() })()`)
+  const warning = () => run(`document.querySelector('.read .note')?.innerText ?? ''`)
   const row = (name) => run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('${name}')).innerText`)
 
   for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true], [360, 640, true]]) {
@@ -65,9 +67,11 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     await until(`!!${line('loja-sugerida')}`)
     const before = await text('loja-sugerida')
     check(before.includes('inativa') && before.includes('Ativar') && !before.includes('ada por') && !before.includes('ada pelo'), `${size}: fonte inativa tem "Ativar" e, sem autor registrado, não diz quem mudou`, before)
+    check((await warning()).includes('Nenhuma vaga está sendo buscada aqui') && (await warning()).includes('Ative uma fonte'), `${size}: só com fonte inativa, avisa que nada é buscado`, await warning())
     await press('loja-sugerida')
     await until(`${line('loja-sugerida')}.innerText.includes('em dia')`)
     const after = await text('loja-sugerida')
+    check(!(await warning()), `${size}: com a fonte ativa, o aviso some`, await warning())
     check(after.includes('Desativar') && after.includes('Ativada por você') && patches.join() === 'loja-sugerida true', `${size}: "Ativar" ativa a fonte e diz quem ativou`, after + patches)
     check(await run(`${line('loja-sugerida')}.contains(document.activeElement)`), `${size}: o foco fica no botão da fonte`)
     if (mobile) await run(`document.querySelector('.dhead .back').click()`)
@@ -89,6 +93,25 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     await until(`${line('aurora-um')}.innerText.includes('inativa')`)
     const off = await text('aurora-um')
     check(off.includes('Desativada por você') && off.includes('Ativar') && patches.join() === 'aurora-um false', `${size}: "Desativar" desativa a fonte, uma vez só com dois toques`, off + patches)
+
+    // aviso na página da empresa: sem nenhuma fonte e sem observar
+    sources = sources.filter((s) => s.company_id !== 'c-loja')
+    await open('#/empresas/c-loja')
+    await until(`document.querySelector('.read')?.innerText.includes('Nenhuma fonte cadastrada')`)
+    check((await warning()).includes('Adicione abaixo a página'), `${size}: sem nenhuma fonte, o aviso pede para adicionar`, await warning())
+    ignored = ['c-loja']
+    await open('#/empresas/c-loja')
+    await until(`document.querySelector('.read')?.innerText.includes('Nenhuma fonte cadastrada')`)
+    check(!(await warning()) && !(await run(`document.querySelector('.switch input').checked`)), `${size}: com a busca desligada, não há aviso`, await warning())
+    await run(`(() => { const el = document.querySelector('input[type="url"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://example.com/carreiras'); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await run(`[...document.querySelectorAll('.read button')].find((b) => b.innerText === 'Reconhecer').click()`)
+    await until(`document.querySelector('.read .note')?.innerText.includes('Sem coletor')`)
+    check((await warning()).includes('quando você ligar'), `${size}: com a busca desligada, o formulário diz quando a fonte será verificada`, await warning())
+    ignored = ['c-aurora']
+    sources = sources.map((s) => (s.id === 'aurora-um' ? { ...s, active: true } : s))
+    await open('#/empresas/c-aurora')
+    await until(`${line('aurora-um')}?.innerText.includes('busca desligada')`)
+    check(!(await text('aurora-um')).includes('em dia'), `${size}: fonte ativa com a busca desligada não aparece como em dia`)
 
     // falha
     refuse = true

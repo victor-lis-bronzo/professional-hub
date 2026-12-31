@@ -15,7 +15,6 @@ const companies = [
     id: 'c-aurora',
     name: 'Empresa Aurora',
     website: 'https://aurora.example.com',
-    is_target: true,
     ratings: {
       horario: { id: 'r-1', company_id: 'c-aurora', kind: 'horario', score: 5, note: 'Há relatos de mensagens fora do horário em campanhas.', origin: 'agente', scope: 'nao_se_sabe', created_at: monthsAgo(7) },
       beneficios: { id: 'r-2', company_id: 'c-aurora', kind: 'beneficios', score: 7, note: 'Bons: saúde e alimentação.', origin: 'agente', scope: 'geral', created_at: monthsAgo(1) },
@@ -30,7 +29,6 @@ const companies = [
     id: 'c-atelie',
     name: 'Ateliê Dados',
     website: 'https://atelie.example.com',
-    is_target: false,
     ratings: {
       horario: { id: 'r-4', company_id: 'c-atelie', kind: 'horario', score: 8, note: 'Horário flexível.', origin: 'agente', scope: 'geral', created_at: monthsAgo(2) },
       beneficios: { id: 'r-5', company_id: 'c-atelie', kind: 'beneficios', score: 7, note: 'Plano de saúde e VR.', origin: 'agente', scope: 'geral', created_at: monthsAgo(2) },
@@ -45,7 +43,6 @@ const companies = [
     id: 'c-sol',
     name: 'Oficina Sol',
     website: 'https://sol.example.com',
-    is_target: false,
     ratings: {
       horario: { id: 'r-7', company_id: 'c-sol', kind: 'horario', score: 6, note: 'Plantão ocasional.', origin: 'agente', scope: 'geral', created_at: monthsAgo(1) },
       beneficios: { id: 'r-8', company_id: 'c-sol', kind: 'beneficios', score: 8, note: 'Ótimos benefícios.', origin: 'agente', scope: 'geral', created_at: monthsAgo(1) },

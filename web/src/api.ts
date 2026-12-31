@@ -93,7 +93,7 @@ export type CompanySource = {
 }
 export type WatchlistSource = CompanySource & { status: SourceStatus }
 export type WatchlistCompany = {
-  id: string; name: string; is_target: boolean; watched: boolean; watch_priority: WatchPriority
+  id: string; name: string; watched: boolean; watch_priority: WatchPriority
   status: SourceStatus | ''; sources: WatchlistSource[]
 }
 export type WatchlistTotals = {
@@ -105,7 +105,7 @@ export type WatchlistOverview = {
 }
 export type Company = {
   id: string; name: string; website?: string; notes?: string
-  size?: string; size_origin?: string; is_target: boolean; watched?: boolean; watch_priority?: WatchPriority
+  size?: string; size_origin?: string; watched?: boolean; watch_priority?: WatchPriority
   my_score?: number; my_note?: string
   links?: Link[]; files?: FileItem[]; created_at: string; updated_at: string
 }
@@ -131,7 +131,7 @@ export type FileItem = { id: string; label: string; filename: string; mime_type:
 export type JobDetail = {
   job: Job
   entry?: Entry
-  company: { id: string; name: string; website?: string; notes?: string; is_target?: boolean; links?: Link[]; files?: FileItem[] }
+  company: { id: string; name: string; website?: string; notes?: string; links?: Link[]; files?: FileItem[] }
   applications?: { id: string; status: string }[]
   duplicates?: Job[]
   events: { id: string; kind: string; from?: string; to: string; actor: string; note?: string; at: string }[]

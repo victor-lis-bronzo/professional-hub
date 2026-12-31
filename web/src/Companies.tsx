@@ -7,10 +7,9 @@ import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
 
-type Filter = 'todas' | 'alvos' | 'observadas' | 'sem_nota'
+type Filter = 'todas' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
   { key: 'todas', label: 'todas' },
-  { key: 'alvos', label: 'só alvos' },
   { key: 'observadas', label: 'só observadas' },
   { key: 'sem_nota', label: 'sem nota' },
 ]
@@ -85,7 +84,6 @@ function headerMeta(c: CompanyDetail): string {
   return [
     c.website ? displaySite(c.website) : '',
     c.size ?? '',
-    c.is_target ? 'Alvo' : '',
   ].filter(Boolean).join('. ')
 }
 
@@ -160,7 +158,6 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a empresa outra vez
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
-  const [toggling, setToggling] = useState(false)
   const [toast, setToast] = useState('')
   const isReview = focusId === 'reavaliar'
   const isWatchlist = focusId === 'watchlist'
@@ -239,30 +236,13 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     refreshList()
   }, [refreshList])
 
-  const toggleTarget = (c: CompanyDetail) => {
-    if (toggling) return
-    setToggling(true)
-    setActionError('')
-    call<CompanyDetail>('PUT', `/companies/${c.id}/target`, { target: !c.is_target })
-      .then((updated) => {
-        if (openId.current === c.id) setDetail(updated)
-        refreshList()
-      })
-      .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
-      .finally(() => setToggling(false))
-  }
-
-  const targetCount = companies.filter((c) => c.is_target).length
   const watchedCount = companies.filter((c) => c.watched).length
   const visible = companies.filter((c) => {
-    if (filter === 'alvos') return c.is_target
     if (filter === 'observadas') return !!c.watched
     if (filter === 'sem_nota') return rowScore(c, minimums) == null
     return true
   })
-  const targets = visible.filter((c) => c.is_target)
-  const others = visible.filter((c) => !c.is_target)
-  useFirstOpen('empresas', focusId, (targets[0] ?? others[0])?.id)
+  useFirstOpen('empresas', focusId, visible[0]?.id)
 
   const renderRow = (c: CompanySummary) => {
     const score = rowScore(c, minimums)
@@ -404,7 +384,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
           <Head
             n={unsure ? undefined : companies.length}
             title={unsure ? 'Empresas' : companies.length === 1 ? 'empresa' : 'empresas'}
-            sub={unsure ? '' : `${plural(targetCount, 'é alvo', 'são alvo')}, ${plural(watchedCount, 'observada', 'observadas')}`}
+            sub={unsure ? '' : plural(watchedCount, 'observada', 'observadas')}
           />
         )}
         <nav className="views" aria-label="Visões">
@@ -424,10 +404,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
             ) : visible.length === 0 ? (
               <p className="empty">Nenhuma empresa neste filtro.</p>
             ) : (
-              <>
-                <Group title="Alvo" count={targets.length}>{targets.map(renderRow)}</Group>
-                <Group title="Outras" count={others.length}>{others.map(renderRow)}</Group>
-              </>
+              <section className="group">{visible.map(renderRow)}</section>
             )}
           </>
         )}
@@ -541,11 +518,6 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
                 </a>
               )}
             </header>
-            <div className="acts">
-              <button className="btn" disabled={toggling} onClick={() => toggleTarget(currentDetail)}>
-                {currentDetail.is_target ? 'Tirar dos alvos' : 'Marcar como alvo'}
-              </button>
-            </div>
             {(currentDetail.applications ?? []).length > 0 && (
               <div className="note">
                 <div>

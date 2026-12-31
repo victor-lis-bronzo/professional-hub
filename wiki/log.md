@@ -441,3 +441,6 @@ type: log
 ## [2026-12-31] implement | coletadas entregues ao agente
 - Concluída: [[coletor-mcp-entrega-para-avaliacao]] (issue #108): `consultar_coletadas`, `dispensar_coletada`, `registrar_vaga` com `found_id`, protocolo em três passos, migration 0025 e correção da limpeza da lixeira. Atualizadas: [[integracoes-e-mcp]], [[pipeline-de-vagas]].
 
+
+## [2026-12-31] implement | sai o alvo, um controle só para observar
+- Entregues [[empresas-remover-alvo]] (#174) e [[ui-buscar-vagas-da-empresa]] (#175), migration 0026. O usuário decidiu que a ordem da fila não importa e que escolher uma empresa é observá-la. Atualizadas: [[2026-12-30-empresas-watchlist-coletor]], [[modelo-de-dominio]], [[pipeline-de-vagas]], [[integracoes-e-mcp]].

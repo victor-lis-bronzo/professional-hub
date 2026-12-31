@@ -39,28 +39,20 @@ func vagasDaTela(t *testing.T, ts *httptest.Server, query string) (jobs []map[st
 }
 
 func TestTelaRecebeVagaPrioritariaAntiga(t *testing.T) {
-	for _, pending := range []bool{true, false} {
-		t.Run(map[bool]string{true: "com candidatura pendente", false: "de empresa-alvo"}[pending], func(t *testing.T) {
-			ts, st := srv(t, "dono")
-			r := st.ForOwner("dono")
-			oldest := novaVaga(t, r, "Empresa Aurora", 0)
-			for n := range 100 {
-				novaVaga(t, r, "Empresa Comum", n+1)
-			}
-			if pending {
-				candidaturaPendente(t, r, oldest.ID)
-			} else if _, err := r.SetCompanyTarget(t.Context(), oldest.CompanyID, true); err != nil {
-				t.Fatal(err)
-			}
-			jobs := vagasDaTela(t, ts, "status=para_revisar")
-			if len(jobs) != 100 || jobs[0]["id"] != oldest.ID {
-				t.Fatalf("%d vagas, a primeira é %v", len(jobs), jobs[0]["title"])
-			}
-			// a tela agrupa em "Currículo pronto, falta enviar" por este campo
-			if got := jobs[0]["pending_application"] == true; got != pending {
-				t.Errorf("pending_application = %v", got)
-			}
-		})
+	ts, st := srv(t, "dono")
+	r := st.ForOwner("dono")
+	oldest := novaVaga(t, r, "Empresa Aurora", 0)
+	for n := range 100 {
+		novaVaga(t, r, "Empresa Comum", n+1)
+	}
+	candidaturaPendente(t, r, oldest.ID)
+	jobs := vagasDaTela(t, ts, "status=para_revisar")
+	if len(jobs) != 100 || jobs[0]["id"] != oldest.ID {
+		t.Fatalf("%d vagas, a primeira é %v", len(jobs), jobs[0]["title"])
+	}
+	// a tela agrupa em "Currículo pronto, falta enviar" por este campo
+	if jobs[0]["pending_application"] != true {
+		t.Errorf("pending_application = %v", jobs[0]["pending_application"])
 	}
 }
 

@@ -424,7 +424,7 @@ func (r *Repo) companyAppCounts(ctx context.Context, q querier, companyIDs ...st
 }
 
 // ListCompanySummaries devolve as empresas do dono com notas atuais, tamanho,
-// alvo, nota pessoal e contagens de vagas e candidaturas.
+// nota pessoal e contagens de vagas e candidaturas.
 func (r *Repo) ListCompanySummaries(ctx context.Context) (out []CompanySummary, err error) {
 	out = []CompanySummary{}
 	err = r.read(ctx, func(q querier) error {
@@ -485,26 +485,6 @@ func (r *Repo) RateCompanyMine(ctx context.Context, companyID string, score *int
 	err = r.tx(ctx, func(q querier) error {
 		res, e := q.ExecContext(ctx, `UPDATE companies SET my_score = ?, my_note = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
 			score, note, r.ts(), r.owner, companyID)
-		if e != nil {
-			return e
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: empresa %s", ErrNotFound, companyID)
-		}
-		return r.loadCompanyDetail(ctx, q, companyID, &d)
-	})
-	return
-}
-
-// SetCompanyTarget marca ou desmarca uma empresa como alvo.
-func (r *Repo) SetCompanyTarget(ctx context.Context, companyID string, target bool) (d CompanyDetail, err error) {
-	flag := 0
-	if target {
-		flag = 1
-	}
-	err = r.tx(ctx, func(q querier) error {
-		res, e := q.ExecContext(ctx, `UPDATE companies SET is_target = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
-			flag, r.ts(), r.owner, companyID)
 		if e != nil {
 			return e
 		}

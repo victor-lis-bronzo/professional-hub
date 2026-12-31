@@ -1,4 +1,4 @@
-// Página de detalhe da empresa: ordem, notas, histórico, alvo e responsividade.
+// Página de detalhe da empresa: ordem, notas, histórico e responsividade.
 // Dados inventados: Empresa Aurora, aurora.example.com, Cooperativa Exemplo.
 import { withPage } from './pagina.mjs'
 
@@ -10,7 +10,6 @@ function makeCompany(i) {
     name: `Empresa Exemplo ${i}`,
     website: `https://exemplo-${i}.example.com`,
     size: 'Média',
-    is_target: false,
     ratings: {
       horario: { id: `re-${i}-h`, company_id: `c-extra-${i}`, kind: 'horario', score: 7, note: 'Nota inventada.', origin: 'agente', scope: 'geral', created_at: '2026-12-10T12:00:00Z' },
       beneficios: { id: `re-${i}-b`, company_id: `c-extra-${i}`, kind: 'beneficios', score: 8, note: 'Nota inventada.', origin: 'agente', scope: 'geral', created_at: '2026-12-10T12:00:00Z' },
@@ -33,7 +32,6 @@ let aurora = {
   size: 'Grande e consolidada',
   notes: 'Pesquisa inventada: relatos lidos em dezembro.',
   links: [{ id: 'l1', label: 'Relatos de funcionários', url: 'https://example.com/relatos' }],
-  is_target: true,
   my_score: 9,
   my_note: 'Quero muito trabalhar aqui.',
   ratings: {
@@ -68,7 +66,6 @@ const rules = {
 }
 
 const putRatingCalls = []
-const putTargetCalls = []
 
 async function api(req, url, send) {
   if (url.pathname === '/api/companies' && req.method === 'GET') {
@@ -107,14 +104,6 @@ async function api(req, url, send) {
     }
     return send(200, aurora)
   }
-  if (url.pathname === '/api/companies/c-aurora/target' && req.method === 'PUT') {
-    let body = ''
-    for await (const chunk of req) body += chunk
-    const parsed = JSON.parse(body)
-    putTargetCalls.push(parsed.target)
-    aurora = { ...aurora, is_target: !!parsed.target }
-    return send(200, aurora)
-  }
   if (url.pathname === '/api/review') return send(200, { items: [] })
   if (url.pathname === '/api/criteria') return send(200, { criteria: [], rules })
   return send(200, { jobs: [], applications: [], categories: [], items: [], questions: [], imports: [] })
@@ -128,8 +117,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   const metaLine = await run(`document.querySelector('.title > p')?.innerText ?? ''`)
   check(
-    metaLine.includes('aurora.example.com') && metaLine.includes('Grande e consolidada') && metaLine.includes('Alvo'),
-    'cabeçalho mostra site, porte e Alvo',
+    metaLine.includes('aurora.example.com') && metaLine.includes('Grande e consolidada') && !metaLine.includes('Alvo'),
+    'cabeçalho mostra site e porte',
     metaLine,
   )
 
@@ -199,16 +188,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     JSON.stringify({ putRatingCalls, queueAfterEdit }),
   )
 
-  // Target toggle persists
-  await run(`${button('Tirar dos alvos')}.click()`)
-  await until(`document.body.innerText.includes('Marcar como alvo')`)
-  check(putTargetCalls.length === 1 && putTargetCalls[0] === false, 'botão alterna alvo via PUT /target', JSON.stringify(putTargetCalls))
-
-  // Reopen page to confirm persistence
-  await open('#/empresas/c-aurora')
-  await until(`document.querySelector('.title h1')?.innerText === 'Empresa Aurora' && !!document.querySelector('.acts button')`)
-  const targetBtnAfterReload = await run(`document.querySelector('.acts button').innerText.trim()`)
-  check(targetBtnAfterReload === 'Marcar como alvo', 'mudança de alvo persiste ao reabrir a empresa', targetBtnAfterReload)
+  check(!/\balvos?\b/i.test(await run(`document.body.innerText`)), 'a tela não fala em alvo')
 
   // Phone layout checks: 390x844 and 360x640
   const checkPhoneDetail = async (width, height) => {

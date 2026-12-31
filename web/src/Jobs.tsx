@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
+import { call, type CompanyDetail, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { Research } from './Research'
@@ -20,7 +20,6 @@ const groups = [
   { key: 'confirmar', label: 'Falta confirmar' }, { key: 'abaixo', label: 'Abaixo do mínimo' },
 ] as const
 const groupOf = (j: Job) => j.pending_application ? 'pronto' : j.fit?.group ?? 'unico'
-const passed = (j: Job) => ['unico', 'primeiro', 'depois'].includes(groupOf(j))
 
 function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): string {
   const parts: string[] = [company.name]
@@ -39,7 +38,6 @@ function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): str
   else if (/\bpleno\b/i.test(mustText)) parts.push('pleno')
   else if (/\bs[êe]nior\b/i.test(mustText)) parts.push('sênior')
   const line = parts.join(', ')
-  if (company.is_target) return `${line}. Alvo`
   return `${line}. ${job.fit?.size_name ? `${job.fit.size_name}. ` : ''}Chegou ${/^\d/.test(day(job.created_at)) ? 'em ' : ''}${day(job.created_at)}`
 }
 
@@ -61,7 +59,6 @@ const eventNote = (e: JobDetail['events'][number]) => e.note && !['candidatura r
 
 export default function JobsPage({ focusId }: { focusId?: string }) {
   const [lists, setLists] = useState<Lists>({})
-  const [targetIds, setTargetIds] = useState<Set<string>>(() => new Set())
   const [detail, setDetail] = useState<JobDetail | null>(null)
   const [companyDetail, setCompanyDetail] = useState<CompanyDetail | null>(null)
   const [error, setError] = useState('')
@@ -86,16 +83,14 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const run = ++round.current
     const get = (q: string) => call<{ jobs: Job[] }>('GET', '/jobs?' + q).then((d) => d.jobs)
     try {
-      const [review, suggested, companies, ...rest] = await Promise.all([
+      const [review, suggested, ...rest] = await Promise.all([
         get('status=para_revisar'),
         get('suggested_discard=1'),
-        call<{ companies?: CompanySummary[] }>('GET', '/companies').then((d) => d.companies ?? []).catch(() => [] as CompanySummary[]),
         ...decided.map((d) => get('status=' + d.key)),
       ])
       if (run !== round.current) return
       const next: Lists = { novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore) }
       decided.forEach((d, i) => { next[d.key] = rest[i].filter((j) => !j.discard_suggested_reason) })
-      setTargetIds(new Set(companies.filter((c) => c.is_target).map((c) => c.id)))
       setLists(next); setLoaded(true); setListError(null)
     } catch (e) { if (run === round.current) setListError(e as Error) }
   }, [])
@@ -125,11 +120,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
   }, [detail])
 
-  const isAlvo = (j: Job) => passed(j) && targetIds.has(j.company_id)
-  const alvoItems = (lists.novas ?? []).filter(isAlvo)
   const ready = (lists.novas ?? []).filter((j) => groupOf(j) === 'pronto')
-  const nonAlvoNovas = (lists.novas ?? []).filter((j) => !isAlvo(j))
-  const fresh = [...ready, ...alvoItems, ...groups.slice(1).flatMap((g) => nonAlvoNovas.filter((j) => groupOf(j) === g.key))], suggested = lists.sugeridas ?? []
+  const fresh = groups.flatMap((g) => (lists.novas ?? []).filter((j) => groupOf(j) === g.key)), suggested = lists.sugeridas ?? []
   const queue = [...fresh, ...suggested]
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
@@ -280,15 +272,14 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
           sub={!loaded ? (listError ? '' : 'Carregando…') : queue.length === 0 ? 'Fila em dia' : (<>
-            <span className="only-wide">{alvoItems.length > 0 ? 'Empresas-alvo primeiro, depois a nota' : fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
-            <span className="only-compact">{alvoItems.length > 0 ? `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${alvoItems.length} de ${alvoItems.length === 1 ? 'empresa-alvo' : 'empresas-alvo'}` : `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
+            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
+            <span className="only-compact">{`${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
           </>)} />
         {!focusId && <Failure text={error} />}
         <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
         <Group title={groups[0].label} count={count(ready)}>{ready.map(row)}</Group>
-        <Group title="Empresas-alvo" count={count(alvoItems)}>{alvoItems.map(row)}</Group>
         {groups.slice(1).map((g) => {
-          const items = nonAlvoNovas.filter((j) => groupOf(j) === g.key)
+          const items = fresh.filter((j) => groupOf(j) === g.key)
           const names = g.key === 'primeiro' || g.key === 'depois' ? [...new Set(items.map((j) => j.fit?.size_name || 'Outro tamanho'))] : []
           return <Group key={g.key} title={g.label} sub={list(names)} count={count(items)}>{items.map(row)}</Group>
         })}
