@@ -1,8 +1,10 @@
 package collector
 
 import (
+	"net/url"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
@@ -259,6 +261,18 @@ func TestBR048PalavraGenericaNaoCorta(t *testing.T) {
 	check("produto", false, "Software Product Manager", "Designer de Software", "Data Product Manager")
 	check("produto", true, "Programa de Estágio - data da inscrição")
 
+	check("dados", true, "Analista de Automação", "Automation Specialist", "Quality Analyst", "Tests Specialist", "Software Development")
+
+	// a expressão genérica mantém a vaga com a área dela, mas a palavra de área dentro dela corta
+	check("desenvolvimento", false, "Engenheiro de Produto")
+	check("infraestrutura", false, "Centro de Dados")
+	for title, word := range map[string]string{"Engenheiro de Produto": "Produto", "Centro de Dados": "Dados", "Data Centers Technician": "Data"} {
+		if got, _ := Filter(Posting{Title: title}, Facts{}, saved(areas("suporte"))); got.Kind != CutArea || got.Word != word {
+			t.Errorf("só suporte, %q: corte = %+v, quer %q", title, got, word)
+		}
+	}
+	check("suporte", true, "Data Center Technician")
+
 	// cargo claro continua cortado, e a palavra citada é a que diz a área
 	for title, word := range map[string]string{
 		"Desenvolvedor de Software": "Desenvolvedor", "Engenheiro de Software": "Engenheiro de Software",
@@ -297,8 +311,8 @@ func TestCorteDeUmDonoNaoValeParaOutro(t *testing.T) {
 		Contracts: []string{"clt"}, Modes: []string{"remoto"}}); err != nil {
 		t.Fatal(err)
 	}
-	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
-	other.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/aurora")
+	other.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Desenvolvedor")}
 	h.collect()
 	other.collect()
@@ -315,7 +329,7 @@ func TestCorteDeUmDonoNaoValeParaOutro(t *testing.T) {
 // nunca foi cortada) e a leitura seguinte não a corta de novo.
 func TestVagaTrazidaDeVoltaNaoECortada(t *testing.T) {
 	h := newHub(t)
-	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/aurora")
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev Sênior")}
 	h.collect()
 	cut := h.found(store.FoundFiltered)
@@ -326,9 +340,76 @@ func TestVagaTrazidaDeVoltaNaoECortada(t *testing.T) {
 	if err != nil || back.CutKind != CutLevel || back.Reason != "" {
 		t.Fatalf("recuperada = %+v, %v", back, err)
 	}
-	h.now = h.now.Add(25 * 60 * 60 * 1e9)
+	h.now, h.b.asked = h.now.Add(25*time.Hour), nil
 	h.collect()
-	if n := h.found(store.FoundNew); len(n) != 1 || n[0].CutKind != CutLevel || len(h.found(store.FoundFiltered)) != 0 {
+	if n := h.found(store.FoundNew); len(h.b.asked) != 1 || len(n) != 1 || n[0].CutKind != CutLevel || len(h.found(store.FoundFiltered)) != 0 {
 		t.Errorf("novas = %+v", n)
+	}
+}
+
+// A leitura que não chega ao fim da lista também passa pelos cortes, e a fonte fica marcada.
+func TestBR047LeituraPelaMetadeTambemCorta(t *testing.T) {
+	h := newHub(t)
+	if _, err := h.SavePreferences(t.Context(), store.PreferencesInput{Areas: []string{"desenvolvimento"}, Levels: []string{"pleno"},
+		Contracts: []string{"clt"}, Modes: []string{"remoto"}}); err != nil {
+		t.Fatal(err)
+	}
+	source := h.source("Aurora", "https://jobs.lever.co/aurora")
+	h.b.jobs["aurora"] = []Posting{post(1, "Dev Sênior"), post(2, "Banco de Talentos"), post(3, "Dev Pleno")}
+	h.b.cut["aurora"] = 10
+	h.collect()
+	if cut := h.found(store.FoundFiltered); len(cut) != 1 || cut[0].CutKind != CutLevel {
+		t.Errorf("cortadas = %+v", cut)
+	}
+	doubt := map[string]bool{}
+	for _, f := range h.found(store.FoundNew) {
+		doubt[f.Title] = f.InDoubt
+	}
+	if len(doubt) != 2 || !doubt["Banco de Talentos"] || doubt["Dev Pleno"] {
+		t.Errorf("novas e dúvida = %v", doubt)
+	}
+	if s := h.status(source.ID); s.LastResult != store.SourceResultPartial || s.AnnouncedCount != 10 {
+		t.Errorf("fonte = %+v", s)
+	}
+}
+
+// Vaga lida de uma página (JobPosting): cidade com UF e país, e a lista de tipos de contrato.
+// O país de um local não vale para os outros.
+func TestBR047CorteDoAnuncioLidoDaPagina(t *testing.T) {
+	address, err := url.Parse("https://example.com/vagas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(places, types string) Posting {
+		t.Helper()
+		found := parsePage(pagina("", `{"@type":"JobPosting","title":"Dev","description":"Time de exemplo.",`+
+			`"employmentType":`+types+`,"jobLocation":`+places+`}`), address).postings
+		if len(found) != 1 {
+			t.Fatalf("vagas = %+v", found)
+		}
+		return found[0].Posting
+	}
+	const (
+		recife = `{"address":{"addressLocality":"Recife","addressRegion":"PE","addressCountry":"BR"}}`
+		osasco = `{"address":{"addressLocality":"Osasco","addressRegion":"SP"}}`
+		austin = `{"address":{"addressLocality":"Austin","addressRegion":"TX","addressCountry":"US"}}`
+	)
+	onSite := read(recife, `"FULL_TIME"`)
+	onSite.WorkMode = "presencial"
+	for _, tc := range []struct {
+		name       string
+		p          Posting
+		kind, word string
+	}{
+		{"cidade com UF e país", onSite, CutPlace, "Recife"},
+		{"tipo de contrato desmarcado", read(recife, `["FULL_TIME","TEMPORARY"]`), CutContract, "TEMPORARY"},
+		{"autônomo não tem caixa", read(recife, `["CONTRACTOR","TEMPORARY"]`), "", ""},
+		{"só o segundo local diz o país", read(`[`+osasco+`,`+austin+`]`, `"FULL_TIME"`), "", ""},
+		{"todos os locais fora", read(austin, `"FULL_TIME"`), CutPlace, "US"},
+	} {
+		got, _ := Filter(tc.p, ExtractFacts(tc.p), saved(cities("São Paulo"), contracts("clt")))
+		if got.Kind != tc.kind || got.Word != tc.word {
+			t.Errorf("%s: corte = %+v, quer %q %q", tc.name, got, tc.kind, tc.word)
+		}
 	}
 }
