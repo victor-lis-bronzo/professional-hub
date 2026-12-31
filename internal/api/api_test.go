@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/blob"
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -20,11 +21,16 @@ import (
 
 func srv(t *testing.T, owner string) (*httptest.Server, *store.Store) {
 	t.Helper()
+	return srvWith(t, owner, nil)
+}
+
+func srvWith(t *testing.T, owner string, col *collector.Runner) (*httptest.Server, *store.Store) {
+	t.Helper()
 	d, _ := db.Open(":memory:")
 	t.Cleanup(func() { d.Close() })
 	st := store.New(d)
 	files, _ := blob.NewFS(t.TempDir())
-	ts := httptest.NewServer(httpserver.New(httpserver.Options{APIToken: "t", OwnerID: owner, API: New(st, files),
+	ts := httptest.NewServer(httpserver.New(httpserver.Options{APIToken: "t", OwnerID: owner, API: New(st, files, col),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}}}))
 	t.Cleanup(ts.Close)
 	return ts, st

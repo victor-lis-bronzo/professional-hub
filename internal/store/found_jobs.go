@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -32,18 +33,23 @@ type FoundJob struct {
 	CompatScore *int   `json:"compat_score,omitempty"`
 	CompatNote  string `json:"compat_note,omitempty"`
 	JobID       string `json:"job_id,omitempty"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	// SourceID e Facts só existem nas vagas lidas pelo coletor.
+	SourceID  string          `json:"source_id,omitempty"`
+	Facts     json.RawMessage `json:"facts,omitempty"`
+	CreatedAt string          `json:"created_at"`
+	UpdatedAt string          `json:"updated_at"`
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), f.created_at, f.updated_at`
+	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), f.facts, f.created_at, f.updated_at`
 const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id `
 
 func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
+	var facts string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.CreatedAt, &f.UpdatedAt)
+		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &facts, &f.CreatedAt, &f.UpdatedAt)
+	f.Facts = json.RawMessage(facts)
 	return f, err
 }
 
@@ -83,11 +89,16 @@ func (r *Repo) upsertFoundJobReview(ctx context.Context, q querier, companyID st
 }
 
 // ListReview lista as vagas barradas pela nota da empresa que aguardam decisão do usuário.
-func (r *Repo) ListReview(ctx context.Context) (out []FoundJob, err error) {
+func (r *Repo) ListReview(ctx context.Context) ([]FoundJob, error) {
+	return r.ListFound(ctx, FoundReview)
+}
+
+// ListFound lista as vagas guardadas em um estado, a que mudou por último primeiro.
+func (r *Repo) ListFound(ctx context.Context, state string) (out []FoundJob, err error) {
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx,
 			`SELECT `+foundJobCols+foundJobFrom+`WHERE f.owner_id = ? AND f.state = ? ORDER BY f.updated_at DESC, f.id DESC`,
-			r.owner, FoundReview)
+			r.owner, state)
 		if e != nil {
 			return e
 		}

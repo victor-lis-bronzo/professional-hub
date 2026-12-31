@@ -419,3 +419,6 @@ type: log
 
 ## [2026-12-31] implement | fatos e filtro do coletor
 - Concluída: [[coletor-extracao-de-fatos-e-filtro]] (issue #106): ficha com a origem de cada fato, em valor literal, e filtro que só barra o que o anúncio afirma.
+
+## [2026-12-31] implement | coleta agendada
+- Concluída: [[coletor-armazenamento-e-agendamento]] (issue #107): migration 0024, leitura no prazo, "Verificar agora" e teste de endereço pela API, `HUB_COLLECTOR=0` para desligar. O usuário manteve em 3 o mínimo para acusar "vazia suspeita".
