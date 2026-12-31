@@ -61,6 +61,9 @@ updated: 2026-12-31
 - [[br-038-so-o-usuario-libera-vaga-barrada]] — Só o usuário libera uma vaga barrada pela nota da empresa · BR-038 · status: active
 - [[br-039-so-o-usuario-decide-a-vaga]] — Só o usuário pode aprovar ou descartar uma vaga · BR-039 · status: active
 - [[br-040-vaga-so-vira-candidatada-no-envio]] — Uma vaga só deve passar a "candidatada" quando uma candidatura a ela é marcada como enviada · BR-040 · status: active
+- [[br-041-coletor-nao-inventa-fato]] — O coletor não pode completar uma informação que o anúncio não traz · BR-041 · status: active
+- [[br-042-vaga-filtrada-pode-ser-recuperada]] — Uma vaga filtrada pelo coletor deve continuar disponível para o usuário recuperar · BR-042 · status: active
+- [[br-043-falha-de-leitura-fica-visivel]] — Uma falha na leitura de uma fonte de vagas deve ficar visível para o usuário · BR-043 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -164,9 +167,9 @@ updated: 2026-12-31
 - [[coletor-extracao-de-fatos-e-filtro]] — feat(collector): extract job facts and filter deterministically · vertical: integracoes · status: completed · issue: #106
 - [[coletor-armazenamento-e-agendamento]] — feat(collector): store collected jobs and run on a schedule · vertical: vagas · status: completed · issue: #107
 - [[coletor-mcp-entrega-para-avaliacao]] — feat(mcp): hand collected jobs to the agent for evaluation · vertical: integracoes · status: completed · issue: #108
-- [[ui-coletadas-e-ficha-de-fatos]] — feat(web): add the Coletadas view and the fact sheet · vertical: base · status: planned · issue: #109
-- [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: planned · issue: #110
-- [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: planned · issue: #111
+- [[ui-coletadas-e-ficha-de-fatos]] — feat(web): add the Coletadas view and the fact sheet · vertical: base · status: completed · issue: #109
+- [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: completed · issue: #110
+- [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: completed · issue: #111
 - [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
 - [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143

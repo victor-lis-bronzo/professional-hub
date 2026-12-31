@@ -18,6 +18,7 @@ updated: 2026-12-30
 | Agente | Assistente de inteligência artificial (Claude, Codex ou Gemini) que trabalha para o usuário, em qualquer lugar. | ~~robô~~, ~~bot~~ | O agente busca vagas e monta o currículo. |
 | Candidatura | A tentativa do usuário de disputar uma vaga: reúne o currículo usado, a situação e o histórico. Sempre pertence a uma vaga. | ~~aplicação~~ | A candidatura à vaga de analista ficou pendente. |
 | Categoria do perfil | Grupo de itens do perfil (ex.: Projetos, Pontos de vista). | — | O usuário criou a categoria "Trabalho voluntário". |
+| Coletor | Parte do hub que lê sozinha as fontes das empresas observadas e guarda as vagas publicadas. Não dá nota nem interpreta. | Agente | O coletor leu 14 vagas da Empresa Exemplo hoje. |
 | Critério de busca | O conjunto de condições que uma vaga precisa cumprir para valer a pena (ex.: contrato CLT, trabalho remoto, nível júnior). | ~~filtro~~, ~~perfil de busca~~ | O critério atual: CLT, remoto, júnior. |
 | Curadoria | Escolher, entre as vagas encontradas, as que merecem ser analisadas. | Busca (apenas encontrar vagas) | O agente fez a curadoria de 12 vagas e separou 3. |
 | Currículo | Documento do usuário preparado para uma candidatura, com experiências, formação e habilidades. | — | O currículo da candidatura à vaga de analista. |
@@ -25,8 +26,11 @@ updated: 2026-12-30
 | Dossiê | Fonte única dos fatos profissionais do usuário (experiências, projetos, formação). Fica guardado no perfil. | Perfil (onde o dossiê é guardado) | Os fatos do currículo vêm do dossiê. |
 | Dúvida do agente | Pergunta que o agente deixa para o usuário quando não deve mudar o perfil sozinho. | — | "O fechamento caiu para 5 ou para 8 minutos?" |
 | Empresa | Organização que oferece uma ou mais vagas. | ~~empregador~~ | Empresa Exemplo Ltda. |
+| Empresa observada | Empresa cujas fontes de vagas o hub acompanha a pedido do usuário. | — | A Empresa Exemplo é observada, com prioridade alta. |
 | Exceção da vaga | Nota própria de horário, benefícios ou reputação aplicada a uma única vaga, com evidência daquele time, sem mudar a nota da empresa. | Nota da empresa | A vaga do time de plataforma recebeu exceção de horário 9. |
 | Falta confirmar | Grupo das vagas em que falta saber um dado: contrato, nível, local, tamanho da empresa ou um dos três pontos. Fica depois das que passaram. | Descarte sugerido | A vaga está em "Falta confirmar" porque ninguém fala do horário. |
+| Ficha do anúncio | O que o anúncio diz sobre a vaga, com a origem de cada informação. O que ele não diz fica como "não informado". | Nota | A ficha mostra "remoto" e "salário não informado". |
+| Fonte de vagas | Página onde uma empresa publica vagas. Pode estar em dia ou com problema. | Pesquisa da empresa | A página de carreiras da Empresa Exemplo. |
 | Hub | O produto: o lugar onde o usuário guarda e acompanha vagas, empresas e candidaturas. | — | O usuário revisa as vagas no hub. |
 | Item do perfil | Um fato, ponto de vista ou regra do usuário, com prova, situação e visibilidade: **público**, **só em currículo** ou **interno**. | — | "Inglês avançado" é um item público. |
 | Lista para reavaliar | Espaço fora da fila de revisão onde ficam vagas com compatibilidade alta barradas apenas pela nota da empresa, aguardando decisão do usuário. | Fila de revisão | A vaga com compatibilidade 8 ficou na lista para reavaliar porque o horário da empresa é 3. |
@@ -42,6 +46,7 @@ updated: 2026-12-30
 | Triagem automática | Programa que muitas empresas usam para ler e filtrar currículos antes de uma pessoa vê-los (sigla ATS). | ~~robô de RH~~ | O currículo precisa ser lido corretamente pela triagem automática. |
 | Usuário | A pessoa dona dos dados e das decisões no hub. | Agente | O usuário aprova a vaga. |
 | Vaga | Oportunidade de trabalho em uma empresa, com endereço de divulgação. Pode existir sem candidatura. | ~~oportunidade~~ | Vaga de Analista Júnior, CLT, remota. |
+| Vaga coletada | Vaga que o coletor leu e que ainda não entrou na fila de revisão. Pode ser **nova** (espera a avaliação do agente), **filtrada** (o anúncio contraria um critério, ou o agente avaliou e ela não cumpre o mínimo) ou **dispensada**. | Vaga | A vaga coletada foi filtrada porque o título pede nível sênior. |
 
 ## Termos em discussão
 - **Perfil de critério:** "um perfil por fase" foi entendido como "um critério de busca ativo por vez". Confirmar.

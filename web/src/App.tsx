@@ -3,6 +3,8 @@ import CriteriaPage from './Criteria'
 import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import CompaniesPage from './Companies'
+import CoveragePage from './Coverage'
+import CollectedPage from './Collected'
 import TokensPage from './Tokens'
 import ProfilePage from './Profile'
 import TrashPage from './Trash'
@@ -75,7 +77,8 @@ export default function App() {
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [])
-  const inItem = (!!focusId && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && focusId !== 'reavaliar' && focusId !== 'watchlist'))) || (page === 'companies' && (focusId === 'reavaliar' || focusId === 'watchlist') && !!subId)
+  const collected = page === 'jobs' && focusId === 'coletadas'
+  const inItem = (collected && !!subId) || (!!focusId && !collected && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && focusId !== 'reavaliar' && focusId !== 'watchlist' && focusId !== 'cobertura'))) || (page === 'companies' && (focusId === 'reavaliar' || focusId === 'watchlist') && !!subId)
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -104,7 +107,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} reviewId={focusId === 'reavaliar' ? subId : undefined} watchId={focusId === 'watchlist' ? subId : undefined} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+        {collected ? <CollectedPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} reviewId={focusId === 'reavaliar' ? subId : undefined} watchId={focusId === 'watchlist' ? subId : undefined} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

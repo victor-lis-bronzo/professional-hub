@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { DecideViews } from './Collected'
 import { CopyContext } from './CopyContext'
+import { FactSheet } from './FactSheet'
 import { Files } from './Files'
 import { call, type CompanyDetail, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
@@ -275,6 +277,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
             <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
             <span className="only-compact">{`${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
           </>)} />
+        <DecideViews view="decidir" n={loaded ? queue.length : undefined} />
         {!focusId && <Failure text={error} />}
         <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
         <Group title={groups[0].label} count={count(ready)}>{ready.map(row)}</Group>
@@ -353,6 +356,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               <CompanyCard job={job} companyRatings={currentCompany?.ratings} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} why={why} onWhy={() => setWhy(!why)} />
               {why && <Why job={job} entry={detail.entry} />}
               <Compat job={job} editing={rating} onEdit={setRating} onChange={() => { refresh(job.id); load() }} />
+              {detail.facts && <FactSheet facts={detail.facts} />}
               {(detail.duplicates ?? []).length > 0 && (
                 <div className="note"><div><b>Possível repetição</b><p>{detail.duplicates!.map((d, i) => <span key={d.id}>{i > 0 && ', '}<a href={`#/vagas/${d.id}`}>{d.title}</a> ({d.status.replace('_', ' ')})</span>)}. A vaga foi registrada mesmo assim.</p></div></div>
               )}

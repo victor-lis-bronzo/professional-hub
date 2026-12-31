@@ -62,8 +62,9 @@ type CompanySource struct {
 	ErrorText       string `json:"error_text,omitempty"`
 	CreatedAt       string `json:"created_at"`
 
-	collectedAt   string // última leitura tentada pelo coletor; a do agente não conta
-	collectFailed bool
+	// CollectedAt é a última leitura tentada pelo coletor; a do agente não conta.
+	CollectedAt   string `json:"collected_at,omitempty"`
+	CollectFailed bool   `json:"collect_failed,omitempty"`
 }
 
 const companySourceCols = `id, company_id, url, platform, identifier, active, created_by, active_changed_by,
@@ -73,7 +74,7 @@ func scanCompanySource(s rowScanner) (CompanySource, error) {
 	var src CompanySource
 	var active int
 	err := s.Scan(&src.ID, &src.CompanyID, &src.URL, &src.Platform, &src.Identifier, &active, &src.CreatedBy, &src.ActiveChangedBy,
-		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.collectedAt, &src.collectFailed)
+		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.CollectedAt, &src.CollectFailed)
 	src.Active = active == 1
 	return src, err
 }
@@ -282,7 +283,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			var active, watched int
 			if e := rows.Scan(
 				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy, &eItem.ActiveChangedBy,
-				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.collectedAt, &eItem.collectFailed,
+				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.CollectedAt, &eItem.CollectFailed,
 				&eItem.CompanyName, &eItem.WatchPriority, &watched,
 			); e != nil {
 				return e

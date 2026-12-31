@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [pipeline-de-vagas, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-21
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Modelo de domínio
@@ -43,6 +43,19 @@ Migração 0017: a vaga guarda nota, texto e origem de horário, benefícios e r
 
 ## Notas na empresa e lista para reavaliar (2026-12-30)
 Migrações 0018 e 0019: as notas de horário, benefícios e reputação passaram a morar em `company_ratings` (histórico só de acréscimo, com `scope`: `geral`, `ti`, `outro_setor` ou `nao_se_sabe`, e `origin`: `agente` ou `usuario`). A empresa também guarda `size`, `my_score` e `my_note`. A coluna `is_target` ficou sem uso na migração 0026: quem era alvo virou observada ([[empresas-remover-alvo]]). A vaga mantém apenas compatibilidade e, como exceção (`esta_vaga`), nota própria com evidência daquele time. Crítica com `scope = outro_setor` não barra: conta como sem dado. Vagas barradas apenas pela nota da empresa com compatibilidade 7 ou mais vão para `found_jobs` (estado `reavaliar_empresa`), preservando as notas da empresa; só o usuário pode liberar (criando exceção na vaga com motivo) ou manter barrada. Ver [[2026-12-30-empresas-watchlist-coletor]].
+
+## Fontes e vagas coletadas (2026-12-31)
+Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (plataforma, última verificação, contagem habitual, erro e quem ativou); `collected_at` é a leitura do coletor, separada da verificação que o agente registra. Uma vaga coletada entra em `found_jobs` com a ficha (`facts`: valor literal e origem) e passa por estes estados:
+
+| Estado | Significado | Quem muda |
+|---|---|---|
+| `nova` | Espera a avaliação do agente | coletor; usuário, ao recuperar |
+| `filtrada` | O anúncio contraria um critério, ou o agente avaliou e ela ficou abaixo do mínimo; guarda o motivo | coletor ou agente |
+| `reavaliar_empresa` | Barrada só pela nota da empresa | agente, ao registrar |
+| `virou_vaga` | Já está em `jobs`. Com `found_via = coletor`, salvo quando o agente a registrou pelo endereço, com outra origem | agente, ao registrar; usuário, ao liberar em Reavaliar |
+| `dispensada` | Descartada antes de virar vaga | agente, com motivo; usuário |
+
+O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
 
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?

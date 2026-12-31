@@ -441,6 +441,16 @@ type: log
 ## [2026-12-31] implement | coletadas entregues ao agente
 - Concluída: [[coletor-mcp-entrega-para-avaliacao]] (issue #108): `consultar_coletadas`, `dispensar_coletada`, `registrar_vaga` com `found_id`, protocolo em três passos, migration 0025 e correção da limpeza da lixeira. Atualizadas: [[integracoes-e-mcp]], [[pipeline-de-vagas]].
 
+## [2026-12-31] implement | tela Coletadas e ficha do anúncio
+- Concluída: [[ui-coletadas-e-ficha-de-fatos]] (issue #109): abas em Decidir, grupos com motivo, filtro de modalidade, ficha com a origem de cada fato, dispensar, recuperar e pedir avaliação. `consultar_coletadas` aceita `found_id`.
+- Atualizados: [[integracoes-e-mcp]], `docs/design.md`, wiki/index.md.
+
+## [2026-12-31] implement | tela Cobertura
+- Concluída: [[ui-cobertura-e-saude-das-fontes]] (issue #110): fontes em dia, parcela do coletor entre registradas e aprovadas, vagas que ele não achou e fontes com problema. O usuário decidiu o que entra na conta. Atualizados: `docs/design.md`, wiki/index.md.
+
+## [2026-12-31] grill-business | regras e limites do coletor
+- Concluída: [[docs-coletor-regras-e-limites]] (issue #111). Criadas: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]], [[br-043-falha-de-leitura-fica-visivel]].
+- Atualizados: [[catalog]], [[glossary]], [[req-001-revisar-vagas-encontradas]], [[modelo-de-dominio]], [[integracoes-e-mcp]], `docs/deploy.md`, wiki/index.md.
 
 ## [2026-12-31] implement | sai o alvo, um controle só para observar
 - Entregues [[empresas-remover-alvo]] (#174) e [[ui-buscar-vagas-da-empresa]] (#175), migration 0026. O usuário decidiu que a ordem da fila não importa e que escolher uma empresa é observá-la. Atualizadas: [[2026-12-30-empresas-watchlist-coletor]], [[modelo-de-dominio]], [[pipeline-de-vagas]], [[integracoes-e-mcp]].

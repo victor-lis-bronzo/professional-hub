@@ -88,7 +88,7 @@ export type CompanySource = {
   id: string; company_id: string; url: string; platform: SourcePlatform; identifier?: string
   active: boolean; created_by: 'agente' | 'usuario'
   active_changed_by?: 'agente' | 'usuario' // ausente: autor desconhecido
-  last_checked_at?: string; last_result: '' | 'ok' | 'erro'
+  last_checked_at?: string; collected_at?: string; collect_failed?: boolean; last_result: '' | 'ok' | 'erro'
   last_count: number; usual_count: number; error_text?: string; created_at: string
 }
 export type WatchlistSource = CompanySource & { status: SourceStatus }
@@ -102,6 +102,14 @@ export type WatchlistTotals = {
 export type WatchlistOverview = {
   companies: WatchlistCompany[]
   totals: WatchlistTotals
+}
+export type FoundVia = '' | 'coletor' | 'watchlist' | 'busca_aberta' | 'manual' | 'candidatura'
+export type CoverageShare = { total: number; percent?: number; below_target: boolean; origins: { found_via: FoundVia; count: number; percent: number }[] }
+export type CoverageProblem = { company_id: string; company_name: string; source_id?: string; status: SourceStatus; error_text?: string; last_checked_at?: string }
+export type Coverage = {
+  sources_ok: number; sources_total: number; registered: CoverageShare; approved: CoverageShare
+  problems: CoverageProblem[]
+  escapes: { job_id: string; title: string; company_name: string; found_via: FoundVia }[]
 }
 export type Company = {
   id: string; name: string; website?: string; notes?: string
@@ -126,6 +134,15 @@ export type FoundJob = {
   compat_score?: number; compat_note?: string; job_id?: string; created_at: string; updated_at: string
 }
 
+// Ficha do anúncio: valores literais. Campo ausente = não informado.
+export type Fact = { value: string; origin: 'campo' | 'titulo' | 'texto' }
+export type Facts = {
+  work_mode?: Fact; contract?: Fact; level?: Fact; weekly_hours?: Fact; location?: Fact; salary?: Fact; published_at?: Fact
+  technologies?: Fact[]
+}
+export type WorkMode = 'remoto' | 'hibrido' | 'presencial'
+export type CollectedJob = FoundJob & { facts?: Facts; work_mode?: WorkMode; platform?: SourcePlatform }
+
 export type Link = { id: string; label: string; url: string; purpose: string; origin?: string }
 export type FileItem = { id: string; label: string; filename: string; mime_type: string; size_bytes: number; origin: string; created_at: string }
 export type JobDetail = {
@@ -134,6 +151,7 @@ export type JobDetail = {
   company: { id: string; name: string; website?: string; notes?: string; links?: Link[]; files?: FileItem[] }
   applications?: { id: string; status: string }[]
   duplicates?: Job[]
+  facts?: Facts // só nas vagas que vieram do coletor
   events: { id: string; kind: string; from?: string; to: string; actor: string; note?: string; at: string }[]
 }
 

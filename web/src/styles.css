@@ -516,3 +516,20 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
   .lead { font-size: 16px; }
 }
 @media (max-width: 760px) { .why-in { scroll-margin-top: 170px; } }
+
+/* ---------- ficha do anúncio ---------- */
+.facts2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; }
+.facts2 dt { font-size: 14px; color: var(--muted); }
+.facts2 dd { font-weight: 600; overflow-wrap: anywhere; }
+.facts2 small { display: block; font-weight: 400; }
+
+/* ---------- cobertura ---------- */
+.up { padding: 12px 8px 0; }
+.meterline { display: grid; gap: 4px; }
+.meterline + .meterline { margin-top: 14px; }
+.meterline .meter { max-width: none; height: 10px; }
+@media (max-width: 1000px) {
+  .up { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .page .up + .head { padding-top: 24px; }
+  .page .up ~ .body { padding-top: 20px; }
+}

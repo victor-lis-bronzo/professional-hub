@@ -394,6 +394,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
             {reviewCount > 0 ? `Reavaliar ${reviewCount}` : 'Reavaliar'}
           </a>
         </nav>
+        {isWatchlist && <div className="filtro"><a className="ghost" href="#/empresas/cobertura">Ver cobertura</a></div>}
         {!isReview && !isWatchlist && <FilterMenu value={filter} onChange={setFilter} />}
         {loading && <p className="empty">Carregando…</p>}
         {failure}

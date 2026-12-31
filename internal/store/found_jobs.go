@@ -33,22 +33,24 @@ type FoundJob struct {
 	CompatScore *int   `json:"compat_score,omitempty"`
 	CompatNote  string `json:"compat_note,omitempty"`
 	JobID       string `json:"job_id,omitempty"`
-	// SourceID e Facts só existem nas vagas lidas pelo coletor.
+	// SourceID, Platform e Facts só existem nas vagas lidas pelo coletor.
 	SourceID  string          `json:"source_id,omitempty"`
+	Platform  string          `json:"platform,omitempty"`
 	Facts     json.RawMessage `json:"facts,omitempty"`
 	CreatedAt string          `json:"created_at"`
 	UpdatedAt string          `json:"updated_at"`
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), f.facts, f.created_at, f.updated_at`
-const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id `
+	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.created_at, f.updated_at`
+const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
+	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id `
 
 func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
 	var facts string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &facts, &f.CreatedAt, &f.UpdatedAt)
+		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &f.CreatedAt, &f.UpdatedAt)
 	f.Facts = json.RawMessage(facts)
 	return f, err
 }
@@ -94,11 +96,15 @@ func (r *Repo) ListReview(ctx context.Context) ([]FoundJob, error) {
 }
 
 // ListFound lista as vagas guardadas em um estado, a que mudou por último primeiro.
-func (r *Repo) ListFound(ctx context.Context, state string) (out []FoundJob, err error) {
+func (r *Repo) ListFound(ctx context.Context, state string) ([]FoundJob, error) {
+	return r.queryFound(ctx, foundJobCols, `f.state = ?`, state)
+}
+
+func (r *Repo) queryFound(ctx context.Context, cols, where string, args ...any) (out []FoundJob, err error) {
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx,
-			`SELECT `+foundJobCols+foundJobFrom+`WHERE f.owner_id = ? AND f.state = ? ORDER BY f.updated_at DESC, f.id DESC`,
-			r.owner, state)
+			`SELECT `+cols+foundJobFrom+`WHERE f.owner_id = ? AND `+where+` ORDER BY f.updated_at DESC, f.id DESC`,
+			append([]any{r.owner}, args...)...)
 		if e != nil {
 			return e
 		}
@@ -161,12 +167,17 @@ func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error
 		}
 		fit := ru.fit(Job{CompanyID: cur.CompanyID}, ratingsByCompany[cur.CompanyID])
 
+		via := FoundViaNone // quem foi barrada sem vir do coletor não guardou como foi achada
+		if len(cur.Facts) > 0 {
+			via = FoundViaCollector
+		}
 		res, e := r.createJob(ctx, q, JobInput{
 			Title:       cur.Title,
 			URL:         cur.URL,
 			Description: cur.Description,
 			Location:    cur.Location,
 			Origin:      OriginAgent,
+			FoundVia:    via,
 			CompanyID:   cur.CompanyID,
 		}, ActorUser)
 		if e != nil {
