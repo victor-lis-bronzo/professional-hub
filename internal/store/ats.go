@@ -50,11 +50,11 @@ func notApproved(v *Review) error {
 	why := "falta a revisão"
 	if v != nil {
 		why = map[string]string{
-			ReviewNone:     "falta a revisão do agente (revisar_curriculo_ats)",
+			ReviewNone:     "falta a revisão do Claude (revisar_curriculo_ats)",
 			ReviewOutdated: "o currículo mudou depois da revisão; revise a versão atual",
 			ReviewNoFile:   "falta conferir o PDF (ver_pdf_curriculo, ou o usuário abre a candidatura no hub)",
 			ReviewFix:      fmt.Sprintf("há %d ponto(s) para corrigir", v.Fixes),
-			ReviewGaps:     fmt.Sprintf("há %d lacuna(s) para o usuário aceitar na tela do hub", v.Gaps),
+			ReviewGaps:     fmt.Sprintf("faltam %d item(ns), para o usuário aceitar na tela do hub", v.Gaps),
 		}[v.State]
 	}
 	if v != nil && v.State == ReviewFix {
@@ -516,13 +516,13 @@ func (r *Repo) SetGapAccepted(ctx context.Context, id, criterion, term string, a
 			return c.Key == criterion && slices.ContainsFunc(c.Gaps, func(g Finding) bool { return termKey(g.Term) == key })
 		})
 		if !found {
-			return fmt.Errorf("%w: lacuna %q na revisão atual", ErrNotFound, term)
+			return fmt.Errorf("%w: %q não está entre o que falta na revisão atual", ErrNotFound, term)
 		}
 		// a justificativa que estava na tela precisa ser a de agora
 		if accept && len(seen) > 0 && !slices.ContainsFunc(cur.Criteria, func(c Criterion) bool {
 			return c.Key == criterion && slices.ContainsFunc(c.Gaps, func(g Finding) bool { return termKey(g.Term) == key && g.Detail == seen[0] })
 		}) {
-			return invalid("a revisão mudou: leia a lacuna de novo antes de aceitar")
+			return invalid("a revisão mudou: leia de novo o que falta antes de aceitar")
 		}
 		if accept {
 			_, e = q.ExecContext(ctx, `INSERT OR IGNORE INTO ats_accepted_gaps (owner_id, application_id, criterion, term_key, accepted_at)

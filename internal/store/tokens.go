@@ -65,7 +65,7 @@ func validScope(s string) bool {
 func (r *Repo) CreateAPIToken(ctx context.Context, name string, scopes []string, ttl time.Duration) (Token, string, error) {
 	name = norm.Text(name)
 	if norm.IsEmpty(name) {
-		return Token{}, "", invalid("dê um nome ao token (ex.: o cliente que vai usá-lo)")
+		return Token{}, "", invalid("dê um nome ao acesso (ex.: o aplicativo que vai usá-lo)")
 	}
 	if len(scopes) == 0 {
 		return Token{}, "", invalid("escolha ao menos um escopo: %s", strings.Join(auth.AllScopes, ", "))
@@ -167,7 +167,7 @@ func (r *Repo) RevokeToken(ctx context.Context, id string) error {
 			return e
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: token %s", ErrNotFound, id)
+			return fmt.Errorf("%w: chave %s", ErrNotFound, id)
 		}
 		return nil
 	})

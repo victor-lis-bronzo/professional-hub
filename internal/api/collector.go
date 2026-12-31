@@ -13,7 +13,7 @@ import (
 func (a *API) withCollector(fn func(http.ResponseWriter, *http.Request, *store.Repo)) func(http.ResponseWriter, *http.Request, *store.Repo) {
 	return func(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 		if a.collector == nil {
-			httpserver.WriteError(w, http.StatusConflict, "o coletor está desligado neste hub")
+			httpserver.WriteError(w, http.StatusConflict, "a leitura automática está desligada neste hub")
 			return
 		}
 		fn(w, r, repo)

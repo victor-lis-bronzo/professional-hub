@@ -20,7 +20,7 @@ a{color:inherit}
 <p>Ele vai poder:</p>
 <ul>{{range .Scopes}}<li>{{.}}</li>{{end}}</ul>
 <p>Você volta para <b>{{.Host}}</b>.</p>
-<p><small>Só permita se foi você quem começou esta conexão. Vale por até {{.Days}} dias, e você pode revogar antes em Acesso do MCP.</small></p>
+<p><small>Só permita se foi você quem começou esta conexão. Vale por até {{.Days}} dias, e você pode revogar antes em Acesso do Claude.</small></p>
 <form method="post" action="/oauth/consent"><input type="hidden" name="csrf" value="{{.CSRF}}">
 <div class="acts"><button name="decisao" value="negar">Negar</button><button class="sim" name="decisao" value="permitir">Permitir</button></div></form>
 </main></body></html>{{end}}

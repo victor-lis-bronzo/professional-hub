@@ -140,7 +140,7 @@ func (o *oauthServer) parse(ctx context.Context, q url.Values) (a authRequest, c
 	case q.Get("code_challenge_method") != "S256" || !challengeRE.MatchString(a.challenge):
 		return a, "invalid_request", errors.New("PKCE com S256 é obrigatório")
 	case q.Get("resource") != "" && q.Get("resource") != o.resource():
-		return a, "invalid_target", errors.New("o recurso pedido não é o MCP deste hub")
+		return a, "invalid_target", errors.New("o recurso pedido não é deste hub")
 	}
 	// Pedido maior que o permitido é reduzido, e a resposta diz o que valeu.
 	asked := strings.Fields(q.Get("scope"))
@@ -188,7 +188,7 @@ func (o *oauthServer) refuse(w http.ResponseWriter, r *http.Request, a authReque
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, a.back(map[string]string{"error": code, "error_description": asciiOnly(err.Error())}), http.StatusFound)
 	case errors.Is(err, errUntrusted):
-		o.problem(w, http.StatusBadRequest, "O client ID ou a URI de redirecionamento não confere com nenhum cliente ativo. Confira os dois em Acesso do MCP.")
+		o.problem(w, http.StatusBadRequest, "O client ID ou a URI de redirecionamento não confere com nenhum cliente ativo. Confira os dois em Acesso do Claude.")
 	default:
 		log.Printf("oauth: %v", err)
 		o.problem(w, http.StatusInternalServerError, "Erro interno. Nada foi autorizado; tente de novo.")

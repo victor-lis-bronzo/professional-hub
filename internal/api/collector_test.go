@@ -76,7 +76,7 @@ func TestVerificarETestarFonte(t *testing.T) {
 func TestColetorDesligado(t *testing.T) {
 	ts, _ := srv(t, "alice")
 	for path, body := range map[string]string{"/api/sources/x/check": "", "/api/sources/test": `{"url":"https://jobs.lever.co/aurora"}`} {
-		if code, b := do(t, ts, "POST", path, body); code != 409 || b["error"] != "o coletor está desligado neste hub" {
+		if code, b := do(t, ts, "POST", path, body); code != 409 || b["error"] != "a leitura automática está desligada neste hub" {
 			t.Errorf("%s: %d %v", path, code, b)
 		}
 	}

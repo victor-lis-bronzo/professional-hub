@@ -63,9 +63,9 @@ func (r *Runner) Check(ctx context.Context, repo *store.Repo, sourceID string) (
 	case err != nil:
 		return none, err
 	case src.Platform == store.SourcePlatformPage:
-		return none, fmt.Errorf("%w: o coletor não lê este endereço; quem o verifica é o agente", store.ErrInvalid)
+		return none, fmt.Errorf("%w: o hub não consegue ler este endereço; quem o olha é o Claude", store.ErrInvalid)
 	case !src.Active:
-		return none, fmt.Errorf("%w: ative a fonte antes de verificar", store.ErrInvalid)
+		return none, fmt.Errorf("%w: ative a página de vagas antes de verificar", store.ErrInvalid)
 	}
 	reading, err := r.read(ctx, NewSource(src.Platform, src.Identifier, src.URL))
 	if ctx.Err() != nil {

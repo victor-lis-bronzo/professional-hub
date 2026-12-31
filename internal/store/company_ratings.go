@@ -88,7 +88,7 @@ func (r *Repo) rateCompany(ctx context.Context, q querier, companyID, kind strin
 			return nil, invalid("a nota vai de 0 a 10 (recebi %d)", *v.Score)
 		}
 		if note == "" {
-			return nil, invalid("a nota de %s precisa de justificativa: diga em que se baseou (cite as fontes e o que viu nelas)", kind)
+			return nil, invalid("a nota de %s precisa de justificativa: diga em que se baseou (cite onde viu e o que viu)", kind)
 		}
 	}
 

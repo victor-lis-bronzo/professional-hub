@@ -909,7 +909,7 @@ func (r *Repo) rate(ctx context.Context, q querier, id, kind string, v Rating, a
 			return false, invalid("a nota vai de 0 a 10 (recebi %d)", *v.Score)
 		}
 		if note == "" {
-			return false, invalid("a nota de %s precisa de justificativa: diga em que se baseou (nos pontos da empresa, cite as fontes e o que viu nelas)", kind)
+			return false, invalid("a nota de %s precisa de justificativa: diga em que se baseou (nos pontos da empresa, cite onde viu e o que viu)", kind)
 		}
 	} else if kind == RatingCompat {
 		note = ""

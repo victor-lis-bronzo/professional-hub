@@ -66,8 +66,8 @@ type Posting struct {
 var (
 	validIdentifier = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
 
-	ErrIdentifier = errors.New("identificador da fonte inválido")
-	ErrPlatform   = errors.New("plataforma sem leitor")
+	ErrIdentifier = errors.New("identificador da página de vagas inválido")
+	ErrPlatform   = errors.New("o hub não consegue ler esta página")
 )
 
 // Reading é uma leitura da fonte. Sem prova de que a lista acabou, Complete é falso e
