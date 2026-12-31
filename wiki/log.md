@@ -401,3 +401,6 @@ type: log
 
 ## [2026-12-30] implement | agente cuida da watchlist a pedido
 - Criada: [[watchlist-mcp-a-pedido-do-usuario]] (issue #137). Atualizadas: [[2026-12-30-empresas-watchlist-coletor]] (o agente também ativa fontes, só a pedido) e [[integracoes-e-mcp]].
+
+## [2026-12-30] implement | leitor das plataformas do coletor
+- Concluída: [[coletor-cliente-http-e-adaptadores]] (issue #105): Greenhouse, Lever (com a Europa) e Ashby. Limite por resposta de 50 MiB, com o aval do usuário.

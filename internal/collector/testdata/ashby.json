@@ -1,0 +1,6 @@
+{"apiVersion":"1","jobs":[
+ {"id":"m1","title":"Backend Engineer","jobUrl":"https://jobs.ashbyhq.com/mirante/m1","descriptionPlain":"Go e PostgreSQL.","employmentType":"FullTime","workplaceType":"Remote","isRemote":true,"isListed":true,"publishedAt":"2026-12-21T12:00:00.000+00:00","location":"Brasil","secondaryLocations":[{"location":"Portugal"}],"address":{"postalAddress":{"addressCountry":"Brasil"}},
+  "shouldDisplayCompensationOnJobPostings":true,"compensation":{"scrapeableCompensationSalarySummary":"R$ 8K - R$ 10K"}},
+ {"id":"m2","title":"Vaga por convite","jobUrl":"https://jobs.ashbyhq.com/mirante/m2","isListed":false},
+ {"id":"m3","title":"Data Engineer","jobUrl":"https://jobs.ashbyhq.com/mirante/m3","descriptionPlain":"","shouldDisplayCompensationOnJobPostings":false,"compensation":{"scrapeableCompensationSalarySummary":"R$ 9K"}}
+]}
