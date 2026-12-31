@@ -85,6 +85,7 @@ Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfi
 - **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
 - **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.
 - **No celular, dentro de um item,** o menu dá lugar à barra de decisão. O botão de voltar aparece sempre, também enquanto o item carrega ou quando ele não existe mais. Se o item aberto sai da lista, a tela volta para ela.
+- **Foco:** no celular, abrir um item leva o foco ao título, e voltar, à linha de onde se saiu. Depois de uma decisão, o foco vai para o título do item que abriu. No computador, o primeiro item abre sem tirar o foco de onde está. Fechar um diálogo aberto pelo menu "⋯" volta ao botão. Código: `useItemFocus` em `nav.ts`.
 - **Falha ao carregar:** "Não foi possível carregar. Tentar de novo", no lugar do que faltou. A tela não mostra zero, texto de vazio nem "Carregando…" quando não sabe; se uma atualização falha, o que já estava na tela fica. Um item apagado diz que não existe mais, sem "Tentar de novo".
 - **Perfil:** categorias na fila e itens na leitura. O número do topo é o de dúvidas do agente ou, sem dúvidas, o de itens. Cada dúvida é uma pergunta direta, com o antes e o depois e as duas respostas em botões iguais. Texto digitado e não salvo é guardado enquanto a página estiver aberta.
 

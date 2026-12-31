@@ -428,3 +428,6 @@ type: log
 
 ## [2026-12-31] implement | coleta agendada
 - Concluída: [[coletor-armazenamento-e-agendamento]] (issue #107): migration 0024, leitura no prazo, "Verificar agora" e teste de endereço pela API, `HUB_COLLECTOR=0` para desligar. O usuário manteve em 3 o mínimo para acusar "vazia suspeita".
+
+## [2026-12-31] implement | foco ao abrir, voltar e fechar diálogos
+- Entregue [[ui-foco-ao-abrir-e-voltar]] (#152). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

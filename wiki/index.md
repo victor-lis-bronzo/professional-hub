@@ -6,7 +6,7 @@ updated: 2026-12-31
 
 # Índice
 
-> Última atualização: 2026-12-31 · 146 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 147 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -174,6 +174,7 @@ updated: 2026-12-31
 - [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138
 - [[ui-reavaliar-toque-e-volta]] — Um toque por vaga em Reavaliar e volta sempre visível no celular · vertical: base · status: completed · issues: #148, #149
 - [[ui-falha-de-carregamento]] — Falha de carregamento visível, com Tentar de novo · vertical: base · status: completed · issue: #150
+- [[ui-foco-ao-abrir-e-voltar]] — Foco ao abrir, voltar e fechar diálogos · vertical: base · status: completed · issue: #152
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

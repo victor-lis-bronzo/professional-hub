@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { call, type ItemChange, type Profile, type ProfileCategory, type ProfileItem, type ProfileQuestion } from './api'
-import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
+import { closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, day, dayMonth, plural, type Action } from './ui'
 
 const statuses: Record<string, string> = { confirmado: 'Confirmado por mim', medido: 'Medido', falta_confirmar: 'Falta confirmar' }
@@ -60,9 +60,9 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
 
   const load = useCallback(() => call<Profile>('GET', '/profile').then((p) => { prune(p); setData(p); setLoadError(null) }).catch(setLoadError), [])
   useEffect(() => { load() }, [load])
-  // Para onde o foco vai depois que o formulário ou o botão usado sai da tela:
-  // seletores separados por "|", do preferido ao de reserva.
-  const next = useRef('')
+  // Além de abrir e voltar: depois que o formulário ou o botão usado sai da tela, `run` e
+  // `open` dizem para onde o foco vai.
+  const next = useItemFocus(focusId, !!data && !busy, !!data && !busy)
 
   // Faz a mudança, recarrega e diz o que aconteceu. Devolve false se falhou.
   async function run(p: Promise<unknown>, done: string, focus = '.read h1') {
@@ -77,24 +77,11 @@ export default function ProfilePage({ focusId }: { focusId?: string }) {
   const category = data?.categories.find((c) => c.slug === focusId)
   // Ao trocar de categoria, reabre o que ficou sem salvar.
   const loaded = !!data
-  const compact = useCompact()
-  const before = useRef(focusId)
   useEffect(() => {
     setError('')
     setEditing(data ? pending(data, data.categories.find((c) => c.slug === focusId)) : null)
-    if (compact && focusId) next.current = '.read h1'
-    else if (compact && before.current) next.current = `[data-row="${before.current}"]|.queue .row`
-    before.current = focusId
     // só na troca de endereço e na primeira carga: recarregar não pode fechar o formulário
   }, [focusId, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Depois do efeito acima, para valer já na primeira abertura.
-  useEffect(() => {
-    if (!next.current || busy || !data) return
-    for (const selector of next.current.split('|')) {
-      const el = document.querySelector<HTMLElement>(selector)
-      if (el) { el.focus(); next.current = ''; return }
-    }
-  })
   useFirstOpen('perfil', focusId, data ? (doubts.length ? DOUBTS : visible[0]?.slug) : undefined)
   useListScroll('perfil', focusId, !!data)
 
