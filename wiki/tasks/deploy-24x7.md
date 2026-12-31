@@ -20,13 +20,13 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 ## Critérios de Aceite
 - [x] EC2 `t4g.micro` (o plano era começar na nano), com o banco SQLite num volume EBS criptografado
 - [x] Aplicação como serviço do sistema (sem Docker em produção), com swap de 1 GiB
-- [ ] Modo de créditos de CPU `standard`; alarme de memória e de swap em uso constante
+- [x] Modo de créditos de CPU `standard`; alarme de memória e de swap em uso constante
 - [x] HTTPS com Caddy e certificado gratuito, sem load balancer
 - [x] Acesso administrativo por SSM, sem SSH aberto; função IAM mínima
 - [ ] Controles de custo ativos antes de subir ([[controles-de-custo-aws]])
 - [x] Backup leve do SQLite a cada 6 horas (tarefa agendada, sem processo residente) para S3 versionado e criptografado, com restauração testada uma vez; contínuo só se medido como leve
 - [x] Reinício automático após falha ou reboot
-- [ ] Região escolhida e registrada na decisão
+- [x] Região escolhida e registrada na decisão
 
 ## Casos de Borda e Erros (Alvos do TDD)
 - [ ] Falha de serviço externo (banco, armazenamento) tem mensagem clara e não corrompe dados.
@@ -49,4 +49,6 @@ Ver [[2026-12-21-hospedar-em-ec2]] (custo estimado e escolhas). Objetivo extra: 
 ## Reinício e memória (2026-12-30)
 - Reinício automático comprovado em produção. Memória: 149 MB em uso de 910 MB, com swap de 1 GiB.
 - Timer de 6 horas ativo no servidor, com backup manual bem-sucedido.
-- O alarme de memória e swap está em [[alertas-do-servidor]]; falta ativar no servidor.
+- O alarme de memória e swap está ativo desde 2026-12-30 ([[alertas-do-servidor]]).
+- Região `us-east-1`, registrada em [[2026-12-21-hospedar-em-ec2]].
+- Controles de custo criados antes do deploy ([[controles-de-custo-aws]]), mas os alertas do orçamento não disparam enquanto houver créditos (#35, adiada).
