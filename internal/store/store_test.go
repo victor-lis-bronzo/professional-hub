@@ -184,7 +184,7 @@ func TestCandidaturaCriaVagaEEmpresa(t *testing.T) {
 		t.Errorf("empresa deduzida = %q", res.Application.CompanyName)
 	}
 	det, _ := r.GetJob(ctx, res.Application.JobID)
-	if det.Job.Status != JobApplied || det.Job.Origin != OriginApplication || len(det.Applications) != 1 {
+	if det.Job.Status != JobToReview || det.Job.Origin != OriginApplication || len(det.Applications) != 1 {
 		t.Errorf("vaga = %+v", det.Job)
 	}
 	ad, _ := r.GetApplication(ctx, res.Application.ID)
@@ -259,19 +259,32 @@ func TestVariasCandidaturasNaMesmaVaga(t *testing.T) {
 	}
 }
 
-func TestCandidaturaEmVagaAprovadaMudaVagaParaCandidatada(t *testing.T) {
+// BR-040: a candidatura pendente não mexe na vaga, e nem o usuário a marca como
+// candidatada à mão; o envio, mesmo sem a revisão aprovada, é que muda.
+func TestVagaSoViraCandidatadaNoEnvio(t *testing.T) {
 	s, _ := newStore(t)
 	r := s.ForOwner("u1")
 	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"})
 	r.TransitionJob(ctx, j.Job.ID, JobApproved, ActorUser, "")
 	in := appInput("", "")
 	in.JobID = j.Job.ID
-	if _, err := r.CreateApplication(ctx, in); err != nil {
+	res, err := r.CreateApplication(ctx, in)
+	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := r.TransitionJob(ctx, j.Job.ID, JobApplied, ActorUser, ""); !errors.Is(err, ErrTransition) {
+		t.Errorf("candidatada sem envio: %v", err)
+	}
 	d, _ := r.GetJob(ctx, j.Job.ID)
-	if d.Job.Status != JobApplied || len(d.Events) != 3 {
-		t.Errorf("status=%s eventos=%d", d.Job.Status, len(d.Events))
+	if d.Job.Status != JobApproved || !d.Job.PendingApplication || len(d.Events) != 2 {
+		t.Errorf("antes do envio: status=%s pendente=%v eventos=%d", d.Job.Status, d.Job.PendingApplication, len(d.Events))
+	}
+	if _, err := r.SendWithoutApproval(ctx, res.Application.ID, "enviei pelo site"); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = r.GetJob(ctx, j.Job.ID)
+	if d.Job.Status != JobApplied || d.Job.PendingApplication || len(d.Events) != 3 {
+		t.Errorf("depois do envio: status=%s pendente=%v eventos=%d", d.Job.Status, d.Job.PendingApplication, len(d.Events))
 	}
 }
 

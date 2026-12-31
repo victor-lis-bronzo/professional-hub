@@ -8,6 +8,12 @@ import (
 
 func openBefore0018(t *testing.T) *sql.DB {
 	t.Helper()
+	return openBefore(t, "0018")
+}
+
+// openBefore abre um banco com as migrações anteriores à versão dada.
+func openBefore(t *testing.T, version string) *sql.DB {
+	t.Helper()
 	d, err := sql.Open("sqlite", "file::memory:?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +29,7 @@ func openBefore0018(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if e.Name() >= "0018" {
+		if e.Name() >= version {
 			break
 		}
 		body, err := migrationsFS.ReadFile("migrations/" + e.Name())

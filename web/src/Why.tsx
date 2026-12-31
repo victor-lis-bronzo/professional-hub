@@ -57,7 +57,7 @@ function todayText(points: Point[]) {
   return `${capital(list(bad.map((p) => `${pointName[p.key]} ${p.score}${same ? '' : ` (mínimo ${p.min})`}`)))} ${bad.length > 1 ? 'ficam' : 'fica'} abaixo do mínimo atual${same ? `, ${bad[0].min}` : ''}.`
 }
 
-const decision: Record<string, string> = { aprovada: 'Você aprovou esta vaga.', descartada: 'Você descartou esta vaga.', candidatada: 'Esta vaga já tem candidatura.' }
+const decision: Record<string, string> = { aprovada: 'Você aprovou esta vaga.', descartada: 'Você descartou esta vaga.', candidatada: 'Você se candidatou a esta vaga.' }
 
 // "Por que entrou?": o caminho da vaga pelos critérios do dia em que chegou.
 export function Why({ job, entry }: { job: Job; entry?: Entry }) {
