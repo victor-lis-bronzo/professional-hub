@@ -416,3 +416,35 @@ func writeStrings(b *strings.Builder, data []byte) {
 		}
 	}
 }
+
+// #193: a tela recebe só as aprovadas sem currículo do próprio dono.
+func TestAprovadasSemCurriculoNaAPI(t *testing.T) {
+	ts, st := srv(t, "alice")
+	code, b := do(t, ts, "GET", "/api/applications/waiting-resume", "")
+	if items, ok := b["items"].([]any); code != 200 || !ok || len(items) != 0 {
+		t.Fatalf("vazio: %d %v", code, b)
+	}
+	var id string
+	for _, owner := range []string{"alice", "bob"} {
+		r := st.ForOwner(owner)
+		res, err := r.CreateJob(context.Background(), store.JobInput{Title: "Dev " + owner, URL: "https://example.com/vaga/" + owner, CompanyName: "Empresa Aurora"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.TransitionJob(context.Background(), res.Job.ID, store.JobApproved, store.ActorUser, ""); err != nil {
+			t.Fatal(err)
+		}
+		if owner == "alice" {
+			id = res.Job.ID
+		}
+	}
+	code, b = do(t, ts, "GET", "/api/applications/waiting-resume", "")
+	items, _ := b["items"].([]any)
+	if code != 200 || len(items) != 1 {
+		t.Fatalf("lista: %d %v", code, b)
+	}
+	it := items[0].(map[string]any)
+	if len(it) != 4 || it["job_id"] != id || it["title"] != "Dev alice" || it["company_name"] != "Empresa Aurora" || it["approved_at"] == "" {
+		t.Errorf("item: %v", it)
+	}
+}

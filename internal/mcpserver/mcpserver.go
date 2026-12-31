@@ -86,7 +86,7 @@ var toolScopes = map[string]string{
 	"registrar_empresa": auth.ScopeVagasWrite, "avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
 	"observar_empresa": auth.ScopeVagasWrite, "ativar_fonte": auth.ScopeVagasWrite,
-	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead,
+	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead, "consultar_aprovadas_sem_curriculo": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
 	"ler_perfil": auth.ScopePerfilRead, "salvar_no_perfil": auth.ScopePerfilWrite, "descartar_item_do_perfil": auth.ScopePerfilWrite,
@@ -152,6 +152,14 @@ func NewMCP(version string, s *store.Store, pdf *render.Renderer) *mcp.Server {
 // ---------- entradas ----------
 
 type noInput struct{}
+
+// aprovadaSemCurriculo é a resposta curta: sem descrição nem pesquisa da empresa.
+type aprovadaSemCurriculo struct {
+	JobID   string `json:"job_id"`
+	Titulo  string `json:"titulo"`
+	Empresa string `json:"empresa"`
+	URL     string `json:"url"`
+}
 
 type checarVagaIn struct {
 	URL         string `json:"url,omitempty" jsonschema:"endereço da vaga"`
@@ -607,6 +615,20 @@ func (s *Server) register(m *mcp.Server) {
 		handle(s, func(ctx context.Context, r *store.Repo, in listarCandidaturasIn) (any, error) {
 			as, err := r.ListApplications(ctx, in.Status)
 			return map[string]any{"applications": nonNil(as)}, err
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "consultar_aprovadas_sem_curriculo", Annotations: ro("Vagas aprovadas sem currículo"),
+		Description: "Lista as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova: job_id, título, empresa e endereço. Use consultar_vaga para os detalhes de uma delas."},
+		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
+			ws, err := r.WaitingResume(ctx)
+			if err != nil {
+				return nil, err
+			}
+			itens := make([]aprovadaSemCurriculo, len(ws))
+			for i, w := range ws {
+				itens[i] = aprovadaSemCurriculo{JobID: w.JobID, Titulo: w.Title, Empresa: w.CompanyName, URL: w.URL}
+			}
+			return map[string]any{"total": len(itens), "itens": itens}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidatura", Annotations: ro("Detalhes da candidatura"),
