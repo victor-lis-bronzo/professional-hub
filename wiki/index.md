@@ -226,6 +226,40 @@ updated: 2026-12-31
 - [[ui-textos-da-fila]] — Textos da fila e do histórico em Decidir · vertical: base · status: completed · issue: #141
 - [[docs-hub-atual]] — Documentação, diagramas e capturas do hub atual · vertical: base · status: completed · issue: #145
 - [[ui-candidaturas-entrevista-e-etiquetas]] — Entrevista na lista de Candidaturas e etiquetas da revisão · vertical: base · status: completed · issue: #153
+- [[aprovadas-sem-curriculo]] — Listar as vagas aprovadas que não têm currículo · vertical: vagas · status: planned · issue: #193
+- [[andamento-do-curriculo]] — Mostrar o andamento do currículo e por que um não terminou · vertical: vagas · status: planned · issue: #194
+- [[aceitar-tudo-o-que-falta]] — Aceitar de uma vez tudo o que falta em uma vaga · vertical: vagas · status: planned · issue: #195
+- [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: planned · issue: #196
+- [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: planned · issue: #197
+- [[ui-curriculo-no-celular]] — Conferir e enviar um currículo pelo celular · vertical: vagas · status: planned · issue: #198
+- [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: planned · issue: #199
+- [[criterios-do-que-quero-ver]] — Guardar o que o usuário quer ver · vertical: vagas · status: planned · issue: #201
+- [[coletor-corta-so-o-que-o-anuncio-diz]] — Cortar só o que o anúncio diz e o usuário não quer · vertical: integracoes · status: planned · issue: #202
+- [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: planned · issue: #203
+- [[coletor-reaplica-criterios]] — Aplicar a mudança das escolhas nas vagas já lidas · vertical: integracoes · status: planned · issue: #204
+- [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: planned · issue: #205
+- [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: planned · issue: #206
+- [[coletor-resumo-e-ordem-das-novas]] — Resumo curto e ordem explicada para as vagas novas · vertical: integracoes · status: planned · issue: #207
+- [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: planned · issue: #208
+- [[coletor-mesma-vaga-uma-vez]] — Contar a mesma vaga uma vez só · vertical: integracoes · status: planned · issue: #210
+- [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: planned · issue: #211
+- [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: planned · issue: #212
+- [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: planned · issue: #213
+- [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: planned · issue: #214
+- [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: planned · issue: #215
+- [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216
+- [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: planned · issue: #217
+- [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: planned · issue: #218
+- [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: planned · issue: #219
+- [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: planned · issue: #220
+- [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: planned · issue: #221
+- [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: planned · issue: #222
+- [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
+- [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: planned · issue: #224
+- [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: planned · issue: #225
+- [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226
+- [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: planned · issue: #227
+- [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: planned · issue: #228
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
