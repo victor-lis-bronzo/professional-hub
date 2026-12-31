@@ -80,6 +80,17 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 
 **Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. `POST /api/sources/test` recebe `{"url"}`, não guarda nada e devolve `{"result":"ok|parcial|nenhuma|nao_le","reason","count","announced","examples":[{"title","mode","contract"}]}`, com até 3 exemplos. A tela Alcance da busca mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
 
+### Registro das buscas
+Rotas só de leitura, da sessão do usuário, que respondem também com a leitura automática desligada. Não há ferramenta MCP.
+
+| Rota | Resposta |
+|---|---|
+| `GET /api/searches?before=ID` | `{"items":[{"id","kind","phrase","started_at","read","kept","problem"}],"next"}`, 30 por vez, da mais nova para a mais antiga. `next` é o `before` da parte seguinte, ou `null` |
+| `GET /api/searches/{id}` | O mesmo, com `ended_at`, `seen`, `cuts` (`area`, `nivel`, `contrato`, `lugar`), `new`, `in_doubt`, `brought_back` (por corte) e `pages_with_problem` (`source_id`, `company_name`, `url`, `problem`: `failed` ou `partial`, e `reason` na falha) |
+| `GET /api/searches/{id}/cuts/{kind}` | `{"items":[{"id","company_name","title","url","reason","brought_back"}]}`; `id` é o da vaga lida |
+
+`problem` é `failed` quando nenhuma vaga foi lida e todas as páginas falharam; `few` quando leu zero, ou menos da metade da média das 7 buscas anteriores do mesmo tipo (as que falharam inteiras ficam fora da média); senão, `null`. A busca do dia ainda em andamento pode aparecer como `few` até terminar ([[leitura-diaria]]).
+
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |
 |---|---|---|

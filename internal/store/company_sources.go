@@ -135,6 +135,16 @@ var saoPaulo = func() *time.Location {
 	return loc
 }()
 
+// dayStart é o começo do dia do hub em que now cai: as 6h de São Paulo.
+func dayStart(now time.Time) time.Time {
+	local := now.In(saoPaulo)
+	start := time.Date(local.Year(), local.Month(), local.Day(), readingStart, 0, 0, 0, saoPaulo)
+	if local.Before(start) {
+		start = start.AddDate(0, 0, -1)
+	}
+	return start
+}
+
 // dueToRead diz se o coletor deve ler a fonte agora. A leitura de cada dia começa às 6h; a
 // que falhou na primeira hora é tentada de novo às 7h, uma vez, e depois só no dia seguinte.
 func dueToRead(collectedAt string, failed bool, now time.Time) bool {
@@ -142,11 +152,7 @@ func dueToRead(collectedAt string, failed bool, now time.Time) bool {
 	if err != nil {
 		return true
 	}
-	local := now.In(saoPaulo)
-	start := time.Date(local.Year(), local.Month(), local.Day(), readingStart, 0, 0, 0, saoPaulo)
-	if local.Before(start) {
-		start = start.AddDate(0, 0, -1)
-	}
+	start := dayStart(now)
 	retry := start.Add(time.Hour)
 	return last.Before(start) || failed && last.Before(retry) && !now.Before(retry)
 }

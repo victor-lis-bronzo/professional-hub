@@ -69,7 +69,7 @@ updated: 2026-12-31
 - [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo · BR-046 · status: active
 - [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou · BR-047 · status: active
 - [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área · BR-048 · status: active
-- [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram · BR-049 · status: draft
+- [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram · BR-049 · status: active
 - [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu · BR-050 · status: draft
 - [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa · BR-051 · status: active
 - [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas · BR-052 · status: draft
@@ -239,7 +239,7 @@ updated: 2026-12-31
 - [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: completed · issue: #199
 - [[criterios-do-que-quero-ver]] — Guardar o que o usuário quer ver · vertical: vagas · status: completed · issue: #201
 - [[coletor-corta-so-o-que-o-anuncio-diz]] — Cortar só o que o anúncio diz e o usuário não quer · vertical: integracoes · status: completed · issue: #202
-- [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: planned · issue: #203
+- [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: completed · issue: #203
 - [[coletor-reaplica-criterios]] — Aplicar a mudança das escolhas nas vagas já lidas · vertical: integracoes · status: planned · issue: #204
 - [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: completed · issue: #205
 - [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: completed · issue: #206

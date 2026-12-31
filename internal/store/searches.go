@@ -1,0 +1,319 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Tipos de busca. Só a do hub é registrada por enquanto.
+const (
+	SearchHub    = "hub"
+	SearchClaude = "claude"
+	SearchSweep  = "varrida"
+)
+
+// O que há de errado com uma busca, ou com uma página dela.
+const (
+	ProblemFew     = "few"     // bem menos vagas que o normal, ou nenhuma
+	ProblemFailed  = "failed"  // não foi possível ler
+	ProblemPartial = "partial" // a página foi lida pela metade (BR-051)
+)
+
+const (
+	searchPageSize = 30
+	// searchAverageOf é quantas buscas anteriores do mesmo tipo dizem o normal.
+	searchAverageOf = 7
+	// cutTextRetention é por quanto tempo o texto do anúncio de uma vaga cortada fica guardado.
+	cutTextRetention = 90 * 24 * time.Hour
+)
+
+// SearchItem é uma busca na lista. Kept são as vagas novas e as em dúvida.
+type SearchItem struct {
+	ID        string  `json:"id"`
+	Kind      string  `json:"kind"`
+	Phrase    string  `json:"phrase"`
+	StartedAt string  `json:"started_at"`
+	Read      int     `json:"read"`
+	Kept      int     `json:"kept"`
+	Problem   *string `json:"problem"`
+}
+
+// Search é uma busca aberta: lidas − já vistas − cortadas = novas + em dúvida (BR-049).
+type Search struct {
+	SearchItem
+	EndedAt          string         `json:"ended_at"`
+	Seen             int            `json:"seen"`
+	Cuts             map[string]int `json:"cuts"` // area, nivel, contrato e lugar
+	New              int            `json:"new"`
+	InDoubt          int            `json:"in_doubt"`
+	BroughtBack      map[string]int `json:"brought_back"` // contadas à parte: Cuts não muda
+	PagesWithProblem []SearchPage   `json:"pages_with_problem"`
+}
+
+// SearchPage é uma página de vagas que a busca não leu, ou leu pela metade.
+type SearchPage struct {
+	SourceID    string `json:"source_id"`
+	CompanyName string `json:"company_name"`
+	URL         string `json:"url"`
+	Problem     string `json:"problem"`
+	Reason      string `json:"reason,omitempty"`
+}
+
+// CutJob é uma vaga que um corte tirou. ID é o da vaga lida.
+type CutJob struct {
+	ID          string `json:"id"`
+	CompanyName string `json:"company_name"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Reason      string `json:"reason"`
+	BroughtBack bool   `json:"brought_back"`
+}
+
+// pageReading é o que uma leitura de uma página acrescenta à busca do dia.
+type pageReading struct {
+	count    int      // vagas que a página mostrou
+	inserted []string // ids das lidas pela primeira vez
+	problem  string
+	errText  string
+}
+
+// recordSearch junta uma leitura à busca do dia, criando a busca na primeira. Reler uma
+// página no mesmo dia não soma de novo: ela conta o que mostrou ou, se as vagas mudaram, o
+// que já contava mais as que apareceram.
+func (r *Repo) recordSearch(ctx context.Context, q querier, src CompanySource, p pageReading) error {
+	now := r.ts()
+	day := dayStart(r.s.now()).Format(time.DateOnly)
+	var id string
+	err := q.QueryRowContext(ctx, `SELECT id FROM searches WHERE owner_id = ? AND kind = ? AND day = ?`, r.owner, SearchHub, day).Scan(&id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		id = r.newID()
+		if _, err = q.ExecContext(ctx, `INSERT INTO searches (id, owner_id, kind, day, started_at, ended_at) VALUES (?,?,?,?,?,?)`,
+			id, r.owner, SearchHub, day, now, now); err != nil {
+			return err
+		}
+	case err != nil:
+		return err
+	default:
+		if _, err = q.ExecContext(ctx, `UPDATE searches SET ended_at = ? WHERE owner_id = ? AND id = ?`, now, r.owner, id); err != nil {
+			return err
+		}
+	}
+	// a falha não mostra vaga nenhuma, e os números da leitura anterior ficam
+	if _, err = q.ExecContext(ctx, `INSERT INTO search_pages
+		(owner_id, search_id, source_id, company_name, url, read_count, problem, error_text)
+		VALUES (?, ?, ?, (SELECT name FROM companies WHERE owner_id = ? AND id = ?), ?, ?, ?, ?)
+		ON CONFLICT (owner_id, search_id, source_id) DO UPDATE SET
+			read_count = max(read_count + ?, excluded.read_count),
+			company_name = excluded.company_name, url = excluded.url,
+			problem = excluded.problem, error_text = excluded.error_text`,
+		r.owner, id, src.ID, r.owner, src.CompanyID, src.URL, p.count, p.problem, p.errText, len(p.inserted)); err != nil {
+		return err
+	}
+	for _, found := range p.inserted {
+		if _, err = q.ExecContext(ctx, `INSERT INTO search_jobs (owner_id, found_id, search_id, title, url, cut_kind, reason, in_doubt)
+			SELECT owner_id, id, ?, title, url, cut_kind, reason, in_doubt FROM found_jobs WHERE owner_id = ? AND id = ?`,
+			id, r.owner, found); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
+	(SELECT COALESCE(SUM(read_count), 0) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
+	(SELECT COUNT(*) FROM search_jobs j WHERE j.owner_id = s.owner_id AND j.search_id = s.id AND j.cut_kind = ''),
+	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
+	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id AND p.problem = 'failed')`
+
+type searchRow struct {
+	SearchItem
+	ended         string
+	pages, failed int
+}
+
+func scanSearch(s rowScanner) (out searchRow, err error) {
+	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed)
+	return
+}
+
+// searchProblem diz se a busca falhou inteira ou leu bem menos que o normal: nada, ou menos
+// da metade da média das anteriores do mesmo tipo. A que falhou inteira não entra na média.
+func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*string, error) {
+	problem := func(p string) (*string, error) { return &p, nil }
+	switch {
+	case s.Read == 0 && s.failed > 0 && s.failed == s.pages:
+		return problem(ProblemFailed)
+	case s.Read == 0:
+		return problem(ProblemFew)
+	}
+	var average sql.NullFloat64
+	if err := q.QueryRowContext(ctx, `SELECT AVG(n) FROM (
+		SELECT COALESCE(SUM(p.read_count), 0) AS n FROM searches s
+		LEFT JOIN search_pages p ON p.owner_id = s.owner_id AND p.search_id = s.id
+		WHERE s.owner_id = ? AND s.kind = ? AND s.id < ?
+		GROUP BY s.id
+		HAVING n > 0 OR COUNT(p.source_id) > SUM(p.problem = 'failed')
+		ORDER BY s.id DESC LIMIT ?)`, r.owner, s.Kind, s.ID, searchAverageOf).Scan(&average); err != nil {
+		return nil, err
+	}
+	if average.Valid && float64(s.Read) < average.Float64/2 {
+		return problem(ProblemFew)
+	}
+	return nil, nil
+}
+
+// ListSearches lista as buscas, da mais nova para a mais antiga, a partir da anterior a
+// before. next é o before da parte seguinte, ou nulo.
+func (r *Repo) ListSearches(ctx context.Context, before string) (items []SearchItem, next *string, err error) {
+	items = []SearchItem{}
+	err = r.read(ctx, func(q querier) error {
+		rows, e := q.QueryContext(ctx, `SELECT `+searchCols+` FROM searches s
+			WHERE s.owner_id = ? AND (? = '' OR s.id < ?) ORDER BY s.id DESC LIMIT ?`, r.owner, before, before, searchPageSize+1)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		var found []searchRow
+		for rows.Next() {
+			s, e := scanSearch(rows)
+			if e != nil {
+				return e
+			}
+			found = append(found, s)
+		}
+		if e := rows.Err(); e != nil {
+			return e
+		}
+		rows.Close() // há uma conexão só: fechar antes das próximas consultas
+		if len(found) > searchPageSize {
+			found = found[:searchPageSize]
+			next = &found[searchPageSize-1].ID
+		}
+		for _, s := range found {
+			if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
+				return e
+			}
+			items = append(items, s.SearchItem)
+		}
+		return nil
+	})
+	return
+}
+
+func (r *Repo) getSearch(ctx context.Context, q querier, id string) (searchRow, error) {
+	s, err := scanSearch(q.QueryRowContext(ctx, `SELECT `+searchCols+` FROM searches s WHERE s.owner_id = ? AND s.id = ?`, r.owner, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return s, fmt.Errorf("%w: busca %s", ErrNotFound, id)
+	}
+	return s, err
+}
+
+// GetSearch abre uma busca, com os cortes e as páginas com problema.
+func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error) {
+	err = r.read(ctx, func(q querier) error {
+		s, e := r.getSearch(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
+			return e
+		}
+		out = Search{SearchItem: s.SearchItem, EndedAt: s.ended, Seen: s.Read, BroughtBack: map[string]int{}, PagesWithProblem: []SearchPage{},
+			Cuts: map[string]int{"area": 0, "nivel": 0, "contrato": 0, "lugar": 0}}
+		rows, e := q.QueryContext(ctx, `SELECT cut_kind, in_doubt, COUNT(*), SUM(brought_back_at <> '') FROM search_jobs
+			WHERE owner_id = ? AND search_id = ? GROUP BY cut_kind, in_doubt`, r.owner, id)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var kind string
+			var inDoubt bool
+			var n, back int
+			if e := rows.Scan(&kind, &inDoubt, &n, &back); e != nil {
+				return e
+			}
+			out.Seen -= n
+			switch {
+			case kind != "":
+				out.Cuts[kind] += n
+				if back > 0 {
+					out.BroughtBack[kind] += back
+				}
+			case inDoubt:
+				out.InDoubt += n
+			default:
+				out.New += n
+			}
+		}
+		if e := rows.Err(); e != nil {
+			return e
+		}
+		rows.Close()
+		pages, e := q.QueryContext(ctx, `SELECT source_id, company_name, url, problem, error_text FROM search_pages
+			WHERE owner_id = ? AND search_id = ? AND problem <> '' ORDER BY company_name, url`, r.owner, id)
+		if e != nil {
+			return e
+		}
+		defer pages.Close()
+		for pages.Next() {
+			var p SearchPage
+			if e := pages.Scan(&p.SourceID, &p.CompanyName, &p.URL, &p.Problem, &p.Reason); e != nil {
+				return e
+			}
+			out.PagesWithProblem = append(out.PagesWithProblem, p)
+		}
+		return pages.Err()
+	})
+	return
+}
+
+// ListSearchCuts lista as vagas que um corte tirou em uma busca, na ordem em que foram lidas.
+func (r *Repo) ListSearchCuts(ctx context.Context, id, kind string) (out []CutJob, err error) {
+	out = []CutJob{}
+	err = r.read(ctx, func(q querier) error {
+		if _, e := r.getSearch(ctx, q, id); e != nil {
+			return e
+		}
+		switch kind {
+		case "area", "nivel", "contrato", "lugar":
+		default:
+			return fmt.Errorf("%w: corte %q", ErrNotFound, kind)
+		}
+		rows, e := q.QueryContext(ctx, `SELECT j.found_id, c.name, j.title, j.url, j.reason, j.brought_back_at <> ''
+			FROM search_jobs j
+			JOIN found_jobs f ON f.owner_id = j.owner_id AND f.id = j.found_id
+			JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
+			WHERE j.owner_id = ? AND j.search_id = ? AND j.cut_kind = ? ORDER BY j.found_id`, r.owner, id, kind)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var j CutJob
+			if e := rows.Scan(&j.ID, &j.CompanyName, &j.Title, &j.URL, &j.Reason, &j.BroughtBack); e != nil {
+				return e
+			}
+			out = append(out, j)
+		}
+		return rows.Err()
+	})
+	return
+}
+
+// PurgeCutTexts apaga o texto do anúncio das vagas cortadas há mais de 90 dias, de todos os
+// donos, e diz quantas foram. Endereço, título, corte e motivo ficam. A trazida de volta não
+// está mais 'filtrada', ou já não tem o tipo do corte.
+func (s *Store) PurgeCutTexts(ctx context.Context) (int64, error) {
+	cut := s.now().UTC().Add(-cutTextRetention).Format("2006-01-02T15:04:05.000Z")
+	res, err := s.db.ExecContext(ctx, `UPDATE found_jobs SET description = ''
+		WHERE state = ? AND cut_kind <> '' AND description <> '' AND created_at < ?`, FoundFiltered, cut)
+	if err != nil {
+		return 0, fmt.Errorf("apagar o texto das vagas cortadas: %w", err)
+	}
+	return res.RowsAffected()
+}
