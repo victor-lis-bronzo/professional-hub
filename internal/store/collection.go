@@ -11,7 +11,8 @@ import (
 )
 
 // CollectedJob é uma vaga lida pelo coletor, com a ficha já em JSON. Reason diz por que
-// ela foi filtrada; vazio, ela é nova.
+// ela foi cortada, e CutKind o tipo do corte; vazios, ela é nova. InDoubt: o título não diz
+// a área (BR-048).
 type CollectedJob struct {
 	Title       string
 	URL         string
@@ -19,6 +20,8 @@ type CollectedJob struct {
 	Description string
 	Facts       string
 	Reason      string
+	CutKind     string
+	InDoubt     bool
 }
 
 // collectAhead adianta a leitura, para a fonte não passar por vencida enquanto espera a vez.
@@ -95,11 +98,11 @@ func (r *Repo) RecordCollection(ctx context.Context, sourceID string, count int,
 			}
 			// o agente pode ter registrado a mesma vaga durante a leitura
 			if _, e = q.ExecContext(ctx, `INSERT INTO found_jobs
-				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, source_id, facts, created_at, updated_at)
-				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?
+				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, created_at, updated_at)
+				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
 				WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
 				ON CONFLICT (owner_id, url_key) DO NOTHING`,
-				r.newID(), r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, src.ID, j.Facts, now, now,
+				r.newID(), r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, now, now,
 				r.owner, key); e != nil {
 				return e
 			}
@@ -232,7 +235,7 @@ func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (
 		if cur.State != from {
 			return fmt.Errorf("%w: a vaga coletada %s está %q, e só uma %q pode passar para %q", ErrTransition, id, cur.State, from, to)
 		}
-		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, cut_kind = '', updated_at = ? WHERE owner_id = ? AND id = ?`,
 			to, reason, r.ts(), r.owner, id); e != nil {
 			return e
 		}
