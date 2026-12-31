@@ -224,6 +224,55 @@ func TestBR047AreaDeDesenvolvimentoNaoCorta(t *testing.T) {
 	}
 }
 
+// Palavra genérica ("software", "desenvolvimento", "qualidade") só mantém a vaga, quando a
+// área dela está marcada. Sozinha ela nunca corta: o título fica em dúvida.
+func TestBR048PalavraGenericaNaoCorta(t *testing.T) {
+	quality := []string{"Analista de Qualidade de Software", "Estágio em Qualidade de Software", "Software Quality Engineer", "Software Test Engineer"}
+	other := []string{"Vendedor de Software", "Research and Development Intern", "Estágio em Pesquisa e Desenvolvimento",
+		"Analista de Treinamento e Desenvolvimento"}
+	check := func(area string, wantDoubt bool, titles ...string) {
+		t.Helper()
+		for _, title := range titles {
+			if got, doubt := Filter(Posting{Title: title}, Facts{}, saved(areas(area))); got.Kind != "" || doubt != wantDoubt {
+				t.Errorf("só %s, %q: corte = %+v, dúvida = %v, quer %v", area, title, got, doubt, wantDoubt)
+			}
+		}
+	}
+	check("testes", false, quality...)
+	check("testes", true, other...)
+	check("dados", true, quality...)
+	check("dados", true, other...)
+	check("desenvolvimento", false, "Engenheiros de Software - Dados", "Arquiteto de Software - Cloud", "Software Development Engineer, Data",
+		"Web Development Intern - Product", "Programadores Suporte", "iOS Engineer - Product", "Estágio em Desenvolvimento - Dados",
+		"Engenheira de Produto")
+	// a área marcada aparece com uma palavra genérica, ao lado de uma palavra que corta
+	check("testes", false, "Software Engineer in Test", "Test Engineer - Data", "Tests Engineer - Cloud", "Mobile Test Engineer",
+		"Analista de Qualidade de Produto", "Data Quality Analyst", "Quality Engineer - Cloud", "Customer Support Quality Analyst",
+		"Desenvolvedor de Automação", "Automation Engineer - Cloud")
+	check("dados", false, "Engenheiro de Software - Dados", "Software Engineer, Data", "Analista de BI - Produto")
+	check("infraestrutura", false, "Software Engineer - DevOps", "Engenheiro de Software SRE", "Cloud Software Engineer")
+	check("infraestrutura", false, "Técnico de Centro de Dados", "Data Centers Technician")
+	check("infraestrutura", true, "Data Center Technician")
+	check("dados", false, "Suporte ao Centro de Dados")
+	check("suporte", false, "Software Support Engineer", "Suporte de Produto")
+	check("suporte", true, "Atendimento Técnico de Software")
+	check("produto", false, "Software Product Manager", "Designer de Software", "Data Product Manager")
+	check("produto", true, "Programa de Estágio - data da inscrição")
+
+	// cargo claro continua cortado, e a palavra citada é a que diz a área
+	for title, word := range map[string]string{
+		"Desenvolvedor de Software": "Desenvolvedor", "Engenheiro de Software": "Engenheiro de Software",
+		"Engenheiros de Software": "Engenheiros de Software", "Engenheiros(as) de Software": "Engenheiros(as) de Software",
+		"Software Engineers": "Software Engineers", "Software Developer": "Software Developer",
+		"Analista de Desenvolvimento de Sistemas": "Desenvolvimento de Sistemas", "Estágio em Desenvolvimento Web": "Desenvolvimento Web",
+		"Analista de Software - Suporte": "Suporte", "Analista de Qualidade - Suporte": "Suporte",
+	} {
+		if got, _ := Filter(Posting{Title: title}, Facts{}, saved(areas("dados"))); got.Kind != CutArea || got.Word != word {
+			t.Errorf("só dados, %q: corte = %+v, quer %q", title, got, word)
+		}
+	}
+}
+
 // Palavra de área ou de nível dentro de outra expressão não corta.
 func TestBR047ExpressaoNaoEAreaNemNivel(t *testing.T) {
 	for _, title := range []string{"Programa de Estágio - inscrições até a data limite", "Programa de Estágio - data de início em março",

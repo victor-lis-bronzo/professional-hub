@@ -32,8 +32,11 @@ type Cut struct {
 // afirma e não está marcado; o que ele não diz nunca corta. inDoubt: a vaga passa, mas o
 // título não diz a área, que por isso não a corta (BR-048).
 func Filter(p Posting, f Facts, prefs store.Preferences) (cut Cut, inDoubt bool) {
-	areas := tokenize(p.Title).find(areaWords, ignoredForArea)
-	if len(areas) > 0 && !slices.ContainsFunc(areas, func(m match) bool { return slices.Contains(prefs.Areas, m.option) }) {
+	title := tokenize(p.Title)
+	checked := func(m match) bool { return slices.Contains(prefs.Areas, m.option) }
+	areas := title.find(areaWords, ignoredForArea)
+	wanted := slices.ContainsFunc(areas, checked) || slices.ContainsFunc(title.find(areaHints, ignoredForArea), checked)
+	if len(areas) > 0 && !wanted {
 		return said(CutArea, areas[0].word, OriginTitle, "área"), false
 	}
 	for _, check := range []func() Cut{
@@ -45,7 +48,7 @@ func Filter(p Posting, f Facts, prefs store.Preferences) (cut Cut, inDoubt bool)
 			return c, false
 		}
 	}
-	return Cut{}, len(areas) == 0
+	return Cut{}, !wanted
 }
 
 func said(kind, word, origin, what string) Cut {
@@ -67,12 +70,12 @@ func words(name, alternatives string) option {
 	return option{name, regexp.MustCompile(`\b(?:` + alternatives + `)\b`)}
 }
 
-// As palavras de cada área. Palavra genérica ("analista", "engenheiro", "banco") fica de
-// fora: sem palavra conhecida o título fica em dúvida, nunca cortado.
+// As palavras que dizem a área e, desmarcada a área, cortam. Palavra genérica ("analista",
+// "engenheiro", "banco") fica de fora: sem palavra conhecida o título fica em dúvida.
 var areaWords = []option{
-	words("desenvolvimento", `desenvolvedor(?:es|a|as)?|desenvolvimento|developers?|devs?|programador(?:es|a|as)?|programacao|programmers?|programming|`+
-		`(?:engenheir[oa](?: a| o)?|engenharia) (?:de )?software|software (?:engineer(?:ing)?|developer)|product engineer(?:s|ing)?|`+
-		`back ?end|front ?end|full ?stack|mobile|android|ios|software|development`),
+	words("desenvolvimento", `desenvolvedor(?:es|a|as)?|desenvolvimento (?:de )?(?:software|sistemas?|web|aplicativos?|aplicacoes|jogos)|developers?|devs?|programador(?:es|a|as)?|programacao|programmers?|programming|`+
+		`(?:engenheir[oa]s?(?: as?| os?)?|engenharia) (?:de )?software|software (?:engineer(?:s|ing)?|developers?)|product engineer(?:s|ing)?|`+
+		`back ?end|front ?end|full ?stack|mobile|android|ios`),
 	words("dados", `dados|data|analytics|bi|business intelligence|machine learning|dbas?`),
 	words("testes", `qa|quality assurance|testes?|testers?|testing|testador(?:es|a|as)?|sdet`),
 	words("infraestrutura", `infraestrutura|infrastructure|infra|devops|sre|site reliability|cloud|redes|network(?:ing)?|sysadmins?|platform engineer(?:s|ing)?`),
@@ -80,9 +83,18 @@ var areaWords = []option{
 	words("produto", `produtos?|products?|design(?:ers?)?|ux|ui`),
 }
 
+// areaHints são palavras genéricas demais para cortar, porque aparecem em vagas de outras
+// áreas ("Qualidade de Software", "Pesquisa e Desenvolvimento"). Só mantêm a vaga, quando a
+// área delas está marcada.
+var areaHints = []option{
+	words("desenvolvimento", `software|development|desenvolvimento|(?:engenheir[oa]s?(?: as?| os?)?|engenharia) de produtos?`),
+	words("testes", `qualidade|quality|tests?|automacao|automation`),
+	words("infraestrutura", `centros? de dados|data ?centers`),
+}
+
 // ignoredForArea são expressões que usam uma palavra de área para falar de outra coisa.
 var ignoredForArea = regexp.MustCompile(`\b(?:desenvolvimento (?:de negocios|humano|organizacional|comercial)|business development|` +
-	`(?:desenvolvedor(?:es|a|as)?|desenvolvimento) de (?:negocios|pessoas)|data ?center|redes sociais|data (?:limite|de|final)|` +
+	`(?:desenvolvedor(?:es|a|as)?|desenvolvimento) de (?:negocios|pessoas)|data ?center|redes sociais|data (?:limite|d[eao]|final)|` +
 	`(?:sales|talent|people|organizational|corporate|(?:learning|training)(?: and)?) development)\b`)
 
 // As palavras de nível que o hub sempre leu no título (issue #106), por opção marcável.
