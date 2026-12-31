@@ -78,6 +78,10 @@ Este desenho substitui o de [empresas](../empresas/README.md) onde os dois trata
 ### Buscas
 | Imagem | O que mostra | HTML |
 |---|---|---|
+| [Buscar](telas/Buscar.png) | Buscar agora · computador | [abrir](html/Buscar.html) |
+| [Buscar-c](telas/Buscar-c.png) | Buscar agora · celular | [abrir](html/Buscar-c.html) |
+| [Buscando-c](telas/Buscando-c.png) | Buscando agora · celular | [abrir](html/Buscando-c.html) |
+| [Horario-c](telas/Horario-c.png) | Mudar o horário da busca · celular | [abrir](html/Horario-c.html) |
 | [Buscas](telas/Buscas.png) | Buscas · computador | [abrir](html/Buscas.html) |
 | [Buscas-c](telas/Buscas-c.png) | Buscas, lista · celular | [abrir](html/Buscas-c.html) |
 | [Busca-c](telas/Busca-c.png) | Uma busca · celular | [abrir](html/Busca-c.html) |

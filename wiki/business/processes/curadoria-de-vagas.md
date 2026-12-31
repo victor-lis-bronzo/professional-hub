@@ -67,7 +67,7 @@ flowchart TD
   I -- Aprova --> J[Vaga aprovada]
   I -- Descarta --> K[Vaga descartada]
 ```
-Regras novas: [[br-047-anuncio-com-opcao-desmarcada-e-cortado]], [[br-048-titulo-em-duvida-fica-visivel]], [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]], [[br-050-mudanca-de-criterio-nao-desfaz-decisao]], [[br-051-leitura-incompleta-nao-parece-completa]], [[br-052-mesma-vaga-aparece-uma-vez]], [[br-053-agente-nao-encerra-vaga-nova]], [[br-054-so-o-usuario-escolhe-empresa-sugerida]], [[br-055-empresa-recusada-nao-volta]], [[br-056-falha-na-triagem-de-titulo-nao-corta]].
+Regras novas: [[br-047-anuncio-com-opcao-desmarcada-e-cortado]], [[br-048-titulo-em-duvida-fica-visivel]], [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]], [[br-050-mudanca-de-criterio-nao-desfaz-decisao]], [[br-051-leitura-incompleta-nao-parece-completa]], [[br-052-mesma-vaga-aparece-uma-vez]], [[br-053-agente-nao-encerra-vaga-nova]], [[br-054-so-o-usuario-escolhe-empresa-sugerida]], [[br-055-empresa-recusada-nao-volta]], [[br-056-falha-na-triagem-de-titulo-nao-corta]], [[br-057-usuario-pode-buscar-a-qualquer-momento]], [[br-058-usuario-escolhe-o-horario-da-busca]].
 
 ## Passos e regras aplicadas
 | # | Passo | Quem | Regras |

@@ -6,7 +6,7 @@ updated: 2026-12-31
 
 # Índice
 
-> Última atualização: 2026-12-31 · 194 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 198 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -77,6 +77,8 @@ updated: 2026-12-31
 - [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu · BR-054 · status: draft
 - [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo · BR-055 · status: draft
 - [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga · BR-056 · status: draft
+- [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento · BR-057 · status: draft
+- [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas · BR-058 · status: draft
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -104,6 +106,7 @@ updated: 2026-12-31
 - [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: draft
 - [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: draft
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: draft
+- [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: draft
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: draft
 
 ## Decisões
@@ -135,6 +138,7 @@ updated: 2026-12-31
 - [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: draft
 - [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: draft
 - [[tela-buscas]] — O usuário confere o que foi lido, o que ficou e por que o resto saiu · status: draft
+- [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: draft
 - [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: draft
 - [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: draft
 - [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: draft
@@ -145,7 +149,7 @@ updated: 2026-12-31
 
 ## Sínteses
 - [[coletor-viabilidade]] — Viabilidade do coletor: APIs, cobertura e memória · fontes: documentação das plataformas
-- [[plano-da-busca]] — As 42 peças da busca, das empresas e dos currículos: etapas, ordem e páginas de cada uma · fontes: conversa
+- [[plano-da-busca]] — As 45 peças da busca, das empresas e dos currículos: etapas, ordem e páginas de cada uma · fontes: conversa
 
 ## Tasks de Implementação
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
