@@ -1,7 +1,7 @@
 ---
 title: "Conferir e enviar um currículo pelo celular"
 type: task
-status: planned
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 198
@@ -20,18 +20,20 @@ Peça 1.6 de [[plano-da-busca]], issue #198. A issue tem o passo a passo e o con
 Especificação: [[tela-curriculo]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
-## Testes esperados
-- `tela-curriculo/T1`: Dados 2 itens que faltam, quando o usuário abre o currículo, então eles são a primeira coisa da página e "Marcar como enviada" está desligado, com o motivo ao lado.
-- `tela-curriculo/T2`: Dados 2 itens que faltam, quando o usuário toca em "Seguir sem os 2", então não abre caixa, o topo vira "Pronto para enviar" e há "Desfazer".
-- `tela-curriculo/T3`: Dado que nada falta, quando o usuário abre o currículo, então a página já começa em "Pronto para enviar".
-- `tela-curriculo/T4`: Dado que só o resumo mudou em relação ao currículo base, quando o usuário abre o currículo, então "O que mudou" mostra só o resumo, com o antes.
-- `tela-curriculo/T5`: Dada uma exigência sem prova no Perfil, quando o usuário abre o currículo, então ela não aparece em "O que a vaga pede e você tem".
-- `tela-curriculo/T6`: Dado que o usuário confirma "Já enviei", quando a candidatura é salva, então a vaga vira candidatada e a próxima da lista abre.
-- `tela-curriculo/T7`: Dado um currículo com correção pendente, quando o usuário o abre, então o topo diz o que corrigir e a frase "Corrige o currículo da Oficina Lume".
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-curriculo/T1` | web/checks/curriculo-pronto.mjs | green |  |
+| `tela-curriculo/T2` | web/checks/curriculo-pronto.mjs | green |  |
+| `tela-curriculo/T3` | web/checks/curriculo-pronto.mjs | green |  |
+| `tela-curriculo/T4` | web/checks/curriculo-pronto.mjs | green |  |
+| `tela-curriculo/T5` | web/checks/curriculo-pronto.mjs | green |  |
+| `tela-curriculo/T6` | web/checks/curriculo-pronto.mjs | green | A vaga virar candidatada é do hub: internal/store/store_test.go (BR-040) |
+| `tela-curriculo/T7` | web/checks/curriculo-pronto.mjs | green |  |
 
 ## Arquivos previstos
 - `web/src/Applications.tsx`
@@ -40,6 +42,8 @@ Especificação: [[tela-curriculo]].
 - `web/src/pdf.ts`
 - `web/checks/candidaturas.mjs`
 - `web/checks/curriculo-pronto.mjs`
+- `web/src/Resume.tsx` (novo), `web/src/ui.tsx`, `web/src/styles.css`, `web/src/Approved.tsx`, `web/src/api.ts`
+- `internal/store/ats.go`: a revisão diz quando a decisão foi tomada (`accepted_at`)
 
 ## Fora do escopo
 - Enviar qualquer coisa para a empresa: o usuário faz isso no site dela.

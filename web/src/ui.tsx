@@ -7,6 +7,7 @@ const paths = {
   check: 'M5 12.5l4.5 4.5L19 7.5', alert: 'M12 7v6M12 16.8h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   minus: 'M8 12h8M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', clock: 'M12 7.5V12l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
+  undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', next: 'M9 5l7 7-7 7',
   link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
   copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', plus: 'M12 5v14M5 12h14',
@@ -53,7 +54,7 @@ export const place = (s?: string) => s && (/^(remoto|híbrido|presencial)\b/i.te
 /* ---------- confirmação ---------- */
 // Substitui confirm() e prompt() do navegador. Devolve os campos do formulário, ou
 // null se a pessoa desistiu. `danger` (vermelho) é só para o que apaga ou derruba acesso.
-type Question = { title: string; body?: ReactNode; field?: string; confirm: string; danger?: boolean }
+type Question = { title: string; body?: ReactNode; field?: string; confirm: string; danger?: boolean; go?: boolean; cancel?: string }
 let show: ((q: Question, done: (f: FormData | null) => void) => void) | null = null
 export const ask = (q: Question) => new Promise<FormData | null>((done) => { if (show) show(q, done); else done(null) })
 export const dialogOpen = () => !!document.querySelector('dialog[open]')
@@ -78,8 +79,8 @@ export function AskHost() {
         {q.body && <div className="ask-body">{q.body}</div>}
         {q.field && <label className="f">{q.field}<input name="text" autoComplete="off" autoFocus /></label>}
         <div className="acts end">
-          <button type="button" className="btn" onClick={() => end(null)}>Cancelar</button>
-          <button type="submit" className={'btn ' + (q.danger ? 'danger' : 'dark')}>{q.confirm}</button>
+          <button type="button" className="btn" onClick={() => end(null)}>{q.cancel ?? 'Cancelar'}</button>
+          <button type="submit" className={'btn ' + (q.danger ? 'danger' : q.go ? 'go' : 'dark')}>{q.confirm}</button>
         </div>
       </form>
     </dialog>

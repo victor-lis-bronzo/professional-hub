@@ -253,7 +253,7 @@ function NoActiveSource({ sources, elsewhere, children }: { sources: WatchlistSo
     <div className="note" style={{ marginTop: 16 }}>
       <div>
         <b>Nenhuma vaga está sendo buscada aqui</b>
-        <p>{sources.length === 0 ? (elsewhere ? 'Adicione uma fonte na página da empresa.' : 'Adicione abaixo a página onde a empresa publica vagas.') : 'Ative uma fonte para a busca começar.'}</p>
+        <p>{sources.length === 0 ? (elsewhere ? 'Adicione a página de vagas na página da empresa.' : 'Adicione abaixo a página onde a empresa publica vagas.') : elsewhere ? 'Ative uma página de vagas para a busca começar.' : 'Ative uma fonte para a busca começar.'}</p>
         {children}
       </div>
     </div>
@@ -295,7 +295,7 @@ export function CompanyWatch({ companyId }: { companyId: string }) {
       <Failure text={watch.error} />
       <LoadFailure error={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       {mine?.watched && mine.sources && !mine.sources.some((s) => s.active) && (
-        <NoActiveSource sources={mine.sources} elsewhere><a href={`#/empresas/${companyId}/fontes`}>Ver as fontes de vagas</a></NoActiveSource>
+        <NoActiveSource sources={mine.sources} elsewhere><a href={`#/empresas/${companyId}/fontes`}>Ver as páginas de vagas</a></NoActiveSource>
       )}
     </section>
   )

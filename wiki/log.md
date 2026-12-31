@@ -520,3 +520,6 @@ type: log
 
 ## [2026-12-31] orchestrate | mcp-curriculos-das-aprovadas
 - Entregue [[mcp-curriculos-das-aprovadas]] (#199, PR #245, cycle 0, ci_retries 0): Instruções para fazer todos os currículos aprovados em um pedido. Wiki delta: [[integracoes-e-mcp]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | ui-curriculo-no-celular
+- Entregue [[ui-curriculo-no-celular]] (#198, PR #246, cycle 0, ci_retries 0): Conferir e enviar um currículo pelo celular. Wiki delta: [[tela-curriculo]]. UI: pass.

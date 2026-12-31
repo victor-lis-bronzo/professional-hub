@@ -48,7 +48,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     sessionStorage.removeItem('hub-token')
     window.dispatchEvent(new Event('hub-logout'))
   }
-  if (!res.ok) throw Object.assign(new Error(data.error ? plain(data.error) : `erro ${res.status}`), { status: res.status })
+  if (!res.ok) throw Object.assign(new Error(data.error ? plain(data.error) : `erro ${res.status}`), { status: res.status, data })
   return data as T
 }
 
@@ -173,12 +173,17 @@ export type ScorePart = { key: string; points: number; max: number; detail: stri
 export type Score = { points: number; max: number; parts?: ScorePart[] } // max abaixo de 100: falta a revisão do agente
 export type Review = {
   state: 'sem_revisao' | 'desatualizada' | 'falta_arquivo' | 'corrigir' | 'lacunas' | 'apto'
-  cv_version: string; fixes: number; gaps: number; criteria: Criterion[]; reviewed_at?: string; same_author?: boolean; has_file: boolean; score?: Score
+  cv_version: string; fixes: number; gaps: number; criteria: Criterion[]; accepted_at?: string; reviewed_at?: string; same_author?: boolean; has_file: boolean; score?: Score
 }
 export type Annotation = {
   id: string; application_id: string; kind: string; title?: string; body?: string; happened_at: string; origin: string; created_at: string; updated_at: string
 }
-export type ApplicationDetail = { application: Application; job: Job; company: JobDetail['company']; files?: FileItem[]; events: JobDetail['events']; annotations: Annotation[] }
+export type CVChange = { parte: 'resumo' | 'destaques' | 'projetos'; antes?: string; agora?: string }
+export type Proof = { exigencia: string; perfil_item_id: string; titulo: string }
+export type ApplicationDetail = {
+  application: Application; job: Job; company: JobDetail['company']; files?: FileItem[]; events: JobDetail['events']; annotations: Annotation[]
+  mudancas?: CVChange[]; provas?: Proof[] // vazias nas candidaturas antigas
+}
 
 export async function upload(path: string, file: File, label: string): Promise<FileItem> {
   const form = new FormData()

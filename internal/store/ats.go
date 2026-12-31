@@ -140,7 +140,8 @@ type Review struct {
 	ReviewedAt string      `json:"reviewed_at,omitempty"`
 	SameAuthor bool        `json:"same_author,omitempty"` // revisou quem montou o currículo
 	HasFile    bool        `json:"has_file"`
-	Score      *cv.Score   `json:"score,omitempty"` // leitura pelo ATS; não bloqueia o envio
+	AcceptedAt string      `json:"accepted_at,omitempty"` // a decisão mais recente sobre o que falta
+	Score      *cv.Score   `json:"score,omitempty"`       // leitura pelo ATS; não bloqueia o envio
 }
 
 // CVVersion identifica o currículo revisado: os dados e o modelo que os desenha.
@@ -220,19 +221,20 @@ func (r *Repo) reviewRow(ctx context.Context, q querier, id string) (w reviewRow
 	return w, rows.Err()
 }
 
-func (r *Repo) acceptedGaps(ctx context.Context, q querier, id string) (map[string]bool, error) {
-	rows, err := q.QueryContext(ctx, `SELECT criterion, term_key FROM ats_accepted_gaps WHERE owner_id = ? AND application_id = ?`, r.owner, id)
+// acceptedGaps devolve quando cada lacuna foi aceita.
+func (r *Repo) acceptedGaps(ctx context.Context, q querier, id string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT criterion, term_key, accepted_at FROM ats_accepted_gaps WHERE owner_id = ? AND application_id = ?`, r.owner, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]bool{}
+	out := map[string]string{}
 	for rows.Next() {
-		var c, k string
-		if err := rows.Scan(&c, &k); err != nil {
+		var c, k, at string
+		if err := rows.Scan(&c, &k, &at); err != nil {
 			return nil, err
 		}
-		out[c+"\x00"+k] = true
+		out[c+"\x00"+k] = at
 	}
 	return out, rows.Err()
 }
@@ -271,7 +273,7 @@ func (r *Repo) termChoices(ctx context.Context, q querier, id string) (map[strin
 	return out, rows.Err()
 }
 
-func buildReview(a Application, w reviewRow, accepted map[string]bool, choices map[string]string) Review {
+func buildReview(a Application, w reviewRow, accepted map[string]string, choices map[string]string) Review {
 	v := Review{CVVersion: CVVersion(a.CVData, a.TemplateVersion)}
 
 	var file FileReview
@@ -298,7 +300,9 @@ func buildReview(a Application, w reviewRow, accepted map[string]bool, choices m
 	agentCrit := func(key, detail string, fixes, gaps []Finding) Criterion {
 		c := Criterion{Key: key, Status: CritPass, Detail: detail, Fixes: fixes}
 		for _, g := range gaps {
-			g.Accepted = accepted[key+"\x00"+termKey(g.Term)]
+			at := accepted[key+"\x00"+termKey(g.Term)]
+			g.Accepted = at != ""
+			v.AcceptedAt = max(v.AcceptedAt, at)
 			c.Gaps = append(c.Gaps, g)
 		}
 		switch {

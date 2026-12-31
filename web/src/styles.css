@@ -359,6 +359,32 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+/* ---------- currículo por enviar (tela-curriculo) ---------- */
+.gaps { background: var(--paper); border-radius: 12px; padding: 20px 24px; }
+.gaps h2:focus, .banner h2:focus, .pair h2:focus { outline: none; }
+.gaps h2:focus-visible, .banner h2:focus-visible, .pair h2:focus-visible { outline: 2px solid var(--caramel); outline-offset: 4px; }
+.banner h2:focus-visible { outline-color: var(--cream); }
+.gaps > .help { margin: 8px 0 12px; }
+.gaps .loading { margin-top: 12px; }
+.gaps .say { margin: 12px 0 0; padding: 0; background: none; box-shadow: none; border: 0; }
+.ticks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 12px; padding: 9px 0; line-height: 1.45; }
+.ticks li + li { border-top: 1px solid var(--line); }
+.ticks .ic { margin-top: 2px; }
+.ticks small { margin-top: 1px; }
+.ticks .no { color: var(--caramel); }
+.ticks .yes { color: var(--muted); }
+.pair .help { margin-top: 8px; }
+.pair .help + .ghost { margin-top: 4px; }
+.steps3 { display: grid; gap: 10px; margin-top: 10px; }
+.steps3 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.out2 { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.ask-body p + p { margin-top: 12px; }
+@media (max-width: 760px) {
+  .steps3 li { display: grid; justify-content: stretch; }
+  .steps3 .btn { width: 100%; }
+  .out2 { display: grid; justify-items: start; }
+}
+
 /* ---------- revisão de ATS ---------- */
 .ats { border-top: 1px solid var(--line); padding-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; scroll-margin-top: 12px; }
 .ats > .sh { flex-wrap: wrap; }

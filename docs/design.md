@@ -73,8 +73,8 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Watchlist | empresas observadas por prioridade, com a situação de cada fonte; a fonte com erro aparece em caramelo | `Watchlist.tsx` |
 | Reavaliar | boa vaga em empresa barrada, com a nota abaixo do mínimo em destaque. "Manter" fecha; "Liberar esta vaga" pede o motivo e vale só para ela | `Companies.tsx` |
 | Cobertura | de onde vieram as vagas registradas e as aprovadas, com a meta do coletor | `Coverage.tsx` |
-| Revisão de ATS | duas etapas: o que está escrito e o que o ATS consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
-| Faixa escura | o que fazer agora, com "Preparar com o agente" | `banner` em `Applications.tsx` |
+| Conferência completa | duas etapas: o que está escrito e o que o programa consegue ler, com nota de 0 a 100 e uma barra por parte | `AtsReview.tsx` |
+| Faixa escura | o que fazer agora, com "Preparar com o Claude"; no currículo pronto, os três passos do envio | `banner` em `Applications.tsx` e `Ready` em `Resume.tsx` |
 | Etapas | quatro traços, de pendente a oferta | `Steps` em `Applications.tsx` |
 | Caixa de confirmação | no lugar das caixas do navegador | `ask` em `ui.tsx` |
 | Falha ao carregar | o que faltou e "Tentar de novo"; falha de uma ação mostra a mensagem do hub | `LoadFailure` e `Failure` em `ui.tsx` |

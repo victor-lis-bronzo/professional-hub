@@ -67,14 +67,14 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
 
       // sem fonte ativa: aviso e caminho até as fontes; com fonte ativa: sem aviso
       check(await run(`${box}.innerText.includes('Nenhuma vaga está sendo buscada aqui')`), `${at} ${name}: sem fonte ativa, o aviso aparece`)
-      check(await run(`${box}.innerText.includes('Adicione uma fonte na página da empresa.') && !${box}.innerText.includes('Adicione abaixo')`), `${at} ${name}: sem fontes, o texto aponta para o link, e não para um formulário que não existe aqui`)
+      check(await run(`${box}.innerText.includes('Adicione a página de vagas na página da empresa.') && !${box}.innerText.includes('Adicione abaixo')`), `${at} ${name}: sem fontes, o texto aponta para o link, e não para um formulário que não existe aqui`)
       const href = await run(`${box}.querySelector('a')?.getAttribute('href')`)
       check(href === '#/empresas/c1/fontes', `${at} ${name}: o aviso leva às fontes de vagas`, String(href))
       state.sources = [source(false)]
       await open(hash)
       await until(`${sw}?.checked`)
       check(await run(`${box}.innerText.includes('Nenhuma vaga está sendo buscada aqui')`), `${at} ${name}: com fonte só inativa, o aviso fica`)
-      check(await run(`${box}.innerText.includes('Ative uma fonte para a busca começar.') && !${box}.innerText.includes('Adicione')`), `${at} ${name}: com fonte só inativa, o texto pede para ativar`)
+      check(await run(`${box}.innerText.includes('Ative uma página de vagas para a busca começar.') && !${box}.innerText.includes('Adicione')`), `${at} ${name}: com fonte só inativa, o texto pede para ativar`)
       state.sources = [source(true)]
       await open(hash)
       await until(`${sw}?.checked`)

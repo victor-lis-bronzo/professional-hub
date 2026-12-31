@@ -10,7 +10,7 @@ const key = (s: string) => toDate(s).getTime() + (s.length === 10 ? 86399000 : 0
 const toInput = (s: string) => s.length === 10 ? s : new Date(s).toLocaleDateString('sv-SE') // AAAA-MM-DD local
 
 const reached: Record<string, string> = {
-  pendente: 'Pendente', enviada: 'Enviada', entrevista: 'Passou para entrevista', oferta: 'Recebeu oferta', reprovada: 'Reprovada', arquivada: 'Arquivada',
+  pendente: 'Falta enviar', enviada: 'Enviada', entrevista: 'Passou para entrevista', oferta: 'Recebeu oferta', reprovada: 'Reprovada', arquivada: 'Arquivada',
 }
 const about: Record<string, string> = { pendente: 'Currículo montado.', enviada: 'O conteúdo do currículo enviado ficou guardado como foi.' }
 
