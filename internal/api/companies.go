@@ -206,3 +206,20 @@ func (a *API) keepReview(w http.ResponseWriter, r *http.Request, repo *store.Rep
 	}
 	httpserver.WriteJSON(w, http.StatusOK, f)
 }
+
+// setCompanyNotes troca as anotações de pesquisa da empresa. Texto vazio apaga.
+func (a *API) setCompanyNotes(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Notes *string `json:"notes"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b); err != nil || b.Notes == nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe notes (texto; vazio apaga)")
+		return
+	}
+	notes := strings.TrimSpace(*b.Notes)
+	if err := repo.SetCompanyNotes(r.Context(), r.PathValue("id"), notes); err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"notes": notes})
+}

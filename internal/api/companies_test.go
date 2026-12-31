@@ -508,3 +508,47 @@ func TestAdicionarEmpresaSemVaga(t *testing.T) {
 		t.Errorf("outro dono: %+v %v %v %v", bob, bobCreated, bobWarns, err)
 	}
 }
+
+// #180: as anotações e os links de pesquisa mudam na página da empresa, sem nenhuma vaga.
+func TestPesquisaDaEmpresaSemVaga(t *testing.T) {
+	ts, st := srv(t, "alice")
+	_, b := do(t, ts, "POST", "/api/companies", `{"name":"Empresa Aurora"}`)
+	id := b["company"].(map[string]any)["id"].(string)
+	detail := func() map[string]any { t.Helper(); _, d := do(t, ts, "GET", "/api/companies/"+id, ""); return d }
+
+	if code, r := do(t, ts, "PUT", "/api/companies/"+id+"/notes", `{"notes":"  boa cultura  "}`); code != 200 || r["notes"] != "boa cultura" {
+		t.Fatalf("notas: %d %v", code, r)
+	}
+	if detail()["notes"] != "boa cultura" {
+		t.Errorf("a ficha não traz as notas: %v", detail())
+	}
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+id+"/notes", `{"notes":""}`); code != 200 || detail()["notes"] == "boa cultura" {
+		t.Errorf("texto vazio devia apagar: %v", detail()["notes"])
+	}
+	if code, _ := do(t, ts, "PUT", "/api/companies/"+id+"/notes", `{}`); code != 400 {
+		t.Errorf("sem notes: %d", code)
+	}
+	if code, _ := do(t, ts, "PUT", "/api/companies/nao-existe/notes", `{"notes":"x"}`); code != 404 {
+		t.Errorf("empresa que não existe: %d", code)
+	}
+	if err := st.ForOwner("bob").SetCompanyNotes(t.Context(), id, "x"); err == nil {
+		t.Error("outro dono não muda as notas")
+	}
+
+	code, l := do(t, ts, "POST", "/api/companies/"+id+"/links", `{"label":"Avaliações","url":"https://reviews.example.com/aurora"}`)
+	if code != 201 {
+		t.Fatalf("link: %d %v", code, l)
+	}
+	if links, _ := detail()["links"].([]any); len(links) != 1 {
+		t.Fatalf("links = %v", detail()["links"])
+	}
+	if code, _ := do(t, ts, "DELETE", "/api/attachments/"+l["id"].(string), ""); code != 204 {
+		t.Errorf("remover link: %d", code)
+	}
+	if links, _ := detail()["links"].([]any); len(links) != 0 {
+		t.Errorf("o link devia sair: %v", links)
+	}
+	if code, _ := do(t, ts, "POST", "/api/companies/"+id+"/links", `{"label":"x","url":"javascript:alert(1)"}`); code != 422 {
+		t.Errorf("link inválido: %d", code)
+	}
+}
