@@ -1,7 +1,7 @@
 ---
 title: "Decidir com a opinião primeiro e grupos simples"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 212

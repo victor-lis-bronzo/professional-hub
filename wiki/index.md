@@ -130,8 +130,8 @@ updated: 2026-12-31
 - [[tela-candidaturas]] — O usuário vê o que falta enviar e o que ainda espera currículo · status: active
 - [[tela-curriculo]] — O usuário decide sobre o que falta, vê o que mudou, baixa o PDF e marca como enviada · status: active
 - [[tela-nomes-e-enderecos]] — Uma palavra para cada coisa em toda tela, e os endereços novos · status: active
-- [[tela-para-decidir]] — O usuário lê a opinião e as notas, e aprova ou descarta · status: draft
-- [[tela-abaixo-do-minimo]] — O usuário libera uma vaga boa de empresa barrada, ou a descarta · status: draft
+- [[tela-para-decidir]] — O usuário lê a opinião e as notas, e aprova ou descarta · status: active
+- [[tela-abaixo-do-minimo]] — O usuário libera uma vaga boa de empresa barrada, ou a descarta · status: active
 - [[tela-novas]] — O usuário vê o que chegou sem nota e, se quiser, diz o que interessa · status: draft
 - [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: draft
 - [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: draft
@@ -247,8 +247,8 @@ updated: 2026-12-31
 - [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: completed · issue: #208
 - [[coletor-mesma-vaga-uma-vez]] — Contar a mesma vaga uma vez só · vertical: integracoes · status: planned · issue: #210
 - [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: completed · issue: #211
-- [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: planned · issue: #212
-- [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: planned · issue: #213
+- [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: in_progress · issue: #212
+- [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: in_progress · issue: #213
 - [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: planned · issue: #214
 - [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: planned · issue: #215
 - [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216

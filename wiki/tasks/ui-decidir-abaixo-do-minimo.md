@@ -1,7 +1,7 @@
 ---
 title: "Decidir as vagas de empresas abaixo do mínimo dentro de Decidir"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: medium
 github_issue: 213
