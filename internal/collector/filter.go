@@ -85,7 +85,8 @@ var areaWords = []option{
 
 // areaHints são palavras genéricas demais para cortar, porque aparecem em vagas de outras
 // áreas ("Qualidade de Software", "Pesquisa e Desenvolvimento"). Só mantêm a vaga, quando a
-// área delas está marcada.
+// área delas está marcada. Uma palavra de areaWords dentro delas ("produto", "dados")
+// continua cortando.
 var areaHints = []option{
 	words("desenvolvimento", `software|development|desenvolvimento|(?:engenheir[oa]s?(?: as?| os?)?|engenharia) de produtos?`),
 	words("testes", `qualidade|quality|tests?|automacao|automation`),
