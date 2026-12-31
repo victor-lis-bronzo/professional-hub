@@ -517,3 +517,6 @@ type: log
 
 ## [2026-12-31] orchestrate | ui-candidaturas-falta-enviar
 - Entregue [[ui-candidaturas-falta-enviar]] (#197, PR #244, cycle 1, ci_retries 0): Candidaturas mostra o que falta enviar e o que espera currículo. Wiki delta: [[tela-candidaturas]]. UI: pass.
+
+## [2026-12-31] orchestrate | mcp-curriculos-das-aprovadas
+- Entregue [[mcp-curriculos-das-aprovadas]] (#199, PR #245, cycle 0, ci_retries 0): Instruções para fazer todos os currículos aprovados em um pedido. Wiki delta: [[integracoes-e-mcp]]. UI: na (sem tela).

@@ -1,7 +1,7 @@
 ---
 title: "Instruções para fazer todos os currículos aprovados em um pedido"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 199
@@ -20,9 +20,9 @@ Peça 1.7 de [[plano-da-busca]], issue #199. A issue tem o passo a passo e o con
 Especificação: [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Um teste mede a resposta da lista com 30 vagas: no máximo 12.000 caracteres.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Um teste mede a resposta da lista com 30 vagas: no máximo 12.000 caracteres.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

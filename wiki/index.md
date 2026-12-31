@@ -236,7 +236,7 @@ updated: 2026-12-31
 - [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: completed · issue: #196
 - [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: completed · issue: #197
 - [[ui-curriculo-no-celular]] — Conferir e enviar um currículo pelo celular · vertical: vagas · status: planned · issue: #198
-- [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: in_progress · issue: #199
+- [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: completed · issue: #199
 - [[criterios-do-que-quero-ver]] — Guardar o que o usuário quer ver · vertical: vagas · status: planned · issue: #201
 - [[coletor-corta-so-o-que-o-anuncio-diz]] — Cortar só o que o anúncio diz e o usuário não quer · vertical: integracoes · status: planned · issue: #202
 - [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: planned · issue: #203
