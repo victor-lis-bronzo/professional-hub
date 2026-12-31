@@ -103,7 +103,7 @@ updated: 2026-12-31
 - [[regras-de-publicacao]] — O que nunca vai no CV e nas candidaturas · fontes: 1
 - [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1 (inclui o desenho de rede do servidor)
 - [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
-- [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: draft
+- [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: active
 - [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: draft
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: draft
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: draft
@@ -237,7 +237,7 @@ updated: 2026-12-31
 - [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: completed · issue: #197
 - [[ui-curriculo-no-celular]] — Conferir e enviar um currículo pelo celular · vertical: vagas · status: completed · issue: #198
 - [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: completed · issue: #199
-- [[criterios-do-que-quero-ver]] — Guardar o que o usuário quer ver · vertical: vagas · status: planned · issue: #201
+- [[criterios-do-que-quero-ver]] — Guardar o que o usuário quer ver · vertical: vagas · status: in_progress · issue: #201
 - [[coletor-corta-so-o-que-o-anuncio-diz]] — Cortar só o que o anúncio diz e o usuário não quer · vertical: integracoes · status: planned · issue: #202
 - [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: planned · issue: #203
 - [[coletor-reaplica-criterios]] — Aplicar a mudança das escolhas nas vagas já lidas · vertical: integracoes · status: planned · issue: #204

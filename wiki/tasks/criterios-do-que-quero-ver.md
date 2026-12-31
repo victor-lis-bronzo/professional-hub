@@ -1,7 +1,7 @@
 ---
 title: "Guardar o que o usuário quer ver"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 201
