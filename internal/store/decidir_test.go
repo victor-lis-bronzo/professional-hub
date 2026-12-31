@@ -307,6 +307,13 @@ func TestSoOPontoLiberadoEExcecao(t *testing.T) {
 			t.Fatalf("%+v", got.Fit)
 		}
 	})
+	t.Run("BR-038/E1 exceção trocada por \"sem dado\" não volta a valer", func(t *testing.T) {
+		s, job := releasedByHours(t)
+		s.rateJob(t, job.ID, RatingHours, nil, "o time não soube dizer")
+		if got := s.rateJob(t, job.ID, RatingHours, n(2), "plantão toda semana"); got.Fit.Group != GroupBelow {
+			t.Fatalf("%+v", got.Fit)
+		}
+	})
 	t.Run("BR-038/E1 liberar outro ponto não regrava o já liberado", func(t *testing.T) {
 		s, job := releasedByHours(t)
 		s.rateJob(t, job.ID, RatingBenefits, n(2), "o time não tem o plano")

@@ -191,7 +191,8 @@ type CompanyRef struct {
 }
 
 // CreateJob cadastra uma vaga. Repetição nunca bloqueia: devolve avisos (BR-006).
-// Vaga enviada pelo agente começa "para revisar" (BR-012). Quando a empresa fica
+// Vaga enviada pelo agente começa "para revisar" (BR-012); a que o usuário já tinha descartado abaixo
+// do mínimo segue em seguida para "descartada" (ver createJob). Quando a empresa fica
 // abaixo do mínimo, a vaga não é criada, mas a empresa e suas notas são guardadas
 // em uma segunda transação; com compatibilidade 7 ou mais, a vaga também fica em
 // found_jobs para o usuário reavaliar.
@@ -964,7 +965,7 @@ func (r *Repo) rate(ctx context.Context, q querier, id, kind string, v Rating, a
 		WHERE owner_id = ? AND id = ?`, v.Score, note, actor, r.ts(), r.owner, id); err != nil {
 		return false, err
 	}
-	if v.Score == nil && note == "" { // exceção apagada: o ponto deixa de estar liberado
+	if v.Score == nil { // sem nota, a exceção acaba: o ponto deixa de estar liberado
 		_, err = q.ExecContext(ctx, `UPDATE jobs SET released_points = REPLACE(released_points, ?, '') WHERE owner_id = ? AND id = ?`, kind+" ", r.owner, id)
 	}
 	return false, err

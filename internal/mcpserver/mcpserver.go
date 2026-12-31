@@ -29,7 +29,7 @@ Busca de vagas (a pedido ou por rotina): siga o campo protocolo_de_busca devolvi
 Fluxo de curadoria:
 1. Chame ler_criterio_ativo e siga como_decidir: todos os obrigatórios valem juntos; tamanho de empresa só ordena. Nunca envie vaga fora disso. Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
 2. Antes de enviar cada vaga, chame checar_vaga para ver se ela já existe. Se achar correspondências, não registre de novo: use o id (job_id) da vaga existente. Se a consulta falhar, não envie: guarde a vaga e avise o usuário. Se o anúncio não deixar clara a empresa, procure ou pergunte ao usuário antes de enviar.
-3. Pesquise a empresa e envie com registrar_vaga: links de pesquisa, compatibilidade e SEMPRE horário, benefícios e reputação (0 a 10, com texto e fonte). Sem evidência, mande só o texto: nunca invente número. Abaixo do mínimo, o hub recusa. A vaga chega "para revisar"; o usuário decide.
+3. Pesquise a empresa e envie com registrar_vaga: links de pesquisa, compatibilidade e SEMPRE horário, benefícios e reputação (0 a 10, com texto e fonte). Sem evidência, mande só o texto: nunca invente número. Abaixo do mínimo, o hub recusa. A vaga chega "para revisar"; o usuário decide. A que ele já descartou abaixo do mínimo volta como descartada (aviso vaga_descartada_antes).
 3a. Para completar ou corrigir as notas de uma vaga que já está no hub, use avaliar_vaga.
 3b. Para corrigir ou completar uma vaga já registrada (título, link, local, descrição), use editar_vaga: só os campos enviados mudam; a situação da vaga e a empresa não mudam.
 4. Para sugerir o descarte de uma vaga, use sugerir_descarte_vaga com o motivo. Só vale quando o usuário confirmar no hub.
