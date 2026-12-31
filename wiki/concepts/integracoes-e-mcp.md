@@ -48,7 +48,21 @@ A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]
 - `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta confirmar". O agente não troca nota nem tamanho corrigido pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
 
 ## Fora do escopo por ora
-Gmail, Settings > Integrations e qualquer integração iniciada pelo hub. O hub não chama o Gmail nem modelos de linguagem.
+Gmail, Settings > Integrations e qualquer integração iniciada pelo hub, exceto a leitura das fontes pelo coletor. O hub não chama o Gmail nem modelos de linguagem.
+
+## Coletor (2026-12-31)
+O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a europeia) e Ashby, sem login. O pacote é `internal/collector`; a decisão está em [[2026-12-30-empresas-watchlist-coletor]] e o estudo em [[coletor-viabilidade]].
+
+| Limite | Valor |
+|---|---|
+| O que lê | Fontes ativas de empresas observadas, nas três plataformas. As outras são do agente |
+| Prazo | 24 h na prioridade alta, 72 h na normal; depois de um erro, 24 h para todas |
+| Ritmo | Uma fonte por vez, com 1 s entre chamadas ao mesmo endereço |
+| Resposta | Até 50 MiB. Leitura incompleta é erro, nunca uma lista parcial |
+| Rede | Só `https` e só os endereços das três plataformas; endereço de rede interna é recusado |
+| Filtro | Nível no título, modalidade, contrato PJ e país. Só barra o que o anúncio afirma |
+
+**Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. A tela Cobertura mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
 
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |

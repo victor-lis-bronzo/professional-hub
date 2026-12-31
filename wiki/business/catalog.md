@@ -86,11 +86,14 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-038 | [[br-038-so-o-usuario-libera-vaga-barrada]] — Só o usuário pode liberar uma vaga barrada pela nota da empresa. | constraint | active |
 | BR-039 | [[br-039-so-o-usuario-decide-a-vaga]] — Só o usuário pode aprovar ou descartar uma vaga. | constraint | active |
 | BR-040 | [[br-040-vaga-so-vira-candidatada-no-envio]] — Uma vaga só deve passar a "candidatada" quando uma candidatura a ela é marcada como enviada. | derivation | active |
+| BR-041 | [[br-041-coletor-nao-inventa-fato]] — O coletor não pode completar uma informação que o anúncio não traz. | constraint | active |
+| BR-042 | [[br-042-vaga-filtrada-pode-ser-recuperada]] — Uma vaga filtrada pelo coletor deve continuar disponível para o usuário recuperar. | enablement | active |
+| BR-043 | [[br-043-falha-de-leitura-fica-visivel]] — Uma falha na leitura de uma fonte de vagas deve ficar visível para o usuário. | constraint | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
 |---|---|---|---|---|
-| REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006, BR-033, BR-034, BR-039 | active |
+| REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006, BR-033, BR-034, BR-039, BR-041, BR-042, BR-043 | active |
 | REQ-002 | [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado | must | BR-001, BR-003, BR-010, BR-013, BR-040 | active |
 | REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022, BR-035 | active |
 | REQ-004 | [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas | should | BR-002, BR-005 | active |
