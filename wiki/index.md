@@ -226,7 +226,7 @@ updated: 2026-12-31
 - [[ui-textos-da-fila]] — Textos da fila e do histórico em Decidir · vertical: base · status: completed · issue: #141
 - [[docs-hub-atual]] — Documentação, diagramas e capturas do hub atual · vertical: base · status: completed · issue: #145
 - [[ui-candidaturas-entrevista-e-etiquetas]] — Entrevista na lista de Candidaturas e etiquetas da revisão · vertical: base · status: completed · issue: #153
-- [[aprovadas-sem-curriculo]] — Listar as vagas aprovadas que não têm currículo · vertical: vagas · status: in_progress · issue: #193
+- [[aprovadas-sem-curriculo]] — Listar as vagas aprovadas que não têm currículo · vertical: vagas · status: completed · issue: #193
 - [[andamento-do-curriculo]] — Mostrar o andamento do currículo e por que um não terminou · vertical: vagas · status: planned · issue: #194
 - [[aceitar-tudo-o-que-falta]] — Aceitar de uma vez tudo o que falta em uma vaga · vertical: vagas · status: planned · issue: #195
 - [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: planned · issue: #196

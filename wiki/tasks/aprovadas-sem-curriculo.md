@@ -1,7 +1,7 @@
 ---
 title: "Listar as vagas aprovadas que não têm currículo"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 193
@@ -18,9 +18,9 @@ updated: 2026-12-31
 Peça 1.1 de [[plano-da-busca]], issue #193. A issue tem o passo a passo e o contrato; esta página guarda o que foi pedido e o que foi entregue. Uma lista curta das vagas aprovadas que ainda esperam currículo, para a tela e para o agente.
 
 ## Critérios de aceite
-- [ ] Uma vaga aprovada com o currículo na lixeira volta para a lista.
-- [ ] Uma vaga de outro dono nunca é listada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Uma vaga aprovada com o currículo na lixeira volta para a lista.
+- [x] Uma vaga de outro dono nunca é listada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Testes esperados
 A wiki não declara teste para esta peça: cada critério de aceite tem um teste comum.
