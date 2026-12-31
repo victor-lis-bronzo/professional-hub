@@ -30,7 +30,7 @@ Periodic run that fills `found_jobs` and updates source status.
 - **Repetição:** vaga que já está em `jobs` ou `found_jobs`, pelo `url_key`, é ignorada; a da lixeira também. A ficha só é montada para as novas.
 - **Gravação:** a leitura da rede termina antes de abrir a transação; as vagas e a situação da fonte entram juntas.
 - **Falha:** o texto do erro fica na fonte, e as outras seguem. Uma vaga com endereço inválido é erro da fonte inteira. Se quem pediu desiste no meio, nada é registrado.
-- **API:** `POST /sources/{id}/check` devolve a fonte com a situação dela, mesmo quando a plataforma falha. `POST /sources/test` devolve `platform` e `count`, sem guardar nada; em página própria, `count` é nulo.
+- **API:** `POST /sources/{id}/check` devolve a fonte com a situação dela, mesmo quando a plataforma falha. `POST /sources/test` devolve `platform` e `count`, sem guardar nada; em página própria, `count` é nulo. A resposta do teste mudou na issue #208 ([[coletor-leitor-de-pagina-com-teste]]).
 - **Chave:** `HUB_COLLECTOR=0` desliga o agendamento e as duas chamadas (409). O padrão é ligado.
 
 ## Decisões do usuário (2026-12-31)
