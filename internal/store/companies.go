@@ -18,7 +18,6 @@ type Company struct {
 	Notes          string       `json:"notes,omitempty"`
 	Size           string       `json:"size,omitempty"`
 	SizeOrigin     string       `json:"size_origin,omitempty"`
-	IsTarget       bool         `json:"is_target"`
 	Watched        bool         `json:"watched"`
 	WatchPriority  string       `json:"watch_priority"`
 	WatchChangedBy string       `json:"watch_changed_by,omitempty"` // vazio: desconhecido
@@ -65,17 +64,16 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 
 func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, error) {
 	var c Company
-	var isTarget, watched int
-	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, is_target, watched, watch_priority, watch_changed_by, my_score, my_note, created_at, updated_at
+	var watched int
+	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, watched, watch_priority, watch_changed_by, my_score, my_note, created_at, updated_at
 		FROM companies WHERE owner_id = ? AND id = ?`, r.owner, id).
-		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &isTarget, &watched, &c.WatchPriority, &c.WatchChangedBy, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
+		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &watched, &c.WatchPriority, &c.WatchChangedBy, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Company{}, fmt.Errorf("%w: empresa %s", ErrNotFound, id)
 	}
 	if err != nil {
 		return Company{}, err
 	}
-	c.IsTarget = isTarget == 1
 	c.Watched = watched == 1
 	if c.Links, err = r.companyLinks(ctx, q, id); err != nil {
 		return c, err
@@ -332,7 +330,7 @@ func (r *Repo) SetCompanyNotes(ctx context.Context, companyID, notes string) err
 
 // MergeCompanies une duas empresas do mesmo dono em uma única transação: move
 // vagas, anexos/links, notas, found_jobs e fontes de dropID para keepID, mantém
-// is_target=true se qualquer uma for alvo, e apaga dropID.
+// a observação se qualquer uma for observada, e apaga dropID.
 func (r *Repo) MergeCompanies(ctx context.Context, keepID, dropID string) (d CompanyDetail, err error) {
 	keepID, dropID = strings.TrimSpace(keepID), strings.TrimSpace(dropID)
 	if keepID == "" || dropID == "" {
@@ -372,12 +370,13 @@ func (r *Repo) MergeCompanies(ctx context.Context, keepID, dropID string) (d Com
 			keepID, r.owner, dropID); e != nil {
 			return e
 		}
-		isTarget := 0
-		if keep.IsTarget || drop.IsTarget {
-			isTarget = 1
+		// Observada se qualquer uma for; entre duas observadas, vale a prioridade alta.
+		watch := keep
+		if drop.Watched && (!keep.Watched || drop.WatchPriority == WatchPriorityHigh && keep.WatchPriority != WatchPriorityHigh) {
+			watch = drop
 		}
-		if _, e = q.ExecContext(ctx, `UPDATE companies SET is_target = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
-			isTarget, r.ts(), r.owner, keepID); e != nil {
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_priority = ?, watch_changed_by = ?, updated_at = ?
+			WHERE owner_id = ? AND id = ?`, watch.Watched, watch.WatchPriority, watch.WatchChangedBy, r.ts(), r.owner, keepID); e != nil {
 			return e
 		}
 		if _, e = q.ExecContext(ctx, `DELETE FROM companies WHERE owner_id = ? AND id = ?`, r.owner, dropID); e != nil {

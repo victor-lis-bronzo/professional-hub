@@ -7,12 +7,12 @@ const now = new Date()
 const hoursAgo = (h) => new Date(now.getTime() - h * 3600_000).toISOString()
 
 const companies = [
-  { id: 'c-aurora', name: 'Empresa Aurora', is_target: true, watched: true, watch_priority: 'alta', ratings: {}, job_count: 14, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(1) },
-  { id: 'c-coop', name: 'Cooperativa Exemplo', is_target: true, watched: true, watch_priority: 'alta', ratings: {}, job_count: 2, application_count: 0, created_at: hoursAgo(120), updated_at: hoursAgo(96) },
-  { id: 'c-horizonte', name: 'Consultoria Horizonte', is_target: false, watched: true, watch_priority: 'alta', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
-  { id: 'c-modelo', name: 'Instituto Modelo', is_target: false, watched: true, watch_priority: 'alta', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
-  { id: 'c-loja', name: 'Loja Fictícia S.A.', is_target: false, watched: true, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
-  { id: 'c-fora', name: 'Estúdio Fora', is_target: false, watched: false, watch_priority: 'normal', ratings: {}, job_count: 1, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
+  { id: 'c-aurora', name: 'Empresa Aurora', watched: true, watch_priority: 'alta', ratings: {}, job_count: 14, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(1) },
+  { id: 'c-coop', name: 'Cooperativa Exemplo', watched: true, watch_priority: 'alta', ratings: {}, job_count: 2, application_count: 0, created_at: hoursAgo(120), updated_at: hoursAgo(96) },
+  { id: 'c-horizonte', name: 'Consultoria Horizonte', watched: true, watch_priority: 'alta', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
+  { id: 'c-modelo', name: 'Instituto Modelo', watched: true, watch_priority: 'alta', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
+  { id: 'c-loja', name: 'Loja Fictícia S.A.', watched: true, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
+  { id: 'c-fora', name: 'Estúdio Fora', watched: false, watch_priority: 'normal', ratings: {}, job_count: 1, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
 ]
 
 let watchlist = {
@@ -20,7 +20,6 @@ let watchlist = {
     {
       id: 'c-aurora',
       name: 'Empresa Aurora',
-      is_target: true,
       watched: true,
       watch_priority: 'alta',
       status: 'em_dia',
@@ -45,7 +44,6 @@ let watchlist = {
     {
       id: 'c-coop',
       name: 'Cooperativa Exemplo',
-      is_target: true,
       watched: true,
       watch_priority: 'alta',
       status: 'sem_adaptador',
@@ -69,7 +67,6 @@ let watchlist = {
     {
       id: 'c-horizonte',
       name: 'Consultoria Horizonte',
-      is_target: false,
       watched: true,
       watch_priority: 'alta',
       status: 'com_erro',
@@ -95,7 +92,6 @@ let watchlist = {
     {
       id: 'c-modelo',
       name: 'Instituto Modelo',
-      is_target: false,
       watched: true,
       watch_priority: 'alta',
       status: 'vazia_suspeita',
@@ -120,7 +116,6 @@ let watchlist = {
     {
       id: 'c-loja',
       name: 'Loja Fictícia S.A.',
-      is_target: false,
       watched: true,
       watch_priority: 'normal',
       status: 'sem_fonte',
@@ -252,10 +247,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const bodyText = await run(`document.body.innerText`)
   check(!bodyText.includes('Verificar agora') && bodyText.includes('Ver cobertura'), 'leva à cobertura, e o que está fora do escopo não aparece')
 
-  // Detail has status tag, switch Observar, priority select and Parar de observar
+  // Detail has status tag, a single switch and the priority select
   const tagText = await run(`document.querySelector('.records .tag')?.innerText.trim()`)
   check(tagText === 'em dia', 'detalhe mostra tag de status em dia', tagText)
-  check(await run(`document.body.innerText.includes('Parar de observar') && !!document.querySelector('.switch input[type="checkbox"]')`), 'switch Observar e botão Parar de observar presentes')
+  check(await run(`document.querySelectorAll('.switch').length === 1 && document.querySelector('.switch').innerText.trim() === 'Buscar vagas desta empresa' && !document.body.innerText.includes('Parar de observar')`), 'um controle só: Buscar vagas desta empresa')
 
   // Test source recognition for Greenhouse and save
   await run(`(() => {
@@ -263,8 +258,11 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://boards.greenhouse.io/aurora-novo')
     el.dispatchEvent(new Event('input', { bubbles: true }))
   })()`)
+  const status = `[...document.querySelectorAll('.read [role=status]')]`
+  await run(`(window.regioes = ${status}).length`)
   await run(`${button('Reconhecer')}.click()`)
   await until(`document.querySelector('.note')?.innerText.includes('Reconhecida: Greenhouse')`)
+  check(await run(`window.regioes.some((r) => r.isConnected && r.innerText.includes('Reconhecida: Greenhouse'))`), 'o resultado de "Reconhecer" entra numa região de status que já existia')
   await run(`${button('Salvar fonte')}.click()`)
   await until(`document.querySelectorAll('.records li').length === 2`)
   check(sourcePosts.length === 1 && sourcePosts[0].url === 'https://boards.greenhouse.io/aurora-novo', 'POST /sources salva fonte Greenhouse reconhecida', JSON.stringify(sourcePosts))
@@ -295,10 +293,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const coopText = await run(`document.querySelector('.records').innerText`)
   check(coopText.includes('Sem adaptador: o agente verifica'), 'fonte pagina mostra "Sem adaptador: o agente verifica" no detalhe', coopText)
 
-  // Toggle "Parar de observar"
-  await run(`${button('Parar de observar')}.click()`)
+  // Desliga a busca
+  await run(`document.querySelector('.switch input').click()`)
   await until(`document.querySelectorAll('.queue .row').length === 4`)
-  check(watchPuts.length === 1 && watchPuts[0].companyId === 'c-coop' && watchPuts[0].watched === false, 'Parar de observar chama PUT /watch com watched=false', JSON.stringify(watchPuts))
+  check(watchPuts.length === 1 && watchPuts[0].companyId === 'c-coop' && watchPuts[0].watched === false, 'desligar a busca chama PUT /watch com watched=false', JSON.stringify(watchPuts))
 
   // Filter "só observadas" on Empresas list
   await open('#/empresas')
@@ -349,10 +347,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
     await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Loja Fictícia')).click()`)
     await until(`document.querySelector('.title h1')?.innerText === 'Loja Fictícia S.A.'`)
-    await run(`${button('Parar de observar')}.click()`)
+    await run(`document.querySelector('.switch input').click()`)
     await until(listShown)
     const left = await run(`document.querySelector('.queue').innerText`)
-    check(left.includes('Empresa Aurora') && !left.includes('Loja Fictícia'), `celular ${width}x${height}: parar de observar empresa sem fonte volta para a watchlist`, left)
+    check(left.includes('Empresa Aurora') && !left.includes('Loja Fictícia'), `celular ${width}x${height}: desligar a busca em empresa sem fonte volta para a watchlist`, left)
   }
 
   // Empty state

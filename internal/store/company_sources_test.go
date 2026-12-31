@@ -354,3 +354,29 @@ func TestAutorDaWatchlist(t *testing.T) {
 		t.Errorf("autor inválido: %v", err)
 	}
 }
+
+// Fonte de empresa não observada não é visitada: não conta nos totais nem vira problema.
+func TestTotaisSoContamEmpresasObservadas(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	id := mustJob(t, r, JobInput{Title: "Dev", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora"}).Company.ID
+	if _, err := r.AddCompanySource(ctx, id, "https://boards.greenhouse.io/aurora", ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	for _, watched := range []bool{false, true} {
+		if _, err := r.SetCompanyWatch(ctx, id, watched, "", ActorUser); err != nil {
+			t.Fatal(err)
+		}
+		want := WatchlistTotals{}
+		if watched { // nunca verificada: atrasada
+			want = WatchlistTotals{WatchedCompanies: 1, Sources: 1, Problems: 1}
+		}
+		wl, err := r.GetWatchlist(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if wl.Totals != want {
+			t.Errorf("observada=%v: totais = %+v, quero %+v", watched, wl.Totals, want)
+		}
+	}
+}

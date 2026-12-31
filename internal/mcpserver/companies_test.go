@@ -68,8 +68,8 @@ func TestConsultarEmpresa(t *testing.T) {
 		if str(out, "company", "id") != companyID || str(out, "company", "size") != big.ID {
 			t.Errorf("company = %v", out["company"])
 		}
-		if out["company"].(map[string]any)["is_target"] != false {
-			t.Errorf("is_target esperado false: %v", out["company"])
+		if _, ok := out["company"].(map[string]any)["is_target"]; ok {
+			t.Errorf("is_target saiu do hub: %v", out["company"])
 		}
 		ratings, _ := out["ratings"].(map[string]any)
 		hp, _ := ratings[store.RatingHours].(map[string]any)

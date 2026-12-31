@@ -24,7 +24,7 @@ func doNoAuth(t *testing.T, tsURL, method, path, body string) int {
 	return resp.StatusCode
 }
 
-func TestEmpresasListaDetalheNotasEAlvo(t *testing.T) {
+func TestEmpresasListaDetalheENotas(t *testing.T) {
 	ts, st := srv(t, "alice")
 	var tick atomic.Int64
 	base := time.Now()
@@ -104,16 +104,7 @@ func TestEmpresasListaDetalheNotasEAlvo(t *testing.T) {
 		t.Errorf("PUT my-rating: %d %v", code, det)
 	}
 
-	// PUT /companies/{id}/target sem target -> 400; válido -> marca como alvo.
-	if code, _ := do(t, ts, "PUT", "/api/companies/"+cid+"/target", `{}`); code != 400 {
-		t.Errorf("target sem campo: %d", code)
-	}
-	code, det = do(t, ts, "PUT", "/api/companies/"+cid+"/target", `{"target":true}`)
-	if code != 200 || det["is_target"] != true {
-		t.Errorf("PUT target: %d %v", code, det)
-	}
-
-	// GET /companies inclui notas atuais, tamanho, is_target, my_score, job_count, application_count.
+	// GET /companies inclui notas atuais, tamanho, my_score, job_count, application_count.
 	code, list := do(t, ts, "GET", "/api/companies", "")
 	if code != 200 {
 		t.Fatalf("GET /companies: %d %v", code, list)
@@ -123,7 +114,7 @@ func TestEmpresasListaDetalheNotasEAlvo(t *testing.T) {
 		t.Fatalf("esperava 1 empresa, veio %d", len(cs))
 	}
 	c0 := cs[0].(map[string]any)
-	if c0["is_target"] != true || c0["my_score"] != 10.0 || c0["job_count"] != 1.0 || c0["application_count"] != 1.0 {
+	if c0["my_score"] != 10.0 || c0["job_count"] != 1.0 || c0["application_count"] != 1.0 {
 		t.Errorf("resumo da empresa: %v", c0)
 	}
 	if c0["ratings"].(map[string]any)["horario"].(map[string]any)["score"] != 9.0 {
@@ -323,7 +314,6 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		{"DELETE", "/api/companies/" + cid + "/ratings/horario", ""},
 		{"PUT", "/api/companies/" + cid + "/my-rating", `{"score":8}`},
 		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
-		{"PUT", "/api/companies/" + cid + "/target", `{"target":true}`},
 		{"GET", "/api/review", ""},
 		{"POST", "/api/review/" + rid + "/release", `{"reason":"ok"}`},
 		{"POST", "/api/review/" + rid + "/keep", ""},
@@ -349,7 +339,6 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		{"DELETE", "/api/companies/" + cid + "/ratings/horario", ""},
 		{"PUT", "/api/companies/" + cid + "/my-rating", `{"score":8}`},
 		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
-		{"PUT", "/api/companies/" + cid + "/target", `{"target":true}`},
 		{"POST", "/api/review/" + rid + "/release", `{"reason":"tentativa"}`},
 		{"POST", "/api/review/" + rid + "/keep", ""},
 		{"GET", "/api/jobs/" + res.Job.ID, ""},
@@ -384,7 +373,7 @@ func TestMergeCompaniesAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := alice.SetCompanyTarget(t.Context(), dropCo.Company.ID, true); err != nil {
+	if _, err := alice.SetCompanyWatch(t.Context(), dropCo.Company.ID, true, "", store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
 	bobCo, err := bob.CreateJob(t.Context(), store.JobInput{
@@ -422,7 +411,7 @@ func TestMergeCompaniesAPI(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("merge válido: %d %v", code, merged)
 	}
-	if merged["id"] != keepCo.Company.ID || merged["is_target"] != true || len(merged["jobs"].([]any)) != 2 {
+	if merged["id"] != keepCo.Company.ID || merged["watched"] != true || len(merged["jobs"].([]any)) != 2 {
 		t.Errorf("empresa unida inesperada: %v", merged)
 	}
 	if code, _ := do(t, ts, "GET", "/api/companies/"+dropCo.Company.ID, ""); code != 404 {

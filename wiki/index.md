@@ -175,10 +175,13 @@ updated: 2026-12-31
 - [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143
 - [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: completed · issues: #24, #19
-- [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138
+- [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: completed · issue: #138
 - [[ui-reavaliar-toque-e-volta]] — Um toque por vaga em Reavaliar e volta sempre visível no celular · vertical: base · status: completed · issues: #148, #149
 - [[ui-falha-de-carregamento]] — Falha de carregamento visível, com Tentar de novo · vertical: base · status: completed · issue: #150
 - [[ui-foco-ao-abrir-e-voltar]] — Foco ao abrir, voltar e fechar diálogos · vertical: base · status: completed · issue: #152
+- [[ui-empresas-lista-e-ficha]] — Lista e ficha de Empresas · vertical: base · status: completed · issue: #155
+- [[empresas-remover-alvo]] — Remover a marca de empresa-alvo · vertical: vagas · status: completed · issue: #174
+- [[ui-buscar-vagas-da-empresa]] — Um controle só para buscar vagas de uma empresa · vertical: vagas · status: completed · issue: #175
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

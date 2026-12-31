@@ -154,22 +154,6 @@ func (a *API) clearCompanyMine(w http.ResponseWriter, r *http.Request, repo *sto
 	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
 }
 
-func (a *API) setCompanyTarget(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	var b struct {
-		Target *bool `json:"target"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil || b.Target == nil {
-		httpserver.WriteError(w, http.StatusBadRequest, "informe target (true ou false)")
-		return
-	}
-	d, err := repo.SetCompanyTarget(r.Context(), r.PathValue("id"), *b.Target)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, toCompanyDetailResponse(d))
-}
-
 func (a *API) mergeCompanies(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	var b struct {
 		OtherID string `json:"other_id"`

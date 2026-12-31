@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { withPage } from './pagina.mjs'
 
 const now = new Date().toISOString()
-const company = (id, name) => ({ id, name, is_target: false, watched: false, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
+const company = (id, name) => ({ id, name, watched: false, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
 let companies = [company('c1', 'Instituto Modelo')]
 let failing = false
 let warnings = []

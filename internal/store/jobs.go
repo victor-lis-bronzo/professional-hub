@@ -468,8 +468,8 @@ type JobFilter struct {
 	Status           string
 	CompanyID        string
 	SuggestedDiscard bool // só vagas com descarte sugerido aguardando o usuário
-	// PriorityFirst põe antes do corte as vagas com candidatura pendente e, depois, as de
-	// empresa-alvo; em cada grupo, das mais novas para as mais antigas.
+	// PriorityFirst põe antes do corte as vagas com candidatura pendente; em cada grupo,
+	// das mais novas para as mais antigas.
 	PriorityFirst bool
 	Limit         int
 }
@@ -498,7 +498,7 @@ func (r *Repo) ListJobs(ctx context.Context, f JobFilter) (out []Job, err error)
 	}
 	where += "ORDER BY "
 	if f.PriorityFirst {
-		where += "CASE WHEN " + hasPending + " THEN 0 WHEN c.is_target = 1 THEN 1 ELSE 2 END, "
+		where += "CASE WHEN " + hasPending + " THEN 0 ELSE 1 END, "
 	}
 	where += "j.id DESC LIMIT ?"
 	args = append(args, limit)

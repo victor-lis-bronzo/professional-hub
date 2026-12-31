@@ -61,20 +61,20 @@ func addWatchlistTools(m *mcp.Server, s *Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "sugerir_fonte", Annotations: write("Sugerir fonte de vagas"),
-		Description: "Sugere uma nova fonte de vagas (apenas https) para uma empresa. A fonte entra inativa com created_by=agente e só aparece na watchlist depois de ativada: pelo usuário no hub ou, se ele pedir nesta conversa, com ativar_fonte."},
+		Description: "Sugere uma nova fonte de vagas (apenas https) para uma empresa. A fonte entra inativa com created_by=agente e só aparece na watchlist se a empresa for observada e depois de ativada: pelo usuário no hub ou, se ele pedir nesta conversa, com ativar_fonte."},
 		handle(s, func(ctx context.Context, r *store.Repo, in sugerirFonteIn) (any, error) {
 			return r.SuggestCompanySource(ctx, in.CompanyID, in.URL)
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "observar_empresa", Annotations: write("Observar empresa"),
 		Description: "Passa a observar uma empresa, para de observar ou muda a prioridade dela na watchlist. " + onlyOnRequest +
-			"Observar não dispensa a nota mínima. Parar de observar não desativa as fontes: para o agente deixar de visitá-las, use também ativar_fonte com active=false. O hub guarda que foi o agente. Depois, diga ao usuário o que mudou."},
+			"Observar não dispensa a nota mínima. O hub e o agente só buscam nas fontes de empresas observadas: ao parar, as fontes ficam guardadas, mas saem de consultar_watchlist. O hub guarda que foi o agente. Depois, diga ao usuário o que mudou."},
 		handle(s, func(ctx context.Context, r *store.Repo, in observarEmpresaIn) (any, error) {
 			return r.SetCompanyWatch(ctx, in.CompanyID, in.Watched, in.Priority, store.ActorAgent)
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "ativar_fonte", Annotations: write("Ativar ou desativar fonte de vagas"),
-		Description: "Ativa ou desativa uma fonte de vagas já cadastrada. Fonte ativa aparece em consultar_watchlist e passa a ser visitada. " + onlyOnRequest +
+		Description: "Ativa ou desativa uma fonte de vagas já cadastrada. Fonte ativa de empresa observada aparece em consultar_watchlist e passa a ser visitada. " + onlyOnRequest +
 			"Para achar uma fonte inativa, veja sources em consultar_empresa. O hub guarda que foi o agente. Depois, diga ao usuário o que mudou."},
 		handle(s, func(ctx context.Context, r *store.Repo, in ativarFonteIn) (any, error) {
 			return r.SetCompanySourceActive(ctx, in.SourceID, in.Active, store.ActorAgent)
