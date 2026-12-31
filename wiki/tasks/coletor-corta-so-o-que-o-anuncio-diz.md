@@ -1,7 +1,7 @@
 ---
 title: "Cortar só o que o anúncio diz e o usuário não quer"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 202
