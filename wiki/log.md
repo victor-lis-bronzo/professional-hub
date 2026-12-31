@@ -413,3 +413,6 @@ type: log
 
 ## [2026-12-30] increment | v0.12.0 em produção
 - Concluída [[backup-e-ensaio-antes-do-deploy]] (#133, #134): primeira tag com backup e ensaio automáticos. [[alertas-do-servidor]] espera o `install.sh` da v0.12.0.
+
+## [2026-12-30] increment | alertas ativos em produção
+- Concluídas: [[alertas-do-servidor]] e [[auditoria-e-logs]] (#24): os três avisos chegaram por e-mail. Concluída também [[deploy-24x7]] (#19); a ressalva dos créditos no orçamento fica na #35.

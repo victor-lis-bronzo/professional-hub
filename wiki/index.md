@@ -121,7 +121,7 @@ updated: 2026-12-30
 - [[servir-template-cv-mcp]] — Servir template e validar dados do CV pelo MCP; PDF compilado no navegador · vertical: integracoes · status: completed · issue: #26
 - [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: completed · issue: #22
 - [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: completed · issue: #23
-- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
+- [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: completed · issue: #24
 - [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: completed · issue: #25
 - [[ui-celular-navegacao]] — Menu fixo e cabeçalho compacto no celular · vertical: base · status: completed · issue: #37
 - [[ui-celular-lista-e-detalhe]] — Lista e detalhe em telas separadas no celular · vertical: base · status: completed · issue: #38
@@ -138,7 +138,7 @@ updated: 2026-12-30
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
 - [[backup-e-ensaio-antes-do-deploy]] — Backup no S3 e ensaio das migrações numa cópia do banco antes de cada versão · vertical: base · status: completed · issues: #133, #134
-- [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
+- [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: completed · issue: #19 (fluxo em docs/deploy.md)
 - [[empresas-notas-dados-e-migracao]] — feat(db): add company ratings, company profile fields and data migration · vertical: vagas · status: completed · issue: #85
 - [[empresas-encaixe-por-nota-da-empresa]] — feat(companies): resolve job fit from company ratings with per-job exceptions · vertical: vagas · status: completed · issue: #86
 - [[empresas-preservar-dados-e-promissoras]] — feat(companies): keep company data and promising jobs when a job is refused · vertical: vagas · status: completed · issue: #87
@@ -170,7 +170,7 @@ updated: 2026-12-30
 - [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
 - [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: completed · issue: #143
-- [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: in_progress · issues: #24, #19
+- [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: completed · issues: #24, #19
 - [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138
 
 ## Fontes
