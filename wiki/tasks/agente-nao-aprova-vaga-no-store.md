@@ -1,7 +1,7 @@
 ---
 title: "Recusar no store a aprovação de vaga pelo agente"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: low
 depends_on: ["[[vaga-candidatada-so-no-envio]]"]
@@ -18,8 +18,8 @@ updated: 2026-12-30
 Issue #144. `TransitionJob` recusa o descarte pelo agente, mas não a aprovação. Hoje nenhum caminho chega lá; a trava protege ferramentas futuras.
 
 ## Critérios de aceite
-- [ ] `TransitionJob` com o agente e destino `aprovada` falha, cita a BR-039 e não muda a vaga nem o histórico.
-- [ ] O usuário continua podendo aprovar.
+- [x] `TransitionJob` com o agente e destino `aprovada` falha, cita a BR-039 e não muda a vaga nem o histórico.
+- [x] O usuário continua podendo aprovar.
 
 ## Notas
 - Mudança em `internal/store/jobs.go`, no mesmo ponto que recusa `descartada`.
