@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -461,4 +462,99 @@ func TestAprovadasSemCurriculoNaAPI(t *testing.T) {
 	if len(p) != 3 || p["state"] != "anuncio_fora_do_ar" || p["reason"] != "" || p["started_at"] == "" {
 		t.Errorf("progress: %v", p)
 	}
+}
+
+// BR-044: o aceite de tudo o que falta só vale para o que o usuário viu.
+func TestSeguirSemTudoOQueFalta(t *testing.T) {
+	ts, st := srv(t, "dono")
+	r := st.ForOwner("dono")
+	k8s := `{"criterion":"palavras_chave","term":"Kubernetes","detail":"nunca usou"}`
+	msg := `{"criterion":"exigencias","term":"mensageria","detail":"sem experiência"}`
+	seen := "[" + k8s + "," + msg + "]"
+	// setup: candidatura da Oficina Exemplo com os dois itens e o PDF conferido
+	setup := func(t *testing.T, n int) (id string, review func(extraGap string)) {
+		t.Helper()
+		id = novaCandidatura(t, r, n)
+		d, err := r.GetApplication(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ver := d.Application.Review.CVVersion
+		review = func(extra string) {
+			t.Helper()
+			var in store.AgentReview
+			if err := json.Unmarshal([]byte(`{"language":{"ok":true,"detail":"pt"},"keywords":{"present":["Go"],"gaps":[{"term":"Kubernetes","detail":"nunca usou"}`+extra+`]},"knockout":{"detail":"ok","gaps":[{"term":"mensageria","detail":"sem experiência"}]},"faithful":{"detail":"ok"}}`), &in); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.SaveAgentReview(t.Context(), id, ver, "revisor", in); err != nil {
+				t.Fatal(err)
+			}
+		}
+		review("")
+		if _, err := r.SaveFileReview(t.Context(), id, ver, store.FileReview{Pages: 1, Extracted: strings.Repeat("Ana Silva\nana@example.com\nExperiência Profissional\nAnalista\n", 5)}); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	all := func(t *testing.T, id string, accepted bool, seen string) (int, map[string]any) {
+		t.Helper()
+		return do(t, ts, "PUT", "/api/applications/"+id+"/review/gaps/all", fmt.Sprintf(`{"accepted":%v,"seen":%s}`, accepted, seen))
+	}
+	send := func(t *testing.T, id string) int {
+		t.Helper()
+		code, _ := do(t, ts, "POST", "/api/applications/"+id+"/status", `{"status":"enviada"}`)
+		return code
+	}
+
+	t.Run("BR-044/E1 aceita os 2 itens vistos e a candidatura pode ser enviada", func(t *testing.T) {
+		id, _ := setup(t, 1)
+		code, out := all(t, id, true, seen)
+		if code != 200 || out["state"] != store.ReviewReady || out["gaps"] != float64(0) {
+			t.Fatalf("aceitar: %d %v", code, out)
+		}
+		if code := send(t, id); code != 200 {
+			t.Errorf("enviar: %d", code)
+		}
+		if code, _ := all(t, id, false, seen); code != 409 {
+			t.Errorf("desfazer depois de enviada: %d", code)
+		}
+	})
+	t.Run("BR-044/E2 item novo: nada é aceito e vem a lista atual com os 3", func(t *testing.T) {
+		id, review := setup(t, 2)
+		review(`,{"term":"Rust","detail":"nunca usou"}`)
+		code, out := all(t, id, true, seen)
+		if code != 409 || out["error"] == nil {
+			t.Fatalf("esperava 409: %d %v", code, out)
+		}
+		cur, _ := out["review"].(map[string]any)
+		if cur["gaps"] != float64(3) || !strings.Contains(toJSON(cur), `"Rust"`) {
+			t.Errorf("revisão atual: %v", cur)
+		}
+		if d, _ := r.GetApplication(t.Context(), id); d.Application.Review.Gaps != 3 {
+			t.Errorf("algo foi aceito: %+v", d.Application.Review)
+		}
+	})
+	t.Run("BR-044/E3 desfazer devolve os 2 itens à espera de decisão", func(t *testing.T) {
+		id, _ := setup(t, 3)
+		if code, out := all(t, id, true, seen); code != 200 {
+			t.Fatalf("aceitar: %d %v", code, out)
+		}
+		code, out := all(t, id, false, seen)
+		if code != 200 || out["state"] != store.ReviewGaps || out["gaps"] != float64(2) {
+			t.Fatalf("desfazer: %d %v", code, out)
+		}
+		if code := send(t, id); code != 409 {
+			t.Errorf("enviou sem decidir: %d", code)
+		}
+	})
+	t.Run("corpo inválido e candidatura de outro dono", func(t *testing.T) {
+		id, _ := setup(t, 4)
+		if code, _ := do(t, ts, "PUT", "/api/applications/"+id+"/review/gaps/all", `não é json`); code != 400 {
+			t.Errorf("json ruim: %d", code)
+		}
+		other := novaCandidatura(t, st.ForOwner("outro"), 5)
+		if code, out := all(t, other, true, "[]"); code != 404 || out["review"] != nil {
+			t.Errorf("alheia: %d %v", code, out)
+		}
+	})
 }

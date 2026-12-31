@@ -536,6 +536,71 @@ func (r *Repo) SetGapAccepted(ctx context.Context, id, criterion, term string, a
 	return
 }
 
+// ErrReviewChanged recusa uma decisão em lote sobre uma lista que não é mais a atual.
+var ErrReviewChanged = errors.New("a revisão mudou: leia a lista atual antes de decidir")
+
+// SeenGap é uma lacuna como estava na tela do usuário.
+type SeenGap struct {
+	Criterion string `json:"criterion"`
+	Term      string `json:"term"`
+	Detail    string `json:"detail"`
+}
+
+// SetAllGapsAccepted aceita ou desfaz, de uma vez, as lacunas da revisão atual
+// (BR-044). seen precisa conter toda lacuna que vai mudar e nada que não exista
+// mais; senão nada muda e volta a revisão atual com ErrReviewChanged.
+// Como em SetGapAccepted, só a interface chama (BR-030).
+func (r *Repo) SetAllGapsAccepted(ctx context.Context, id string, accept bool, seen []SeenGap) (v Review, err error) {
+	err = r.tx(ctx, func(q querier) error {
+		a, e := r.getApplication(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if a.SentAt != "" {
+			return ErrFrozen
+		}
+		cur, e := r.review(ctx, q, a)
+		if e != nil {
+			return e
+		}
+		unmatched := map[SeenGap]bool{}
+		for _, s := range seen {
+			unmatched[SeenGap{s.Criterion, termKey(s.Term), s.Detail}] = true
+		}
+		var change []SeenGap
+		missing := false
+		for _, c := range cur.Criteria {
+			for _, g := range c.Gaps {
+				k := SeenGap{c.Key, termKey(g.Term), g.Detail}
+				if g.Accepted != accept {
+					change = append(change, k)
+					missing = missing || !unmatched[k]
+				}
+				delete(unmatched, k)
+			}
+		}
+		if missing || len(unmatched) > 0 {
+			v = cur
+			return ErrReviewChanged
+		}
+		for _, k := range change {
+			if accept {
+				_, e = q.ExecContext(ctx, `INSERT OR IGNORE INTO ats_accepted_gaps (owner_id, application_id, criterion, term_key, accepted_at)
+					VALUES (?,?,?,?,?)`, r.owner, id, k.Criterion, k.Term, r.ts())
+			} else {
+				_, e = q.ExecContext(ctx, `DELETE FROM ats_accepted_gaps WHERE owner_id = ? AND application_id = ? AND criterion = ? AND term_key = ?`,
+					r.owner, id, k.Criterion, k.Term)
+			}
+			if e != nil {
+				return e
+			}
+		}
+		v, e = r.review(ctx, q, a)
+		return e
+	})
+	return
+}
+
 // Escolhas para um termo que poderia estar no currículo.
 const (
 	ChoiceInclude = "incluir"

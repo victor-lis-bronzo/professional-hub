@@ -156,6 +156,55 @@ func TestRevisaoIsolaDonos(t *testing.T) {
 	}
 }
 
+// BR-044: o aceite em lote confere a lista vista contra a atual, inteira.
+func TestAceiteDeTodasAsLacunas(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	a := newApplication(t, r, "")
+	in := goodReview()
+	in.Keywords.Gaps = []Finding{{Term: "Kubernetes", Detail: "sem experiência"}, {Term: "Rust", Detail: "sem experiência"}}
+	if _, err := r.SaveAgentReview(ctx, a.ID, a.Review.CVVersion, "tok1", in); err != nil {
+		t.Fatal(err)
+	}
+	k8s := SeenGap{CritKeywords, "kubernetes", "sem experiência"}
+	rust := SeenGap{CritKeywords, "Rust", "sem experiência"}
+	for name, seen := range map[string][]SeenGap{
+		"lista vazia":             nil,
+		"falta um item":           {k8s},
+		"item que não existe":     {k8s, rust, {CritKeywords, "Inventada", "x"}},
+		"justificativa que mudou": {k8s, {CritKeywords, "Rust", "outra"}},
+		"critério trocado":        {k8s, {CritKnockout, "Rust", "sem experiência"}},
+	} {
+		v, err := r.SetAllGapsAccepted(ctx, a.ID, true, seen)
+		if !errors.Is(err, ErrReviewChanged) || v.Gaps != 2 {
+			t.Errorf("%s: %+v %v", name, v, err)
+		}
+	}
+	// o que já foi aceito item a item pode ficar fora da lista vista
+	if _, err := r.SetGapAccepted(ctx, a.ID, CritKeywords, "Rust", true); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := r.SetAllGapsAccepted(ctx, a.ID, true, []SeenGap{k8s}); err != nil || v.Gaps != 0 {
+		t.Fatalf("aceitar o resto: %+v %v", v, err)
+	}
+	// desfazer exige ver tudo o que está aceito
+	if _, err := r.SetAllGapsAccepted(ctx, a.ID, false, []SeenGap{k8s}); !errors.Is(err, ErrReviewChanged) {
+		t.Errorf("desfazer sem ver tudo: %v", err)
+	}
+	if v, err := r.SetAllGapsAccepted(ctx, a.ID, false, []SeenGap{k8s, rust}); err != nil || v.Gaps != 2 {
+		t.Fatalf("desfazer: %+v %v", v, err)
+	}
+	if _, err := s.ForOwner("outro").SetAllGapsAccepted(ctx, a.ID, true, []SeenGap{k8s, rust}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("outro dono: %v", err)
+	}
+	if _, err := r.SendWithoutApproval(ctx, a.ID, "enviei pelo portal"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetAllGapsAccepted(ctx, a.ID, true, []SeenGap{k8s, rust}); !errors.Is(err, ErrFrozen) {
+		t.Errorf("depois de enviada: %v", err)
+	}
+}
+
 func approve(t *testing.T, r *Repo, id string) {
 	t.Helper()
 	d, err := r.GetApplication(ctx, id)

@@ -24,10 +24,12 @@ Especificação: [[br-044-aceite-vale-para-o-que-o-usuario-viu]].
 - [ ] Depois que a candidatura é enviada, desfazer é recusado.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-044/E1`: Dado que a vaga da Oficina Exemplo pede Kubernetes e mensageria, e o usuário vê os dois itens, quando ele decide seguir sem os 2, então os 2 ficam aceitos e a candidatura pode ser enviada.
-- `BR-044/E2`: Dado que o usuário via 2 itens e uma nova revisão acrescentou um terceiro, quando ele decide seguir sem os 2, então nada é aceito, e ele vê a lista atual com os 3 itens.
-- `BR-044/E3`: Dado que o usuário aceitou os 2 itens e ainda não enviou a candidatura, quando ele desfaz a decisão, então os 2 itens voltam a esperar uma decisão.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-044/E1` | internal/api/api_test.go | green |  |
+| `BR-044/E2` | internal/api/api_test.go | green |  |
+| `BR-044/E3` | internal/api/api_test.go | green |  |
 
 ## Arquivos previstos
 - `internal/store/ats.go` (`SetGapAccepted`)
