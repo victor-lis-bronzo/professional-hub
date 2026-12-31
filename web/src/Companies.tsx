@@ -254,7 +254,8 @@ export default function CompaniesPage({ focusId, section, reviewId, watchId }: {
       ok = true
       refreshDetail(c.id)
     } catch (e) { if (openId.current === c.id) setActionError((e as Error).message) } finally { setResearching(false) }
-    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(focus)?.focus()))
+    // só se a empresa aberta ainda for a do envio: com outra aberta, o foco não é dele
+    if (openId.current === c.id) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(focus)?.focus()))
     return ok
   }
   const addLink = async (c: CompanyDetail) => {

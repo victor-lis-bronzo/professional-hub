@@ -2,7 +2,7 @@
 import { withPage } from './pagina.mjs'
 
 const now = '2026-12-30T12:00:00Z'
-const state = { watched: false, priority: 'alta', sources: [], failing: false, companyFails: false }
+const state = { watched: false, priority: 'alta', sources: [], failing: false, companyFails: false, reloadFails: false }
 const calls = []
 const job = { id: 'v1', title: 'Vaga Aurora', status: 'aprovada', company_id: 'c1', company_name: 'Empresa Aurora', url: 'https://example.com/v1', origin: 'agente', created_at: now, past_attempts: 0 }
 const application = { id: 'a1', job_id: 'v1', job_title: 'Vaga Aurora', company_name: 'Empresa Aurora', status: 'pendente', created_at: now, updated_at: now, cv_filename: 'cv.pdf', cv_template_version: 'v1', cv_compiler_version: 'c' }
@@ -19,7 +19,7 @@ async function api(req, url, send) {
   if (path === '/applications') return send(200, { applications: [application] })
   if (path === '/applications/a1') return send(200, { application, job, company: companyRef, events: [], annotations: [], files: [] })
   if (path === '/companies/c1' && req.method === 'GET') {
-    if (state.companyFails) return send(500, { error: 'erro inventado ao ler a empresa' })
+    if (state.companyFails || state.reloadFails) return send(500, { error: 'erro inventado ao ler a empresa' })
     return send(200, { id: 'c1', name: 'Empresa Aurora', watched: state.watched, watch_priority: state.priority, ratings: {}, rating_history: [], jobs: [], applications: [], created_at: now, updated_at: now })
   }
   if (path === '/companies') return send(200, { companies: [{ id: 'c1', name: 'Empresa Aurora', watched: state.watched, watch_priority: state.priority, ratings: {}, job_count: 1, application_count: 1, created_at: now, updated_at: now }] })
@@ -30,6 +30,7 @@ async function api(req, url, send) {
     return send(200, {})
   }
   if (path === '/watchlist') {
+    if (state.reloadFails) return send(500, { error: 'erro inventado ao recarregar' })
     const list = state.watched || state.sources.length ? [{ id: 'c1', name: 'Empresa Aurora', watched: state.watched, watch_priority: state.priority, status: '', sources: state.sources }] : []
     return send(200, { companies: list, totals: { watched_companies: state.watched ? 1 : 0, sources: 0, problems: 0, without_source: 0 } })
   }
@@ -48,7 +49,7 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
     const at = `${width}px`
     await size(width, height, mobile)
     for (const [name, hash, ready] of [['vaga', '#/vagas/v1', `document.querySelector('.read h1')?.innerText === 'Vaga Aurora'`], ['candidatura', '#/candidaturas/a1', `document.querySelector('.read h1')?.innerText === 'Vaga Aurora'`]]) {
-      Object.assign(state, { watched: false, sources: [], failing: false, companyFails: false })
+      Object.assign(state, { watched: false, sources: [], failing: false, companyFails: false, reloadFails: false })
       calls.length = 0
       await open(hash)
       await until(`${ready} && ${sw}`)
@@ -66,12 +67,14 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
 
       // sem fonte ativa: aviso e caminho até as fontes; com fonte ativa: sem aviso
       check(await run(`${box}.innerText.includes('Nenhuma vaga está sendo buscada aqui')`), `${at} ${name}: sem fonte ativa, o aviso aparece`)
+      check(await run(`${box}.innerText.includes('Adicione uma fonte na página da empresa.') && !${box}.innerText.includes('Adicione abaixo')`), `${at} ${name}: sem fontes, o texto aponta para o link, e não para um formulário que não existe aqui`)
       const href = await run(`${box}.querySelector('a')?.getAttribute('href')`)
       check(href === '#/empresas/c1/fontes', `${at} ${name}: o aviso leva às fontes de vagas`, String(href))
       state.sources = [source(false)]
       await open(hash)
       await until(`${sw}?.checked`)
       check(await run(`${box}.innerText.includes('Nenhuma vaga está sendo buscada aqui')`), `${at} ${name}: com fonte só inativa, o aviso fica`)
+      check(await run(`${box}.innerText.includes('Ative uma fonte para a busca começar.') && !${box}.innerText.includes('Adicione')`), `${at} ${name}: com fonte só inativa, o texto pede para ativar`)
       state.sources = [source(true)]
       await open(hash)
       await until(`${sw}?.checked`)
@@ -89,6 +92,17 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
       await toggle(false)
       await until(`!${sw}.checked && !${sw}.disabled`)
       check(state.watched === false, `${at} ${name}: desligar para de observar`)
+
+      // o PUT dá certo e a recarga falha: a chave fica com o valor salvo
+      state.reloadFails = true
+      await toggle(true)
+      await until(`${box}.innerText.includes('Tentar de novo') && !${sw}.disabled`)
+      check(state.watched === true && await run(`${sw}.checked`), `${at} ${name}: se a recarga falha depois de salvar, a chave mostra o valor salvo`)
+      state.reloadFails = false
+      await open(hash)
+      await until(`${sw}?.checked`)
+      await toggle(false)
+      await until(`!${sw}.checked && !${sw}.disabled`)
 
       // falha: volta ao estado anterior e diz
       state.failing = true
