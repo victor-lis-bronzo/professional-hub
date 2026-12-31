@@ -116,6 +116,10 @@ export function Menu({ items, label = 'Mais ações' }: { items: Action[]; label
 }
 
 /* ---------- peças da fila e do detalhe ---------- */
+// Depois de uma decisão a próxima vaga abre no mesmo lugar: por este tempo (ms), um
+// segundo toque ou tecla ainda é da vaga anterior e não decide nada.
+export const SETTLE = 600
+
 // Topo da fila: um número e o que ele quer dizer.
 export function Head({ n, title, sub }: { n?: number | string; title: string; sub: ReactNode }) {
   return (

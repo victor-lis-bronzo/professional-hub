@@ -5,7 +5,7 @@ import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entr
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { Why, isBelow, pointName } from './Why'
-import { DetailBar, Failure, Group, Head, Icon, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
 
 const decided = [
   { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
@@ -42,9 +42,6 @@ function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): str
   return `${line}. ${job.fit?.size_name ? `${job.fit.size_name}. ` : ''}Chegou ${/^\d/.test(day(job.created_at)) ? 'em ' : ''}${day(job.created_at)}`
 }
 
-// Depois de uma decisão a próxima vaga abre no mesmo lugar: por este tempo (ms), um
-// segundo toque ou tecla ainda é da vaga anterior e não decide nada.
-const SETTLE = 600
 const LIMIT = 100 // o servidor devolve no máximo 100 vagas por situação
 const count = (l: Job[]) => l.length >= LIMIT ? `${LIMIT} ou mais` : l.length
 // Maior compatibilidade primeiro; sem nota por último; empate, a mais nova.

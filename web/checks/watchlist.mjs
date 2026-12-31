@@ -136,6 +136,7 @@ let watchlist = {
 }
 
 let emptyMode = false
+let hold = null // enquanto existir, GET /watchlist espera por ela
 const sourcePosts = []
 const watchPuts = []
 
@@ -197,11 +198,12 @@ async function api(req, url, send) {
       ...watchlist,
       companies: watchlist.companies.map((c) =>
         c.id === watchMatch[1] ? { ...c, watched: parsed.watched, watch_priority: parsed.priority || c.watch_priority } : c,
-      ),
+      ).filter((c) => c.watched || c.sources.length > 0), // como no hub: sem observar e sem fonte, sai da lista
     }
     return send(200, { id: watchMatch[1], watched: parsed.watched, watch_priority: parsed.priority || 'normal' })
   }
   if (url.pathname === '/api/watchlist' && req.method === 'GET') {
+    await hold
     if (emptyMode) {
       return send(200, { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } })
     }
@@ -323,6 +325,35 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     await until(`document.querySelector('.title h1')?.innerText === 'Empresa Aurora'`)
     const detailOverflow = await run(`document.documentElement.scrollWidth > document.documentElement.clientWidth`)
     check(!detailOverflow, `celular ${width}x${height}: detalhe watchlist sem overflow`, String(detailOverflow))
+  }
+
+  // No celular, sempre há volta (#149)
+  const seedWatchlist = structuredClone(watchlist)
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    watchlist = structuredClone(seedWatchlist)
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
+    const back = `(() => { const b = document.querySelector('.read .back'); return !!b && b.getBoundingClientRect().height >= 44 })()`
+    const listShown = `location.hash === '#/empresas/watchlist' && getComputedStyle(document.querySelector('.queue')).display !== 'none'`
+    let free
+    hold = new Promise((ok) => { free = ok })
+    await open('#/empresas/watchlist/c-loja')
+    await until(`document.querySelector('.read')?.innerText.includes('Carregando…')`)
+    check(await run(back), `celular ${width}x${height}: empresa ainda carregando mostra a volta`)
+    free(); hold = null
+    await until(`document.querySelector('.title h1')?.innerText === 'Loja Fictícia S.A.'`)
+
+    await open('#/empresas/watchlist/c-antiga')
+    await until(`document.querySelector('.read')?.innerText.includes('não está mais na watchlist')`)
+    check(await run(back), `celular ${width}x${height}: empresa fora da watchlist mostra a volta`)
+    await run(`document.querySelector('.read .back').click()`)
+    await until(listShown)
+
+    await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Loja Fictícia')).click()`)
+    await until(`document.querySelector('.title h1')?.innerText === 'Loja Fictícia S.A.'`)
+    await run(`${button('Parar de observar')}.click()`)
+    await until(listShown)
+    const left = await run(`document.querySelector('.queue').innerText`)
+    check(left.includes('Empresa Aurora') && !left.includes('Loja Fictícia'), `celular ${width}x${height}: parar de observar empresa sem fonte volta para a watchlist`, left)
   }
 
   // Empty state
