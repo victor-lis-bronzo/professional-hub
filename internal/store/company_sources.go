@@ -250,17 +250,7 @@ func isSourceDue(src CompanySource, priority string, now time.Time) bool {
 	if src.LastCount == 0 && src.UsualCount >= 3 {
 		return true
 	}
-	if src.LastCheckedAt == "" {
-		return true
-	}
-	checkedAt, err := time.Parse("2006-01-02T15:04:05.000Z", src.LastCheckedAt)
-	if err != nil {
-		checkedAt, err = time.Parse(time.RFC3339Nano, src.LastCheckedAt)
-		if err != nil {
-			return true
-		}
-	}
-	return now.Sub(checkedAt) > watchMaxAge(priority)
+	return checkExpired(src, priority, now)
 }
 
 // ListWatchlist lista as fontes ativas do dono, ordenadas por prioridade
@@ -428,31 +418,32 @@ func (r *Repo) RecordSourceCheck(ctx context.Context, id string, ok bool, count 
 		if e != nil {
 			return e
 		}
-		now := r.ts()
-		if ok {
-			usual := count
-			if count == 0 && cur.UsualCount >= 3 {
-				usual = cur.UsualCount
-			}
-			if _, e = q.ExecContext(ctx, `UPDATE company_sources
-				SET last_checked_at = ?, last_result = ?, last_count = ?, usual_count = ?, error_text = ''
-				WHERE owner_id = ? AND id = ?`,
-				now, SourceResultOK, count, usual, r.owner, id); e != nil {
-				return e
-			}
-		} else {
-			cleanErr := strings.TrimSpace(norm.Text(errText))
-			if _, e = q.ExecContext(ctx, `UPDATE company_sources
-				SET last_checked_at = ?, last_result = ?, error_text = ?
-				WHERE owner_id = ? AND id = ?`,
-				now, SourceResultError, cleanErr, r.owner, id); e != nil {
-				return e
-			}
+		if e = r.saveSourceCheck(ctx, q, cur, ok, count, errText); e != nil {
+			return e
 		}
 		src, e = r.getCompanySource(ctx, q, id)
 		return e
 	})
 	return
+}
+
+func (r *Repo) saveSourceCheck(ctx context.Context, q querier, cur CompanySource, ok bool, count int, errText string) error {
+	if !ok {
+		_, err := q.ExecContext(ctx, `UPDATE company_sources
+			SET last_checked_at = ?, last_result = ?, error_text = ?
+			WHERE owner_id = ? AND id = ?`,
+			r.ts(), SourceResultError, norm.Text(errText), r.owner, cur.ID)
+		return err
+	}
+	usual := count
+	if count == 0 && cur.UsualCount >= 3 {
+		usual = cur.UsualCount
+	}
+	_, err := q.ExecContext(ctx, `UPDATE company_sources
+		SET last_checked_at = ?, last_result = ?, last_count = ?, usual_count = ?, error_text = ''
+		WHERE owner_id = ? AND id = ?`,
+		r.ts(), SourceResultOK, count, usual, r.owner, cur.ID)
+	return err
 }
 
 // DeleteCompanySource remove uma fonte de vagas do dono.

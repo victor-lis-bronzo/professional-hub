@@ -11,15 +11,16 @@ import (
 	"net/http"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	cvtemplate "github.com/victor-lis-bronzo/professional-hub/templates/cv"
 )
 
-// New devolve as rotas da API (montadas sob /api).
-func New(s *store.Store, files Blobs) http.Handler {
-	a := &API{store: s, files: files}
+// New devolve as rotas da API (montadas sob /api). col nulo: coletor desligado.
+func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
+	a := &API{store: s, files: files, collector: col}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /criteria", a.repo(a.listCriteria))
 	mux.HandleFunc("POST /criteria", a.repo(a.saveCriteria))
@@ -78,6 +79,8 @@ func New(s *store.Store, files Blobs) http.Handler {
 	mux.HandleFunc("POST /companies/{id}/sources", a.repo(a.addCompanySource))
 	mux.HandleFunc("PATCH /sources/{id}", a.repo(a.updateCompanySource))
 	mux.HandleFunc("DELETE /sources/{id}", a.repo(needMFA(a.deleteCompanySource)))
+	mux.HandleFunc("POST /sources/{id}/check", a.repo(a.withCollector(a.checkSource)))
+	mux.HandleFunc("POST /sources/test", a.repo(a.withCollector(a.testSource)))
 	mux.HandleFunc("GET /watchlist", a.repo(a.getWatchlist))
 	mux.HandleFunc("POST /companies/{id}/links", a.repo(a.addLink))
 	mux.HandleFunc("POST /companies/{id}/files", a.repo(a.uploadFile("company")))
@@ -92,8 +95,9 @@ func New(s *store.Store, files Blobs) http.Handler {
 
 // API reúne os handlers.
 type API struct {
-	store *store.Store
-	files Blobs
+	store     *store.Store
+	files     Blobs
+	collector *collector.Runner
 }
 
 func (a *API) repo(fn func(http.ResponseWriter, *http.Request, *store.Repo)) http.HandlerFunc {

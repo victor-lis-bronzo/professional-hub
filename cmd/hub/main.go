@@ -20,6 +20,7 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/auditlog"
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/blob"
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
@@ -33,6 +34,10 @@ import (
 
 // version é gravada na compilação (ver Makefile).
 var version = "dev"
+
+// collectEvery é de quanto em quanto tempo o coletor procura fontes no prazo. O prazo é da
+// fonte: alta 24 h, normal 72 h.
+const collectEvery = 15 * time.Minute
 
 func main() {
 	if err := run(); err != nil {
@@ -84,6 +89,10 @@ func run() error {
 		loginHandler = api.NewLogin(st, idp, cfg.OwnerID, aud.LoginFailed)
 		publicURL = api.PublicURL(idp)
 	}
+	var col *collector.Runner // nulo: desligado
+	if cfg.Collector {
+		col = collector.NewRunner(collector.NewClient().Fetch)
+	}
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
@@ -93,7 +102,7 @@ func run() error {
 			LoginLimiter: ratelimit.New(30, 0, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
 			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), aud),
-			API:          api.New(st, files),
+			API:          api.New(st, files, col),
 			Static:       static,
 			Audit:        aud,
 			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
@@ -106,6 +115,9 @@ func run() error {
 	defer stop()
 	go purgeTrash(ctx, st, files, time.Duration(cfg.TrashRetentionDays)*24*time.Hour)
 	go aud.Purge(ctx, time.Duration(cfg.AuditRetentionDays)*24*time.Hour)
+	if col != nil {
+		go col.Schedule(ctx, st.ForOwner(cfg.OwnerID), collectEvery)
+	}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
