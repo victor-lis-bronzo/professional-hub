@@ -227,6 +227,7 @@ func (r *Repo) withFit(ctx context.Context, q querier, js ...*Job) error {
 		f := ru.fit(*j, ratingsByCompany[j.CompanyID])
 		j.Fit = &f
 		j.CompanyApplications = appCounts[j.CompanyID]
+		j.PastAttempts = j.CompanyApplications - j.pending
 	}
 	return nil
 }

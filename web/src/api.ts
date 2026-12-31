@@ -73,7 +73,7 @@ export type Job = {
   quality_score?: number; quality_note?: string; quality_origin?: string
   hours_score?: number; hours_note?: string; hours_origin?: string
   benefits_score?: number; benefits_note?: string; benefits_origin?: string
-  company_size?: string; fit?: Fit; company_applications?: number; pending_application?: boolean
+  company_size?: string; fit?: Fit; past_attempts?: number; pending_application?: boolean
   my_score?: number; my_note?: string
   origin: string; status: string; discard_suggested_reason?: string; discard_reason?: string; created_at: string
 }
