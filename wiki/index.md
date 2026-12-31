@@ -127,7 +127,7 @@ updated: 2026-12-31
 - [[2026-12-31-busca-em-lotes-auditaveis]] — Aprovada: o hub corta só o que não está marcado, guarda cada busca, e o Claude trabalha com três frases · fontes: conversa
 
 ## UI Specs
-- [[tela-candidaturas]] — O usuário vê o que falta enviar e o que ainda espera currículo · status: draft
+- [[tela-candidaturas]] — O usuário vê o que falta enviar e o que ainda espera currículo · status: active
 - [[tela-curriculo]] — O usuário decide sobre o que falta, vê o que mudou, baixa o PDF e marca como enviada · status: draft
 - [[tela-nomes-e-enderecos]] — Uma palavra para cada coisa em toda tela, e os endereços novos · status: draft
 - [[tela-para-decidir]] — O usuário lê a opinião e as notas, e aprova ou descarta · status: draft
@@ -234,7 +234,7 @@ updated: 2026-12-31
 - [[andamento-do-curriculo]] — Mostrar o andamento do currículo e por que um não terminou · vertical: vagas · status: completed · issue: #194
 - [[aceitar-tudo-o-que-falta]] — Aceitar de uma vez tudo o que falta em uma vaga · vertical: vagas · status: completed · issue: #195
 - [[curriculo-aponta-o-perfil]] — Ligar cada afirmação do currículo ao item do Perfil · vertical: vagas · status: completed · issue: #196
-- [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: planned · issue: #197
+- [[ui-candidaturas-falta-enviar]] — Candidaturas mostra o que falta enviar e o que espera currículo · vertical: vagas · status: in_progress · issue: #197
 - [[ui-curriculo-no-celular]] — Conferir e enviar um currículo pelo celular · vertical: vagas · status: planned · issue: #198
 - [[mcp-curriculos-das-aprovadas]] — Instruções para fazer todos os currículos aprovados em um pedido · vertical: integracoes · status: planned · issue: #199
 - [[criterios-do-que-quero-ver]] — Guardar o que o usuário quer ver · vertical: vagas · status: planned · issue: #201

@@ -1,7 +1,7 @@
 ---
 title: "Candidaturas mostra o que falta enviar e o que espera currículo"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 197
