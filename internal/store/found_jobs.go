@@ -167,12 +167,17 @@ func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error
 		}
 		fit := ru.fit(Job{CompanyID: cur.CompanyID}, ratingsByCompany[cur.CompanyID])
 
+		via := FoundViaNone // quem foi barrada sem vir do coletor não guardou como foi achada
+		if len(cur.Facts) > 0 {
+			via = FoundViaCollector
+		}
 		res, e := r.createJob(ctx, q, JobInput{
 			Title:       cur.Title,
 			URL:         cur.URL,
 			Description: cur.Description,
 			Location:    cur.Location,
 			Origin:      OriginAgent,
+			FoundVia:    via,
 			CompanyID:   cur.CompanyID,
 		}, ActorUser)
 		if e != nil {
