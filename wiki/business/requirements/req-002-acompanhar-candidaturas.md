@@ -4,13 +4,13 @@ type: requirement
 id: REQ-002
 priority: must
 status: active
-rules: ["[[br-001-candidatura-sempre-tem-vaga]]", "[[br-003-vaga-aceita-varias-candidaturas]]", "[[br-010-agente-marca-candidatura-enviada]]", "[[br-013-candidatura-nova-comeca-pendente]]"]
+rules: ["[[br-001-candidatura-sempre-tem-vaga]]", "[[br-003-vaga-aceita-varias-candidaturas]]", "[[br-010-agente-marca-candidatura-enviada]]", "[[br-013-candidatura-nova-comeca-pendente]]", "[[br-040-vaga-so-vira-candidatada-no-envio]]"]
 tags: [business]
 sources:
   - raw/2026-12-21-pivot-claude-como-cerebro.md
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-30
 ---
 
 # REQ-002 — Acompanhar cada candidatura do envio até o resultado
@@ -23,6 +23,7 @@ updated: 2026-12-21
 - [[br-003-vaga-aceita-varias-candidaturas]] — Uma vaga pode ter mais de uma candidatura quando a empresa permitir nova candidatura.
 - [[br-010-agente-marca-candidatura-enviada]] — O agente pode marcar uma candidatura como enviada quando o usuário disser que a enviou.
 - [[br-013-candidatura-nova-comeca-pendente]] — Toda candidatura registrada com o currículo pronto deve começar na situação "pendente".
+- [[br-040-vaga-so-vira-candidatada-no-envio]] — Uma vaga só deve passar a "candidatada" quando uma candidatura a ela é marcada como enviada.
 
 ## Critérios de aceite
 

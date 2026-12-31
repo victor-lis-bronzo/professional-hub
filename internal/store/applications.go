@@ -119,7 +119,8 @@ type ApplicationResult struct {
 }
 
 // CreateApplication registra uma candidatura "pendente" (BR-013), criando vaga e
-// empresa quando preciso (BR-004). Repetição só avisa (BR-003, BR-006). Tudo
+// empresa quando preciso (BR-004). A situação da vaga não muda: ela só vira
+// "candidatada" no envio (BR-040). Repetição só avisa (BR-003, BR-006). Tudo
 // acontece em uma transação: currículo inválido não deixa vaga nem empresa para trás.
 func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res ApplicationResult, err error) {
 	checked, err := cv.Validate(in.CVData)
@@ -184,11 +185,6 @@ func (r *Repo) CreateApplication(ctx context.Context, in ApplicationInput) (res 
 				Message: fmt.Sprintf("a vaga %q já tem uma candidatura (%s); esta foi registrada mesmo assim", job.Title, p.Status), RelatedID: p.ID})
 		}
 
-		if job.Status != JobApplied {
-			if e = r.setJobStatus(ctx, q, job, JobApplied, actor, "candidatura registrada"); e != nil {
-				return e
-			}
-		}
 		now := r.ts()
 		id := r.newID()
 		if _, e = q.ExecContext(ctx, `INSERT INTO applications
@@ -296,7 +292,8 @@ func (r *Repo) MarkSent(ctx context.Context, id, actor string) (a Application, e
 }
 
 // TransitionApplication muda a situação da candidatura e registra o evento.
-// Ir para "enviada" exige a revisão de ATS aprovada (BR-029) e congela o currículo.
+// Ir para "enviada" exige a revisão de ATS aprovada (BR-029), congela o currículo
+// e passa a vaga para "candidatada" (BR-040).
 func (r *Repo) TransitionApplication(ctx context.Context, id, to, actor, note string) (a Application, err error) {
 	return r.transition(ctx, id, to, actor, note, false)
 }
@@ -345,6 +342,17 @@ func (r *Repo) transition(ctx context.Context, id, to, actor, note string, force
 		}
 		if e = r.addEvent(ctx, q, "candidatura", id, "situacao", cur.Status, to, actor, note); e != nil {
 			return e
+		}
+		if to == AppSent {
+			job, e := r.getJob(ctx, q, cur.JobID)
+			if e != nil {
+				return e
+			}
+			if job.Status != JobApplied {
+				if e = r.setJobStatus(ctx, q, job, JobApplied, actor, "candidatura enviada"); e != nil {
+					return e
+				}
+			}
 		}
 		a, e = r.getApplication(ctx, q, id)
 		return e

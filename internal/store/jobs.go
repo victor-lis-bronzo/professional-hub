@@ -78,12 +78,15 @@ type Job struct {
 	UpdatedAt              string `json:"updated_at"`
 	Fit                    *Fit   `json:"fit,omitempty"` // encaixe nos critérios em uso, calculado na leitura
 	CompanyApplications    int    `json:"company_applications"`
+	// PendingApplication diz que há currículo pronto esperando o usuário enviar.
+	PendingApplication bool `json:"pending_application,omitempty"`
 }
 
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
 	j.quality_score, j.quality_note, j.quality_origin, j.hours_score, j.hours_note, j.hours_origin,
 	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, c.size, j.my_score, j.my_note, j.origin, j.found_via, j.status,
-	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at`
+	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at,
+	EXISTS(SELECT 1 FROM applications p WHERE p.owner_id = j.owner_id AND p.job_id = j.id AND p.status = 'pendente')`
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
 type rowScanner interface{ Scan(dest ...any) error }
@@ -93,7 +96,7 @@ func scanJob(s rowScanner) (Job, error) {
 	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.CompatScore, &j.CompatNote, &j.CompatOrigin,
 		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.HoursScore, &j.HoursNote, &j.HoursOrigin,
 		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.companySize, &j.MyScore, &j.MyNote, &j.Origin, &j.FoundVia, &j.Status,
-		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt)
+		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt, &j.PendingApplication)
 	return j, err
 }
 
@@ -348,10 +351,8 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 		}
 	}
 
+	// toda vaga começa para revisar, mesmo a que entra com uma candidatura: quem decide é o usuário (BR-039)
 	status := JobToReview
-	if origin == OriginApplication {
-		status = JobApplied
-	}
 	now := r.ts()
 	id := r.newID()
 	if _, err = q.ExecContext(ctx, `INSERT INTO jobs
@@ -546,7 +547,7 @@ func validJobStatus(s string) bool {
 
 var jobTransitions = map[string][]string{
 	JobToReview:  {JobApproved, JobDiscarded},
-	JobApproved:  {JobDiscarded, JobApplied, JobToReview},
+	JobApproved:  {JobDiscarded, JobToReview}, // candidatada só pelo envio (BR-040)
 	JobDiscarded: {JobToReview},
 	JobApplied:   {},
 }

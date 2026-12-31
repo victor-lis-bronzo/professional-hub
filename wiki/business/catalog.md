@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md, raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md]
 related: ["[[glossary]]"]
 created: 2026-12-21
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Catálogo de negócio — Professional Hub
@@ -84,12 +84,14 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-036 | [[br-036-nota-da-empresa-e-excecao-da-vaga]] — A nota da empresa deve valer para todas as vagas dela, exceto quando uma vaga tem nota própria para aquele time. | derivation | active |
 | BR-037 | [[br-037-critica-de-outro-setor-nao-barra]] — Uma crítica de outro setor não pode barrar uma vaga. | constraint | active |
 | BR-038 | [[br-038-so-o-usuario-libera-vaga-barrada]] — Só o usuário pode liberar uma vaga barrada pela nota da empresa. | constraint | active |
+| BR-039 | [[br-039-so-o-usuario-decide-a-vaga]] — Só o usuário pode aprovar ou descartar uma vaga. | constraint | active |
+| BR-040 | [[br-040-vaga-so-vira-candidatada-no-envio]] — Uma vaga só deve passar a "candidatada" quando uma candidatura a ela é marcada como enviada. | derivation | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
 |---|---|---|---|---|
-| REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006, BR-033, BR-034 | active |
-| REQ-002 | [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado | must | BR-001, BR-003, BR-010, BR-013 | active |
+| REQ-001 | [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou | must | BR-007, BR-009, BR-011, BR-012, BR-006, BR-033, BR-034, BR-039 | active |
+| REQ-002 | [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado | must | BR-001, BR-003, BR-010, BR-013, BR-040 | active |
 | REQ-003 | [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser | must | BR-007, BR-022, BR-035 | active |
 | REQ-004 | [[req-004-consultar-pesquisa-da-empresa]] — Guardar a pesquisa sobre cada empresa junto das vagas | should | BR-002, BR-005 | active |
 | REQ-005 | [[req-005-registrar-candidatura-de-vaga-externa]] — Registrar uma candidatura a uma vaga que achei fora do hub | must | BR-001, BR-004, BR-005, BR-006 | active |

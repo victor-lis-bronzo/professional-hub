@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[catalog]]", "[[usuario]]", "[[empresa-contratante]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-30
 ---
 
 # Acompanhamento de candidaturas
@@ -39,7 +39,7 @@ flowchart LR
 ## Passos e regras aplicadas
 | # | Passo | Quem | Regras |
 |---|---|---|---|
-| 1 | Marcar como enviada | [[agente-de-ia]] ou [[usuario]] | [[br-010-agente-marca-candidatura-enviada]] |
+| 1 | Marcar como enviada; a vaga passa a "candidatada" | [[agente-de-ia]] ou [[usuario]] | [[br-010-agente-marca-candidatura-enviada]], [[br-040-vaga-so-vira-candidatada-no-envio]] |
 | 2 | Registrar cada resposta da empresa, com data, e como foi cada etapa (anotações do processo, por [[usuario]] ou [[agente-de-ia]]) | [[usuario]] ou [[agente-de-ia]] | — |
 | 3 | Nova candidatura à mesma vaga, se a empresa permitir | [[usuario]] | [[br-003-vaga-aceita-varias-candidaturas]] |
 | 4 | Candidatura nova nasce pendente | hub | [[br-013-candidatura-nova-comeca-pendente]] |

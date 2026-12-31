@@ -10,7 +10,7 @@ github_issue: 8
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: ["[[modelo-de-dominio]]", "[[pipeline-de-vagas]]"]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-30
 ---
 
 # Modelar empresa, vaga e candidatura
@@ -43,4 +43,4 @@ Base de dados do hub. Ver [[modelo-de-dominio]] e [[pipeline-de-vagas]].
 - Eventos de situação datados (ULID monotônico) para vaga e candidatura; transições validadas por matriz.
 - Testes cobrem BR-001 a BR-006, BR-008, BR-010 a BR-013, isolamento entre dois donos (inclusive por SQL direto), atomicidade e ordenação de ids.
 - **Portabilidade:** esquema com tipos estritos, ids em texto e sem recursos exclusivos do SQLite (teste-guarda). **Não foi executado em Postgres** (indisponível no ambiente); a palavra `STRICT` precisa ser removida na migração futura.
-- Decisões tomadas aqui, a confirmar com o usuário: vaga de origem `manual` também começa `para_revisar`; ao registrar candidatura a vaga em qualquer situação, a vaga vira `candidatada`; limiar de nome parecido = 0,85 (pergunta já aberta no catálogo).
+- Decisões tomadas aqui, a confirmar com o usuário: vaga de origem `manual` também começa `para_revisar`; ao registrar candidatura a vaga em qualquer situação, a vaga vira `candidatada` (revisto em 2026-12-30: só no envio, ver [[vaga-candidatada-so-no-envio]]); limiar de nome parecido = 0,85 (pergunta já aberta no catálogo).
