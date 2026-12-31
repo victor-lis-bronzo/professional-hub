@@ -18,12 +18,13 @@ updated: 2026-12-30
 Issue #24 e o alarme da #19. Hoje os alertas só aparecem no log do servidor.
 
 ## Critérios de aceite
-- [ ] Falhas repetidas de login geram um aviso externo, com intervalo mínimo entre avisos.
-- [ ] Falha do backup agendado gera um aviso.
-- [ ] Memória ou swap altos de forma constante geram um aviso; um pico isolado, não.
-- [ ] Falha ao publicar o aviso não derruba o hub nem o backup.
-- [ ] O aviso não leva segredo nem dado pessoal, e o endereço do tópico fica só no servidor.
-- [ ] Sem tópico configurado, o servidor funciona como hoje.
+- [x] Falhas repetidas de login geram um aviso externo, com intervalo mínimo entre avisos.
+- [x] Falha do backup agendado gera um aviso.
+- [x] Memória ou swap altos de forma constante geram um aviso; um pico isolado, não.
+- [x] Falha ao publicar o aviso não derruba o hub nem o backup.
+- [x] O aviso não leva segredo nem dado pessoal, e o endereço do tópico fica só no servidor.
+- [x] Sem tópico configurado, o servidor funciona como hoje.
+- [ ] Ativado no servidor com o `install.sh` da tag que o contenha, com um aviso real recebido.
 
 ## Notas
 - Sem agente do CloudWatch ([[2026-12-21-hospedar-em-ec2]]).
