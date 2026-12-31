@@ -222,7 +222,7 @@ export function SourceForm({
 
 // Salvar a observação de uma empresa. Quem usa decide o que fazer depois (onChanged); em erro, a
 // chave volta sozinha (ela é controlada por `watched`) e a mensagem fica em `error`.
-export function useCompanyWatch(companyId: string, onChanged: (msg?: string) => void) {
+export function useCompanyWatch(companyId: string, onChanged: (msg?: string, saved?: { watched: boolean; priority: WatchPriority }) => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const update = (watched: boolean, priority: WatchPriority) => {
@@ -230,7 +230,7 @@ export function useCompanyWatch(companyId: string, onChanged: (msg?: string) => 
     setBusy(true)
     setError('')
     call('PUT', `/companies/${companyId}/watch`, { watched, priority })
-      .then(() => onChanged(watched ? undefined : 'Empresa removida da watchlist.'))
+      .then(() => onChanged(watched ? undefined : 'Empresa removida da watchlist.', { watched, priority }))
       .catch((err: Error) => setError(`Não foi possível salvar: ${err.message}`))
       .finally(() => setBusy(false))
   }
@@ -248,12 +248,12 @@ export function WatchSwitch({ watched, priority, watch }: { watched: boolean; pr
 }
 
 // Aviso de empresa observada sem fonte ativa. Só aparece com as fontes carregadas.
-function NoActiveSource({ sources, children }: { sources: WatchlistSource[]; children?: React.ReactNode }) {
+function NoActiveSource({ sources, elsewhere, children }: { sources: WatchlistSource[]; elsewhere?: boolean; children?: React.ReactNode }) {
   return (
     <div className="note" style={{ marginTop: 16 }}>
       <div>
         <b>Nenhuma vaga está sendo buscada aqui</b>
-        <p>{sources.length === 0 ? 'Adicione abaixo a página onde a empresa publica vagas.' : 'Ative uma fonte para a busca começar.'}</p>
+        <p>{sources.length === 0 ? (elsewhere ? 'Adicione uma fonte na página da empresa.' : 'Adicione abaixo a página onde a empresa publica vagas.') : 'Ative uma fonte para a busca começar.'}</p>
         {children}
       </div>
     </div>
@@ -282,7 +282,11 @@ export function CompanyWatch({ companyId }: { companyId: string }) {
     load(() => alive)
     return () => { alive = false }
   }, [load, attempt])
-  const watch = useCompanyWatch(companyId, () => load(() => true))
+  // aplica o valor salvo assim que o PUT responde: se a recarga falhar, a chave não volta ao estado antigo
+  const watch = useCompanyWatch(companyId, (_msg, saved) => {
+    if (saved) setState((s) => (s && s.id === companyId ? { ...s, ...saved } : s))
+    load(() => true)
+  })
   const mine = state?.id === companyId ? state : null
 
   return (
@@ -291,7 +295,7 @@ export function CompanyWatch({ companyId }: { companyId: string }) {
       <Failure text={watch.error} />
       <LoadFailure error={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       {mine?.watched && mine.sources && !mine.sources.some((s) => s.active) && (
-        <NoActiveSource sources={mine.sources}><a href={`#/empresas/${companyId}/fontes`}>Ver as fontes de vagas</a></NoActiveSource>
+        <NoActiveSource sources={mine.sources} elsewhere><a href={`#/empresas/${companyId}/fontes`}>Ver as fontes de vagas</a></NoActiveSource>
       )}
     </section>
   )
