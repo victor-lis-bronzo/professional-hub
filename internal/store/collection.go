@@ -12,7 +12,8 @@ import (
 )
 
 // CollectedJob é uma vaga lida pelo coletor, com a ficha já em JSON. Reason diz por que
-// ela foi filtrada; vazio, ela é nova.
+// ela foi cortada, e CutKind o tipo do corte; vazios, ela é nova. InDoubt: o título não diz
+// a área (BR-048).
 type CollectedJob struct {
 	Title       string
 	URL         string
@@ -20,6 +21,8 @@ type CollectedJob struct {
 	Description string
 	Facts       string
 	Reason      string
+	CutKind     string
+	InDoubt     bool
 }
 
 // SourcesToCollect lista as fontes que o coletor deve ler agora, da leitura mais antiga para
@@ -107,11 +110,11 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, jobs []Col
 			}
 			// o agente pode ter registrado a mesma vaga durante a leitura
 			if _, e = q.ExecContext(ctx, `INSERT INTO found_jobs
-				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, source_id, facts, created_at, updated_at)
-				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?
+				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, created_at, updated_at)
+				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
 				WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
 				ON CONFLICT (owner_id, url_key) DO NOTHING`,
-				r.newID(), r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, src.ID, j.Facts, now, now,
+				r.newID(), r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, now, now,
 				r.owner, key); e != nil {
 				return e
 			}

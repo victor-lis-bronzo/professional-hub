@@ -170,7 +170,7 @@ func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, re
 	if err != nil {
 		return err
 	}
-	conditions, err := activeConditions(ctx, repo)
+	prefs, err := repo.Preferences(ctx)
 	if err != nil {
 		return err
 	}
@@ -185,27 +185,13 @@ func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, re
 		if err != nil {
 			return err
 		}
+		cut, inDoubt := Filter(p, f, prefs)
 		jobs = append(jobs, store.CollectedJob{Title: p.Title, URL: p.URL, Location: f.Location.Value, Description: p.Text,
-			Facts: string(b), Reason: Filter(p, f, conditions)})
+			Facts: string(b), Reason: cut.Reason, CutKind: cut.Kind, InDoubt: inDoubt})
 	}
 	if !reading.Complete {
 		log.Printf("coletor: fonte %s lida pela metade: %s", sourceID, reading.Reason)
 		return repo.RecordPartialCollection(ctx, sourceID, len(postings), reading.Announced, jobs)
 	}
 	return repo.RecordCollection(ctx, sourceID, len(postings), jobs)
-}
-
-// activeConditions junta os critérios obrigatórios em uso; o de tamanho não barra (BR-034).
-func activeConditions(ctx context.Context, repo *store.Repo) (Conditions, error) {
-	criteria, err := repo.ActiveCriteria(ctx)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return Conditions{}, err
-	}
-	var params []json.RawMessage
-	for _, c := range criteria {
-		if c.Role == store.RoleRequired {
-			params = append(params, c.Params)
-		}
-	}
-	return ConditionsFrom(params...), nil
 }

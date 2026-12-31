@@ -69,6 +69,9 @@ A candidatura guarda, em JSON, a origem de cada afirmação do currículo no per
 ## O que o usuário quer ver (2026-12-31)
 Migração 0029. `preferences` tem um registro por dono (`owner_id`), com as escolhas em JSON (`data`), criado no primeiro salvamento; sem linha, o hub responde o equivalente dos cortes de hoje. `preferences_history` guarda, a cada mudança, a ação (`salvo` ou `desfeito`), o antes e o depois (`before_data`, `after_data`), o autor (`actor`: `agente`, `usuario` ou `sistema`), o motivo (`reason`) e a data (`created_at`), o que permite desfazer ([[criterios-de-corte]]).
 
+## Corte como dado (2026-12-31)
+Migração 0030. `found_jobs` ganha `cut_kind` (`area`, `nivel`, `contrato` ou `lugar`; vazio quando o hub não cortou) e `in_doubt` (0 ou 1: a vaga passou, mas o título não diz a área). A frase com a palavra do anúncio continua em `reason`. Trazer a vaga de volta apaga o motivo e mantém `cut_kind`: uma `nova` com tipo de corte foi trazida de volta. Se o agente depois a recusar, o tipo é apagado. Vagas cortadas antes da migração ficam sem tipo ([[criterios-de-corte]], [[br-047-anuncio-com-opcao-desmarcada-e-cortado]], [[br-048-titulo-em-duvida-fica-visivel]]).
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
 
