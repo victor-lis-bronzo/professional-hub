@@ -61,6 +61,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     await until(`!!document.querySelector('[data-row="vazia"]')`)
     await run(`${button('Mostrar')}?.click()`) // a tela guarda o grupo aberto
     await until(`!!document.querySelector('[data-row="encerrada"]')`)
+    await until(`${JSON.stringify(Object.keys(expected))}.every((id) => document.querySelector('[data-row="' + id + '"] .me b')?.textContent)`)
     for (const [id, text] of Object.entries(expected)) {
       const got = await run(`document.querySelector('[data-row="${id}"] .me b').textContent`)
       check(got === text, `${size}: linha "${id}" mostra ${id === 'proxima' || id === 'longe' ? 'dia e hora' : text}`, got)
@@ -70,6 +71,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     // a página anuncia a mesma etapa
     await open('#/candidaturas/proxima')
     await until(`document.querySelector('.read h1')?.innerText === 'Vaga proxima'`)
+    await until(`document.querySelector('.read')?.innerText.includes(${JSON.stringify(`${short(soon)}, às 14h`)})`)
     check((await run(`document.querySelector('.read').innerText`)).includes(`${short(soon)}, às 14h`), `${size}: a página anuncia a mesma etapa`)
 
     // etiquetas da revisão
