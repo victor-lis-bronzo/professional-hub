@@ -29,6 +29,9 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("POST /criteria/{id}/deactivate", a.repo(a.setCriteriaActive(false)))
 	mux.HandleFunc("GET /criteria/{id}/history", a.repo(a.criteriaHistory))
 	mux.HandleFunc("POST /criteria/{id}/undo", a.repo(a.undoCriteria))
+	mux.HandleFunc("GET /preferences", a.repo(a.getPreferences))
+	mux.HandleFunc("PUT /preferences", a.repo(a.savePreferences))
+	mux.HandleFunc("POST /preferences/undo", a.repo(a.undoPreferences))
 	a.profileRoutes(mux)
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
 	mux.HandleFunc("GET /jobs/{id}", a.repo(a.getJob))
@@ -548,4 +551,37 @@ func (a *API) deleteNote(w http.ResponseWriter, r *http.Request, repo *store.Rep
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) getPreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	p, err := repo.Preferences(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, p)
+}
+
+// savePreferences recebe o registro inteiro: grupo ausente conta como sem nenhuma opção.
+func (a *API) savePreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var in store.PreferencesInput
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&in); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	p, err := repo.SavePreferences(r.Context(), in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, p)
+}
+
+func (a *API) undoPreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	p, err := repo.UndoPreferences(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, p)
 }
