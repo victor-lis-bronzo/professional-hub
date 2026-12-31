@@ -26,14 +26,15 @@ Periodic run that fills `found_jobs` and updates source status.
 ## Resultado
 - **Migration 0024:** `found_jobs` ganha `source_id`, que volta a ser nulo se a fonte for apagada, e `facts`, a ficha em JSON.
 - **Agendamento:** a cada 15 minutos o hub procura fontes no prazo e lê uma por vez. Só entra fonte ativa, de empresa observada e com leitor.
-- **Prazo:** alta 24 h, normal 72 h, contado da última verificação, também quando ela deu erro. A leitura começa até 30 minutos antes, para a fonte não aparecer como vencida enquanto espera a vez. Assim uma fonte quebrada não é chamada a cada rodada. "Verificar agora" não espera o prazo.
+- **Prazo:** alta 24 h, normal 72 h, contado da última verificação. Depois de um erro, a nova tentativa é em 24 h, em qualquer prioridade. A leitura começa até 30 minutos antes, para a fonte não aparecer como vencida enquanto espera a vez. Assim uma fonte quebrada não é chamada a cada rodada. "Verificar agora" não espera o prazo.
 - **Repetição:** vaga que já está em `jobs` ou `found_jobs`, pelo `url_key`, é ignorada; a da lixeira também. A ficha só é montada para as novas.
 - **Gravação:** a leitura da rede termina antes de abrir a transação; as vagas e a situação da fonte entram juntas.
 - **Falha:** o texto do erro fica na fonte, e as outras seguem. Uma vaga com endereço inválido é erro da fonte inteira. Se quem pediu desiste no meio, nada é registrado.
 - **API:** `POST /sources/{id}/check` devolve a fonte com a situação dela, mesmo quando a plataforma falha. `POST /sources/test` devolve `platform` e `count`, sem guardar nada; em página própria, `count` é nulo.
 - **Chave:** `HUB_COLLECTOR=0` desliga o agendamento e as duas chamadas (409). O padrão é ligado.
 
-## Decisão do usuário (2026-12-31)
+## Decisões do usuário (2026-12-31)
+- Depois de um erro, tentar de novo em até 24 h: uma falha passageira não deixa uma fonte normal três dias sem leitura.
 - Fonte que costuma ter 1 ou 2 vagas e cai a zero não é "vazia suspeita". O mínimo continua 3: preencher as poucas vagas é comum, e o aviso seria quase sempre falso.
 
 ## Limites conhecidos

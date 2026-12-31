@@ -23,8 +23,8 @@ type CollectedJob struct {
 const collectAhead = 30 * time.Minute
 
 // SourcesToCollect lista as fontes que o coletor deve ler agora: ativas, de empresa
-// observada, com leitor e no prazo da prioridade (alta 24 h, normal 72 h). Erro e vazia
-// suspeita não adiantam a leitura: a fonte quebrada seria chamada a cada rodada.
+// observada, com leitor e no prazo da prioridade (alta 24 h, normal 72 h). Depois de um
+// erro, o prazo é de 24 h para todas: nem a cada rodada, nem três dias sem leitura.
 func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err error) {
 	all, err := r.ListWatchlist(ctx, false)
 	if err != nil {
@@ -32,7 +32,11 @@ func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err e
 	}
 	soon := r.s.now().UTC().Add(collectAhead)
 	for _, e := range all {
-		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.CompanySource, e.WatchPriority, soon) {
+		deadline := e.WatchPriority
+		if e.LastResult == SourceResultError {
+			deadline = WatchPriorityHigh
+		}
+		if e.Watched && e.Platform != SourcePlatformPage && checkExpired(e.CompanySource, deadline, soon) {
 			out = append(out, e.CompanySource)
 		}
 	}

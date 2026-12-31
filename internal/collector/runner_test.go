@@ -193,6 +193,21 @@ func TestFalhaDeUmaFonteNaoParaAsOutras(t *testing.T) {
 	}
 }
 
+// Uma falha passageira não pode deixar a fonte de prioridade normal três dias sem leitura.
+func TestErroTentaDeNovoEm24Horas(t *testing.T) {
+	h := newHub(t)
+	h.source("Brisa", "https://jobs.lever.co/brisa", store.WatchPriorityNormal)
+	h.b.fail["brisa"] = ErrTooLarge
+	h.collect()
+	for _, want := range []int{0, 1} {
+		h.b.asked = nil
+		h.now = h.now.Add(13 * time.Hour)
+		if h.collect(); len(h.b.asked) != want {
+			t.Errorf("leituras = %d, quer %d", len(h.b.asked), want)
+		}
+	}
+}
+
 // Uma vaga que o hub não consegue guardar também é erro daquela fonte, e só dela.
 func TestVagaIlegivelEErroDaFonte(t *testing.T) {
 	h := newHub(t)
