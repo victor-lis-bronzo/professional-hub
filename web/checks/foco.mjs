@@ -7,7 +7,7 @@ const at = '2026-12-01T12:00:00Z'
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1)
 const score = (n) => ({ id: 'n' + n, score: n, scope: 'geral', actor: 'agente', created_at: at })
 const companies = range(14).map((n) => ({
-  id: 'c' + n, name: `Empresa Aurora ${n}`, is_target: false, watched: true, watch_priority: 'normal', job_count: 1, application_count: 0,
+  id: 'c' + n, name: `Empresa Aurora ${n}`, watched: true, watch_priority: 'normal', job_count: 1, application_count: 0,
   ratings: { horario: score(5), beneficios: score(8), qualidade: score(8) },
 }))
 const jobs = range(14).map((n) => ({
@@ -73,7 +73,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   // no computador a primeira abre sozinha, sem levar o foco; e clicar mantém o foco na linha
   await size(1440, 900)
-  for (const [name, hash] of lists.filter(([n]) => n !== 'Empresas')) {
+  for (const [name, hash] of lists) {
     await open(hash)
     await until(`!!document.querySelector('.has-item .read h1')`)
     await sleep(50)

@@ -73,7 +73,6 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("DELETE /companies/{id}/ratings/{kind}", a.repo(a.clearCompanyRating))
 	mux.HandleFunc("PUT /companies/{id}/my-rating", a.repo(a.rateCompanyMine))
 	mux.HandleFunc("DELETE /companies/{id}/my-rating", a.repo(a.clearCompanyMine))
-	mux.HandleFunc("PUT /companies/{id}/target", a.repo(a.setCompanyTarget))
 	mux.HandleFunc("PUT /companies/{id}/watch", a.repo(a.setCompanyWatch))
 	mux.HandleFunc("POST /companies/{id}/merge", a.repo(needMFA(a.mergeCompanies)))
 	mux.HandleFunc("POST /companies/{id}/sources", a.repo(a.addCompanySource))

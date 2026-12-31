@@ -22,11 +22,8 @@ func TestConsultarVagasSegueDasMaisNovas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n == 0 { // a mais antiga tem candidatura pendente e é de empresa-alvo
+		if n == 0 { // a mais antiga tem candidatura pendente
 			candidatar(t, e, res.Job.ID)
-			if _, err := r.SetCompanyTarget(ctx, res.Job.CompanyID, true); err != nil {
-				t.Fatal(err)
-			}
 			continue
 		}
 		want = append(want, res.Job.ID)

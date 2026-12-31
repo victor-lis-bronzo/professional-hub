@@ -458,7 +458,7 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_empresa", Annotations: ro("Consultar empresa"),
-		Description: "Devolve o que o hub já sabe sobre uma empresa (por company_id ou company_name): notas atuais com escopo, origem e data, tamanho, se é empresa-alvo, vagas passadas, candidaturas com situação e fontes de vagas, inclusive as inativas (sources). Chame antes de pesquisar a empresa de novo."},
+		Description: "Devolve o que o hub já sabe sobre uma empresa (por company_id ou company_name): notas atuais com escopo, origem e data, tamanho, se é observada, vagas passadas, candidaturas com situação e fontes de vagas, inclusive as inativas (sources). Chame antes de pesquisar a empresa de novo."},
 		handle(s, func(ctx context.Context, r *store.Repo, in consultarEmpresaIn) (any, error) {
 			d, err := r.GetCompanyDetail(ctx, in.CompanyID, in.CompanyName)
 			if err != nil {

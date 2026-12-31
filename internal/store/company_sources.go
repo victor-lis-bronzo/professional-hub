@@ -257,7 +257,7 @@ func isSourceDue(src CompanySource, priority string, now time.Time) bool {
 	return checkExpired(src.LastCheckedAt, priority, now)
 }
 
-// ListWatchlist lista as fontes ativas do dono, ordenadas por prioridade
+// ListWatchlist lista as fontes ativas das empresas observadas do dono, ordenadas por prioridade
 // (alta primeiro) e pela verificação mais antiga (nunca verificadas primeiro).
 // Com onlyDue, devolve apenas as fontes que precisam ser verificadas.
 func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []WatchlistEntry, err error) {
@@ -270,7 +270,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			c.name, c.watch_priority, c.watched
 			FROM company_sources s
 			JOIN companies c ON c.owner_id = s.owner_id AND c.id = s.company_id
-			WHERE s.owner_id = ? AND s.active = 1
+			WHERE s.owner_id = ? AND s.active = 1 AND c.watched = 1
 			ORDER BY CASE WHEN c.watch_priority = ? THEN 0 ELSE 1 END,
 				s.last_checked_at ASC,
 				s.id ASC`, r.owner, WatchPriorityHigh)
@@ -474,7 +474,6 @@ type WatchlistSource struct {
 type WatchlistCompany struct {
 	ID            string            `json:"id"`
 	Name          string            `json:"name"`
-	IsTarget      bool              `json:"is_target"`
 	Watched       bool              `json:"watched"`
 	WatchPriority string            `json:"watch_priority"`
 	Status        string            `json:"status"`
@@ -510,7 +509,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 	out.Companies = []WatchlistCompany{}
 	now := r.s.now().UTC()
 	err = r.read(ctx, func(q querier) error {
-		rows, e := q.QueryContext(ctx, `SELECT c.id, c.name, c.is_target, c.watched, c.watch_priority
+		rows, e := q.QueryContext(ctx, `SELECT c.id, c.name, c.watched, c.watch_priority
 			FROM companies c
 			WHERE c.owner_id = ? AND (c.watched = 1 OR EXISTS (
 				SELECT 1 FROM company_sources s WHERE s.owner_id = c.owner_id AND s.company_id = c.id
@@ -526,11 +525,10 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 		idxByID := map[string]int{}
 		for rows.Next() {
 			var wc WatchlistCompany
-			var isTarget, watched int
-			if e := rows.Scan(&wc.ID, &wc.Name, &isTarget, &watched, &wc.WatchPriority); e != nil {
+			var watched int
+			if e := rows.Scan(&wc.ID, &wc.Name, &watched, &wc.WatchPriority); e != nil {
 				return e
 			}
-			wc.IsTarget = isTarget == 1
 			wc.Watched = watched == 1
 			wc.Sources = []WatchlistSource{}
 			idxByID[wc.ID] = len(out.Companies)
@@ -564,7 +562,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 				Status:        st,
 			})
 			rawByCompany[src.CompanyID] = append(rawByCompany[src.CompanyID], src)
-			if src.Active {
+			if src.Active && out.Companies[i].Watched { // sem observar, ninguém visita: não conta nem é problema
 				out.Totals.Sources++
 				if isSourceProblem(st) {
 					out.Totals.Problems++

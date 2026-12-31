@@ -3,9 +3,10 @@ import { DecideViews } from './Collected'
 import { CopyContext } from './CopyContext'
 import { FactSheet } from './FactSheet'
 import { Files } from './Files'
-import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
+import { call, type CompanyDetail, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
+import { Research } from './Research'
 import { Why, isBelow, pointName } from './Why'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
 
@@ -21,7 +22,6 @@ const groups = [
   { key: 'confirmar', label: 'Falta confirmar' }, { key: 'abaixo', label: 'Abaixo do mínimo' },
 ] as const
 const groupOf = (j: Job) => j.pending_application ? 'pronto' : j.fit?.group ?? 'unico'
-const passed = (j: Job) => ['unico', 'primeiro', 'depois'].includes(groupOf(j))
 
 function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): string {
   const parts: string[] = [company.name]
@@ -40,7 +40,6 @@ function headerMeta(job: Job, company: JobDetail['company'], entry?: Entry): str
   else if (/\bpleno\b/i.test(mustText)) parts.push('pleno')
   else if (/\bs[êe]nior\b/i.test(mustText)) parts.push('sênior')
   const line = parts.join(', ')
-  if (company.is_target) return `${line}. Alvo`
   return `${line}. ${job.fit?.size_name ? `${job.fit.size_name}. ` : ''}Chegou ${/^\d/.test(day(job.created_at)) ? 'em ' : ''}${day(job.created_at)}`
 }
 
@@ -62,7 +61,6 @@ const eventNote = (e: JobDetail['events'][number]) => e.note && !['candidatura r
 
 export default function JobsPage({ focusId }: { focusId?: string }) {
   const [lists, setLists] = useState<Lists>({})
-  const [targetIds, setTargetIds] = useState<Set<string>>(() => new Set())
   const [detail, setDetail] = useState<JobDetail | null>(null)
   const [companyDetail, setCompanyDetail] = useState<CompanyDetail | null>(null)
   const [error, setError] = useState('')
@@ -87,16 +85,14 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const run = ++round.current
     const get = (q: string) => call<{ jobs: Job[] }>('GET', '/jobs?' + q).then((d) => d.jobs)
     try {
-      const [review, suggested, companies, ...rest] = await Promise.all([
+      const [review, suggested, ...rest] = await Promise.all([
         get('status=para_revisar'),
         get('suggested_discard=1'),
-        call<{ companies?: CompanySummary[] }>('GET', '/companies').then((d) => d.companies ?? []).catch(() => [] as CompanySummary[]),
         ...decided.map((d) => get('status=' + d.key)),
       ])
       if (run !== round.current) return
       const next: Lists = { novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore) }
       decided.forEach((d, i) => { next[d.key] = rest[i].filter((j) => !j.discard_suggested_reason) })
-      setTargetIds(new Set(companies.filter((c) => c.is_target).map((c) => c.id)))
       setLists(next); setLoaded(true); setListError(null)
     } catch (e) { if (run === round.current) setListError(e as Error) }
   }, [])
@@ -126,11 +122,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
   }, [detail])
 
-  const isAlvo = (j: Job) => passed(j) && targetIds.has(j.company_id)
-  const alvoItems = (lists.novas ?? []).filter(isAlvo)
   const ready = (lists.novas ?? []).filter((j) => groupOf(j) === 'pronto')
-  const nonAlvoNovas = (lists.novas ?? []).filter((j) => !isAlvo(j))
-  const fresh = [...ready, ...alvoItems, ...groups.slice(1).flatMap((g) => nonAlvoNovas.filter((j) => groupOf(j) === g.key))], suggested = lists.sugeridas ?? []
+  const fresh = groups.flatMap((g) => (lists.novas ?? []).filter((j) => groupOf(j) === g.key)), suggested = lists.sugeridas ?? []
   const queue = [...fresh, ...suggested]
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
@@ -281,16 +274,15 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
           sub={!loaded ? (listError ? '' : 'Carregando…') : queue.length === 0 ? 'Fila em dia' : (<>
-            <span className="only-wide">{alvoItems.length > 0 ? 'Empresas-alvo primeiro, depois a nota' : fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
-            <span className="only-compact">{alvoItems.length > 0 ? `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${alvoItems.length} de ${alvoItems.length === 1 ? 'empresa-alvo' : 'empresas-alvo'}` : `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
+            <span className="only-wide">{fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
+            <span className="only-compact">{`${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
           </>)} />
         <DecideViews view="decidir" n={loaded ? queue.length : undefined} />
         {!focusId && <Failure text={error} />}
         <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
         <Group title={groups[0].label} count={count(ready)}>{ready.map(row)}</Group>
-        <Group title="Empresas-alvo" count={count(alvoItems)}>{alvoItems.map(row)}</Group>
         {groups.slice(1).map((g) => {
-          const items = nonAlvoNovas.filter((j) => groupOf(j) === g.key)
+          const items = fresh.filter((j) => groupOf(j) === g.key)
           const names = g.key === 'primeiro' || g.key === 'depois' ? [...new Set(items.map((j) => j.fit?.size_name || 'Outro tamanho'))] : []
           return <Group key={g.key} title={g.label} sub={list(names)} count={count(items)}>{items.map(row)}</Group>
         })}
@@ -372,19 +364,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 <section>
                   <h2>A vaga</h2>
                   <p className="long">{job.description || 'Sem descrição. Abra o anúncio para ler.'}</p>
-                  {apps.length > 0 && <p>{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
+                  {apps.length > 0 && <p className="taps">{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
                 </section>
-                <section id="fontes">
-                  <h2>Pesquisa da empresa</h2>
-                  {detail.company.notes && <p className="long">{detail.company.notes}</p>}
-                  <ul className="links">
-                    {(detail.company.links ?? []).map((l) => (
-                      <li key={l.id}><a href={l.url} target="_blank" rel="noreferrer noopener">{l.label}</a>
-                        <button className="ghost red icon" aria-label={`Remover o link ${l.label}`} onClick={() => removeLink(l)}><Icon name="trash" /></button></li>
-                    ))}
-                    {!detail.company.notes && !(detail.company.links ?? []).length && <li className="none">Sem pesquisa registrada.</li>}
-                  </ul>
-                </section>
+                <Research id="fontes" notes={detail.company.notes} links={detail.company.links} onRemove={removeLink} />
               </div>
               <div className="pair">
                 <section>

@@ -169,7 +169,10 @@ func TestSugerirFonteHiddenUntilUserActivates(t *testing.T) {
 		}
 	}
 
-	// Usuário ativa a fonte.
+	// Usuário observa a empresa e ativa a fonte.
+	if _, err := r.SetCompanyWatch(ctx, j.Company.ID, true, "", store.ActorUser); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := r.SetCompanySourceActive(ctx, srcID, true, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
@@ -229,6 +232,14 @@ func TestAgenteCuidaDaWatchlistAPedido(t *testing.T) {
 	}
 	if c = e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": false}); c["watched"] != false {
 		t.Errorf("parar de observar: %v", c)
+	}
+	// parar de observar basta: a fonte continua ativa, mas ninguém a visita
+	if got := watchlist(); len(got) != 0 {
+		t.Errorf("fonte de empresa não observada na watchlist: %v", got)
+	}
+	e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true})
+	if got := watchlist(); len(got) != 1 {
+		t.Errorf("voltar a observar deveria trazer a fonte de volta: %v", got)
 	}
 	e.mustCall(t, "ativar_fonte", map[string]any{"source_id": id, "active": false})
 	if got := watchlist(); len(got) != 0 {

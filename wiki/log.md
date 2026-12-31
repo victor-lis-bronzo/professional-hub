@@ -432,6 +432,12 @@ type: log
 ## [2026-12-31] implement | foco ao abrir, voltar e fechar diálogos
 - Entregue [[ui-foco-ao-abrir-e-voltar]] (#152). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
 
+## [2026-12-31] implement | lista e ficha de Empresas
+- Entregue [[ui-empresas-lista-e-ficha]] (#151, #155, #156, #157). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900. O usuário decidiu que "Ver as fontes" leva à pesquisa da empresa.
+
+## [2026-12-31] implement | ativar e desativar fontes na tela
+- Entregue [[ui-ativar-fontes]] (#138). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900. O usuário decidiu mostrar quem mudou a fonte por último.
+
 ## [2026-12-31] implement | coletadas entregues ao agente
 - Concluída: [[coletor-mcp-entrega-para-avaliacao]] (issue #108): `consultar_coletadas`, `dispensar_coletada`, `registrar_vaga` com `found_id`, protocolo em três passos, migration 0025 e correção da limpeza da lixeira. Atualizadas: [[integracoes-e-mcp]], [[pipeline-de-vagas]].
 
@@ -445,3 +451,6 @@ type: log
 ## [2026-12-31] grill-business | regras e limites do coletor
 - Concluída: [[docs-coletor-regras-e-limites]] (issue #111). Criadas: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]], [[br-043-falha-de-leitura-fica-visivel]].
 - Atualizados: [[catalog]], [[glossary]], [[req-001-revisar-vagas-encontradas]], [[modelo-de-dominio]], [[integracoes-e-mcp]], `docs/deploy.md`, wiki/index.md.
+
+## [2026-12-31] implement | sai o alvo, um controle só para observar
+- Entregues [[empresas-remover-alvo]] (#174) e [[ui-buscar-vagas-da-empresa]] (#175), migration 0026. O usuário decidiu que a ordem da fila não importa e que escolher uma empresa é observá-la. Atualizadas: [[2026-12-30-empresas-watchlist-coletor]], [[modelo-de-dominio]], [[pipeline-de-vagas]], [[integracoes-e-mcp]].

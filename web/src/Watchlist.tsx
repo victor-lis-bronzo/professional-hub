@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { call, type CompanySource, type SourcePlatform, type SourceStatus, type WatchlistCompany, type WatchlistSource, type WatchPriority } from './api'
 import { DetailBar, Failure, LoadFailure, capital, dayMonth, daysAgo, plural, toDate } from './ui'
 
@@ -60,9 +60,10 @@ function sourceTitle(s: CompanySource): string {
   return platformLabel(s.platform)
 }
 
-function sourceDetailLine(s: WatchlistSource): string {
+function sourceDetailLine(s: WatchlistSource, watched: boolean): string {
   const when = s.last_checked_at ? `${capital(checkTime(s.last_checked_at))}. ` : ''
   if (!s.active) return 'Fonte inativa.'
+  if (!watched) return `${when}A busca nesta empresa está desligada.`
   if (s.status === 'sem_adaptador') return `${when}Sem adaptador: o agente verifica.`
   if (s.status === 'com_erro') return `${when}${s.error_text ? `Com erro: ${s.error_text}.` : 'Com erro.'}`
   if (s.status === 'vazia_suspeita') {
@@ -71,6 +72,12 @@ function sourceDetailLine(s: WatchlistSource): string {
   }
   if (s.status === 'vencida') return s.last_checked_at ? `${when}Verificação atrasada.` : 'Ainda não verificada.'
   return `${when}${plural(s.last_count, 'vaga lida', 'vagas lidas')}.`
+}
+
+// Quem ativou ou desativou por último; vazio quando o servidor não sabe.
+function changedBy(s: WatchlistSource): string {
+  if (!s.active_changed_by) return ''
+  return `${s.active ? 'Ativada' : 'Desativada'} ${s.active_changed_by === 'agente' ? 'pelo agente' : 'por você'}.`
 }
 
 function primarySource(c: WatchlistCompany): WatchlistSource | undefined {
@@ -123,9 +130,11 @@ export function WatchlistRow({
 
 export function SourceForm({
   companyId,
+  watched,
   onSaved,
 }: {
   companyId: string
+  watched: boolean
   onSaved: (src: CompanySource) => void
 }) {
   const [url, setUrl] = useState('')
@@ -183,26 +192,29 @@ export function SourceForm({
           </div>
         </form>
         <Failure text={error} />
-        {detected && (
-          <div className="note" style={{ marginTop: 16 }}>
-            <div>
-              {detected.platform === 'pagina' ? (
-                <>
-                  <b>Sem coletor para este site</b>
-                  <p>Salve mesmo assim: o agente passa a verificar.</p>
-                </>
-              ) : (
-                <>
-                  <b>Reconhecida: {platformLabel(detected.platform)}</b>
-                  <p>Identificador: {detected.identifier}</p>
-                </>
-              )}
+        {/* a região existe antes do resultado: só assim o leitor de tela o anuncia */}
+        <div role="status">
+          {detected && (
+            <div className="note" style={{ marginTop: 16 }}>
+              <div>
+                {detected.platform === 'pagina' ? (
+                  <>
+                    <b>Sem coletor para este site</b>
+                    <p>Salve mesmo assim: {watched ? 'o agente passa a verificar.' : 'o agente verifica quando você ligar "Buscar vagas desta empresa".'}</p>
+                  </>
+                ) : (
+                  <>
+                    <b>Reconhecida: {platformLabel(detected.platform)}</b>
+                    <p>Identificador: {detected.identifier}</p>
+                  </>
+                )}
+              </div>
+              <button type="button" className="btn dark" disabled={saving} onClick={handleSave}>
+                {saving ? 'Salvando…' : 'Salvar fonte'}
+              </button>
             </div>
-            <button type="button" className="btn dark" disabled={saving} onClick={handleSave}>
-              {saving ? 'Salvando…' : 'Salvar fonte'}
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </section>
   )
@@ -244,6 +256,18 @@ export function SourcesSection({
       .finally(() => setBusy(false))
   }
 
+  const toggling = useRef(false)
+  // O botão não fica desativado enquanto espera, para não perder o foco.
+  const toggleSource = (s: WatchlistSource) => {
+    if (toggling.current) return
+    toggling.current = true
+    setError('')
+    call('PATCH', `/sources/${s.id}`, { active: !s.active })
+      .then(() => onChanged(s.active ? 'Fonte desativada.' : 'Fonte ativada.'))
+      .catch((err: Error) => setError(err.message))
+      .finally(() => { toggling.current = false })
+  }
+
   const content = (
     <>
       <Failure text={error} />
@@ -265,12 +289,25 @@ export function SourcesSection({
                 <li key={s.id}>
                   <div>
                     <b>{sourceTitle(s)}</b>
-                    <p>{sourceDetailLine(s)}</p>
+                    <p>{sourceDetailLine(s, watched)}</p>
+                    {changedBy(s) && <p>{changedBy(s)}</p>}
+                    <button type="button" className="ghost flush" aria-label={`${s.active ? 'Desativar' : 'Ativar'} a fonte ${sourceTitle(s)}`} onClick={() => toggleSource(s)}>
+                      {s.active ? 'Desativar' : 'Ativar'}
+                    </button>
                   </div>
-                  <span className="tag">{s.active ? sourceStatusLabel(s.status) : 'inativa'}</span>
+                  <span className="tag">{!s.active ? 'inativa' : watched ? sourceStatusLabel(s.status) : 'busca desligada'}</span>
                 </li>
               ))}
             </ul>
+          )}
+          {/* sem as fontes carregadas não dá para saber: não avisa */}
+          {watched && sources && !sources.some((s) => s.active) && (
+            <div className="note" style={{ marginTop: 16 }}>
+              <div>
+                <b>Nenhuma vaga está sendo buscada aqui</b>
+                <p>{sources.length === 0 ? 'Adicione abaixo a página onde a empresa publica vagas.' : 'Ative uma fonte para a busca começar.'}</p>
+              </div>
+            </div>
           )}
         </div>
       </section>
@@ -282,7 +319,7 @@ export function SourcesSection({
             disabled={busy}
             onChange={(e) => updateWatch(e.target.checked, priority)}
           />
-          Observar
+          Buscar vagas desta empresa
         </label>
         <label className="f" style={{ flex: '0 1 180px' }}>
           <span className="sr">Prioridade</span>
@@ -296,19 +333,10 @@ export function SourcesSection({
             <option value="normal">Prioridade normal</option>
           </select>
         </label>
-        {watched && (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => updateWatch(false, priority)}
-          >
-            Parar de observar
-          </button>
-        )}
       </div>
       <SourceForm
         companyId={companyId}
+        watched={watched}
         onSaved={() => onChanged('Fonte salva.')}
       />
     </>

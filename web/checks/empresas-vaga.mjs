@@ -6,7 +6,6 @@ const now = '2026-12-30T12:00:00Z'
 const companyAurora = {
   id: 'c-aurora',
   name: 'Empresa Aurora',
-  is_target: true,
   ratings: {
     horario: { id: 'r1', company_id: 'c-aurora', kind: 'horario', score: 8, note: 'Cobrança só no prazo combinado.', origin: 'agente', scope: 'geral', created_at: '2026-12-14T12:00:00Z' },
     beneficios: { id: 'r2', company_id: 'c-aurora', kind: 'beneficios', score: 9, note: 'Saúde, alimentação e auxílio remoto.', origin: 'usuario', scope: 'geral', created_at: '2026-12-02T12:00:00Z' },
@@ -25,7 +24,6 @@ const companyAurora = {
 const companyModelo = {
   id: 'c-modelo',
   name: 'Instituto Modelo',
-  is_target: false,
   ratings: {
     horario: { id: 'r4', company_id: 'c-modelo', kind: 'horario', score: 6, note: 'Alguns relatos de plantão.', origin: 'agente', scope: 'geral', created_at: '2026-12-10T12:00:00Z' },
     beneficios: { id: 'r5', company_id: 'c-modelo', kind: 'beneficios', score: 8, note: 'Saúde e alimentação.', origin: 'agente', scope: 'geral', created_at: '2026-12-10T12:00:00Z' },
@@ -150,17 +148,17 @@ async function api(req, url, send) {
 
 await withPage(api, async ({ run, until, button, open, check }) => {
   await open('#/vagas/v-aurora')
-  await until(`!!document.querySelector('.company') && document.querySelector('.title h1')?.innerText === 'Desenvolvedora React Júnior' && document.querySelectorAll('.group h2').length >= 2`)
+  await until(`!!document.querySelector('.company') && document.querySelector('.title h1')?.innerText === 'Desenvolvedora React Júnior' && document.querySelectorAll('.queue .row').length === 2`)
 
   const groupTitles = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText)`)
-  check(groupTitles[0] === 'Empresas-alvo, 1' && groupTitles[1] === 'Primeiro, 1', 'fila mostra Empresas-alvo antes de Primeiro', JSON.stringify(groupTitles))
+  check(groupTitles[0] === 'Primeiro, 2' && !groupTitles.some((g) => g.includes('alvo')), 'fila não separa empresas-alvo', JSON.stringify(groupTitles))
 
   const rowChecks = await run(`[...document.querySelectorAll('.row')].map((r) => ({ me: r.querySelector('.me')?.innerText ?? '', need: r.querySelector('.need')?.innerText ?? '' }))`)
   check(rowChecks[0].me.includes('Você já tentou aqui 2 vezes') && !rowChecks[0].need, 'tentativas anteriores aparecem em cor secundária (.me)', JSON.stringify(rowChecks[0]))
   check(rowChecks[1].me.includes('Exceção nesta vaga: horário 8') && !rowChecks[1].need, 'exceção na vaga aparece em cor secundária (.me)', JSON.stringify(rowChecks[1]))
 
   const headerLine = await run(`document.querySelector('.title > p')?.innerText ?? ''`)
-  check(headerLine.includes('Empresa Aurora') && headerLine.includes('remoto') && headerLine.includes('CLT') && headerLine.includes('júnior') && headerLine.includes('Alvo'), 'cabeçalho mostra empresa, modalidade, contrato, nível e Alvo', headerLine)
+  check(headerLine.includes('Empresa Aurora') && headerLine.includes('remoto') && headerLine.includes('CLT') && headerLine.includes('júnior'), 'cabeçalho mostra empresa, modalidade, contrato e nível', headerLine)
 
   const noteText = await run(`document.querySelector('.note')?.innerText ?? ''`)
   check(noteText.includes('Você já tentou aqui 2 vezes') && noteText.includes('12/08') && noteText.includes('03/11'), 'aviso de tentativas anteriores aparece acima do cartão da empresa', noteText)

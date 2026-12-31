@@ -2,14 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
+import { Research } from './Research'
 import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, dayMonth, list, plural } from './ui'
 
-type Filter = 'todas' | 'alvos' | 'observadas' | 'sem_nota'
+type Filter = 'todas' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
   { key: 'todas', label: 'todas' },
-  { key: 'alvos', label: 'só alvos' },
   { key: 'observadas', label: 'só observadas' },
   { key: 'sem_nota', label: 'sem nota' },
 ]
@@ -34,7 +34,9 @@ function effectiveScore(c: CompanySummary, key: PointKey): number | null {
   return r.score
 }
 
-function rowScore(c: CompanySummary): number | null {
+// A menor nota. Se falta uma nota que tem mínimo, não há nota: as outras podem esconder o problema.
+function rowScore(c: CompanySummary, minimums?: Minimums): number | null {
+  if (points.some((p) => minimums?.[p.minKey] != null && effectiveScore(c, p.key) == null)) return null
   const scores = points.map((p) => effectiveScore(c, p.key)).filter((s): s is number => s != null)
   return scores.length ? Math.min(...scores) : null
 }
@@ -71,11 +73,17 @@ function displaySite(raw: string): string {
   return raw.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '')
 }
 
+// Leva a tela e o foco à pesquisa de onde vieram as notas.
+function showResearch() {
+  const section = document.getElementById('pesquisa')
+  section?.querySelector('h2')?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start' })
+}
+
 function headerMeta(c: CompanyDetail): string {
   return [
     c.website ? displaySite(c.website) : '',
     c.size ?? '',
-    c.is_target ? 'Alvo' : '',
   ].filter(Boolean).join('. ')
 }
 
@@ -150,7 +158,6 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a empresa outra vez
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
-  const [toggling, setToggling] = useState(false)
   const [toast, setToast] = useState('')
   const isReview = focusId === 'reavaliar'
   const isWatchlist = focusId === 'watchlist'
@@ -229,31 +236,16 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     refreshList()
   }, [refreshList])
 
-  const toggleTarget = (c: CompanyDetail) => {
-    if (toggling) return
-    setToggling(true)
-    setActionError('')
-    call<CompanyDetail>('PUT', `/companies/${c.id}/target`, { target: !c.is_target })
-      .then((updated) => {
-        if (openId.current === c.id) setDetail(updated)
-        refreshList()
-      })
-      .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
-      .finally(() => setToggling(false))
-  }
-
-  const targetCount = companies.filter((c) => c.is_target).length
+  const watchedCount = companies.filter((c) => c.watched).length
   const visible = companies.filter((c) => {
-    if (filter === 'alvos') return c.is_target
     if (filter === 'observadas') return !!c.watched
-    if (filter === 'sem_nota') return rowScore(c) == null
+    if (filter === 'sem_nota') return rowScore(c, minimums) == null
     return true
   })
-  const targets = visible.filter((c) => c.is_target)
-  const others = visible.filter((c) => !c.is_target)
+  useFirstOpen('empresas', focusId, visible[0]?.id)
 
   const renderRow = (c: CompanySummary) => {
-    const score = rowScore(c)
+    const score = rowScore(c, minimums)
     const need = needLine(c, minimums)
     return (
       <button
@@ -392,7 +384,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
           <Head
             n={unsure ? undefined : companies.length}
             title={unsure ? 'Empresas' : companies.length === 1 ? 'empresa' : 'empresas'}
-            sub={unsure ? '' : `${targetCount} ${targetCount === 1 ? 'é alvo' : 'são alvo'}`}
+            sub={unsure ? '' : plural(watchedCount, 'observada', 'observadas')}
           />
         )}
         <nav className="views" aria-label="Visões">
@@ -404,7 +396,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
         </nav>
         {isWatchlist && <div className="filtro"><a className="ghost" href="#/empresas/cobertura">Ver cobertura</a></div>}
         {!isReview && !isWatchlist && <FilterMenu value={filter} onChange={setFilter} />}
-        {loading && <p className="placeholder">Carregando…</p>}
+        {loading && <p className="empty">Carregando…</p>}
         {failure}
         {known && !isReview && !isWatchlist && (
           <>
@@ -413,10 +405,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
             ) : visible.length === 0 ? (
               <p className="empty">Nenhuma empresa neste filtro.</p>
             ) : (
-              <>
-                <Group title="Alvo" count={targets.length}>{targets.map(renderRow)}</Group>
-                <Group title="Outras" count={others.length}>{others.map(renderRow)}</Group>
-              </>
+              <section className="group">{visible.map(renderRow)}</section>
             )}
           </>
         )}
@@ -530,11 +519,6 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
                 </a>
               )}
             </header>
-            <div className="acts">
-              <button className="btn" disabled={toggling} onClick={() => toggleTarget(currentDetail)}>
-                {currentDetail.is_target ? 'Tirar dos alvos' : 'Marcar como alvo'}
-              </button>
-            </div>
             {(currentDetail.applications ?? []).length > 0 && (
               <div className="note">
                 <div>
@@ -549,6 +533,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
               editing={rating}
               onEdit={setRating}
               onChange={() => refreshDetail(currentDetail.id)}
+              extraActions={<button type="button" className="ghost flush" onClick={showResearch}>Ver as fontes</button>}
             />
             {otherComments.map((r) => (
               <p key={r.id} className="help">
@@ -589,6 +574,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
                 </div>
               </div>
             </section>
+            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} /></div>
             <SourcesSection
               companyId={currentDetail.id}
               watched={detailWatch?.watched ?? !!currentDetail.watched}

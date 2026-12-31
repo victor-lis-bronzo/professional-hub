@@ -3,7 +3,7 @@
 import { withPage } from './pagina.mjs'
 
 const now = '2026-12-30T12:00:00Z'
-const company = { id: 'c-aurora', name: 'Empresa Aurora', is_target: true, applications: [], jobs: [], created_at: now, updated_at: now }
+const company = { id: 'c-aurora', name: 'Empresa Aurora', applications: [], jobs: [], created_at: now, updated_at: now }
 const job = (id, title, status, pending) => ({
   id, title, status, company_id: company.id, company_name: company.name, url: `https://example.com/${id}`, origin: 'agente',
   created_at: now, company_applications: 2, pending_application: pending || undefined,
@@ -21,14 +21,14 @@ async function api(req, url, send) {
   return send(200, {})
 }
 
-await withPage(api, async ({ run, until, open, check }) => {
+await withPage(api, async ({ cdp, run, until, open, check }) => {
   const shown = (title) => until(`document.querySelector('.title h1')?.innerText === '${title}' && !!document.querySelector('.note')`)
   const banner = () => run(`document.querySelector('.banner')?.innerText ?? ''`)
 
   await open('#/vagas/v-pronta')
   await shown('Vaga Pronta')
   const groups = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText)`)
-  check(groups[0] === 'Currículo pronto, falta enviar, 1' && groups[1] === 'Empresas-alvo, 1', 'vaga com currículo pronto vem no primeiro grupo da fila, uma vez só', JSON.stringify(groups))
+  check(groups[0] === 'Currículo pronto, falta enviar, 1' && !groups.slice(1).some((g) => g.startsWith('Currículo pronto')), 'vaga com currículo pronto vem no primeiro grupo da fila, uma vez só', JSON.stringify(groups))
   const text = await banner()
   check(text.includes('Currículo pronto, falta enviar') && text.includes('Aprove ou descarte'), 'a vaga para revisar avisa do currículo pronto e pede a decisão', text)
   check(await run(`document.querySelector('.banner a').getAttribute('href')`) === '#/candidaturas/a-1', 'o aviso leva à candidatura')
@@ -42,4 +42,13 @@ await withPage(api, async ({ run, until, open, check }) => {
   check(approved.includes('Currículo pronto, falta enviar') && !approved.includes('ainda sem currículo'), 'a vaga aprovada com currículo pronto não diz que falta currículo', approved)
   const row = await run(`document.querySelector('.row[aria-current]').innerText`)
   check(row.includes('Currículo pronto, falta enviar'), 'a linha da vaga aprovada mostra que falta enviar', row)
+
+  // no celular, o link da candidatura é fácil de tocar
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
+    await open('#/vagas/v-pronta')
+    await shown('Vaga Pronta')
+    const h = await run(`[...document.querySelectorAll('.read .pair a[href^="#/candidaturas/"]')].map((a) => a.getBoundingClientRect().height)`)
+    check(h.length > 0 && h.every((x) => x >= 44), `celular ${width}x${height}: "Candidatura: pendente" tem 44 px`, h.join())
+  }
 })
