@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entry, type Job, type JobDetail, type Link } from './api'
-import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
+import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { Why, isBelow, pointName } from './Why'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
@@ -73,8 +73,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const [said, setSaid] = useState('')
   const [why, setWhy] = useState(false)
   const [sizes, setSizes] = useState<Criteria[]>([])
-  const title = useRef<HTMLHeadingElement>(null)
-  const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão: leva o foco para ela
+  const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão
   const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu
   const keepError = useRef(false) // o erro vale também para a vaga que abre em seguida
   const busy = useRef(false)
@@ -122,7 +121,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     return () => { live = false }
   }, [focusId, attempt])
   useLayoutEffect(() => {
-    if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now(); title.current?.focus({ preventScroll: true }) }
+    if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
   }, [detail])
 
   const isAlvo = (j: Job) => passed(j) && targetIds.has(j.company_id)
@@ -133,6 +132,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const queue = [...fresh, ...suggested]
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
+  const nextFocus = useItemFocus(focusId, !!detail && detail.job.id === focusId, loaded)
 
   const at = queue.findIndex((j) => j.id === focusId)
   const after = (ids: string[]) => {
@@ -155,7 +155,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const next = after(ids)
     setLists((l) => ({ ...l, novas: fresh.filter((j) => !ids.includes(j.id)), sugeridas: suggested.filter((j) => !ids.includes(j.id)) }))
     if (!openId.current || !ids.includes(openId.current)) return false
-    if (next) { advanced.current = true; openItem('vagas', next.id, openId.current) } else closeItem('vagas')
+    if (next) { advanced.current = true; nextFocus.current = ITEM_TITLE; openItem('vagas', next.id, openId.current) } else closeItem('vagas')
     return true
   }
   async function act(job: Job, path: string, message: string, body?: unknown) {
@@ -251,7 +251,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       ? `${j.company_name}. ${j.discard_suggested_reason}`
       : [j.company_name, place(j.location), day(j.created_at)].filter(Boolean).join(', ')
     return (
-      <button key={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
+      <button key={j.id} data-row={j.id} className="row" onClick={() => openItem('vagas', j.id, focusId)} aria-current={focusId === j.id || undefined}>
         <span className="tt">{j.title}</span>
         <RowScore score={j.compat_score} />
         {j.pending_application && (j.status !== 'para_revisar' || j.discard_suggested_reason) && j.status !== 'descartada' && <span className="need">Currículo pronto, falta enviar</span>}
@@ -324,7 +324,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
             ) : (<>
               <header className="title">
                 <p>{headerMeta(job, detail.company, detail.entry)}</p>
-                <h1 ref={title} tabIndex={-1}>{job.title}</h1>
+                <h1 tabIndex={-1}>{job.title}</h1>
                 <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir anúncio</span></a>
               </header>
               {job.discard_suggested_reason && (

@@ -425,3 +425,6 @@ type: log
 
 ## [2026-12-31] implement | falha de carregamento visível
 - Entregue [[ui-falha-de-carregamento]] (#150). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | foco ao abrir, voltar e fechar diálogos
+- Entregue [[ui-foco-ao-abrir-e-voltar]] (#152). Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.

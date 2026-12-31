@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
-import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
+import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
@@ -258,6 +258,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     return (
       <button
         key={c.id}
+        data-row={c.id}
         className="row"
         aria-current={focusId === c.id ? 'true' : undefined}
         onClick={() => openItem('empresas', c.id, focusId)}
@@ -284,6 +285,9 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const currentReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex] : null
   const nextReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex + 1] : undefined
 
+  const currentWatch = isWatchlist ? watchlist.companies.find((c) => c.id === watchId) ?? null : null
+  const nextFocus = useItemFocus(scrollId, !!(currentReview ?? currentWatch ?? currentDetail), known)
+
   // Tira da lista a vaga decidida e abre a anunciada na barra ou, sem próxima, a primeira.
   // Sem nenhuma, a tela volta para a lista (efeito abaixo).
   const handleReviewDone = (id: string, msg: string) => {
@@ -294,20 +298,19 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
     const following = remaining[at] ?? remaining[0]
     if (following && openReview.current === id) {
       advanced.current = true
+      nextFocus.current = ITEM_TITLE
       openItem('empresas/reavaliar', following.id, id)
     }
     refreshList()
   }
-  // A vaga abriu sozinha: leva o foco para ela, e por um instante a barra não responde.
+  // A vaga abriu sozinha: por um instante a barra não responde.
   const currentReviewId = currentReview?.id
   useLayoutEffect(() => {
     if (!currentReviewId || !advanced.current) return
     advanced.current = false
     shownAt.current = performance.now()
-    document.querySelector<HTMLElement>('.read .title h1')?.focus({ preventScroll: true })
   }, [currentReviewId])
 
-  const currentWatch = isWatchlist ? watchlist.companies.find((c) => c.id === watchId) ?? null : null
 
   // O item aberto saiu da lista: volta para ela. Um endereço antigo, que nunca esteve
   // na lista, fica como está, com o aviso e o botão de voltar.
@@ -518,7 +521,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
             {itemFailure}
             <header className="title">
               {meta && <p>{meta}</p>}
-              <h1>{currentDetail.name}</h1>
+              <h1 tabIndex={-1}>{currentDetail.name}</h1>
               {currentDetail.website && (
                 <a className="out" href={safeSiteUrl(currentDetail.website)} target="_blank" rel="noreferrer noopener">
                   <Icon name="link" size={18} />

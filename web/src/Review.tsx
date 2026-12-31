@@ -75,6 +75,7 @@ export function ReviewRow({
   const sub = [item.company_name, place(item.location)].filter(Boolean).join(', ')
   return (
     <button
+      data-row={item.id}
       className="row"
       aria-current={selected ? 'true' : undefined}
       onClick={onOpen}

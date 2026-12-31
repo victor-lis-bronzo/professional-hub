@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AtsReview, pending, reviewHint } from './AtsReview'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
+import { closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { PdfPreview } from './PdfPreview'
 import { Process, noteTitle } from './Process'
 import { RatingNotes } from './Ratings'
@@ -125,6 +125,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const over = items.filter((i) => closed.includes(i.status))
   useFirstOpen('candidaturas', focusId, (you[0] ?? company[0])?.id)
   useListScroll('candidaturas', focusId, loaded)
+  useItemFocus(focusId, !!detail && detail.application.id === focusId, loaded)
 
   // recarrega o detalhe sem fechar o PDF já compilado
   const refresh = (id: string) => call<ApplicationDetail>('GET', `/applications/${id}`)
@@ -222,7 +223,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
 
   const a = detail?.application
   const row = (i: Application) => (
-    <button key={i.id} className="row" onClick={() => openItem('candidaturas', i.id, focusId)} aria-current={focusId === i.id || undefined}>
+    <button key={i.id} data-row={i.id} className="row" onClick={() => openItem('candidaturas', i.id, focusId)} aria-current={focusId === i.id || undefined}>
       <span className="tt">{i.job_title}</span>
       <Steps status={i.status} />
       <span className="me">{i.company_name}. <b className={mine.includes(i.status) ? 'due' : undefined}>{hint(i)}</b></span>
@@ -264,7 +265,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
             <Failure text={error} />
             <header className="title">
               <p>{a.company_name}{detail.job.location ? `, ${place(detail.job.location)}` : ''}</p>
-              <h1>{a.job_title}</h1>
+              <h1 tabIndex={-1}>{a.job_title}</h1>
             </header>
             {top && <div className="banner"><div><h2>{top.title}</h2><p>{top.text}</p></div>
               {blocked ? <button className="btn" onClick={() => document.getElementById('ats')?.scrollIntoView({ block: 'start' })}>Ver o que falta</button> : <CopyContext path={`/applications/${a.id}`} />}</div>}

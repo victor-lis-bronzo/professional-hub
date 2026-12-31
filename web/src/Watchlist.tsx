@@ -113,7 +113,7 @@ export function WatchlistRow({
 }) {
   const need = rowNeedLine(company)
   return (
-    <button className="row" aria-current={selected ? 'true' : undefined} onClick={onOpen}>
+    <button data-row={company.id} className="row" aria-current={selected ? 'true' : undefined} onClick={onOpen}>
       <span className="tt">{company.name}</span>
       {need && <span className="need">{need}</span>}
       <span className="me">{rowMetaLine(company)}</span>
@@ -250,7 +250,7 @@ export function SourcesSection({
       {isWatchlistView && (
         <header className="title">
           <p>Watchlist, {priority === 'alta' ? 'prioridade alta' : 'prioridade normal'}</p>
-          <h1>{companyName}</h1>
+          <h1 tabIndex={-1}>{companyName}</h1>
         </header>
       )}
       <section className="pair">
