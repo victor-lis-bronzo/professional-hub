@@ -416,3 +416,6 @@ type: log
 
 ## [2026-12-30] increment | alertas ativos em produção
 - Concluídas: [[alertas-do-servidor]] e [[auditoria-e-logs]] (#24): os três avisos chegaram por e-mail. Concluída também [[deploy-24x7]] (#19); a ressalva dos créditos no orçamento fica na #35.
+
+## [2026-12-31] implement | fatos e filtro do coletor
+- Concluída: [[coletor-extracao-de-fatos-e-filtro]] (issue #106): ficha com a origem de cada fato, em valor literal, e filtro que só barra o que o anúncio afirma.
