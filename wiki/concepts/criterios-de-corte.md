@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde.
 
-Ainda não construído: peça 2.2 do [[plano-da-busca]].
+Guardado pelo hub desde a peça 2.2 do [[plano-da-busca]] (issue #201). O corte pelos campos novos é a peça 2.3 (#202) e a tela é a #217: até lá o coletor corta como antes.
 
 ## Regras
 | Escolha | Opções, nesta ordem | Valor no hub |
@@ -29,6 +29,12 @@ Ainda não construído: peça 2.2 do [[plano-da-busca]].
 - Vaga fora do Brasil continua cortada, como hoje, em "longe demais".
 - Os textos dos outros critérios continuam valendo para o Claude. Eles não cortam nada no hub.
 - Toda mudança guarda antes, depois, data e autor, com desfazer.
+
+## Como o hub guarda
+- `GET` e `PUT /api/preferences` devolvem `areas`, `levels`, `contracts`, `modes`, `cities`, `saved`, `updated_at` e `updated_by`. O `PUT` é o registro inteiro. `POST /api/preferences/undo`, sem corpo, desfaz a última mudança.
+- Enquanto `saved` é falso, os valores saem do que o coletor corta hoje: nível acima de pleno sempre fora; PJ fora só se um critério obrigatório em uso pede CLT; só remoto se um deles pede home office.
+- Desfazer o primeiro salvamento volta a `saved` falso. Desfazer duas vezes refaz.
+- O agente recebe `quero_ver` em `ler_criterio_ativo` e muda com `salvar_criterio` (só os campos enviados, com motivo, no escopo `criterios:escrever`, BR-035). `quero_ver` e campos de um critério vão em chamadas separadas.
 
 ## Testes esperados
 - T1: Dado que o usuário nunca salvou, quando o hub lê as escolhas, então elas equivalem aos cortes de hoje, com todas as áreas marcadas.

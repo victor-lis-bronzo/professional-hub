@@ -59,6 +59,7 @@ A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]
 
 ## Critérios e notas (2026-12-27)
 - `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, inclusive os ocultos; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. As duas pedem o escopo `criterios:escrever`, que é opcional.
+- Desde a issue #201, `ler_criterio_ativo` devolve também `quero_ver` (área, nível, contrato, onde e cidades) e `salvar_criterio` aceita `quero_ver` para mudar essas escolhas, a pedido do usuário. Sem critério em uso, `ler_criterio_ativo` continua respondendo com o erro de antes. Ver [[criterios-de-corte]].
 - `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta confirmar". O agente não troca nota nem tamanho corrigido pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
 
 ## Fora do escopo por ora
