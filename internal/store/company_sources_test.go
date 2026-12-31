@@ -20,6 +20,7 @@ func TestDetectSourcePlatform(t *testing.T) {
 		{"greenhouse boards subpath", "https://boards.greenhouse.io/aurora/jobs/123", SourcePlatformGreenhouse, "aurora"},
 		{"greenhouse job-boards", "https://job-boards.greenhouse.io/aurora-labs", SourcePlatformGreenhouse, "aurora-labs"},
 		{"lever", "https://jobs.lever.co/aurora", SourcePlatformLever, "aurora"},
+		{"lever europa", "https://jobs.eu.lever.co/aurora", SourcePlatformLever, "aurora"},
 		{"lever uppercase host", "https://JOBS.LEVER.CO/aurora/abc", SourcePlatformLever, "aurora"},
 		{"ashby", "https://jobs.ashbyhq.com/aurora", SourcePlatformAshby, "aurora"},
 		{"greenhouse missing id", "https://boards.greenhouse.io/", SourcePlatformPage, ""},

@@ -33,7 +33,7 @@ export function detectSourcePlatform(raw: string): { platform: SourcePlatform; i
   if ((host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') && first) {
     return { platform: 'greenhouse', identifier: first }
   }
-  if (host === 'jobs.lever.co' && first) {
+  if ((host === 'jobs.lever.co' || host === 'jobs.eu.lever.co') && first) {
     return { platform: 'lever', identifier: first }
   }
   if (host === 'jobs.ashbyhq.com' && first) {
