@@ -182,9 +182,13 @@ func command(cfg config.Config, name string, args []string) error {
 	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token`, `hub criteria` ou `hub migrate-check`", name)
 }
 
-// purgeTrash apaga de vez o que passou da retenção na lixeira, ao iniciar e todo dia.
+// purgeTrash apaga de vez o que passou da retenção na lixeira e o texto antigo das vagas
+// cortadas, ao iniciar e todo dia.
 func purgeTrash(ctx context.Context, st *store.Store, files *blob.FS, retention time.Duration) {
 	run := func() {
+		if _, err := st.PurgeCutTexts(ctx); err != nil {
+			log.Printf("buscas: limpeza falhou: %v", err)
+		}
 		keys, err := st.PurgeTrash(ctx, time.Now().Add(-retention))
 		if err != nil {
 			log.Printf("lixeira: limpeza falhou: %v", err)

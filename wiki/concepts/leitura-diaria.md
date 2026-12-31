@@ -23,6 +23,15 @@ Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 - Empresa com a chave desligada não é lida. Religar põe a página na próxima leitura.
 - Se o servidor estava parado às 6h, a leitura acontece quando ele volta, uma vez só.
 
+## A busca do dia
+O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
+
+- As leituras de um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". O dia vai das 6h de São Paulo às 6h seguintes.
+- Reler uma página no mesmo dia não soma de novo: ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
+- Uma falha depois de uma leitura boa mantém os números e marca a página com problema.
+- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas.
+- Os números contam o que aconteceu na leitura: trazer de volta, decidir ou remover a página não os muda. A trazida de volta é contada à parte.
+
 ## Como o hub faz
 - O coletor acorda a cada 15 minutos, então a leitura das 6h começa entre 6h00 e 6h15.
 - As páginas saem da leitura mais antiga para a mais nova.

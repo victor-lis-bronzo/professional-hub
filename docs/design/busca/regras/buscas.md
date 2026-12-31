@@ -56,4 +56,4 @@
 ## Código que já existe
 
 - `Collected.tsx` e `Coverage.tsx` saem; os motivos por vaga já são guardados.
-- Falta criar: registro de cada busca, contagem por corte, corte por área, conferência semanal.
+- Falta criar: conferência semanal.
