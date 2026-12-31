@@ -152,5 +152,5 @@ temporário, como no passo 1. No servidor: pare o hub, extraia em uma pasta vazi
 - O endereço de origem vem do `X-Forwarded-For` só em conexão local: o Caddy precisa estar na mesma máquina.
 - Os avisos saem do próprio servidor: se ele cair, ficar sem rede ou o timer parar, nada chega. [Outros limites](../docs/deploy-aws.md#limites-dos-avisos).
 - O servidor começa com o banco vazio; os dados locais não são migrados.
-- Sem o tópico configurado, falha de backup, de login e de memória só aparece no servidor (#24).
+- Sem o tópico configurado, falha de backup e de login só aparece no journal, e memória ou swap altos não ficam registrados (#24).
 - O teto de 30 registros de falha por minuto pode esconder outra tentativa durante uma enxurrada; o alerta no log continua.

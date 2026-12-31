@@ -182,6 +182,13 @@ trecho do log. O que não sair, ou ocorrer dentro do intervalo (login e backup),
 
 ### Testar
 
+Repetir um teste de backup ou de login dentro de 1 hora não envia nada na hora: o aviso fica guardado e
+sai depois. Para repetir já, apague antes a marca do último envio:
+
+```bash
+sudo rm -f /var/lib/hub-alerta/enviado.backup /var/lib/hub-alerta/enviado.login
+```
+
 **Backup.** Envia o aviso sem estragar um backup:
 
 ```bash
@@ -206,7 +213,8 @@ No servidor, sem esperar os 5 minutos:
 sudo systemctl start hub-alerta.service
 ```
 
-**Memória.** Usa números inventados e um estado separado, sem ocupar a memória de verdade:
+**Memória.** Usa números inventados e um estado separado, sem ocupar a memória de verdade.
+Como o estado é novo, também pode repetir um aviso de login da última hora:
 
 ```bash
 mkdir -p /tmp/teste/proc && printf 'MemTotal: 100 kB\nMemAvailable: 5 kB\n' > /tmp/teste/proc/meminfo && chmod -R a+rX /tmp/teste
@@ -231,7 +239,8 @@ sudo journalctl -u hub-alerta -u hub-alerta-backup -n 30 --no-pager
 - Saem do próprio servidor: se ele cair, ficar sem rede ou o timer parar, nada chega.
 - Um backup que trava ou que nem começa não gera aviso; só o que termina com erro.
 - Com o disco cheio, só o aviso de backup sai, e sem o intervalo mínimo.
-- Um token de agente vencido também conta como falha de login.
+- Toda chamada sem credencial válida conta como falha de login: token de agente vencido, robôs que
+  varrem a internet e a primeira chamada de um agente que ainda vai se conectar.
 - O swap pode continuar ocupado depois que a memória folga; nesse caso o aviso se repete a cada 6 horas.
 - O pico de chamadas (limite por credencial) continua só no log do hub.
 
