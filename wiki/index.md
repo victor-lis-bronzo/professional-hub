@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Índice
 
-> Última atualização: 2026-12-30 · 144 páginas · 11 fontes
+> Última atualização: 2026-12-31 · 144 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -161,7 +161,7 @@ updated: 2026-12-30
 - [[watchlist-mover-listas-temporarias]] — chore(watchlist): move the temporary watchlists out of the search criteria · vertical: vagas · status: planned · issue: #102
 - [[coletor-spike-apis-e-memoria]] — test(collector): spike on platform APIs, coverage and memory · vertical: integracoes · status: planned · issue: #104
 - [[coletor-cliente-http-e-adaptadores]] — feat(collector): add a safe HTTP client and platform adapters · vertical: integracoes · status: completed · issue: #105
-- [[coletor-extracao-de-fatos-e-filtro]] — feat(collector): extract job facts and filter deterministically · vertical: integracoes · status: planned · issue: #106
+- [[coletor-extracao-de-fatos-e-filtro]] — feat(collector): extract job facts and filter deterministically · vertical: integracoes · status: completed · issue: #106
 - [[coletor-armazenamento-e-agendamento]] — feat(collector): store collected jobs and run on a schedule · vertical: vagas · status: planned · issue: #107
 - [[coletor-mcp-entrega-para-avaliacao]] — feat(mcp): hand collected jobs to the agent for evaluation · vertical: integracoes · status: planned · issue: #108
 - [[ui-coletadas-e-ficha-de-fatos]] — feat(web): add the Coletadas view and the fact sheet · vertical: base · status: planned · issue: #109
