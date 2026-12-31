@@ -61,6 +61,8 @@ As etapas 1 e 2 podem andar ao mesmo tempo. Peças que mexem no mesmo arquivo n�
 | 2.9 | feat(collector): read any page with standard job data, and test it first | 2.7 | [[leitor-de-pagina]] |
 | 2.10 | feat(collector): add the reader chosen in the platform study | 2.1, 2.7 | só o que está na issue |
 | 2.11 | feat(collector): count the same job only once | 2.4 | [[br-052-mesma-vaga-aparece-uma-vez]] |
+| 2.12 | feat(collector): start a search now, from the hub or from Claude | 2.4, 2.6, 2.7 | [[br-057-usuario-pode-buscar-a-qualquer-momento]], [[busca-a-pedido]] |
+| 2.13 | feat(collector): let the user choose when the hub searches | 2.4, 2.6, 2.12 | [[br-058-usuario-escolhe-o-horario-da-busca]] |
 
 ## Etapa 3: Telas
 | Peça | Título da issue | Depende de | Regras e telas |
@@ -79,6 +81,7 @@ As etapas 1 e 2 podem andar ao mesmo tempo. Peças que mexem no mesmo arquivo n�
 | 3.12 | feat(web): choose what I want to see, with the effect before saving | 2.2, 2.5, 3.1 | [[tela-criterios]] |
 | 3.13 | refactor(web): finish Mais and remove the screens that were replaced | 3.3, 3.4, 3.5, 3.6, 3.8, 3.9, 3.10, 3.12 | [[tela-mais]] |
 | 3.14 | fix(web): tell the truth when empty, loading, failed or done | 3.4, 3.5, 3.8, 3.9 | [[tela-estados]] |
+| 3.15 | feat(web): search now and change the time, in Buscas | 2.12, 2.13, 3.9 | [[tela-buscar-agora]] |
 
 ## Etapa 4: As três conversas
 | Peça | Título da issue | Depende de | Regras e telas |
