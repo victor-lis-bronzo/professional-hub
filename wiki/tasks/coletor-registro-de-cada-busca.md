@@ -1,7 +1,7 @@
 ---
 title: "Guardar o registro de cada busca"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 203
@@ -20,11 +20,11 @@ Peça 2.4 de [[plano-da-busca]], issue #203. A issue tem o passo a passo e o con
 Especificação: [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] lidas − já vistas − cortadas = novas + em dúvida, em toda busca do hub no teste.
-- [ ] A limpeza do texto antigo é testada com relógio falso.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] lidas − já vistas − cortadas = novas + em dúvida, em toda busca do hub no teste.
+- [x] A limpeza do texto antigo é testada com relógio falso.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

@@ -541,3 +541,6 @@ type: log
 
 ## [2026-12-31] orchestrate | coletor-corta-so-o-que-o-anuncio-diz
 - Travada em needs-human: [[coletor-corta-so-o-que-o-anuncio-diz]] (#202, PR #248, cycle 2, ci_retries 0). O QA reprovou pela terceira vez: o teste BR-047/E3 não confere o contrato "não informado", e [[criterios-de-corte]] diz "nunca corta" para títulos que o código corta. Falta decidir se há mais uma correção.
+
+## [2026-12-31] orchestrate | coletor-registro-de-cada-busca
+- Entregue [[coletor-registro-de-cada-busca]] (#203, PR #253, cycle 0, ci_retries 0): Guardar o registro de cada busca. Wiki delta: [[coletor-registro-de-cada-busca]] [[leitura-diaria]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).
