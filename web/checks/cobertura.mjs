@@ -44,22 +44,22 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
   const link = (label) => `[...document.querySelectorAll('a')].find((a) => a.innerText.trim() === '${label}')`
 
   await size(1440, 900, false)
-  await open('#/empresas/watchlist')
-  await until(link('Ver cobertura'))
-  await run(`${link('Ver cobertura')}.click()`)
+  await open('#/empresas')
+  await until(link('Ver o alcance da busca'))
+  await run(`${link('Ver o alcance da busca')}.click()`)
   await until(`document.querySelector('.page .num')?.innerText === '8/11'`)
   await shot('Cobertura')
-  check((await text('.head')).endsWith('fontes em dia Cobertura dos últimos 30 dias'), 'Watchlist leva à cobertura, com as fontes em dia', await text('.head'))
-  check(await text('.note') === '1 vaga que o coletor não achou Front-end Júnior da Empresa Aurora veio da busca aberta. Ver a vaga' && await run(`${link('Ver a vaga')}.getAttribute('href')`) === '#/vagas/j1', 'vaga que escapou, com o caminho para ela', await text('.note'))
+  check((await text('.head')).endsWith('páginas em dia Alcance da busca nos últimos 30 dias'), 'Acompanhadas leva ao alcance da busca, com as páginas em dia', await text('.head'))
+  check(await text('.note') === '1 vaga que o hub não achou Front-end Júnior da Empresa Aurora veio da busca aberta. Ver a vaga' && await run(`${link('Ver a vaga')}.getAttribute('href')`) === '#/vagas/j1', 'vaga que escapou, com o caminho para ela', await text('.note'))
   const [registered, approved, problems] = await run(`[...document.querySelectorAll('.body section')].map((s) => s.innerText.replace(/\\s+/g, ' ').trim())`)
-  check(registered === 'Vagas registradas: 86% Meta do coletor: 85 a 90%. Dentro da meta. Coletor 86% Watchlist, pelo agente 9% Busca aberta 5%', 'registradas dentro da meta', registered)
-  check(approved === 'Vagas aprovadas: 82% Meta do coletor: 85 a 90%. Abaixo da meta. Coletor 82% Watchlist, pelo agente 11% Busca aberta 7%', 'aprovadas abaixo da meta', approved)
-  check(/^Com problema Consultoria Horizonte Com erro na última verificação, hoje \d\d:\d\d agente Instituto Modelo Vazia suspeita agente Cooperativa Exemplo Sem adaptador agente Loja Fictícia S\.A\. Empresa observada sem fonte sem fonte$/.test(problems), 'lista do que está com problema', problems)
-  check((await text('.body')).endsWith('Não há garantia para vaga não publicada, fechada entre verificações ou em fonte não cadastrada.'), 'rodapé diz o que não é garantido')
+  check(registered === 'Vagas registradas: 86% Meta do hub: 85 a 90%. Dentro da meta. Hub 86% Acompanhadas, pelo Claude 9% Busca aberta 5%', 'registradas dentro da meta', registered)
+  check(approved === 'Vagas aprovadas: 82% Meta do hub: 85 a 90%. Abaixo da meta. Hub 82% Acompanhadas, pelo Claude 11% Busca aberta 7%', 'aprovadas abaixo da meta', approved)
+  check(/^Com problema Consultoria Horizonte Com erro na última verificação, hoje \d\d:\d\d Claude Instituto Modelo Vazia suspeita Claude Cooperativa Exemplo O hub não consegue ler Claude Loja Fictícia S\.A\. Empresa acompanhada sem página de vagas sem página$/.test(problems), 'lista do que está com problema', problems)
+  check((await text('.body')).endsWith('Não há garantia para vaga não publicada, fechada entre verificações ou em página de vagas não cadastrada.'), 'rodapé diz o que não é garantido')
   check(await run(`document.querySelector('.meter i').getBoundingClientRect().width / document.querySelector('.meter').getBoundingClientRect().width`).then((w) => Math.abs(w - 0.86) < 0.01), 'barra no tamanho da parcela')
-  await run(`${link('Watchlist')}.click()`)
-  await until(link('Ver cobertura'))
-  check(await run('location.hash') === '#/empresas/watchlist', 'volta para a Watchlist')
+  await run(`${link('Acompanhadas')}.click()`)
+  await until(link('Ver o alcance da busca'))
+  check((await run('location.hash')).startsWith('#/empresas') && await run(`document.querySelector('nav.views [aria-current]').innerText`) === 'Acompanhadas', 'volta para Acompanhadas')
 
   for (const [width, height] of [[390, 844], [360, 640]]) {
     await size(width, height, true)
@@ -80,12 +80,12 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
   const none = { total: 0, below_target: false, origins: [] }
   coverage = { sources_ok: 0, sources_total: 0, registered: none, approved: none, problems: [], escapes: [] }
   await open('#/empresas/cobertura')
-  await until(`document.querySelector('.page h1')?.innerText === 'Nenhuma fonte observada'`)
+  await until(`document.querySelector('.page h1')?.innerText === 'Nenhuma página acompanhada'`)
   const empty = await text('.page')
   check(!empty.includes('%') && !empty.includes('0/0') && empty.split('Nenhuma vaga nos últimos 30 dias.').length === 3, 'período vazio sem porcentagem', empty)
 
   failing = true
   await open('#/empresas/cobertura')
   await until(`document.querySelector('.body')?.innerText.includes('Tentar de novo')`)
-  check(!(await text('.page')).includes('fontes em dia'), 'falha não vira número', await text('.page'))
+  check(!(await text('.page')).includes('páginas em dia'), 'falha não vira número', await text('.page'))
 })

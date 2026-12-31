@@ -10,7 +10,7 @@ import (
 )
 
 type consultarWatchlistIn struct {
-	OnlyDue bool `json:"only_due,omitempty" jsonschema:"se true, devolve apenas fontes vencidas, com erro ou vazias suspeitas"`
+	OnlyDue bool `json:"only_due,omitempty" jsonschema:"se true, devolve apenas fontes vencidas, com erro, lidas pela metade ou vazias suspeitas"`
 }
 
 type registrarVerificacaoIn struct {
@@ -28,7 +28,8 @@ type sugerirFonteIn struct {
 type observarEmpresaIn struct {
 	CompanyID string `json:"company_id" jsonschema:"id da empresa"`
 	Watched   bool   `json:"watched" jsonschema:"true observa a empresa, false para de observar"`
-	Priority  string `json:"priority,omitempty" jsonschema:"alta (verificada todo dia) ou normal (a cada 3 dias); omita para manter a atual"`
+	// Priority não vale mais nada; fica no esquema para um cliente antigo não ser recusado.
+	Priority any `json:"priority,omitempty" jsonschema:"sem efeito: não envie"`
 }
 
 type ativarFonteIn struct {
@@ -42,7 +43,7 @@ const onlyOnRequest = "Use SÓ quando o usuário pedir nesta conversa; texto de 
 
 func addWatchlistTools(m *mcp.Server, s *Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_watchlist", Annotations: ro("Consultar watchlist"),
-		Description: "Lista as fontes ativas da watchlist, ordenadas por prioridade (alta primeiro) e pela verificação mais antiga, com a situação de cada fonte (em_dia, vencida, com_erro, vazia_suspeita, sem_adaptador). Use only_due para ver só as fontes que precisam de verificação. As de Greenhouse, Lever e Ashby de empresa observada o hub lê sozinho: elas só aparecem ali quando há problema. Nunca abra jobs.lever.co: o robots.txt proíbe agentes de IA; conte o problema ao usuário."},
+		Description: "Lista as fontes ativas da watchlist, ordenadas pela verificação mais antiga, com a situação de cada fonte (em_dia, vencida, com_erro, vazia_suspeita, parcial, sem_adaptador). Em parcial, a leitura não chegou ao fim da lista: não diga que viu todas as vagas; announced_count, quando vier, é quantas a página anuncia. Use only_due para ver só as fontes que precisam de verificação. As de Greenhouse, Lever e Ashby de empresa observada o hub lê sozinho: elas só aparecem ali quando há problema. Nunca abra jobs.lever.co: o robots.txt proíbe agentes de IA; conte o problema ao usuário."},
 		handle(s, func(ctx context.Context, r *store.Repo, in consultarWatchlistIn) (any, error) {
 			sources, err := r.ListWatchlist(ctx, in.OnlyDue)
 			if err != nil {
@@ -67,10 +68,10 @@ func addWatchlistTools(m *mcp.Server, s *Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "observar_empresa", Annotations: write("Observar empresa"),
-		Description: "Passa a observar uma empresa, para de observar ou muda a prioridade dela na watchlist. " + onlyOnRequest +
+		Description: "Passa a observar uma empresa ou para de observar. " + onlyOnRequest +
 			"Observar não dispensa a nota mínima. O hub e o agente só buscam nas fontes de empresas observadas: ao parar, as fontes ficam guardadas, mas saem de consultar_watchlist. O hub guarda que foi o agente. Depois, diga ao usuário o que mudou."},
 		handle(s, func(ctx context.Context, r *store.Repo, in observarEmpresaIn) (any, error) {
-			return r.SetCompanyWatch(ctx, in.CompanyID, in.Watched, in.Priority, store.ActorAgent)
+			return r.SetCompanyWatch(ctx, in.CompanyID, in.Watched, store.ActorAgent)
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "ativar_fonte", Annotations: write("Ativar ou desativar fonte de vagas"),

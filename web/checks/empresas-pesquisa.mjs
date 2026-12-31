@@ -3,7 +3,7 @@
 import { withPage } from './pagina.mjs'
 
 const now = new Date().toISOString()
-let company = { id: 'c1', name: 'Empresa Aurora', website: 'https://aurora.example.com', notes: '', watched: true, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now }
+let company = { id: 'c1', name: 'Empresa Aurora', website: 'https://aurora.example.com', notes: '', watched: true, ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now }
 let links = []
 let failing = false
 let slow = null // quando definido, a resposta só sai depois dele
@@ -20,7 +20,7 @@ async function api(req, url, send) {
     if (failing) return send(500, { error: 'erro inventado ao salvar' })
     fn(b)
   }
-  const other = { id: 'c2', name: 'Cooperativa Exemplo', website: 'https://coop.example.com', notes: '', watched: false, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now }
+  const other = { id: 'c2', name: 'Cooperativa Exemplo', website: 'https://coop.example.com', notes: '', watched: false, ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now }
   if (path === '/companies' && req.method === 'GET') return send(200, { companies: [{ ...company, notes: undefined }, { ...other, notes: undefined }] })
   if (path === '/companies/c2' && req.method === 'GET') return send(200, { ...other, links: [], files: [], rating_history: [], jobs: [], applications: [] })
   if (path === '/companies/c1' && req.method === 'GET') return send(200, { ...company, links, files: [], rating_history: [], jobs: [], applications: [] })
@@ -33,7 +33,7 @@ async function api(req, url, send) {
   if (path === '/companies/c1/notes' && req.method === 'PUT') {
     return write((b) => { company = { ...company, notes: b.notes }; send(200, { notes: b.notes }) })
   }
-  if (path === '/watchlist') return send(200, { companies: [{ id: 'c1', name: company.name, watched: true, watch_priority: 'normal', status: 'sem_fonte', sources: [] }], totals: { watched_companies: 1, sources: 0, problems: 0, without_source: 1 } })
+  if (path === '/watchlist') return send(200, { companies: [{ id: 'c1', name: company.name, watched: true, status: 'sem_fonte', sources: [] }], totals: { watched_companies: 1, sources: 0, problems: 0, without_source: 1 } })
   if (path === '/review') return send(200, { items: [] })
   return send(200, {})
 }
@@ -55,7 +55,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await open('#/empresas/c1')
   await until(`document.querySelector('.read h1')?.innerText === 'Empresa Aurora' && ${research}`)
   check(await run(`${research}.innerText.includes('Sem pesquisa registrada.')`), 'a página abre sem vagas, com a pesquisa vazia')
-  await open('#/empresas/watchlist')
+  await open('#/empresas')
   await until(`document.body.innerText.includes('Empresa Aurora')`)
   check(true, 'empresa sem vaga aparece na watchlist')
 

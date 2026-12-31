@@ -744,7 +744,7 @@ func (r *Repo) acceptProposal(ctx context.Context, q querier, p profileQuestionR
 	case err == nil && cur.deleted: // de uma importação desfeita: volta com a proposta
 		base.ID, base.CreatedAt = cur.ID, cur.CreatedAt
 	case err == nil && p.ItemID == "":
-		return res, invalid("este item já existe no perfil: peça ao agente para comparar de novo")
+		return res, invalid("este item já existe no perfil: peça ao Claude para comparar de novo")
 	case err == nil:
 		base, action, result = cur, "editado", ProfileUpdated
 	case !errors.Is(err, ErrNotFound):
@@ -786,6 +786,9 @@ func (r *Repo) profileImports(ctx context.Context, q querier) ([]ProfileImport, 
 		var i ProfileImport
 		if err := rows.Scan(&i.ID, &i.Label, &i.CreatedAt, &i.Items); err != nil {
 			return nil, err
+		}
+		if i.Label == unnamedImport {
+			i.Label = "Mudanças do Claude" // o nome gravado continua: é por ele que o limite acima as acha
 		}
 		out = append(out, i)
 	}

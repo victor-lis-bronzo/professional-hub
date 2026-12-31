@@ -96,7 +96,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-048 | [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área. | constraint | active |
 | BR-049 | [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram. | constraint | draft |
 | BR-050 | [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu. | constraint | draft |
-| BR-051 | [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa. | constraint | draft |
+| BR-051 | [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa. | constraint | active |
 | BR-052 | [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas. | constraint | draft |
 | BR-053 | [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim. | constraint | draft |
 | BR-054 | [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu. | constraint | draft |

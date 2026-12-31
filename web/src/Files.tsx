@@ -21,7 +21,7 @@ export function Files({ base, files, onChange }: { base: string; files: FileItem
         {files.map((f) => (
           <li key={f.id}>
             <span><button className="link" onClick={() => run(downloadFile(f))}>{f.label || f.filename}</button>
-              <small>{f.filename}, {(f.size_bytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB, {f.origin === 'agente' ? 'do agente' : 'seu'}</small></span>
+              <small>{f.filename}, {(f.size_bytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB, {f.origin === 'agente' ? 'do Claude' : 'seu'}</small></span>
             <button className="ghost red icon" aria-label={`Apagar o anexo ${f.label || f.filename}`} onClick={() => remove(f)}><Icon name="trash" /></button>
           </li>
         ))}

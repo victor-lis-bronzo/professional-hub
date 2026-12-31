@@ -35,8 +35,8 @@ import (
 // version é gravada na compilação (ver Makefile).
 var version = "dev"
 
-// collectEvery é de quanto em quanto tempo o coletor procura fontes no prazo. O prazo é da
-// fonte: alta 24 h, normal 72 h.
+// collectEvery é de quanto em quanto tempo o coletor procura fontes a ler. Cada página é lida
+// uma vez por dia, a partir das 6h de São Paulo; o que falhar tem uma nova tentativa às 7h.
 const collectEvery = 15 * time.Minute
 
 func main() {

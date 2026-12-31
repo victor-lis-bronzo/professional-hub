@@ -46,7 +46,9 @@ Migração 0017: a vaga guarda nota, texto e origem de horário, benefícios e r
 Migrações 0018 e 0019: as notas de horário, benefícios e reputação passaram a morar em `company_ratings` (histórico só de acréscimo, com `scope`: `geral`, `ti`, `outro_setor` ou `nao_se_sabe`, e `origin`: `agente` ou `usuario`). A empresa também guarda `size`, `my_score` e `my_note`. A coluna `is_target` ficou sem uso na migração 0026: quem era alvo virou observada ([[empresas-remover-alvo]]). A vaga mantém apenas compatibilidade e, como exceção (`esta_vaga`), nota própria com evidência daquele time. Crítica com `scope = outro_setor` não barra: conta como sem dado. Vagas barradas apenas pela nota da empresa com compatibilidade 7 ou mais vão para `found_jobs` (estado `reavaliar_empresa`), preservando as notas da empresa; só o usuário pode liberar (criando exceção na vaga com motivo) ou manter barrada. Ver [[2026-12-30-empresas-watchlist-coletor]].
 
 ## Fontes e vagas coletadas (2026-12-31)
-Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (plataforma, última verificação, contagem habitual, erro e quem ativou); `collected_at` é a leitura do coletor, separada da verificação que o agente registra. Uma vaga coletada entra em `found_jobs` com a ficha (`facts`: valor literal e origem) e passa por estes estados:
+Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (plataforma, última verificação, contagem habitual, erro e quem ativou); `collected_at` é a leitura do coletor, separada da verificação que o agente registra. A coluna `companies.watch_priority` ficou sem uso: toda página é lida uma vez por dia ([[leitura-diaria]]).
+
+Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fim da lista e `announced_count` guarda quantas vagas a página anuncia (0, não se sabe). Nas respostas, `last_result` e a situação aparecem como `parcial` (BR-051). Uma vaga coletada entra em `found_jobs` com a ficha (`facts`: valor literal e origem) e passa por estes estados:
 
 | Estado | Significado | Quem muda |
 |---|---|---|

@@ -37,7 +37,7 @@ func TestCobertura(t *testing.T) {
 	}
 	watch := func(companyID string) {
 		t.Helper()
-		if _, err := r.SetCompanyWatch(ctx, companyID, true, WatchPriorityNormal, ActorUser); err != nil {
+		if _, err := r.SetCompanyWatch(ctx, companyID, true, ActorUser); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +130,7 @@ func TestCoberturaVagaQueOColetorAchou(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.r.SetCompanyWatch(ctx, first.Company.ID, true, WatchPriorityHigh, ActorUser); err != nil {
+	if _, err := s.r.SetCompanyWatch(ctx, first.Company.ID, true, ActorUser); err != nil {
 		t.Fatal(err)
 	}
 	src, err := s.r.AddCompanySource(ctx, first.Company.ID, "https://boards.greenhouse.io/aurora", ActorUser)

@@ -68,9 +68,10 @@ func (j leverJob) posting() Posting {
 // fetchLever lê página por página. Cada página nova começa na última vaga já lida: se
 // outra vaga estiver nesse lugar, a lista mudou no meio da leitura e uma vaga pode ter
 // sido pulada. Acabou quando só essa vaga volta; o tamanho da página não prova nada,
-// porque a plataforma pode limitá-lo por conta própria.
+// porque a plataforma pode limitá-lo por conta própria. Se a lista mudar ou não acabar, o
+// que foi lido vale, como leitura incompleta.
 // https://github.com/lever/postings-api
-func fetchLever(ctx context.Context, c *Client, s Source) ([]Posting, error) {
+func fetchLever(ctx context.Context, c *Client, s Source) (Reading, error) {
 	host := hostLever
 	if s.EU {
 		host = hostLeverEU
@@ -89,23 +90,28 @@ func fetchLever(ctx context.Context, c *Client, s Source) ([]Posting, error) {
 			return decodeList(json.NewDecoder(r), func(j leverJob) {
 				got++
 				if before > 0 && got == 1 {
-					changed = j.ID != last
+					if j.ID == last {
+						return // a vaga que já fechava a página anterior
+					}
+					changed = true
+				}
+				if seen[j.ID] {
+					changed = true
 					return
 				}
-				changed = changed || seen[j.ID]
 				seen[j.ID] = true
 				out = append(out, j.posting())
 			})
 		})
 		if err != nil {
-			return nil, err
+			return Reading{}, err
 		}
 		if changed || (before > 0 && got == 0) {
-			return nil, fmt.Errorf("%w: a lista mudou durante a leitura", ErrIncomplete)
+			return Reading{Postings: out, Reason: "a lista mudou durante a leitura"}, nil
 		}
 		if len(out) == before {
-			return out, nil
+			return Reading{Postings: out, Complete: true}, nil
 		}
 	}
-	return nil, fmt.Errorf("%w: páginas demais", ErrIncomplete)
+	return Reading{Postings: out, Reason: "páginas demais"}, nil
 }

@@ -3,7 +3,7 @@ title: "Uma leitura que não chegou ao fim da lista de vagas não pode aparecer 
 type: business-rule
 id: BR-051
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-043-falha-de-leitura-fica-visivel]]"]

@@ -91,6 +91,10 @@ async function api(_req, url, send) {
     await hold
     return send(200, { companies: emptyMode ? [] : companiesForList })
   }
+  if (url.pathname === '/api/watchlist') {
+    const companies = companiesForList.filter((c) => c.watched).map((c) => ({ ...c, status: 'em_dia', sources: [] }))
+    return send(200, { companies, totals: { watched_companies: companies.length, sources: 0, problems: 0, without_source: 0 } })
+  }
   const company = companiesForList.find((c) => url.pathname === `/api/companies/${c.id}`)
   if (company) return send(200, { ...company, jobs: [], applications: [], rating_history: [] })
   if (url.pathname === '/api/review') {
@@ -121,14 +125,16 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   )
 
   await run(`${button('Empresas')}.click()`)
+  await until(`location.hash.startsWith('#/empresas/') && document.querySelector('nav.views [aria-current]')?.innerText === 'Acompanhadas' && document.querySelectorAll('.queue .row').length === 2`)
+  await run(`location.hash = '#/empresas/todas'`)
   await until(`location.hash === '#/empresas/c-aurora' && document.querySelectorAll('.queue .row').length === 6 && document.querySelector('.read h1')?.innerText === 'Empresa Aurora'`)
   check(true, 'no computador, a primeira empresa da lista já abre')
 
   const headText = await run(`document.querySelector('.head').innerText`)
-  check(headText.includes('6') && headText.includes('empresas') && headText.includes('2 observadas') && !headText.includes('alvo'), 'cabeçalho mostra contagem de empresas e observadas', headText)
+  check(headText.includes('6') && headText.includes('empresas') && headText.includes('2 acompanhadas') && !headText.includes('alvo'), 'cabeçalho mostra contagem de empresas e acompanhadas', headText)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
-  check(JSON.stringify(views) === JSON.stringify(['Empresas', 'Watchlist', 'Reavaliar 2']), 'nav.views mostra Empresas, Watchlist e Reavaliar 2', JSON.stringify(views))
+  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']), 'nav.views mostra Acompanhadas e Todas', JSON.stringify(views))
 
   check(await run(`document.querySelectorAll('.queue .group').length === 1 && !document.querySelector('.queue .group h2')`), 'lista única, sem grupos')
 
@@ -150,12 +156,12 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`document.querySelector('.filtro button.ghost').click()`)
   await until(`!!document.querySelector('.filtro ul')`)
   const options = await run(`[...document.querySelectorAll('.filtro ul button')].map((b) => b.innerText.trim())`)
-  check(JSON.stringify(options) === JSON.stringify(['todas', 'só observadas', 'sem nota']), 'menu de filtro tem todas, só observadas e sem nota', JSON.stringify(options))
+  check(JSON.stringify(options) === JSON.stringify(['todas', 'só acompanhadas', 'sem nota']), 'menu de filtro tem todas, só acompanhadas e sem nota', JSON.stringify(options))
 
-  // Select "só observadas"
-  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só observadas').click()`)
+  // Select "só acompanhadas"
+  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só acompanhadas').click()`)
   await until(`document.querySelectorAll('.queue .row').length === 2`)
-  check((await filterBtnText()) === 'Mostrar: só observadas', 'rótulo muda para Mostrar: só observadas', await filterBtnText())
+  check((await filterBtnText()) === 'Mostrar: só acompanhadas', 'rótulo muda para Mostrar: só acompanhadas', await filterBtnText())
 
   // Select "sem nota"
   await run(`document.querySelector('.filtro button.ghost').click()`)
@@ -181,7 +187,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const aligned = async (label) => {
     let free
     hold = new Promise((ok) => { free = ok })
-    await open('#/empresas')
+    await open('#/empresas/todas')
     await until(`document.querySelector('.queue')?.innerText.includes('Carregando…')`)
     const x = await run(`(() => {
       const left = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left }
@@ -194,7 +200,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   // Empty state
   emptyMode = true
-  await open('#/empresas')
+  await open('#/empresas/todas')
   await until(`document.querySelector('.queue .empty')?.innerText.includes('Nenhuma empresa ainda.')`)
   check(true, 'estado vazio mostra mensagem correta')
   emptyMode = false
@@ -202,7 +208,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   // Mobile 390x844
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
   await aligned('celular 390 px')
-  await open('#/empresas')
+  await open('#/empresas/todas')
   await until(`document.querySelectorAll('.queue .row').length === 6`)
 
   const checkBottomBar = async (label) => {
@@ -227,7 +233,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     check(!info.pageOverflow && !info.railOverflow, `${label}: sem rolagem horizontal`, JSON.stringify(info))
   }
 
-  check(await run(`location.hash === '#/empresas' && document.querySelector('.queue').offsetParent !== null`), 'no celular, a lista continua na tela')
+  check(await run(`location.hash === '#/empresas/todas' && document.querySelector('.queue').offsetParent !== null`), 'no celular, a lista continua na tela')
   await checkBottomBar('celular 390 px')
 
   // Mais -> Critérios -> Mais highlighted
@@ -240,7 +246,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   // Small phone 360x640
   await cdp('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true })
-  await open('#/empresas')
+  await open('#/empresas/todas')
   await until(`document.querySelectorAll('.queue .row').length === 6`)
   await checkBottomBar('celular pequeno 360 px')
 })

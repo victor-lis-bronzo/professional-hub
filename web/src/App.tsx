@@ -10,7 +10,7 @@ import ProfilePage from './Profile'
 import TrashPage from './Trash'
 import MorePage from './More'
 import { claimSession, getToken, logout, startLogin } from './api'
-import { useCompact } from './nav'
+import { address, useCompact } from './nav'
 import { AskHost, Failure, Icon, Mark, type IconName } from './ui'
 
 type Page = 'jobs' | 'applications' | 'companies' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more'
@@ -30,9 +30,9 @@ export default function App() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(!!getToken())
   // Página e item vêm do endereço (#/vagas/ID, #/candidaturas/ID): dá para ligar uma tela à outra com hyperlinks.
-  const [hash, setHash] = useState(window.location.hash)
+  const [hash, setHash] = useState(address)
   useEffect(() => {
-    const on = () => setHash(window.location.hash)
+    const on = () => setHash(address())
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
@@ -53,7 +53,7 @@ export default function App() {
     const back = sessionStorage.getItem('hub-volta') ?? ''
     sessionStorage.removeItem('hub-volta')
     window.history.replaceState(null, '', window.location.pathname + back)
-    setHash(back)
+    setHash(address())
     if (result !== 'ok') { setError('Não foi possível entrar. Tente de novo.'); return }
     claimSession().then(() => { setSaved(true); setError('') }).catch((err: Error) => setError(err.message))
   }, [])
@@ -77,8 +77,8 @@ export default function App() {
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [])
-  const collected = page === 'jobs' && focusId === 'coletadas'
-  const inItem = (collected && !!subId) || (!!focusId && !collected && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && focusId !== 'reavaliar' && focusId !== 'watchlist' && focusId !== 'cobertura'))) || (page === 'companies' && (focusId === 'reavaliar' || focusId === 'watchlist') && !!subId)
+  const fresh = page === 'jobs' && focusId === 'novas'
+  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['reavaliar', 'todas', 'cobertura'].includes(focusId)))) || (page === 'companies' && focusId === 'reavaliar' && !!subId)
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -107,7 +107,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {collected ? <CollectedPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} reviewId={focusId === 'reavaliar' ? subId : undefined} watchId={focusId === 'watchlist' ? subId : undefined} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+        {fresh ? <CollectedPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} reviewId={focusId === 'reavaliar' ? subId : undefined} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

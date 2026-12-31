@@ -2,7 +2,7 @@ import { type Link } from './api'
 import { Icon } from './ui'
 
 // Pesquisa da empresa: as anotações e os links de onde vieram as notas. O título recebe o
-// foco de quem chega por "Ver as fontes".
+// foco de quem chega por "Ver a pesquisa".
 export function Research({ id, notes, links = [], onRemove, onAdd, onEditNotes, busy }: {
   id: string; notes?: string; links?: Link[]; onRemove?: (l: Link) => void
   onAdd?: () => void; onEditNotes?: () => void; busy?: boolean // só na página da empresa

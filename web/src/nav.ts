@@ -17,6 +17,15 @@ export function useCompact() {
   return is
 }
 
+// Endereços antigos levam aos novos sem passo a mais no "voltar" (tela-nomes-e-enderecos).
+const moved: [RegExp, string][] = [[/^#\/vagas\/coletadas(?![\w-])/, '#/vagas/novas'], [/^#\/empresas\/watchlist(?![\w-])/, '#/empresas']]
+export function address() {
+  const hash = window.location.hash
+  const now = moved.reduce((h, [old, to]) => h.replace(old, to), hash)
+  if (now !== hash) window.history.replaceState(window.history.state, '', now)
+  return now
+}
+
 // Posição da fila ao abrir um item, para devolver ao voltar.
 const listScroll: Record<string, number> = {}
 

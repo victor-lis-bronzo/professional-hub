@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Fact, Facts } from './api'
 import { capital, day, daysAgo } from './ui'
 
-const origins: Record<Fact['origin'], string> = { campo: 'campo da plataforma', titulo: 'título', texto: 'texto do anúncio' }
+const origins: Record<Fact['origin'], string> = { campo: 'campo do site', titulo: 'título', texto: 'texto do anúncio' }
 
 // Data que não dá para ler aparece como veio.
 export function published(value: string): string {
@@ -12,7 +12,7 @@ export function published(value: string): string {
 }
 export const contractText = (value: string) => /^(clt|pj)$/i.test(value) ? value.toUpperCase() : capital(value)
 
-// Ficha do anúncio: só o que ele diz. O que falta fica em uma linha, e nada é deduzido.
+// O que o anúncio diz, e só isso. O que falta fica em uma linha, e nada é deduzido.
 export function FactSheet({ facts }: { facts: Facts }) {
   const [origin, setOrigin] = useState(false)
   const technologies = facts.technologies ?? []
@@ -31,7 +31,7 @@ export function FactSheet({ facts }: { facts: Facts }) {
   return (
     <section className="pair">
       <div>
-        <h2>Ficha do anúncio</h2>
+        <h2>O que o anúncio diz</h2>
         {known.length > 0 && (
           <dl className="facts2">{known.map((r) => (
             <div key={r.label}>

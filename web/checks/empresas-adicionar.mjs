@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { withPage } from './pagina.mjs'
 
 const now = new Date().toISOString()
-const company = (id, name) => ({ id, name, watched: false, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
+const company = (id, name) => ({ id, name, watched: false, ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
 let companies = [company('c1', 'Instituto Modelo')]
 let failing = false
 let warnings = []
@@ -48,7 +48,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   const fill = (name, website = '') => run(`(() => { const d = document.querySelector('dialog[open]'); d.querySelector('[name=name]').value = ${JSON.stringify(name)}; d.querySelector('[name=website]').value = ${JSON.stringify(website)}; [...d.querySelectorAll('button')].find((b) => b.innerText === 'Adicionar').click() })()`)
 
   await size(1440, 900, false)
-  await open('#/empresas')
+  await open('#/empresas/todas')
   await until(button('Adicionar empresa'))
   await ask()
   check(await run(`document.activeElement?.name`) === 'name', 'o foco começa no nome')
@@ -58,9 +58,9 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await fill('Empresa Aurora', 'https://aurora.example.com')
   await until(`${title} === 'Empresa Aurora' && ${toast('Empresa adicionada.')}`)
   check(sent.length === 1 && sent[0].website === 'https://aurora.example.com', 'envia o nome e o site uma vez', JSON.stringify(sent))
-  await until(`document.querySelector('[data-row="c2"]') && document.querySelector('.read')?.innerText.includes('Adicionar fonte')`)
+  await until(`document.querySelector('[data-row="c2"]') && document.querySelector('.read')?.innerText.includes('Adicionar página de vagas')`)
   const text = await run(`document.querySelector('.read').innerText`)
-  check(text.includes('Buscar vagas desta empresa') && text.includes('Adicionar fonte'), 'abre a empresa nova, pronta para buscar vagas e receber a fonte')
+  check(text.includes('Acompanhar') && text.includes('Adicionar página de vagas'), 'abre a empresa nova, pronta para acompanhar e receber a página de vagas')
 
   await ask()
   check(await run(`document.querySelector('dialog [name=name]').value`) === '', 'o próximo cadastro começa vazio')
@@ -82,7 +82,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
 
   for (const [width, height] of [[390, 844], [360, 640]]) {
     await size(width, height, true)
-    await open('#/empresas')
+    await open('#/empresas/todas')
     await until(button('Adicionar empresa'))
     if (width === 390) await shot('AdicionarEmpresaCelularLista')
     await ask()

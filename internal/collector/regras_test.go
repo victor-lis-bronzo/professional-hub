@@ -14,7 +14,7 @@ import (
 func TestRegrasDoColetor(t *testing.T) {
 	t.Run("BR-041/E1: a ficha traz só o que o anúncio diz", func(t *testing.T) {
 		h := newHub(t)
-		h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
 		h.b.jobs["aurora"] = []Posting{{ID: "1", Title: "Dev", URL: "https://jobs.lever.co/aurora/1", Text: "Trabalho remoto."}}
 		h.collect()
 		news := h.found(store.FoundNew)
@@ -32,7 +32,7 @@ func TestRegrasDoColetor(t *testing.T) {
 		if _, err := h.SaveCriteria(t.Context(), store.CriteriaInput{Name: "Vaga", Description: "CLT", Activate: true, Params: json.RawMessage(`{"contrato":"CLT"}`)}); err != nil {
 			t.Fatal(err)
 		}
-		h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
 		silent, says := post(1, "Dev"), post(2, "Dev")
 		says.Text = "Contratação PJ."
 		h.b.jobs["aurora"] = []Posting{silent, says}
@@ -44,7 +44,7 @@ func TestRegrasDoColetor(t *testing.T) {
 
 	filtered := func(t *testing.T) (*hub, store.FoundJob) {
 		h := newHub(t)
-		h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
 		h.b.jobs["aurora"] = []Posting{post(1, "Dev Sênior")}
 		h.collect()
 		f := h.found(store.FoundFiltered)
@@ -77,8 +77,8 @@ func TestRegrasDoColetor(t *testing.T) {
 
 	t.Run("BR-043/E1: a fonte que falhou aparece com o motivo, e as outras são lidas", func(t *testing.T) {
 		h := newHub(t)
-		broken := h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
-		h.source("Brisa", "https://jobs.lever.co/brisa", store.WatchPriorityHigh)
+		broken := h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.source("Brisa", "https://jobs.lever.co/brisa")
 		h.b.fail["aurora"] = ErrNotFound
 		h.b.jobs["brisa"] = []Posting{post(1, "Dev")}
 		h.collect()
@@ -92,7 +92,7 @@ func TestRegrasDoColetor(t *testing.T) {
 	})
 	t.Run("BR-043/E2: nenhuma vaga em quem costuma ter várias é suspeito", func(t *testing.T) {
 		h := newHub(t)
-		h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
 		h.b.jobs["aurora"] = []Posting{post(1, "Dev"), post(2, "Dev"), post(3, "Dev")}
 		h.collect()
 		h.b.jobs["aurora"] = nil

@@ -32,9 +32,10 @@ type ashbyJob struct {
 	} `json:"compensation"`
 }
 
-// fetchAshby: a API devolve tudo em uma resposta, sem informar o total.
+// fetchAshby: a API devolve tudo em uma resposta, sem informar o total. A resposta inteira,
+// com o JSON fechado, é a prova de que a lista acabou.
 // https://developers.ashbyhq.com/docs/public-job-posting-api
-func fetchAshby(ctx context.Context, c *Client, s Source) ([]Posting, error) {
+func fetchAshby(ctx context.Context, c *Client, s Source) (Reading, error) {
 	u := &url.URL{Scheme: "https", Host: hostAshby, Path: "/posting-api/job-board/" + s.Identifier, RawQuery: "includeCompensation=true"}
 	var out []Posting
 	err := c.get(ctx, u, func(r io.Reader) error {
@@ -54,5 +55,8 @@ func fetchAshby(ctx context.Context, c *Client, s Source) ([]Posting, error) {
 			out = append(out, p)
 		}, nil)
 	})
-	return out, err
+	if err != nil {
+		return Reading{}, err
+	}
+	return Reading{Postings: out, Complete: true}, nil
 }

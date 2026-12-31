@@ -29,7 +29,7 @@ Acesso protegido por autenticação ([[autenticacao-mcp-e-ui]]), pois o hub fica
 ## Estado real (2026-12-21)
 Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `registrar_vaga`, `consultar_vagas`, `consultar_vaga`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa`, `registrar_candidatura`, `marcar_candidatura_enviada`, `consultar_candidaturas`, `consultar_candidatura`, `obter_template_cv`, `validar_curriculo`, `editar_vaga`, `contexto_candidatura` (somente leitura) e `registrar_anotacao_candidatura` ([[candidatura-pronta-para-enviar]]). Na época, a autenticação definitiva ainda não existia e o acesso usava um token de API do `.env`.
 
-**Atualizado em 2026-12-31:** a autenticação existe ([[autenticacao-mcp-e-ui]], [[oauth-no-mcp]]). A interface entra pelo Cognito, e o MCP aceita token de API com escopos e validade, criado em **Mais > Acesso do MCP**, ou OAuth para clientes que pedem ID e segredo. O servidor tem hoje 38 ferramentas, a lista completa está no README. Além das de cima, cobrem empresas (`registrar_empresa`, `consultar_empresa`, `avaliar_empresa`), watchlist e coletor (`consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`), avaliação e edição de vagas e candidaturas, revisão de ATS (`revisar_curriculo_ats`, `ver_pdf_curriculo`) e perfil.
+**Atualizado em 2026-12-31:** a autenticação existe ([[autenticacao-mcp-e-ui]], [[oauth-no-mcp]]). A interface entra pelo Cognito, e o MCP aceita token de API com escopos e validade, criado em **Mais > Acesso do Claude**, ou OAuth para clientes que pedem ID e segredo. O servidor tem hoje 38 ferramentas, a lista completa está no README. Além das de cima, cobrem empresas (`registrar_empresa`, `consultar_empresa`, `avaliar_empresa`), watchlist e coletor (`consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`), avaliação e edição de vagas e candidaturas, revisão de ATS (`revisar_curriculo_ats`, `ver_pdf_curriculo`) e perfil.
 
 ## Aprovadas sem currículo (2026-12-31)
 `consultar_aprovadas_sem_curriculo` (somente leitura, escopo `candidaturas:ler`) devolve `{"total", "itens":[{"job_id","titulo","empresa","url"}], "como_fazer"}`: as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova, sem descrição nem pesquisa da empresa. A tela usa `GET /api/applications/waiting-resume`, que responde `{"items":[{"job_id","title","company_name","approved_at"}]}`. Currículo não tem lixeira no hub: o descartado é a candidatura **arquivada**, e a vaga dele volta para a lista. Vaga na lixeira não aparece.
@@ -71,13 +71,14 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 | Limite | Valor |
 |---|---|
 | O que lê | Fontes ativas de empresas observadas, nas três plataformas. As outras são do agente |
-| Prazo | 24 h na prioridade alta, 72 h na normal; depois de um erro, 24 h para todas |
+| Prazo | Uma vez por dia, a partir das 6h de São Paulo; o que falhar é tentado de novo às 7h, uma vez ([[leitura-diaria]]) |
 | Ritmo | Uma fonte por vez, com 1 s entre chamadas ao mesmo endereço |
-| Resposta | Até 50 MiB. Leitura incompleta é erro, nunca uma lista parcial |
-| Rede | Só `https` e só os endereços das três plataformas; endereço de rede interna é recusado |
+| Resposta | Das plataformas, até 50 MiB; resposta que falha, cortada ou fora do formato é erro. O teste de uma página tem limites próprios ([[leitor-de-pagina]]) |
+| Fim da lista | Sem prova do fim, a leitura é `parcial` ("pela metade"): guarda as vagas, marca a página e não conta como leitura boa (BR-051). Greenhouse: total ausente ou maior que o lido. Lever: lista que mudou no meio ou páginas demais. Ashby: a resposta inteira é o fim. Página testada: ver [[leitor-de-pagina]] |
+| Rede | Só `https`. A leitura diária visita só os endereços das três plataformas; o teste de um endereço visita também o site digitado, na porta 443 ([[leitor-de-pagina]]). Endereço de rede interna é recusado |
 | Filtro | Nível no título, modalidade, contrato PJ e país. Só barra o que o anúncio afirma |
 
-**Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. A tela Cobertura mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
+**Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. `POST /api/sources/test` recebe `{"url"}`, não guarda nada e devolve `{"result":"ok|parcial|nenhuma|nao_le","reason","count","announced","examples":[{"title","mode","contract"}]}`, com até 3 exemplos. A tela Alcance da busca mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
 
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |

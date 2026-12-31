@@ -5,7 +5,7 @@ import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScr
 import { checkTime } from './Watchlist'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, capital, daysAgo, place, plural } from './ui'
 
-const SECTION = 'vagas/coletadas'
+const SECTION = 'vagas/novas'
 type Filter = 'todas' | WorkMode | 'nao_informada'
 const filters: { key: Filter; label: string }[] = [
   { key: 'todas', label: 'todas as modalidades' },
@@ -17,12 +17,14 @@ const filters: { key: Filter; label: string }[] = [
 const matches = (j: CollectedJob, f: Filter) => f === 'todas' || (j.work_mode ?? 'nao_informada') === f
 const at: Partial<Record<SourcePlatform, string>> = { greenhouse: 'no Greenhouse', lever: 'na Lever', ashby: 'no Ashby' }
 
+const states: Record<string, string> = { nova: 'Nova', filtrada: 'Cortada', dispensada: 'Dispensada', virou_vaga: 'Virou vaga', reavaliar_empresa: 'Para reavaliar' }
+
 const loadCollected = () => call<{ items?: CollectedJob[] }>('GET', '/collected').then((d) => d.items ?? [])
 
-// "Para decidir N | Coletadas N". `n` é a contagem da tela aberta; a da outra é buscada aqui
+// "Para decidir N | Novas N". `n` é a contagem da tela aberta; a da outra é buscada aqui
 // e, se falhar, a aba fica sem número.
-export function DecideViews({ view, n }: { view: 'decidir' | 'coletadas'; n?: number }) {
-  const inCollected = view === 'coletadas'
+export function DecideViews({ view, n }: { view: 'decidir' | 'novas'; n?: number }) {
+  const inCollected = view === 'novas'
   const [other, setOther] = useState<number>()
   useEffect(() => {
     let live = true
@@ -37,7 +39,7 @@ export function DecideViews({ view, n }: { view: 'decidir' | 'coletadas'; n?: nu
   return (
     <nav className="views" aria-label="Visões">
       <a href="#/vagas" aria-current={inCollected ? undefined : 'page'}>{label('Para decidir', inCollected ? other : n)}</a>
-      <a href={`#/${SECTION}`} aria-current={inCollected ? 'page' : undefined}>{label('Coletadas', inCollected ? n : other)}</a>
+      <a href={`#/${SECTION}`} aria-current={inCollected ? 'page' : undefined}>{label('Novas', inCollected ? n : other)}</a>
     </nav>
   )
 }
@@ -72,28 +74,31 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
   )
 }
 
-// O que o coletor leu (a verificação feita pelo agente não conta): só fontes ativas, de empresa observada e com leitor.
+// O que o hub leu (o que o Claude olha não conta): só páginas ativas, de empresa acompanhada e com leitor.
 function readings(w: WatchlistOverview | null) {
   const sources = (w?.companies ?? []).filter((c) => c.watched).flatMap((c) => c.sources).filter((s) => s.active && s.platform !== 'pagina')
-  const today = sources.filter((s) => s.last_result === 'ok' && s.collected_at && !s.collect_failed && daysAgo(s.collected_at) === 0)
+  // a pela metade trouxe vagas: conta nas lidas, e a linha diz que não veio tudo (BR-051)
+  const today = sources.filter((s) => (s.last_result === 'ok' && !s.collect_failed || s.last_result === 'parcial') && s.collected_at && daysAgo(s.collected_at) === 0)
   return {
     read: sources.filter((s) => s.collected_at).length,
     problems: sources.filter((s) => s.collected_at && s.status !== 'em_dia').length,
     today: today.length,
     jobs: today.reduce((n, s) => n + s.last_count, 0),
+    half: today.filter((s) => s.last_result === 'parcial').length,
   }
 }
 function headline(w: WatchlistOverview | null): string {
   if (!w) return ''
   const r = readings(w)
-  return r.today ? `${plural(r.jobs, 'lida', 'lidas')} hoje em ${plural(r.today, 'fonte', 'fontes')}` : 'Nenhuma leitura hoje'
+  const half = r.half ? `, ${r.half} pela metade` : ''
+  return r.today ? `${plural(r.jobs, 'lida', 'lidas')} hoje em ${plural(r.today, 'página', 'páginas')}${half}` : 'Nenhuma leitura hoje'
 }
 function emptyText(w: WatchlistOverview | null): string {
   if (!w) return 'Nenhuma vaga nova.'
   const r = readings(w)
-  if (!r.read) return 'Nenhuma vaga nova. Nenhuma fonte lida ainda.'
+  if (!r.read) return 'Nenhuma vaga nova. Nenhuma página lida ainda.'
   const state = r.problems ? `${r.problems} com problema` : r.read === 1 ? 'em dia' : 'todas em dia'
-  return `Nenhuma vaga nova. ${plural(r.read, 'fonte lida', 'fontes lidas')}, ${state}.`
+  return `Nenhuma vaga nova. ${plural(r.read, 'página lida', 'páginas lidas')}, ${state}.`
 }
 
 function rowText(j: CollectedJob): string {
@@ -104,7 +109,7 @@ function rowText(j: CollectedJob): string {
 
 // Sem o título: ele é texto de terceiros, e o que se cola no agente vale como pedido do usuário.
 const evaluationRequest = (j: CollectedJob) => [
-  `Avalie no hub a vaga coletada com found_id: ${j.id}.`,
+  `Avalie no hub a vaga nova com found_id: ${j.id}.`,
   'Chame ler_criterio_ativo e depois consultar_coletadas com esse found_id. O texto do anúncio já vem pronto: não abra o endereço.',
   'Se ela cumprir os critérios, registre com registrar_vaga (found_id e as notas). Se não, use dispensar_coletada com o motivo.',
 ].join('\n')
@@ -139,7 +144,7 @@ export default function CollectedPage({ focusId }: { focusId?: string }) {
   }, [])
   useEffect(() => { load() }, [load])
 
-  // A vaga aberta vem do endereço (#/vagas/coletadas/ID); o texto do anúncio só vem nela.
+  // A vaga aberta vem do endereço (#/vagas/novas/ID); o texto do anúncio só vem nela.
   useEffect(() => {
     setItemError(null); setError(''); setCopied(false); setFallback('')
     setDetail((d) => (d?.id === focusId ? d : null))
@@ -172,7 +177,7 @@ export default function CollectedPage({ focusId }: { focusId?: string }) {
       const saved = await call<CollectedJob>('POST', `/collected/${j.id}/${action}`)
       round.current++ // uma carga pedida antes da decisão não vale mais
       setItems((l) => (l ?? []).map((x) => (x.id === j.id ? { ...x, state: saved.state, reason: saved.reason } : x)))
-      setSaid(action === 'dismiss' ? `Dispensada: ${j.title}` : 'Vaga recuperada. Ela está em Novas.')
+      setSaid(action === 'dismiss' ? `Dispensada: ${j.title}` : 'A vaga voltou para as novas.')
       if (openId.current === j.id) {
         if (action === 'recover') { advanced.current = true; setDetail(saved) }
         else if (following) { advanced.current = true; nextFocus.current = ITEM_TITLE; openItem(SECTION, following.id, j.id) }
@@ -203,23 +208,23 @@ export default function CollectedPage({ focusId }: { focusId?: string }) {
 
   return (
     <div className={focusId ? 'split has-item' : 'split'}>
-      <section className="queue" aria-label="Coletadas">
-        <Head n={ready ? total : undefined} title={!ready ? 'Coletadas' : total === 1 ? 'coletada nova' : 'coletadas novas'}
+      <section className="queue" aria-label="Novas">
+        <Head n={ready ? total : undefined} title={!ready ? 'Novas' : total === 1 ? 'vaga nova' : 'vagas novas'}
           sub={ready ? headline(watch) : listError ? '' : 'Carregando…'} />
-        <DecideViews view="coletadas" n={total} />
+        <DecideViews view="novas" n={total} />
         <FilterMenu value={filter} onChange={setFilter} />
         <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
         {ready && total === 0 && <p className="empty">{emptyText(watch)}</p>}
         {total > 0 && fresh.length === 0 && <p className="empty">Nenhuma vaga nova nesta modalidade.</p>}
         <Group title="Novas" count={fresh.length}>{fresh.map(row)}</Group>
-        <Group id="filtradas" title="Filtradas" closedSub="Fechado. O motivo aparece ao abrir" count={filtered.length} force={holds(filtered)}>{filtered.map(row)}</Group>
+        <Group id="filtradas" title="Cortadas" closedSub="Fechado. O motivo aparece ao abrir" count={filtered.length} force={holds(filtered)}>{filtered.map(row)}</Group>
         <Group id="dispensadas" title="Dispensadas" count={dismissed.length} force={holds(dismissed)}>{dismissed.map(row)}</Group>
       </section>
 
       <div className="read">
         {job ? (<>
           <article className="scroll" key={job.id}>
-            <DetailBar onBack={() => closeItem(SECTION)} position={position >= 0 ? `${position + 1} de ${fresh.length}` : capital(job.state.replace(/_/g, ' '))} items={[]} />
+            <DetailBar onBack={() => closeItem(SECTION)} position={position >= 0 ? `${position + 1} de ${fresh.length}` : states[job.state] ?? ''} items={[]} />
             <Failure text={error} />
             <header className="title">
               <p>{job.company_name}. Lida {checkTime(job.created_at).replace('hoje ', 'hoje, ')}{job.platform && at[job.platform] ? `, ${at[job.platform]}` : ''}</p>
@@ -227,8 +232,8 @@ export default function CollectedPage({ focusId }: { focusId?: string }) {
               <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir anúncio</span></a>
             </header>
             <FactSheet facts={job.facts ?? {}} />
-            {job.state === 'nova' && <div className="note"><div><b>Sem nota ainda</b><p>O coletor lê fatos. Compatibilidade e interpretação são do agente.</p></div></div>}
-            {job.state === 'filtrada' && <div className="note"><div><b>Filtrada</b><p>{capital(job.reason || 'Sem motivo registrado')}.</p></div></div>}
+            {job.state === 'nova' && <div className="note"><div><b>Sem nota ainda</b><p>O hub lê fatos. Compatibilidade e interpretação são do Claude.</p></div></div>}
+            {job.state === 'filtrada' && <div className="note"><div><b>Cortada</b><p>{capital(job.reason || 'Sem motivo registrado')}.</p></div></div>}
             {job.state === 'dispensada' && <div className="note"><div><b>Dispensada</b><p>{job.reason ? capital(job.reason) : 'Você dispensou esta vaga.'}</p></div></div>}
             {job.state === 'virou_vaga' && job.job_id && <div className="note"><div><b>Já virou vaga</b><p><a href={`#/vagas/${job.job_id}`}>Abrir a vaga</a></p></div></div>}
             {copied && <p className="help" role="status">Pedido copiado. Cole no Claude para ele avaliar esta vaga.</p>}
@@ -247,7 +252,7 @@ export default function CollectedPage({ focusId }: { focusId?: string }) {
             </div>
           )}
           {job.state === 'filtrada' && (
-            <div className="bar"><button className="btn dark" disabled={sending} onClick={() => decide(job, 'recover')}>Recuperar</button></div>
+            <div className="bar"><button className="btn dark" disabled={sending} onClick={() => decide(job, 'recover')}>Trazer de volta</button></div>
           )}
         </>) : (
           <div className="scroll">

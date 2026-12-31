@@ -7,7 +7,7 @@ const at = '2026-12-01T12:00:00Z'
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1)
 const score = (n) => ({ id: 'n' + n, score: n, scope: 'geral', actor: 'agente', created_at: at })
 const companies = range(14).map((n) => ({
-  id: 'c' + n, name: `Empresa Aurora ${n}`, watched: true, watch_priority: 'normal', job_count: 1, application_count: 0,
+  id: 'c' + n, name: `Empresa Aurora ${n}`, watched: true, job_count: 1, application_count: 0,
   ratings: { horario: score(5), beneficios: score(8), qualidade: score(8) },
 }))
 const jobs = range(14).map((n) => ({
@@ -48,7 +48,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const esc = async () => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }) }
   const lists = [
     ['Decidir', '#/vagas'], ['Candidaturas', '#/candidaturas'], ['Empresas', '#/empresas'],
-    ['Watchlist', '#/empresas/watchlist'], ['Reavaliar', '#/empresas/reavaliar'], ['Perfil', '#/perfil'],
+    ['Acompanhadas', '#/empresas'], ['Reavaliar', '#/empresas/reavaliar'], ['Perfil', '#/perfil'],
   ]
 
   latency = 40 // o item demora: o foco espera por ele e não fica no anterior

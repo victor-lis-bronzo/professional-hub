@@ -37,15 +37,13 @@ func TestWatchlistFluxoCompleto(t *testing.T) {
 	if code, _ := do(t, ts, "PUT", "/api/companies/"+auroraID+"/watch", `{"priority":"alta"}`); code != 400 {
 		t.Errorf("watch sem watched: esperava 400, veio %d", code)
 	}
-	if code, _ := do(t, ts, "PUT", "/api/companies/"+auroraID+"/watch", `{"watched":true,"priority":"urgente"}`); code != 422 {
-		t.Errorf("watch com prioridade inválida: esperava 422, veio %d", code)
-	}
-	code, c := do(t, ts, "PUT", "/api/companies/"+auroraID+"/watch", `{"watched":true,"priority":"alta"}`)
-	if code != 200 || c["watched"] != true || c["watch_priority"] != store.WatchPriorityHigh || c["watch_changed_by"] != store.ActorUser {
+	// um cliente antigo ainda manda priority: é ignorada e não volta
+	code, c := do(t, ts, "PUT", "/api/companies/"+auroraID+"/watch", `{"watched":true,"priority":"urgente"}`)
+	if _, has := c["watch_priority"]; has || code != 200 || c["watched"] != true || c["watch_changed_by"] != store.ActorUser {
 		t.Fatalf("PUT watch aurora: %d %v", code, c)
 	}
-	code, c = do(t, ts, "PUT", "/api/companies/"+borealID+"/watch", `{"watched":true,"priority":"normal"}`)
-	if code != 200 || c["watched"] != true || c["watch_priority"] != store.WatchPriorityNormal {
+	code, c = do(t, ts, "PUT", "/api/companies/"+borealID+"/watch", `{"watched":true}`)
+	if code != 200 || c["watched"] != true {
 		t.Fatalf("PUT watch boreal: %d %v", code, c)
 	}
 
@@ -174,7 +172,7 @@ func TestWatchlistAuthEIsolamento(t *testing.T) {
 		t.Fatal(err)
 	}
 	cid := res.Company.ID
-	if _, err := bob.SetCompanyWatch(t.Context(), cid, true, store.WatchPriorityHigh, store.ActorUser); err != nil {
+	if _, err := bob.SetCompanyWatch(t.Context(), cid, true, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
 	src, err := bob.AddCompanySource(t.Context(), cid, "https://boards.greenhouse.io/cedro", store.ActorUser)

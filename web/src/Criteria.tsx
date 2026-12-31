@@ -14,7 +14,7 @@ const kinds: { key: Kind; label: string; help: string }[] = [
 const points: { key: keyof Minimums; name: string; four: string; nine: string }[] = [
   { key: 'hours', name: 'Horário', four: 'queixas repetidas de cobrança fora do horário', nine: 'relatos de cobrança só no prazo' },
   { key: 'benefits', name: 'Benefícios', four: 'só o básico da lei', nine: 'saúde, alimentação e vários extras' },
-  { key: 'reputation', name: 'Reputação', four: 'mais queixas do que elogios', nine: 'muito boa em mais de uma fonte' },
+  { key: 'reputation', name: 'Reputação', four: 'mais queixas do que elogios', nine: 'muito boa em mais de um lugar' },
 ]
 const none: Minimums = { hours: null, benefits: null, reputation: null }
 const start = 7
@@ -29,7 +29,7 @@ const minimumsText = (m: Minimums) => {
 // A regra em uso, em uma ou duas frases.
 function sentence(r: Rules) {
   const min = minimumsText(r.minimums)
-  if (!r.must.length && !min && !r.by_size) return 'Nenhum critério em uso: o agente não busca e pede para você ligar um.'
+  if (!r.must.length && !min && !r.by_size) return 'Nenhum critério em uso: o Claude não busca e pede para você ligar um.'
   const must = r.must.length ? `Entra a vaga que cumpre ${list(r.must.map((n) => `“${n}”`))}` : 'Entra qualquer vaga'
   const sizes = !r.by_size ? 'Empresa de qualquer tamanho.' : r.first.length ? `Primeiro ${list(r.first.map((n) => `“${n}”`))}, depois ${r.later.length ? list(r.later.map((n) => `“${n}”`)) : 'os outros tamanhos'}.` : 'Nenhum tamanho aparece primeiro.'
   return `${must}${min ? `, com ${min.charAt(0).toLowerCase() + min.slice(1)}` : ''}. ${sizes}`
@@ -37,7 +37,7 @@ function sentence(r: Rules) {
 
 // O que mudou de uma versão do critério para a seguinte.
 function changeText(h: Change, before?: Change) {
-  const who = h.actor === 'agente' ? 'O agente' : h.actor === 'usuario' ? 'Você' : 'O hub'
+  const who = h.actor === 'agente' ? 'O Claude' : h.actor === 'usuario' ? 'Você' : 'O hub'
   const simple: Record<string, string> = { criado: 'criou o critério', ativado: 'ligou o critério', ocultado: 'ocultou o critério', desfeito: 'desfez a última mudança' }
   if (simple[h.action]) return `${who} ${simple[h.action]}`
   if (!before) return `${who} editou o critério`
@@ -201,7 +201,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
         {loadFailure}
         {required.length > 0 && <section><h2 className="kindh">Toda vaga precisa cumprir</h2>{required.map(item)}</section>}
         {sizes.length > 0 && <section><h2 className="kindh">Tamanho da empresa, em ordem</h2>{sizes.map(item)}</section>}
-        {rules && items.length === 0 && <p className="empty">Nenhum critério ainda. Crie o primeiro para o agente saber o que buscar.</p>}
+        {rules && items.length === 0 && <p className="empty">Nenhum critério ainda. Crie o primeiro para o Claude saber o que buscar.</p>}
       </section>
       <div className="read" ref={formCard}>
         <div className="scroll">
@@ -216,7 +216,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
               ))}
             </fieldset>
             <label className="f">Nome <input value={form.name} onChange={set('name')} required /></label>
-            <label className="f">O que o agente deve buscar <textarea rows={4} value={form.description} onChange={set('description')} required /></label>
+            <label className="f">O que o Claude deve buscar <textarea rows={4} value={form.description} onChange={set('description')} required /></label>
             {form.kind === 'vaga' && <>
               <div className="inline">
                 <label className="f">Contrato <select value={form.contrato} onChange={set('contrato')}><option>CLT</option><option>PJ</option><option value="">Qualquer</option></select></label>

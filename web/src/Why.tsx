@@ -17,7 +17,7 @@ function reason(e: Entry, today: Point[]) {
   const blank = held.filter((p) => p.score == null).map((p) => pointName[p.key])
   const rest = (e.missing ?? []).filter((m) => !blank.includes(m as typeof blank[number]))
   if (blank.length || rest.length) {
-    const why = [blank.length && `nenhuma fonte fala de ${list(blank)}`, rest.length && `falta saber ${list(rest)}`].filter(Boolean)
+    const why = [blank.length && `não há informação sobre ${list(blank)}`, rest.length && `falta saber ${list(rest)}`].filter(Boolean)
     return `Entrou para você confirmar: ${why.join(', e ')}.`
   }
   if (!held.length) return 'Entrou porque cumpria os critérios em uso no dia.'

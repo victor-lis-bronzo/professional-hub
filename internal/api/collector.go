@@ -13,7 +13,7 @@ import (
 func (a *API) withCollector(fn func(http.ResponseWriter, *http.Request, *store.Repo)) func(http.ResponseWriter, *http.Request, *store.Repo) {
 	return func(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 		if a.collector == nil {
-			httpserver.WriteError(w, http.StatusConflict, "o coletor está desligado neste hub")
+			httpserver.WriteError(w, http.StatusConflict, "a leitura automática está desligada neste hub")
 			return
 		}
 		fn(w, r, repo)
@@ -41,15 +41,10 @@ func (a *API) testSource(w http.ResponseWriter, r *http.Request, _ *store.Repo) 
 	if !ok {
 		return
 	}
-	platform, count, err := a.collector.Test(r.Context(), url)
+	// não recebe o repo: o teste não guarda nada
+	result, err := a.collector.Test(r.Context(), url)
 	if err != nil {
-		// os erros do coletor já são textos para a tela, sem endereço nem detalhe interno
-		httpserver.WriteError(w, http.StatusUnprocessableEntity, err.Error())
-		return
+		return // quem pediu desistiu
 	}
-	out := map[string]any{"platform": platform, "count": nil}
-	if platform != store.SourcePlatformPage {
-		out["count"] = count
-	}
-	httpserver.WriteJSON(w, http.StatusOK, out)
+	httpserver.WriteJSON(w, http.StatusOK, result)
 }

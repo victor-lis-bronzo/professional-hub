@@ -527,5 +527,17 @@ type: log
 ## [2026-12-31] orchestrate | criterios-do-que-quero-ver
 - Entregue [[criterios-do-que-quero-ver]] (#201, PR #247, cycle 1, ci_retries 0): Guardar o que o usuário quer ver. Wiki delta: [[criterios-de-corte]], [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).
 
+## [2026-12-31] orchestrate | coletor-leitura-diaria-sem-prioridade
+- Entregue [[coletor-leitura-diaria-sem-prioridade]] (#205, PR #249, cycle 1, ci_retries 0): Ler toda página uma vez por dia e tirar a prioridade. Wiki delta: [[leitura-diaria]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[glossary]]. UI: pass.
+
+## [2026-12-31] orchestrate | coletor-leitura-parcial-aparece
+- Entregue [[coletor-leitura-parcial-aparece]] (#206, PR #249, cycle 1, ci_retries 0): Nunca mostrar uma leitura parcial como completa. Wiki delta: [[leitura-diaria]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[glossary]]. UI: pass.
+
+## [2026-12-31] orchestrate | coletor-leitor-de-pagina-com-teste
+- Entregue [[coletor-leitor-de-pagina-com-teste]] (#208, PR #250, cycle 2, ci_retries 0): Ler qualquer página com dados padrão de vaga, testando antes. Wiki delta: [[leitor-de-pagina]], [[integracoes-e-mcp]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | ui-nomes-e-enderecos
+- Entregue [[ui-nomes-e-enderecos]] (#211, PR #251, cycle 1, ci_retries 0): Uma palavra para cada coisa, com abas e endereços novos. Wiki delta: [[tela-nomes-e-enderecos]], [[integracoes-e-mcp]], [[pipeline-de-vagas]]. UI: pass.
+
 ## [2026-12-31] orchestrate | coletor-corta-so-o-que-o-anuncio-diz
 - Travada em needs-human: [[coletor-corta-so-o-que-o-anuncio-diz]] (#202, PR #248, cycle 2, ci_retries 0). O QA reprovou pela terceira vez: o teste BR-047/E3 não confere o contrato "não informado", e [[criterios-de-corte]] diz "nunca corta" para títulos que o código corta. Falta decidir se há mais uma correção.
