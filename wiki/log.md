@@ -526,3 +526,6 @@ type: log
 
 ## [2026-12-31] orchestrate | criterios-do-que-quero-ver
 - Entregue [[criterios-do-que-quero-ver]] (#201, PR #247, cycle 1, ci_retries 0): Guardar o que o usuário quer ver. Wiki delta: [[criterios-de-corte]], [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | coletor-corta-so-o-que-o-anuncio-diz
+- Travada em needs-human: [[coletor-corta-so-o-que-o-anuncio-diz]] (#202, PR #248, cycle 2, ci_retries 0). O QA reprovou pela terceira vez: o teste BR-047/E3 não confere o contrato "não informado", e [[criterios-de-corte]] diz "nunca corta" para títulos que o código corta. Falta decidir se há mais uma correção.
