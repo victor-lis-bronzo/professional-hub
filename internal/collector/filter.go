@@ -264,7 +264,11 @@ func (t tokens) find(opts []option, ignored *regexp.Regexp) (out []match) {
 	}
 	for _, o := range opts {
 		for _, at := range o.re.FindAllStringIndex(key, -1) {
-			start, end := t.begin[at[0]], t.end[at[1]]
+			start, first := t.begin[at[0]]
+			end, last := t.end[at[1]]
+			if !first || !last { // \b é só ASCII: letra de outra escrita colada não separa palavra
+				continue
+			}
 			out = append(out, match{o.name, t.text[start:end], start, end})
 		}
 	}

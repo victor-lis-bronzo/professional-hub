@@ -81,6 +81,11 @@ func TestCorte(t *testing.T) {
 		{"sem cidade escolhida", onSite("Recife"), saved(), "", ""},
 		{"fora do Brasil", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin"}}, saved(), CutPlace, "US"},
 
+		{"palavra colada no fim de outra escrita", title("【東京】QAエンジニア"), saved(areas("dados")), "", ""},
+		{"palavra colada no começo", title("SREエンジニア"), saved(areas("dados")), "", ""},
+		{"palavra colada depois de outra escrita", title("シニアSRE"), saved(areas("dados")), "", ""},
+		{"Srª não é Sr", title("Desenvolvedora Srª"), saved(levels("junior")), "", ""},
+
 		{"área antes do nível", title("Analista de Suporte Sênior"), saved(areas("dados"), levels("junior")), CutArea, "Suporte"},
 		{"nível antes do contrato", title("Dev Sênior (PJ)"), saved(levels("junior"), contracts("clt")), CutLevel, "Sênior"},
 		{"contrato antes do lugar", Posting{Title: "Dev (PJ)", WorkMode: "hybrid"}, saved(contracts("clt"), modes("remoto")), CutContract, "PJ"},
@@ -160,7 +165,8 @@ func TestCorteDeUmDonoNaoValeParaOutro(t *testing.T) {
 	}
 }
 
-// A vaga trazida de volta perde o tipo do corte, e a leitura seguinte não a corta de novo.
+// A vaga trazida de volta perde o motivo, guarda o tipo do corte (é o que a distingue da que
+// nunca foi cortada) e a leitura seguinte não a corta de novo.
 func TestVagaTrazidaDeVoltaNaoECortada(t *testing.T) {
 	h := newHub(t)
 	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
@@ -171,12 +177,12 @@ func TestVagaTrazidaDeVoltaNaoECortada(t *testing.T) {
 		t.Fatalf("cortadas = %+v", cut)
 	}
 	back, err := h.RecoverCollected(t.Context(), cut[0].ID)
-	if err != nil || back.CutKind != "" || back.Reason != "" {
+	if err != nil || back.CutKind != CutLevel || back.Reason != "" {
 		t.Fatalf("recuperada = %+v, %v", back, err)
 	}
 	h.now = h.now.Add(25 * 60 * 60 * 1e9)
 	h.collect()
-	if n := h.found(store.FoundNew); len(n) != 1 || n[0].CutKind != "" || len(h.found(store.FoundFiltered)) != 0 {
+	if n := h.found(store.FoundNew); len(n) != 1 || n[0].CutKind != CutLevel || len(h.found(store.FoundFiltered)) != 0 {
 		t.Errorf("novas = %+v", n)
 	}
 }
