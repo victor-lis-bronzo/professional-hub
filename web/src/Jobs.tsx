@@ -180,7 +180,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       if (leaves && [...queue, ...blocked].some((j) => j.id === job.id)) leaveQueue([job.id])
       else if (!path) closeItem('vagas')
       else if (!job.found) refresh(job.id)
-      await load()
+      load() // sem esperar: "Desfazer" e a próxima decisão valem já
     } catch (e) { setError((e as Error).message) } finally { busy.current = false }
   }
   // "Desfazer" devolve a vaga ao lugar de antes e reabre nela.
@@ -201,7 +201,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
 
   const approve = (j: Item) => act(j, '/approve', 'Aprovada. Está em Candidaturas', { leaves: true, undo: true })
   // Descartar não pergunta o motivo: ele é opcional, anotado depois na vaga descartada.
-  const discard = (j: Item) => act(j, j.discard_suggested_reason ? '/discard/confirm' : '/discard', 'Descartada', { leaves: true, undo: true })
+  const discard = (j: Item) => act(j, j.discard_suggested_reason ? '/discard/confirm' : '/discard', 'Descartada', { leaves: true, undo: j.status === 'para_revisar' })
   const keep = (j: Item) => act(j, '/discard/reject', 'A sugestão saiu. A vaga continua para decidir.')
   // Liberar vale só para esta vaga e pede o motivo (BR-038).
   async function release(j: Item) {
@@ -403,7 +403,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               {pending && (review || job.status === 'aprovada') && (
                 <div className="banner">
                   <div><h2>Currículo pronto, falta enviar</h2>
-                    <p>{review ? 'Aprove ou descarte a vaga. ' : ''}Ela só vira candidatada quando a candidatura for marcada como enviada.</p></div>
+                    <p>{review && !below ? 'Aprove ou descarte a vaga. ' : ''}Ela só vira candidatada quando a candidatura for marcada como enviada.</p></div>
                   <a className="btn" href={`#/candidaturas/${pending.id}`}>Abrir candidatura</a>
                 </div>
               )}

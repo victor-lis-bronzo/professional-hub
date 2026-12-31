@@ -392,8 +392,8 @@ func (r *Repo) createJob(ctx context.Context, q querier, in JobInput, actor stri
 		return JobResult{}, err
 	}
 	// a coletada com o mesmo endereço virou esta vaga, tenha vindo por ela ou não
-	if _, err = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, job_id = ?, updated_at = ? WHERE owner_id = ? AND url_key = ? AND state IN (?, ?)`,
-		FoundPromoted, id, now, r.owner, urlKey, FoundNew, FoundFiltered); err != nil {
+	if _, err = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, job_id = ?, updated_at = ? WHERE owner_id = ? AND url_key = ? AND state IN (?, ?, ?)`,
+		FoundPromoted, id, now, r.owner, urlKey, FoundNew, FoundFiltered, FoundReview); err != nil {
 		return JobResult{}, err
 	}
 	saved := []Link{}
@@ -933,12 +933,6 @@ func (r *Repo) rate(ctx context.Context, q querier, id, kind string, v Rating, a
 		}
 		if origin == ActorUser {
 			return true, nil
-		}
-	}
-	// o usuário desfaz a exceção de um ponto da empresa: a vaga deixa de estar liberada (BR-038)
-	if actor == ActorUser && kind != RatingCompat && v.Score == nil && note == "" {
-		if _, err = q.ExecContext(ctx, `UPDATE jobs SET release_reason = '' WHERE owner_id = ? AND id = ?`, r.owner, id); err != nil {
-			return false, err
 		}
 	}
 	if note == "" {

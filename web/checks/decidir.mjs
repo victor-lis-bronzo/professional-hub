@@ -10,7 +10,7 @@ const job = (id, over = {}) => ({
   id, company_id: 'e', company_name: 'Empresa Aurora', title: `Vaga ${id}`, url: `https://example.com/${id}`, origin: 'agente', status: 'para_revisar',
   location: 'Remoto', compat_score: 7, compat_note: 'Pede o que você já usa.', created_at: now, fit: fit('primeiro', { size_name: 'Empresa média' }), ...over,
 })
-let jobs, posts
+let jobs, posts, slow = 0 // atraso da lista, em ms
 const reset = (list) => { posts = []; jobs = list }
 const all = () => [
   job('pronta', { pending_application: true }),
@@ -38,6 +38,7 @@ async function api(req, url, send) {
   }
   if (one) return send(200, { job: one, company: { id: 'e', name: 'Empresa Aurora' }, events: [], applications: [], facts: { work_mode: { value: 'remoto' } } })
   if (url.pathname === '/api/jobs') {
+    await new Promise((ok) => setTimeout(ok, slow))
     const status = url.searchParams.get('status')
     return send(200, { jobs: jobs.filter((j) => status ? j.status === status : j.discard_suggested_reason) })
   }
@@ -80,6 +81,25 @@ await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
     await run(`document.querySelector('.toast .undo').click()`)
     await until(`${heading} === 'Vaga nove' && !!document.querySelector('[data-row="nove"]')`)
     check(posts.join() === 'nove approve,nove restore', `${at}: "Desfazer" devolve a vaga para decidir`, posts.join())
+
+    // com a lista lenta, "Desfazer" vale assim que aparece
+    reset(all())
+    await show('nove')
+    slow = 1500
+    await press('Aprovar')
+    await until(`!!document.querySelector('.toast .undo')`)
+    await run(`document.querySelector('.toast .undo').click()`)
+    await until(`${heading} === 'Vaga nove'`)
+    check(posts.join() === 'nove approve,nove restore', `${at}: "Desfazer" não se perde com a rede lenta`, posts.join())
+    slow = 0
+
+    // desfazer não devolve para a fila quem estava aprovada
+    reset(all())
+    await open('#/vagas/aprovada')
+    await until(`${heading} === 'Vaga aprovada' && !!document.querySelector('.queue .row')`)
+    await press('Descartar')
+    await until(`!!document.querySelector('.toast span')`)
+    check(!(await run(`!!document.querySelector('.toast .undo')`)), `${at}: descartar uma aprovada não oferece "Desfazer"`)
 
     // voltar para decidir: o grupo é o de hoje, que mudou desde o descarte
     reset(all())

@@ -164,7 +164,7 @@ func (ru rules) fit(j Job, companyRatings map[string]CompanyRating) Fit {
 		case p.Min == nil:
 		case p.Score == nil:
 			f.Missing = append(f.Missing, pointNames[p.Key])
-		case *p.Score < *p.Min:
+		case *p.Score < *p.Min && !j.released(p):
 			below = true
 		}
 	}
@@ -178,7 +178,7 @@ func (ru rules) fit(j Job, companyRatings map[string]CompanyRating) Fit {
 		f.Missing = append(f.Missing, "tamanho da empresa")
 	}
 	switch {
-	case below && j.ReleaseReason == "": // a liberada pelo usuário segue na fila (BR-038)
+	case below:
 		f.Group = GroupBelow
 	case len(f.Missing) > 0:
 		f.Group = GroupConfirm
@@ -264,4 +264,11 @@ func (r *Repo) entry(ctx context.Context, q querier, id string) (*Entry, error) 
 	}
 	var e Entry
 	return &e, json.Unmarshal([]byte(raw), &e)
+}
+
+// released diz se o ponto abaixo do mínimo é uma exceção que o usuário liberou nesta vaga
+// (BR-038). A nota da empresa que cair depois, em outro ponto, volta a barrar.
+func (j Job) released(p Point) bool {
+	origin := map[string]string{RatingHours: j.HoursOrigin, RatingBenefits: j.BenefitsOrigin, RatingQuality: j.QualityOrigin}[p.Key]
+	return j.ReleaseReason != "" && p.Source == PointSourceJob && origin == ActorUser
 }

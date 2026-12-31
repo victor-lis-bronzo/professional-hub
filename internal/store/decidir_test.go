@@ -172,3 +172,42 @@ func TestLiberarVagaDaFilaAbaixoDoMinimo(t *testing.T) {
 		t.Fatalf("já liberada: %v", err)
 	}
 }
+
+// A liberação vale para os pontos que barravam: outro ponto da empresa que cair depois barra.
+func TestLiberacaoValeSoParaOPontoLiberado(t *testing.T) {
+	s := newScene(t)
+	job, err := s.r.Release(ctx, refused(t, s, "https://vagas.example.com/pontos").ID, "conheço o time")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.r.RateCompanyMany(ctx, job.CompanyID, map[string]Rating{RatingBenefits: {n(2), "cortaram o plano"}}, nil, nil, ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.r.GetJob(ctx, job.ID)
+	if err != nil || d.Job.Fit.Group != GroupBelow {
+		t.Fatalf("benefícios caiu depois: %+v %v", d.Job.Fit, err)
+	}
+}
+
+// O que o agente descartou ou cortou em Novas continua lá; a barrada registrada depois com as
+// notas da empresa melhores vira vaga e sai do grupo.
+func TestColetadasENovoRegistroDaBarrada(t *testing.T) {
+	s := newScene(t)
+	item := refused(t, s, "https://vagas.example.com/novo-registro")
+	if _, err := s.db.Exec(`UPDATE found_jobs SET facts = '{}', state = 'filtrada' WHERE id = ?`, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if states, err := s.r.ListCollectedStates(ctx); err != nil || len(states) != 1 {
+		t.Fatalf("cortada some de Novas: %v %v", states, err)
+	}
+	if _, err := s.db.Exec(`UPDATE found_jobs SET state = 'reavaliar_empresa' WHERE id = ?`, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.r.CreateJob(ctx, JobInput{Title: "Dev", URL: item.URL, CompanyName: "Empresa Aurora", CompanySize: s.big.ID,
+		Ratings: ratingsWithCompat(n(9), n(9), n(9), n(9), "agora passa")}); err != nil {
+		t.Fatal(err)
+	}
+	if waiting, _, err := s.r.ListReviewItems(ctx); err != nil || len(waiting) != 0 {
+		t.Fatalf("a barrada continua no grupo: %v %v", found(waiting), err)
+	}
+}
