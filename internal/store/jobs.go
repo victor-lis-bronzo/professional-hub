@@ -578,6 +578,9 @@ func (r *Repo) TransitionJob(ctx context.Context, id, to, actor, note string) (j
 		if actor == ActorAgent && to == JobDiscarded {
 			return fmt.Errorf("%w: o agente só pode sugerir o descarte; quem confirma é o usuário (BR-011)", ErrTransition)
 		}
+		if actor == ActorAgent && to == JobApproved {
+			return fmt.Errorf("%w: o agente não pode aprovar a vaga; quem decide é o usuário (BR-039)", ErrTransition)
+		}
 		if e = r.setJobStatus(ctx, q, cur, to, actor, note); e != nil {
 			return e
 		}

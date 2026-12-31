@@ -167,7 +167,7 @@ updated: 2026-12-30
 - [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: planned · issue: #110
 - [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: planned · issue: #111
 - [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
-- [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: planned · issue: #144
+- [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: completed · issue: #144
 - [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: planned · issue: #143
 - [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: planned · issues: #24, #19
 - [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138

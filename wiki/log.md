@@ -393,5 +393,8 @@ type: log
 - [[deploy-24x7]]: prova de reinício e memória; falta o alarme. [[backup-e-ensaio-antes-do-deploy]]: `install.sh` da v0.11.0 executado.
 - Criadas: [[agente-nao-aprova-vaga-no-store]] (#144), [[vagas-prioritarias-antes-do-corte]] (#143), [[alertas-do-servidor]] (#24, #19), [[ui-ativar-fontes]] (#138).
 
+## [2026-12-30] orchestrate | agente-nao-aprova-vaga-no-store
+- Entregue [[agente-nao-aprova-vaga-no-store]] (PR #160, cycle 0, ci_retries 0). Wiki delta: nenhum. UI: na (só o servidor).
+
 ## [2026-12-30] implement | agente cuida da watchlist a pedido
 - Criada: [[watchlist-mcp-a-pedido-do-usuario]] (issue #137). Atualizadas: [[2026-12-30-empresas-watchlist-coletor]] (o agente também ativa fontes, só a pedido) e [[integracoes-e-mcp]].
