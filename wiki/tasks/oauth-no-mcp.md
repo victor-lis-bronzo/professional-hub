@@ -1,7 +1,7 @@
 ---
 title: "Login OAuth no MCP para o app do Gemini"
 type: task
-status: in-progress
+status: completed
 vertical: "integracoes"
 priority: high
 depends_on: ["[[autenticacao-mcp-e-ui]]"]
@@ -9,7 +9,7 @@ implements: [BR-021, REQ-007]
 github_issue: 54
 related: ["[[2026-12-21-autenticacao-cognito]]", "[[contencao-de-dano]]", "[[integracoes-e-mcp]]"]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Login OAuth no MCP para o app do Gemini
@@ -24,6 +24,6 @@ O Gemini pede client ID e segredo para ligar um MCP. O hub os emite e faz o logi
 - **Retorno por página, não por 302:** o endereço do Google redireciona de novo para outra origem, e o `form-action` da página de consentimento bloquearia o segundo salto.
 - **Verificado localmente:** cliente OAuth do SDK oficial; navegador com provedor OIDC falso e retorno com redirecionamento duplo; Claude Code com token fixo contra o servidor que anuncia OAuth.
 
-## Pendente
-- [ ] Conectar o Gemini de verdade, depois de publicar
-- [ ] Ver se a confirmação manual de escrita do Gemini trava tarefas agendadas
+## Conclusão (2026-12-30, confirmada pelo usuário)
+- [x] Gemini conectado de verdade, depois de publicar
+- [x] Tarefa agendada executada pelo Gemini
