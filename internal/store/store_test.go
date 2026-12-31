@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -285,6 +286,31 @@ func TestVagaSoViraCandidatadaNoEnvio(t *testing.T) {
 	d, _ = r.GetJob(ctx, j.Job.ID)
 	if d.Job.Status != JobApplied || d.Job.PendingApplication || len(d.Events) != 3 {
 		t.Errorf("depois do envio: status=%s pendente=%v eventos=%d", d.Job.Status, d.Job.PendingApplication, len(d.Events))
+	}
+}
+
+// BR-039: o agente não aprova vaga, e a recusa não deixa rastro; o usuário aprova.
+func TestSoOUsuarioAprovaAVaga(t *testing.T) {
+	s, _ := newStore(t)
+	r := s.ForOwner("u1")
+	j := mustJob(t, r, JobInput{Title: "Dev", URL: "https://careers.exemplo.com/v/1", CompanyName: "Exemplo"}).Job
+	before, err := r.GetJob(ctx, j.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.TransitionJob(ctx, j.ID, JobApproved, ActorAgent, "x"); !errors.Is(err, ErrTransition) || !strings.Contains(err.Error(), "BR-039") {
+		t.Errorf("agente aprovando: %v", err)
+	}
+	after, err := r.GetJob(ctx, j.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(after, before) {
+		t.Errorf("a recusa mudou a vaga ou o histórico:\nantes  %+v\ndepois %+v", before, after)
+	}
+	got, err := r.TransitionJob(ctx, j.ID, JobApproved, ActorUser, "")
+	if err != nil || got.Status != JobApproved {
+		t.Errorf("usuário aprovando: %s %v", got.Status, err)
 	}
 }
 

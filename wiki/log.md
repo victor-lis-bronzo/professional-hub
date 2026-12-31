@@ -392,3 +392,6 @@ type: log
 - Concluídas: [[autenticacao-mcp-e-ui]], [[limitar-estrago-invasao]], [[ui-celular-curriculo-pdf]], [[oauth-no-mcp]].
 - [[deploy-24x7]]: prova de reinício e memória; falta o alarme. [[backup-e-ensaio-antes-do-deploy]]: `install.sh` da v0.11.0 executado.
 - Criadas: [[agente-nao-aprova-vaga-no-store]] (#144), [[vagas-prioritarias-antes-do-corte]] (#143), [[alertas-do-servidor]] (#24, #19), [[ui-ativar-fontes]] (#138).
+
+## [2026-12-30] orchestrate | agente-nao-aprova-vaga-no-store
+- Entregue [[agente-nao-aprova-vaga-no-store]] (PR #160, cycle 0, ci_retries 0). Wiki delta: nenhum. UI: na (só o servidor).
