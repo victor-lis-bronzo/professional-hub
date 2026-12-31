@@ -641,7 +641,7 @@ func strs(v any) []string {
 func slashless(address string) string { return strings.TrimSuffix(address, "/") }
 
 // counted é o que se guarda de uma vaga já contada, para comparar com uma repetida.
-type counted struct{ content, address string }
+type counted struct{ content, text, from, address string }
 
 // sameTitle resume as vagas contadas com um mesmo título.
 type sameTitle struct {
@@ -662,26 +662,29 @@ type tally struct {
 }
 
 // add conta f, salvo se ela já foi lida. from é a página ligada de onde veio; vazio, a
-// própria página.
-func (l *tally) add(f found, from string) {
+// própria página. Falso: f é a vaga de outro endereço, que já a trouxe.
+func (l *tally) add(f found, from string) bool {
 	content, address := f.content(), slashless(f.ownURL)
 	if address == "" {
 		address = slashless(from)
 	}
 	if f.key != "" {
 		if old := l.seen[f.key]; old != nil {
-			l.doubt = l.doubt || old.content != content || old.address != "" && address != "" && old.address != address
+			// entre a lista e a página da vaga, um texto diferente é só o resumo
+			l.doubt = l.doubt || old.content != content || old.from == from && old.text != f.Text ||
+				old.address != "" && address != "" && old.address != address
+			fresh := old.address == "" || old.address == slashless(from)
 			if old.address == "" {
 				old.address = address
 			}
-			return
+			return fresh
 		}
-		l.seen[f.key] = &counted{content, address}
+		l.seen[f.key] = &counted{content, f.Text, from, address}
 	}
 	switch {
 	case from != "" && l.twin(content, f.identifier):
 		l.doubt = true
-		return
+		return true
 	case from == "" && f.ownURL == "":
 		l.inline[content] = append(l.inline[content], f.identifier)
 	}
@@ -702,6 +705,7 @@ func (l *tally) add(f found, from string) {
 		}
 		l.codes[f.identifier] = f.Title
 	}
+	return true
 }
 
 // twin acha a vaga da página que parece a mesma de uma ligada e a gasta. Dois
@@ -788,16 +792,19 @@ links:
 		served[next.address] = slashless(link)
 		broken = broken || next.broken
 		truncated = truncated || next.truncated
-		missed = missed || next.lost || next.skipped || len(next.postings) == 0 ||
+		missed = missed || next.lost || next.skipped ||
 			// a ligada lista uma vaga que a página não mostra
 			slices.ContainsFunc(next.listed, func(u string) bool { return !known[slashless(u)] })
+		own := false // a ligada trouxe a vaga dela, e não só a de outro endereço
 		for _, f := range next.postings {
 			if ctx.Err() != nil {
 				timedOut = true
 				break links
 			}
-			l.add(f, next.address)
+			fresh, at := l.add(f, next.address), slashless(f.ownURL)
+			own = own || fresh && (!known[at] || at == "" || at == slashless(link) || at == slashless(next.address))
 		}
+		missed = missed || !own
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return Reading{}, ctx.Err()

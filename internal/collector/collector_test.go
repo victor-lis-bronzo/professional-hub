@@ -690,13 +690,14 @@ func TestPaginaFimDaLista(t *testing.T) {
 		"mesma vaga repetida":    {pagina("", list(1, vaga(1)+","+vaga(1))), ResultOK, 1},
 		"tipo em lista": {pagina("", list(1, `{"@type":"ListItem","item":{"@type":["https://schema.org/JobPosting"],"name":"Vaga"}}`)),
 			ResultOK, 1},
-		"sem título":        {pagina("", list(2, vaga(1)+`,{"@type":"JobPosting"}`)), ResultPartial, 1},
-		"mais de":           {pagina("<p>mais de 3 vagas abertas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
-		"x de mais de":      {pagina("<p>3 de mais de 3 vagas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
-		"de sem x":          {pagina("<p>uma de 3 vagas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
-		"totais diferentes": {pagina("<p>2 vagas abertas</p>", list(3, vagas(3))), ResultPartial, 3},
-		"zero em texto":     {pagina("<p>0 vagas encontradas</p>"), ResultUnreadable, 0},
-		"zero com link":     {pagina(`<a href="/vagas/1">1</a>`, list(0, "")), ResultUnreadable, 0},
+		"sem título":            {pagina("", list(2, vaga(1)+`,{"@type":"JobPosting"}`)), ResultPartial, 1},
+		"mais de":               {pagina("<p>mais de 3 vagas abertas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"x de mais de":          {pagina("<p>3 de mais de 3 vagas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"de sem x":              {pagina("<p>uma de 3 vagas</p>", `[`+vagas(3)+`]`), ResultPartial, 3},
+		"totais diferentes":     {pagina("<p>2 vagas abertas</p>", list(3, vagas(3))), ResultPartial, 3},
+		"zero em texto":         {pagina("<p>0 vagas encontradas</p>"), ResultUnreadable, 0},
+		"zero com vaga perdida": {pagina("", list(0, ""), `{"@type":"JobPosting",`), ResultUnreadable, 0},
+		"zero com link":         {pagina(`<a href="/vagas/1">1</a>`, list(0, "")), ResultUnreadable, 0},
 	} {
 		got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": c.body}, nil), site)
 		if got.Result != c.result || got.Count != c.count {
@@ -1161,6 +1162,9 @@ func TestPaginaDescarteNaoEOK(t *testing.T) {
 		return `{"@type":"ItemList","itemListElement":[` + strings.Repeat(`"/produtos/1",`, n-1) + `"/produtos/1"]}`
 	}
 	noTitle := `{"@type":"JobPosting"}`
+	at := func(n int, url string) string {
+		return job(fmt.Sprintf(`"title":"Vaga %d","identifier":"v%d","url":%q`, n, n, url))
+	}
 	invalid := `{"@type":"JobPosting","title":"x`
 	long := strings.Repeat("a", maxField+1)
 
@@ -1196,7 +1200,16 @@ func TestPaginaDescarteNaoEOK(t *testing.T) {
 		"mesmo identificador em outro local":        page(pagina(text, "["+three+","+job(`"title":"Vaga 9","identifier":"v9","jobLocation":{"address":"Recife"}`)+"]")),
 		"mesmo identificador em endereço diferente": page(pagina(text, "["+vaga(1)+","+vaga(2)+","+job(`"title":"Dev","identifier":"d","url":"/x/3"`)+","+job(`"title":"Dev","identifier":"d","url":"/x/4"`)+"]")),
 
+		"mesmo identificador com outro anúncio": page(pagina(text, "["+three+","+job(`"title":"Vaga 9","identifier":"v9","jobLocationType":"TELECOMMUTE","description":"Java."`)+"]")),
+		"ligada com a vaga 2 da página": {"/vagas": pagina(text+a("/vagas/3"), "["+at(1, "/vagas/1")+","+at(2, "/vagas/2")+","+at(9, "/vagas/9")+"]"),
+			"/vagas/3": pagina("", at(2, "/vagas/2"))},
+
 		// a contagem fecha com as ligadas
+		"ligada com a vaga 2 e o endereço dela": {"/vagas": pagina(text + all), "/vagas/2": pagina("", at(2, "/vagas/2")), "/vagas/3": pagina("", at(2, "/vagas/2"))},
+		"ligada com a vaga 2 e o endereço dela, antes": {"/vagas": pagina(text + a("/vagas/3", "/vagas/1", "/vagas/2", "/vagas/9")),
+			"/vagas/2": pagina("", at(2, "/vagas/2")), "/vagas/3": pagina("", at(2, "/vagas/2"))},
+		"ligada com a vaga 2 em um terceiro endereço": {"/vagas": pagina(text + a("/vagas/3", "/vagas/1", "/vagas/2", "/vagas/9")),
+			"/vagas/2": pagina("", at(2, "/x/2")), "/vagas/3": pagina("", at(2, "/x/2"))},
 		"ligada que falha":                  linked(""),
 		"ligada sem JobPosting":             linked(pagina("<h1>Vaga</h1>")),
 		"ligada proibida no robots.txt":     {"/vagas": pagina(text + all), "/vagas/3": pagina("", vaga(3)), "/robots.txt": "User-agent: *\nDisallow: /vagas/3"},
@@ -1236,18 +1249,20 @@ func TestPaginaSemDescarteEOK(t *testing.T) {
 	listed := list(3, item("/vagas/1")+","+item("/vagas/2")+","+item("/vagas/3"))
 	slash := `<a href="/vagas/1/">1</a>`
 	for name, c := range map[string]struct{ first, slash string }{
-		"bloco ruim que não é de vaga":   {pagina(text, "["+vagas(3)+"]", `{"@type":"Organization",`, `{"@type":"BreadcrumbList","itemListElement":[`), ""},
-		"lista de produtos":              {pagina("", list(3, vagas(3)), list(60, `"/produtos/1"`)), ""},
-		"vagas na página e na lista":     {pagina("", listed, "["+vagas(3)+"]"), ""},
-		"comentário curto":               {"<!-->" + pagina(text, "["+vagas(3)+"]"), ""},
-		"barra no fim que redireciona":   {pagina(slash, listed), "->/vagas/1"},
-		"barra no fim, na ordem inversa": {pagina(text + slash + `<a href="/vagas/1">1</a><a href="/vagas/2">2</a><a href="/vagas/3">3</a>`), "->/vagas/1"},
-		"barra no fim, a mesma página":   {pagina(slash, listed), pagina("", vaga(1))},
+		"bloco ruim que não é de vaga":       {pagina(text, "["+vagas(3)+"]", `{"@type":"Organization",`, `{"@type":"BreadcrumbList","itemListElement":[`), ""},
+		"lista de produtos":                  {pagina("", list(3, vagas(3)), list(60, `"/produtos/1"`)), ""},
+		"vagas na página e na lista":         {pagina("", listed, "["+vagas(3)+"]"), ""},
+		"comentário curto":                   {"<!-->" + pagina(text, "["+vagas(3)+"]"), ""},
+		"ligada com vagas parecidas ao lado": {pagina(text + `<a href="/vagas/4">4</a><a href="/vagas/2">2</a><a href="/vagas/3">3</a>`), ""},
+		"barra no fim que redireciona":       {pagina(slash, listed), "->/vagas/1"},
+		"barra no fim, na ordem inversa":     {pagina(text + slash + `<a href="/vagas/1">1</a><a href="/vagas/2">2</a><a href="/vagas/3">3</a>`), "->/vagas/1"},
+		"barra no fim, a mesma página":       {pagina(slash, listed), pagina("", vaga(1))},
 	} {
 		m := map[string]string{"aurora.example.com/vagas": c.first}
 		for i := 1; i <= 3; i++ {
 			m[fmt.Sprintf("aurora.example.com/vagas/%d", i)] = pagina("", vaga(i))
 		}
+		m["aurora.example.com/vagas/4"] = pagina("", vaga(1), `{"@type":"JobPosting","title":"Vaga 2","identifier":"v2","url":"/vagas/2"}`)
 		if c.slash != "" {
 			m["aurora.example.com/vagas/1/"] = c.slash
 		}
