@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"context"
 	"net/url"
 	"strings"
 )
@@ -58,8 +59,9 @@ func parseRobots(txt string) robots {
 	return any
 }
 
-// allows: a regra mais longa que casa decide; no empate, vale o Allow.
-func (rules robots) allows(u *url.URL) bool {
+// allows: a regra mais longa que casa decide; no empate, vale o Allow. São milhares de regras
+// em um robots.txt grande: com o prazo de ctx vencido, para e não libera.
+func (rules robots) allows(ctx context.Context, u *url.URL) bool {
 	path := u.EscapedPath()
 	if path == "" {
 		path = "/"
@@ -70,6 +72,9 @@ func (rules robots) allows(u *url.URL) bool {
 	path = unescape(path)
 	best, allowed := -1, true
 	for _, r := range rules {
+		if ctx.Err() != nil {
+			return false
+		}
 		if n := len(r.pattern); (n > best || n == best && r.allow) && matches(r.pattern, path) {
 			best, allowed = n, r.allow
 		}

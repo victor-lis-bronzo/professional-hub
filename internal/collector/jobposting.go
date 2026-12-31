@@ -33,10 +33,17 @@ const (
 	maxText   = 100 << 10
 	maxTitle  = 300
 	maxPlaces = 20
+	// e do que o conteúdo da página faz crescer, também sem limite
+	maxURL      = 8 << 10
+	maxField    = 300 // cada campo curto do anúncio
+	maxTypes    = 10
+	maxPostings = 1000 // vagas por página
+	maxLinks    = 5000 // links <a> e itens de ItemList examinados por página
 )
 
 // Erros da leitura de uma página; o texto pode aparecer na tela.
 var (
+	errLongAddress  = errors.New("o endereço passa de 8 KiB, e o hub não o abre")
 	errAddress      = errors.New("o hub só abre endereços https na porta 443")
 	errOtherSite    = errors.New("a página redireciona para outro site; use o endereço final")
 	errHops         = errors.New("a página redireciona vezes demais")
@@ -58,6 +65,10 @@ func checkPage(u *url.URL) error {
 	}
 	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && !isPublic(ip) {
 		return ErrBlockedAddress
+	}
+	// o caminho é comparado com cada regra do robots.txt e serve de base para os links
+	if len(u.String()) > maxURL {
+		return errLongAddress
 	}
 	return nil
 }
@@ -145,6 +156,10 @@ func (c *Client) follow(ctx context.Context, u *url.URL, limit int64, allowed fu
 		if err != nil || location == "" {
 			return status, u, body, err
 		}
+		// antes de montar: o cabeçalho pode trazer megabytes
+		if len(location) > maxURL {
+			return 0, nil, nil, errLongAddress
+		}
 		next, err := u.Parse(location)
 		if err != nil {
 			return 0, nil, nil, errSiteDown
@@ -183,7 +198,11 @@ func (r *siteReader) allowed(ctx context.Context) func(*url.URL) error {
 			}
 			r.robots[u.Host] = rules
 		}
-		if !rules.allows(u) {
+		allowed := rules.allows(ctx, u)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !allowed {
 			return errRobots
 		}
 		return nil
@@ -221,6 +240,8 @@ func (f found) content() string {
 // page é o que se aproveita de uma página.
 type page struct {
 	url       *url.URL
+	address   string // url por extenso, montado uma vez
+	items     int    // itens de ItemList já examinados
 	postings  []found
 	listed    []string // endereços de um ItemList
 	anchors   []string // links <a> com cara de vaga
@@ -229,6 +250,8 @@ type page struct {
 	none      bool     // a lista de vagas da página é declarada vazia
 	more      bool     // a lista continua em outra página (rel="next")
 	broken    bool     // um bloco ou uma vaga não deu para ler
+	truncated bool     // passou de maxPostings
+	skipped   bool     // um link ou item de lista ficou sem ser examinado
 }
 
 var (
@@ -257,7 +280,7 @@ func (p *page) total(n int) {
 }
 
 func parsePage(body string, at *url.URL) page {
-	p := page{url: at}
+	p := page{url: at, address: at.String()}
 	markup := visible(body, func(attrs, block string) {
 		if !ldType.MatchString(attrs) {
 			return
@@ -276,7 +299,11 @@ func parsePage(body string, at *url.URL) page {
 		p.walk(data)
 	})
 	p.more = relNext.MatchString(markup)
-	for _, m := range anchor.FindAllStringSubmatch(markup, -1) {
+	anchors := anchor.FindAllStringSubmatch(markup, maxLinks+1)
+	if len(anchors) > maxLinks {
+		anchors, p.skipped = anchors[:maxLinks], true
+	}
+	for _, m := range anchors {
 		if u := p.resolve(html.UnescapeString(m[1] + m[2] + m[3])); u != nil && p.looksLikeJob(u) {
 			p.anchors = append(p.anchors, u.String())
 		}
@@ -302,11 +329,20 @@ func parsePage(body string, at *url.URL) page {
 // resolve devolve o endereço completo de um link que o hub pode abrir: o mesmo site, em
 // https na porta 443. Os outros não interessam.
 func (p *page) resolve(ref string) *url.URL {
-	u, err := p.url.Parse(strings.TrimSpace(ref))
-	if err != nil || ref == "" || checkPage(u) != nil || !sameSite(p.url, u) {
+	// um endereço longo demais pode ser o de uma vaga: fica anotado que não foi examinado
+	if len(ref) > maxURL {
+		p.skipped = p.skipped || !strings.HasPrefix(ref, "data:")
 		return nil
 	}
-	if u = normalize(u); u.String() == p.url.String() {
+	u, err := p.url.Parse(strings.TrimSpace(ref))
+	if err != nil || ref == "" {
+		return nil
+	}
+	if err := checkPage(u); err != nil || !sameSite(p.url, u) {
+		p.skipped = p.skipped || errors.Is(err, errLongAddress)
+		return nil
+	}
+	if u = normalize(u); u.String() == p.address {
 		return nil
 	}
 	return u
@@ -352,6 +388,11 @@ func (p *page) list(m map[string]any) {
 	}
 	jobs := len(items) == 0
 	var urls []string
+	skipped := false // um endereço da lista que o hub não vai pedir
+	if left := maxLinks - p.items; len(items) > left {
+		items, skipped = items[:left], true
+	}
+	p.items += len(items)
 	for _, item := range items {
 		ref := ""
 		switch v := item.(type) {
@@ -377,12 +418,16 @@ func (p *page) list(m map[string]any) {
 		if u := p.resolve(ref); u != nil {
 			urls = append(urls, u.String())
 			jobs = jobs || p.looksLikeJob(u)
+		} else if ref != "" && !p.self(ref) {
+			skipped = true
+			jobs = jobs || jobsPath.MatchString(cut(ref, maxURL))
 		}
 	}
 	if !jobs {
 		return
 	}
 	p.listed = append(p.listed, urls...)
+	p.skipped = p.skipped || skipped
 	switch n, err := strconv.Atoi(str(m["numberOfItems"])); {
 	case err != nil || n < 0:
 	case n == 0:
@@ -392,8 +437,21 @@ func (p *page) list(m map[string]any) {
 	}
 }
 
+// self diz se ref aponta para a própria página, como "#vaga-2".
+func (p *page) self(ref string) bool {
+	if len(ref) > maxURL {
+		return false
+	}
+	u, err := p.url.Parse(strings.TrimSpace(ref))
+	return err == nil && normalize(u).String() == p.address
+}
+
 // add monta a vaga. O que o anúncio não traz fica vazio (BR-041).
 func (p *page) add(m map[string]any) {
+	if len(p.postings) >= maxPostings {
+		p.truncated = true
+		return
+	}
 	title := plain(cut(str(m["title"]), maxTitle))
 	if title == "" {
 		title = plain(cut(str(m["name"]), maxTitle))
@@ -402,18 +460,20 @@ func (p *page) add(m map[string]any) {
 		p.broken = true
 		return
 	}
-	f := found{Posting: Posting{Title: title, URL: p.url.String(), Text: plain(cut(str(m["description"]), maxText))}}
-	if u, err := p.url.Parse(str(m["url"])); str(m["url"]) != "" && err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
-		if u = normalize(u); u.String() != f.URL {
-			f.URL, f.ownURL = u.String(), u.String()
+	f := found{Posting: Posting{Title: title, URL: p.address, Text: plain(cut(str(m["description"]), maxText))}}
+	if ref := str(m["url"]); ref != "" && len(ref) <= maxURL {
+		if u, err := p.url.Parse(ref); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+			if u = normalize(u); u.String() != f.URL && len(u.String()) <= maxURL {
+				f.URL, f.ownURL = u.String(), u.String()
+			}
 		}
 	}
-	if f.identifier = identifier(m["identifier"]); f.identifier != "" {
+	if f.identifier = cut(identifier(m["identifier"]), maxField); f.identifier != "" {
 		f.ID, f.key = f.identifier, "id:"+f.identifier+"\n"+title
 	} else if f.ownURL != "" {
 		f.ID, f.key = f.ownURL, "url:"+f.ownURL+"\n"+title
 	} else {
-		f.ID = p.url.String() + "#" + strconv.Itoa(len(p.postings)+1)
+		f.ID = p.address + "#" + strconv.Itoa(len(p.postings)+1)
 	}
 	places, ok := m["jobLocation"].([]any)
 	if !ok {
@@ -423,25 +483,34 @@ func (p *page) add(m map[string]any) {
 		where, _ := place.(map[string]any)
 		address, ok := where["address"].(map[string]any)
 		if !ok {
-			f.Locations = append(f.Locations, str(where["address"]))
+			f.Locations = append(f.Locations, cut(str(where["address"]), maxField))
 			continue
 		}
-		f.Locations = append(f.Locations, strings.Join(nonEmpty(str(address["addressLocality"]), str(address["addressRegion"]), str(address["addressCountry"])), ", "))
+		field := func(key string) string { return cut(str(address[key]), maxField) }
+		f.Locations = append(f.Locations, strings.Join(nonEmpty(field("addressLocality"), field("addressRegion"), field("addressCountry")), ", "))
 		if f.Country == "" {
-			f.Country = str(address["addressCountry"])
+			f.Country = field("addressCountry")
 		}
 	}
 	f.Locations = nonEmpty(f.Locations...)
 	if slices.ContainsFunc(strs(m["jobLocationType"]), func(s string) bool { return strings.EqualFold(s, "TELECOMMUTE") }) {
 		f.WorkMode = "remoto"
 	}
-	f.Contract = strings.Join(strs(m["employmentType"]), ", ")
+	types := m["employmentType"]
+	if list, ok := types.([]any); ok {
+		types = list[:min(maxTypes, len(list))]
+	}
+	var contracts []string
+	for _, s := range strs(types) {
+		contracts = append(contracts, cut(s, maxField))
+	}
+	f.Contract = strings.Join(contracts, ", ")
 	if s, ok := m["baseSalary"].(map[string]any); ok {
-		f.Salary = salary(s)
+		f.Salary = cut(salary(s), maxField)
 	}
 	date := str(m["datePosted"])
 	for _, layout := range []string{time.RFC3339, time.DateOnly} {
-		if _, err := time.Parse(layout, date); err == nil {
+		if _, err := time.Parse(layout, date); err == nil && len(date) <= maxField {
 			f.PublishedAt = date
 		}
 	}
@@ -585,14 +654,15 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 		opened[f.ownURL] = true
 	}
 
-	broken, timedOut, over := first.broken, false, false
-	var failure error
+	// missed: uma vaga ligada não foi lida. Separado de broken, que também conta um bloco
+	// ruim solto em uma página cujas vagas foram lidas.
+	broken, missed, truncated := first.broken, false, first.truncated
+	timedOut, over := false, false
+	var failure error // a última, para quando nada foi lido
 	if first.announced == 0 || first.unsure || len(out) < first.announced {
-		listed := map[string]bool{}
-		for _, link := range first.listed {
-			listed[link] = true
-		}
+		missed = first.skipped
 		followed := 0
+	links:
 		for _, link := range append(slices.Clone(first.listed), first.anchors...) {
 			if opened[link] {
 				continue
@@ -605,6 +675,7 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 			followed++
 			target, err := url.Parse(link)
 			if err != nil {
+				missed = true
 				continue
 			}
 			next, err := r.open(ctx, target)
@@ -613,11 +684,17 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 				break
 			}
 			if err != nil {
-				failure = err
+				failure, missed = err, true
 				continue
 			}
-			broken = broken || next.broken || listed[link] && len(next.postings) == 0
+			broken = broken || next.broken
+			missed = missed || len(next.postings) == 0
+			truncated = truncated || next.truncated
 			for _, f := range next.postings {
+				if ctx.Err() != nil {
+					timedOut = true
+					break links
+				}
 				if !twin(f) {
 					add(f)
 				}
@@ -635,15 +712,17 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 			return Reading{}, errTestTimeout
 		case failure != nil:
 			return Reading{}, failure
-		case first.none && !broken && !first.more:
+		case first.none && !broken && !first.more && !missed && !over && !truncated:
 			result.Complete = true
 			return result, nil
 		}
 		return Reading{}, errNoPostings
 	}
-	// a única prova do fim da lista é ler o total que a página declara (BR-051)
+	// a única prova do fim da lista é ler o total que a página declara, sem deixar nenhuma
+	// vaga pelo caminho (BR-051): a contagem pode fechar com outra no lugar da perdida
+	whole := !missed && !timedOut && !over && !truncated
 	switch {
-	case first.announced == len(out) && !first.unsure && !first.more:
+	case first.announced == len(out) && !first.unsure && !first.more && whole:
 		result.Complete = true
 	case first.announced > len(out):
 		noun := "vagas"
@@ -655,7 +734,9 @@ func (c *Client) readPage(ctx context.Context, address string) (Reading, error) 
 		result.Reason = "o teste passou do tempo antes de ler todas as vagas"
 	case over:
 		result.Reason = fmt.Sprintf("a página liga mais de %d vagas, e o hub lê até esse número", maxLinked)
-	case failure != nil || broken:
+	case truncated:
+		result.Reason = fmt.Sprintf("a página tem vagas demais, e o hub lê até %d por página", maxPostings)
+	case missed || broken:
 		result.Reason = "algumas vagas não puderam ser lidas"
 	case first.more:
 		result.Reason = "a lista de vagas continua em outras páginas"

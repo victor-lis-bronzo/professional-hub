@@ -16,6 +16,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode/utf8"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
@@ -871,12 +872,218 @@ Disallow: /busca?q=
 	for path, want := range map[string]bool{"/x": true, "/a": false, "/a/b/c": true, "/x/y.pdf": false, "/x/y.pdf?1": true,
 		"/busca?q=go": false, "/busca": true, "/%61": false} {
 		u, _ := url.Parse("https://aurora.example.com" + path)
-		if got := parseRobots(txt).allows(u); got != want {
+		if got := parseRobots(txt).allows(t.Context(), u); got != want {
 			t.Errorf("%s: %v", path, got)
 		}
 	}
 	u, _ := url.Parse("https://aurora.example.com/a")
-	if !parseRobots(txt + "\nUser-agent: professional-hub-collector\nDisallow: /z\n").allows(u) {
+	if !parseRobots(txt+"\nUser-agent: professional-hub-collector\nDisallow: /z\n").allows(t.Context(), u) {
 		t.Error("o grupo do hub vale no lugar do *")
+	}
+}
+
+// Três vagas declaradas e um link com cara de vaga que também tem JobPosting: com uma das
+// três perdida, a contagem fecha em 3, mas o hub não chegou ao fim da lista (BR-051).
+func TestPaginaLigadaPerdidaNaoEOK(t *testing.T) {
+	const banco = "/vagas/banco-de-talentos"
+	links := []string{"/vagas/1", "/vagas/2", "/vagas/3", banco}
+	var items, anchors []string
+	for _, l := range links {
+		items = append(items, fmt.Sprintf(`{"@type":"ListItem","url":%q}`, l))
+		anchors = append(anchors, fmt.Sprintf(`<a href=%q>x</a>`, l))
+	}
+	sources := map[string]string{
+		"ItemList":    pagina("", list(3, strings.Join(items, ","))),
+		"texto e <a>": pagina("<p>3 vagas abertas</p>" + strings.Join(anchors, " ")),
+	}
+	for source, first := range sources {
+		for _, lost := range []string{"404", "robots.txt", "sem JobPosting"} {
+			t.Run("BR-051 "+source+" com a vaga 3 "+lost, func(t *testing.T) {
+				m := map[string]string{
+					"aurora.example.com/vagas":                   first,
+					"aurora.example.com/vagas/1":                 pagina("", vaga(1)),
+					"aurora.example.com/vagas/2":                 pagina("", vaga(2)),
+					"aurora.example.com/vagas/banco-de-talentos": pagina("", vaga(9)),
+				}
+				switch lost {
+				case "robots.txt":
+					m["aurora.example.com/robots.txt"] = "User-agent: *\nDisallow: /vagas/3"
+					m["aurora.example.com/vagas/3"] = pagina("", vaga(3))
+				case "sem JobPosting":
+					m["aurora.example.com/vagas/3"] = pagina("<h1>Vaga</h1>")
+				}
+				got, _ := testar(t, pages(m, nil), site)
+				if got.Result != ResultPartial || got.Count != 3 || got.Reason != "algumas vagas não puderam ser lidas" {
+					t.Errorf("%+v", got)
+				}
+			})
+		}
+	}
+}
+
+// Um endereço que o hub descarta sem pedir também é uma vaga não lida.
+func TestPaginaEnderecoDescartadoNaoEOK(t *testing.T) {
+	long := "/vagas/" + strings.Repeat("a", maxURL)
+	item := func(u string) string { return fmt.Sprintf(`{"@type":"ListItem","url":%q}`, u) }
+	items := func(third string) string {
+		return pagina("", list(3, item("/vagas/1")+","+item("/vagas/2")+","+item(third)+","+item("/vagas/banco")))
+	}
+	for name, first := range map[string]string{
+		"ItemList com endereço longo": items(long),
+		"ItemList com http":           items("http://aurora.example.com/vagas/3"),
+		"link <a> longo": pagina(`<p>3 vagas abertas</p><a href="/vagas/1">1</a><a href="/vagas/2">2</a>
+			<a href="` + long + `">3</a><a href="/vagas/banco">b</a>`),
+		"links demais": pagina(`<p>3 vagas abertas</p><a href="/vagas/1">1</a><a href="/vagas/2">2</a><a href="/vagas/banco">b</a>` +
+			strings.Repeat(`<a href="#">x</a>`, maxLinks)),
+	} {
+		var asked []string
+		got, _ := testar(t, pages(map[string]string{
+			"aurora.example.com/vagas":       first,
+			"aurora.example.com/vagas/1":     pagina("", vaga(1)),
+			"aurora.example.com/vagas/2":     pagina("", vaga(2)),
+			"aurora.example.com/vagas/banco": pagina("", vaga(9)),
+		}, &asked), site)
+		if got.Result != ResultPartial || got.Count != 3 || len(asked) != 5 {
+			t.Errorf("BR-051 %s: %+v, %d pedidos", name, got, len(asked))
+		}
+	}
+}
+
+func TestPaginaPrazoComContagemFechadaNaoEOK(t *testing.T) {
+	served := pages(map[string]string{
+		"aurora.example.com/vagas": pagina(`<p>3 vagas abertas</p><a href="/vagas/banco">b</a><a href="/vagas/1">1</a>
+			<a href="/vagas/2">2</a><a href="/vagas/3">3</a>`),
+		"aurora.example.com/vagas/banco": pagina("", vaga(9)),
+		"aurora.example.com/vagas/1":     pagina("", vaga(1)),
+		"aurora.example.com/vagas/2":     pagina("", vaga(2)),
+	}, nil)
+	got, _ := testar(t, func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/vagas/3" {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}
+		return served(r)
+	}, site)
+	if got.Result != ResultPartial || got.Count != 3 {
+		t.Errorf("BR-051: %+v", got)
+	}
+}
+
+func TestPaginaEnderecoLongo(t *testing.T) {
+	long := "/vagas/" + strings.Repeat("a", maxURL)
+	for name, c := range map[string]struct {
+		url, first string
+		asked      int
+	}{
+		"digitado": {"https://aurora.example.com" + long, "", 0},
+		"Location": {site, "->" + long, 2},
+	} {
+		var asked []string
+		got, _ := testar(t, pages(map[string]string{"aurora.example.com/vagas": c.first}, &asked), c.url)
+		if got.Result != ResultUnreadable || got.Reason != errLongAddress.Error() || len(asked) != c.asked {
+			t.Errorf("%s: %+v, %d pedidos", name, got, len(asked))
+		}
+	}
+	// o link longo não é pedido, e o "url" longo de um anúncio não vale
+	var asked []string
+	testar(t, pages(map[string]string{"aurora.example.com/vagas": pagina(`<a href="` + long + `">1</a>`)}, &asked), site)
+	if len(asked) != 2 {
+		t.Errorf("link: %d pedidos", len(asked))
+	}
+	p := parsePage(pagina("", `{"@type":"JobPosting","title":"Dev","url":"`+long+`"}`), mustURL(t, site))
+	if len(p.postings) != 1 || p.postings[0].URL != site || p.postings[0].ownURL != "" {
+		t.Errorf("url do anúncio: %d vagas", len(p.postings))
+	}
+}
+
+func mustURL(t *testing.T, s string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+func TestPaginaCamposCortados(t *testing.T) {
+	big := strings.Repeat("é", maxField) // 2 bytes por letra
+	p := parsePage(pagina("", `{"@type":"JobPosting","title":"Dev","identifier":"a`+big+`",
+		"datePosted":"2026-01-02T03:04:05.`+strings.Repeat("1", maxField)+`Z",
+		"employmentType":[`+strings.Repeat(`"a`+big+`",`, 100)+`"x"],
+		"jobLocation":[{"address":{"addressLocality":"a`+big+`","addressRegion":"b`+big+`","addressCountry":"c`+big+`"}},{"address":"d`+big+`"}],
+		"baseSalary":{"currency":"a`+big+`","value":{"value":"a`+big+`","unitText":"a`+big+`"}}}`), mustURL(t, site))
+	if len(p.postings) != 1 {
+		t.Fatalf("%d vagas", len(p.postings))
+	}
+	f := p.postings[0]
+	for name, s := range map[string]string{"contrato": f.Contract, "país": f.Country, "salário": f.Salary,
+		"identificador": f.identifier, "local": f.Locations[0], "local em texto": f.Locations[1]} {
+		limit := maxField
+		switch name {
+		case "contrato":
+			limit = maxTypes * (maxField + 2)
+		case "local":
+			limit = 3*maxField + 4
+		}
+		if s == "" || len(s) > limit || !utf8.ValidString(s) {
+			t.Errorf("%s: %d bytes", name, len(s))
+		}
+	}
+	if n := len(strings.Split(f.Contract, ", ")); n > maxTypes {
+		t.Errorf("%d tipos de contrato", n)
+	}
+	if f.PublishedAt != "" {
+		t.Errorf("data: %d bytes", len(f.PublishedAt))
+	}
+}
+
+func TestPaginaVagasELinksDemais(t *testing.T) {
+	one := `{"@type":"JobPosting","title":"Dev"}`
+	many := strings.Repeat(one+",", maxPostings) + one
+	p := parsePage(pagina("", "["+many+"]"), mustURL(t, site))
+	if len(p.postings) != maxPostings || !p.truncated {
+		t.Errorf("%d vagas, %v", len(p.postings), p.truncated)
+	}
+	total := fmt.Sprintf("<p>%d vagas abertas</p>", maxPostings)
+	linked := strings.Repeat(one+",", maxPostings) + one
+	for name, m := range map[string]map[string]string{
+		"na página": {"aurora.example.com/vagas": pagina(total, "["+many+"]")},
+		"na vaga ligada": {"aurora.example.com/vagas": pagina(`<p>1000 vagas abertas</p><a href="/vagas/1">1</a>`),
+			"aurora.example.com/vagas/1": pagina("", "["+distinct(maxPostings)+","+linked+"]")},
+	} {
+		got, _ := testar(t, pages(m, nil), site)
+		if got.Result != ResultPartial || got.Count != maxPostings {
+			t.Errorf("BR-051 %s: %+v", name, got)
+		}
+	}
+
+	p = parsePage(pagina(strings.Repeat(`<a href="?p=1">x</a>`, 2*maxLinks)), mustURL(t, site))
+	if len(p.anchors) > maxLinks || !p.skipped {
+		t.Errorf("%d links", len(p.anchors))
+	}
+	item := `{"@type":"ListItem","url":"/vagas/1"}`
+	block := list(1, strings.Repeat(item+",", maxLinks)+item)
+	p = parsePage(pagina("", block, block), mustURL(t, site))
+	if len(p.listed) > maxLinks || !p.skipped {
+		t.Errorf("%d endereços", len(p.listed))
+	}
+}
+
+// distinct são n vagas com identificadores diferentes.
+func distinct(n int) string {
+	var out []string
+	for i := range n {
+		out = append(out, fmt.Sprintf(`{"@type":"JobPosting","title":"Dev","identifier":"%d"}`, i))
+	}
+	return strings.Join(out, ",")
+}
+
+// A conferência do robots.txt não passa do prazo, por maior que ele seja.
+func TestRobotsPrazo(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r := &siteReader{robots: map[string]robots{"aurora.example.com": parseRobots("User-agent: *\nDisallow: /x")}}
+	if err := r.allowed(ctx)(mustURL(t, site)); !errors.Is(err, context.Canceled) {
+		t.Errorf("%v", err)
 	}
 }
