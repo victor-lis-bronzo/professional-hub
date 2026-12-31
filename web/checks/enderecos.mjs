@@ -58,4 +58,16 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     if (!back || added !== 1) stuck.push({ old, added, back })
   }
   check(!stuck.length, 'tela-nomes-e-enderecos/T4: o "voltar" não fica preso no endereço antigo', JSON.stringify(stuck))
+  // voltar entre as duas abas, mesmo quando as duas abrem a mesma empresa
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+  const aba = `document.querySelector('nav.views [aria-current="page"]')?.innerText`
+  await open('#/empresas')
+  await until(`${aba} === 'Acompanhadas' && location.hash === '#/empresas/c1'`)
+  await run(`document.querySelector('nav.views a[href="#/empresas/todas"]').click()`)
+  await until(`${aba} === 'Todas' && location.hash === '#/empresas/c1'`)
+  await run('history.back()')
+  await until(`${aba} === 'Acompanhadas'`)
+  await run('history.forward()')
+  await until(`${aba} === 'Todas'`)
+  check(true, 'o "voltar" do computador devolve a aba anterior de Empresas')
 })

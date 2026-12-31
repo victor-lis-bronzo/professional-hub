@@ -125,11 +125,11 @@ De onde vêm as vagas, desde as empresas acompanhadas até a fila:
 
 ```mermaid
 flowchart TD
-    W[Empresa na watchlist] --> F{Tem fonte ativa?}
-    F -->|sim| K[Coletor lê Greenhouse, Lever ou Ashby]
+    W[Empresa acompanhada] --> F{Tem página de vagas ativa?}
+    F -->|sim| K[Hub lê Greenhouse, Lever ou Ashby]
     F -->|não| G[Agente confere a página da empresa e registra a verificação]
     B[Busca aberta do agente] --> V
-    K --> Q[Coletadas]
+    K --> Q[Novas]
     Q -->|na busca ou quando eu peço| V[Agente dá as notas]
     G --> V
     V --> N{Notas mínimas da empresa}

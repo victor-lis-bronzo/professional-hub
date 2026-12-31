@@ -172,11 +172,24 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
   const itemId = isReview || focusId === 'todas' ? undefined : focusId
   if (!focusId) lastTab = 'acompanhadas'
   else if (focusId === 'todas') lastTab = 'todas'
-  // aberta direto pelo endereço: a aba é a da empresa
+  // A aba fica no histórico, para o "voltar" devolver a anterior. Aberta direto pelo endereço, é a da empresa.
+  const saved = (focusId && focusId !== 'todas' ? window.history.state?.aba : undefined) as Tab | undefined
+  if (saved) lastTab = saved
   const tab: Tab = lastTab ?? (companyData?.some((c) => c.id === itemId && !c.watched) ? 'todas' : 'acompanhadas')
   const followed = !isReview && tab === 'acompanhadas'
   const home = tab === 'todas' ? 'empresas/todas' : 'empresas'
   const hasItem = isReview ? !!reviewId : !!itemId
+  const tabKnown = !isReview && (!!lastTab || !!companyData)
+  useLayoutEffect(() => {
+    if (tabKnown) window.history.replaceState({ ...window.history.state, aba: tab }, '')
+  })
+  // voltar entre as duas abas pode cair no mesmo endereço, que não avisa ninguém
+  const [, setPopped] = useState(0)
+  useEffect(() => {
+    const on = () => setPopped((n) => n + 1)
+    window.addEventListener('popstate', on)
+    return () => window.removeEventListener('popstate', on)
+  }, [])
   const companies = companyData ?? [], reviewItems = reviewData ?? [], watchlist = watchData ?? emptyWatchlist
   const reviewCount = reviewItems.length
   // o que a visão aberta precisa para aparecer

@@ -341,7 +341,7 @@ func (r *Repo) SendWithoutApproval(ctx context.Context, id, reason string) (Appl
 	if norm.IsEmpty(reason) {
 		return Application{}, invalid("informe o motivo do envio sem aprovação")
 	}
-	return r.transition(ctx, id, AppSent, ActorUser, "Sem aprovação na revisão de ATS. Motivo: "+norm.Text(reason), true)
+	return r.transition(ctx, id, AppSent, ActorUser, "Sem aprovação na revisão do currículo. Motivo: "+norm.Text(reason), true)
 }
 
 func (r *Repo) transition(ctx context.Context, id, to, actor, note string, force bool) (a Application, err error) {

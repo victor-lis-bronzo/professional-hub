@@ -44,7 +44,7 @@ const (
 )
 
 // ErrNotApproved recusa o envio de um currículo sem revisão aprovada (BR-029).
-var ErrNotApproved = errors.New("a revisão de ATS não está aprovada")
+var ErrNotApproved = errors.New("a revisão do currículo não está aprovada")
 
 func notApproved(v *Review) error {
 	why := "falta a revisão"
@@ -54,7 +54,7 @@ func notApproved(v *Review) error {
 			ReviewOutdated: "o currículo mudou depois da revisão; revise a versão atual",
 			ReviewNoFile:   "falta conferir o PDF (ver_pdf_curriculo, ou o usuário abre a candidatura no hub)",
 			ReviewFix:      fmt.Sprintf("há %d ponto(s) para corrigir", v.Fixes),
-			ReviewGaps:     fmt.Sprintf("faltam %d item(ns), para o usuário aceitar na tela do hub", v.Gaps),
+			ReviewGaps:     fmt.Sprintf("há %d ponto(s) em \"O que falta\" para o usuário aceitar na tela do hub", v.Gaps),
 		}[v.State]
 	}
 	if v != nil && v.State == ReviewFix {
