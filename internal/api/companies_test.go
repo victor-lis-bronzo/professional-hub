@@ -187,7 +187,7 @@ func TestEmpresasListaDetalheENotas(t *testing.T) {
 	}
 }
 
-func TestReavaliarListaLiberarEManter(t *testing.T) {
+func TestAbaixoDoMinimoListaLiberarEDescartar(t *testing.T) {
 	ts, st := srv(t, "alice")
 	r := st.ForOwner("alice")
 
@@ -254,16 +254,37 @@ func TestReavaliarListaLiberarEManter(t *testing.T) {
 		t.Errorf("vaga liberada: %v", job)
 	}
 
-	// POST /review/{id}/keep marca como dispensada.
-	code, kept := do(t, ts, "POST", "/api/review/"+id2+"/keep", ``)
+	// POST /review/{id}/discard marca como dispensada.
+	code, kept := do(t, ts, "POST", "/api/review/"+id2+"/discard", ``)
 	if code != 200 || kept["state"] != store.FoundDismissed {
-		t.Errorf("POST keep: %d %v", code, kept)
+		t.Errorf("POST discard: %d %v", code, kept)
 	}
 
 	// GET /review agora está vazio.
 	code, rev = do(t, ts, "GET", "/api/review", "")
 	if code != 200 || len(rev["items"].([]any)) != 0 {
 		t.Errorf("review após decisões: %d %v", code, rev)
+	}
+	if len(rev["discarded"].([]any)) != 1 {
+		t.Errorf("descartadas: %v", rev["discarded"])
+	}
+
+	// restore devolve ao grupo abaixo do mínimo, com o encaixe de hoje.
+	if code, back := do(t, ts, "POST", "/api/review/"+id2+"/restore", ``); code != 200 || back["state"] != store.FoundReview {
+		t.Errorf("POST restore: %d %v", code, back)
+	}
+	_, rev = do(t, ts, "GET", "/api/review", "")
+	if fit := rev["items"].([]any)[0].(map[string]any)["fit"].(map[string]any); fit["group"] != store.GroupBelow {
+		t.Errorf("encaixe: %v", fit)
+	}
+
+	// Vaga da fila que não está abaixo do mínimo não se libera; sem motivo, também não.
+	jobID := job["id"].(string)
+	if code, _ := do(t, ts, "POST", "/api/jobs/"+jobID+"/release", `{}`); code != 400 {
+		t.Errorf("liberar sem motivo: %d", code)
+	}
+	if code, out := do(t, ts, "POST", "/api/jobs/"+jobID+"/release", `{"reason":"de novo"}`); code < 400 || code >= 500 {
+		t.Errorf("liberar o que já está na fila: %d %v", code, out)
 	}
 }
 
@@ -316,7 +337,7 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
 		{"GET", "/api/review", ""},
 		{"POST", "/api/review/" + rid + "/release", `{"reason":"ok"}`},
-		{"POST", "/api/review/" + rid + "/keep", ""},
+		{"POST", "/api/review/" + rid + "/discard", ""},
 		{"GET", "/api/jobs", ""},
 		{"GET", "/api/jobs/" + res.Job.ID, ""},
 	}
@@ -340,7 +361,7 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		{"PUT", "/api/companies/" + cid + "/my-rating", `{"score":8}`},
 		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
 		{"POST", "/api/review/" + rid + "/release", `{"reason":"tentativa"}`},
-		{"POST", "/api/review/" + rid + "/keep", ""},
+		{"POST", "/api/review/" + rid + "/discard", ""},
 		{"GET", "/api/jobs/" + res.Job.ID, ""},
 	}
 	for _, tc := range isolated {

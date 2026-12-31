@@ -1,8 +1,14 @@
-import type { Job } from './api'
+import type { FoundJob, Job } from './api'
 
 // "Para decidir" (tela-para-decidir): em que grupo cai cada vaga e o que entra no número da aba.
 // A mesma conta vale na lista, no topo e na outra aba.
-export const isBlocked = (j: Job) => !j.discard_suggested_reason && j.fit?.group === 'abaixo'
+// A barrada no registro (`found`) fica no grupo até o usuário liberar, mesmo que a nota mude.
+export type Item = Job & { found?: boolean; facts?: FoundJob['facts']; reason?: string }
+export type ReviewItem = FoundJob & { fit: NonNullable<Job['fit']> }
+export const isBlocked = (j: Item) => !j.discard_suggested_reason && (!!j.found || j.fit?.group === 'abaixo')
+
+// A vaga barrada no registro, no formato da lista e da página.
+export const asItem = (f: ReviewItem): Item => ({ ...f, found: true, origin: 'agente', status: f.state === 'dispensada' ? 'descartada' : 'para_revisar' } as Item)
 
 export function split(review: Job[], suggested: Job[]) {
   const open = review.filter((j) => !j.discard_suggested_reason)

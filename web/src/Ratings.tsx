@@ -168,8 +168,8 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
             key={fixing}
             path={`${base}/ratings/${fixing}`}
             kind={fixing}
-            score={job && !fixingItem?.isException ? undefined : fixingItem?.score}
-            note={job && !fixingItem?.isException ? '' : fixingItem?.note}
+            score={job && !saveBase && !fixingItem?.isException ? undefined : fixingItem?.score}
+            note={job && !saveBase && !fixingItem?.isException ? '' : fixingItem?.note}
             onDone={onChange}
             onCancel={() => onEdit(null)}
           />

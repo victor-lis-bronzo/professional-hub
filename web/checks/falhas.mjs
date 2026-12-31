@@ -22,7 +22,7 @@ let missing = [] // rotas que respondem 404
 const answers = {
   '/api/companies': () => ({ companies: [company] }),
   '/api/companies/c1': () => ({ ...company, applications: [], jobs: [], links: [], files: [], rating_history: [] }),
-  '/api/review': () => ({ items: [{ ...job, id: 'r1', title: 'Vaga para rever', status: 'descartada' }] }),
+  '/api/review': () => ({ items: [{ ...job, id: 'r1', title: 'Vaga para rever', state: 'reavaliar_empresa', fit: { group: 'abaixo', points: [] } }] }),
   '/api/watchlist': () => ({ companies: [{ ...company, status: 'em_dia', sources: [source] }], totals: { watched_companies: 1, sources: 1, problems: 0, without_source: 0 } }),
   '/api/criteria': () => ({ criteria: [criterion], rules: { must: ['Boa empresa'], minimums, by_size: false, first: [], later: [] } }),
   '/api/jobs/v1': () => ({ job, company: { id: 'c1', name: 'Empresa Aurora' }, events: [], applications: [] }),
@@ -59,8 +59,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     ['empresa', '#/empresas/c1', '/api/companies/c1', /Carregando/, 'Vagas e candidaturas'],
     ['Acompanhadas', '#/empresas', '/api/watchlist', /Carregando|não acompanha nenhuma|páginas? com problema|\b0\b/, 'Empresa Aurora'],
     ['item de Acompanhadas', '#/empresas/c1', '/api/watchlist', /Carregando|não acompanha nenhuma|não existe mais|\b0\b/, 'Empresa Aurora'],
-    ['Reavaliar', '#/empresas/reavaliar', '/api/review', /Carregando|Nada a rever|para reavaliar|\b0\b/, 'Vaga para rever'],
-    ['item de Reavaliar', '#/empresas/reavaliar/r1', '/api/review', /Carregando|Nada a rever|não está mais|\b0\b/, 'Vaga para rever'],
+    ['abaixo do mínimo', '#/vagas', '/api/review', /Carregando|decidiu tudo|\b0\b/, 'para decidir'],
+    ['item abaixo do mínimo', '#/vagas/r1', '/api/review', /Carregando|decidiu tudo|não existe mais|\b0\b/, 'Vaga para rever'],
     ['Critérios', '#/criterio', '/api/criteria', /Carregando|Nenhum critério/, 'Boa empresa'],
     ['Fluxo dos critérios', '#/criterio/fluxo', '/api/criteria', /Carregando|Nenhum critério/, 'Boa empresa'],
     ['Perfil', '#/perfil', '/api/profile', /Carregando|Peça ao Claude/, 'Projetos'],
@@ -92,7 +92,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
     // os mínimos dos critérios somem da lista: a tela diz por quê
     broken = ['/api/criteria']
-    for (const [name, hash] of [['Empresas', '#/empresas/todas'], ['empresa', '#/empresas/c1'], ['Reavaliar', '#/empresas/reavaliar/r1']]) {
+    for (const [name, hash] of [['Empresas', '#/empresas/todas'], ['empresa', '#/empresas/c1']]) {
       broken = ['/api/criteria']
       await open(hash)
       await until(`!!${retry}`)

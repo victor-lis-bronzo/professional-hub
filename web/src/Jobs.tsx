@@ -4,15 +4,15 @@ import { adRows, SayPhrase, PHRASE } from './Approved'
 import { DecideViews, loadCollected } from './Collected'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { call, type CompanyDetail, type Criteria, type Job, type JobDetail, type Link, type WaitingJob } from './api'
+import { call, type CompanyDetail, type Criteria, type Job, type FoundJob, type JobDetail, type Link, type WaitingJob } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
-import { byScore, sections, split } from './queue'
+import { asItem, byScore, sections, split, type Item, type ReviewItem } from './queue'
 import { Research } from './Research'
 import { Why, isBelow, pointName } from './Why'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, statusText, type Action } from './ui'
 
-type Lists = Record<string, Job[]>
+type Lists = Record<string, Item[]>
 const arrived = (job: Job) => `Chegou ${/^\d/.test(day(job.created_at)) ? 'em ' : ''}${day(job.created_at)}`
 
 const LIMIT = 100 // o servidor devolve no máximo 100 vagas por situação
@@ -62,6 +62,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const say = (text: string, undo?: string) => setSaid((s) => ({ text, undo, n: s.n + 1 }))
   const [why, setWhy] = useState(false)
   const [ad, setAd] = useState(false)
+  const [prompt, setPrompt] = useState('') // o pedido de nova pesquisa, quando o navegador não deixa copiar
   const [sizes, setSizes] = useState<Criteria[]>([])
   const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão
   const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu
@@ -75,9 +76,11 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const run = ++round.current
     const get = (q: string) => call<{ jobs: Job[] }>('GET', '/jobs?' + q).then((d) => d.jobs)
     try {
-      const [review, suggested, discarded] = await Promise.all([get('status=para_revisar'), get('suggested_discard=1'), get('status=descartada')])
+      const [review, suggested, discarded, barred] = await Promise.all([get('status=para_revisar'), get('suggested_discard=1'), get('status=descartada'),
+        call<{ items?: ReviewItem[]; discarded?: ReviewItem[] }>('GET', '/review')])
       if (run !== round.current) return
-      setLists({ novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore), descartada: discarded })
+      setLists({ novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore), descartada: discarded,
+        barradas: (barred.items ?? []).map(asItem), achadas: (barred.discarded ?? []).map(asItem) })
       setLoaded(true); setListError(null)
     } catch (e) { if (run === round.current) setListError(e as Error) }
   }, [])
@@ -89,7 +92,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
 
   // A vaga aberta vem do endereço (#/vagas/ID).
   useEffect(() => {
-    setEditing(false); setRating(null); setItemError(null); setWhy(false); setAd(false)
+    setEditing(false); setRating(null); setItemError(null); setWhy(false); setAd(false); setPrompt('')
     if (!keepError.current) setError('')
     keepError.current = false
     setDetail((d) => (d?.job.id === focusId ? d : null))
@@ -103,19 +106,38 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     }).catch((e: Error) => { if (live) setItemError(e) })
     return () => { live = false }
   }, [focusId, attempt])
+
+  // A barrada no registro não é uma vaga do hub: a página sai da própria lista.
+  const found = [...(lists.barradas ?? []), ...(lists.achadas ?? [])].find((j) => j.id === focusId)
+  const foundCompany = found?.company_id
+  const loadCompany = (id: string, job: string) => call<CompanyDetail>('GET', `/companies/${id}`)
+    .then((c) => { if (openId.current === job && c?.id) setCompanyDetail(c) }).catch(() => undefined)
+  useEffect(() => { if (focusId && foundCompany) loadCompany(foundCompany, focusId) }, [focusId, foundCompany])
+  const view: JobDetail | null = found
+    ? { job: found, company: { ...(companyDetail?.id === found.company_id ? companyDetail : {}), id: found.company_id, name: found.company_name }, events: [], facts: found.facts }
+    : detail
+  // O endereço de uma barrada que já foi liberada leva à vaga que ela virou.
+  const gone = loaded && !found && !!itemError
+  useEffect(() => {
+    if (!focusId || !gone) return
+    call<FoundJob>('GET', `/collected/${focusId}`).then((f) => { if (f.job_id && openId.current === focusId) window.location.replace('#/vagas/' + f.job_id) }).catch(() => undefined)
+  }, [focusId, gone])
+  const shownId = view?.job.id
   useLayoutEffect(() => {
-    if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
-  }, [detail])
+    if (shownId && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
+  }, [shownId])
 
   // "Aprovar" tira a vaga daqui: ela passa a viver em Candidaturas. Só esta lista e o número
   // da aba contam o que espera; abaixo do mínimo e descartadas ficam fechados, fora da soma.
-  const { open, blocked, suggested } = split(lists.novas ?? [], lists.sugeridas ?? [])
+  const { open, blocked: low, suggested } = split(lists.novas ?? [], lists.sugeridas ?? [])
+  const blocked = [...low, ...(lists.barradas ?? [])].sort(byScore)
   const groups = sections(open)
   const queue = [...groups.flatMap((g) => g.jobs), ...suggested]
-  const discarded = lists.descartada ?? []
+  const discarded = [...(lists.descartada ?? []), ...(lists.achadas ?? [])]
+  const discardedCount = (lists.descartada ?? []).length >= LIMIT ? count(lists.descartada) : discarded.length
   useFirstOpen('vagas', focusId, loaded ? queue[0]?.id : undefined)
   useListScroll('vagas', focusId, loaded)
-  const nextFocus = useItemFocus(focusId, !!detail && detail.job.id === focusId, loaded)
+  const nextFocus = useItemFocus(focusId, !!view && view.job.id === focusId, loaded)
 
   const at = queue.findIndex((j) => j.id === focusId)
   const inBlocked = blocked.some((j) => j.id === focusId)
@@ -126,7 +148,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const rest = order.filter((j) => !ids.includes(j.id))
     return rest.find((j) => order.indexOf(j) > from) ?? rest[0]
   }
-  const following = at >= 0 && focusId ? after([focusId]) : undefined
+  const following = (at >= 0 || inBlocked) && focusId ? after([focusId]) : undefined
 
   const refresh = (id: string) => call<JobDetail>('GET', `/jobs/${id}`)
     .then((d) => {
@@ -140,43 +162,72 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   // Tira da fila o que foi decidido e abre a próxima. Diz se trocou de vaga.
   function leaveQueue(ids: string[]) {
     const next = after(ids)
-    setLists((l) => ({ ...l, novas: (l.novas ?? []).filter((j) => !ids.includes(j.id)), sugeridas: (l.sugeridas ?? []).filter((j) => !ids.includes(j.id)) }))
+    const stay = (l?: Item[]) => (l ?? []).filter((j) => !ids.includes(j.id))
+    setLists((l) => ({ ...l, novas: stay(l.novas), sugeridas: stay(l.sugeridas), barradas: stay(l.barradas) }))
     if (!openId.current || !ids.includes(openId.current)) return false
     if (next) { advanced.current = true; nextFocus.current = ITEM_TITLE; openItem('vagas', next.id, openId.current) } else closeItem('vagas')
     return true
   }
+  // Onde o hub guarda o que está na tela: a vaga, ou a barrada no registro.
+  const at_ = (j: Item) => (j.found ? '/review/' : '/jobs/') + j.id
   // `leaves`: a ação tira a vaga da fila. `undo`: o aviso traz "Desfazer".
-  async function act(job: Job, path: string, message: string, { leaves = false, undo = false } = {}) {
+  async function act(job: Item, path: string, message: string, { leaves = false, undo = false, body }: { leaves?: boolean; undo?: boolean; body?: unknown } = {}) {
     if (busy.current || settling() || job.id !== openId.current) return
     busy.current = true
     try {
-      await call(path ? 'POST' : 'DELETE', `/jobs/${job.id}${path}`)
-      setError(''); say(message, undo ? job.id : undefined)
+      await call(path ? 'POST' : 'DELETE', at_(job) + path, body)
+      setError(''); say(message, undo ? at_(job) : undefined)
       if (leaves && [...queue, ...blocked].some((j) => j.id === job.id)) leaveQueue([job.id])
       else if (!path) closeItem('vagas')
-      else refresh(job.id)
-      load()
+      else if (!job.found) refresh(job.id)
+      await load()
     } catch (e) { setError((e as Error).message) } finally { busy.current = false }
   }
-  // "Desfazer" devolve a vaga para decidir e reabre nela.
-  async function undo(id: string) {
+  // "Desfazer" devolve a vaga ao lugar de antes e reabre nela.
+  async function undo(where: string) {
     if (busy.current) return
     busy.current = true
     say('')
+    const id = where.split('/').pop()!
     try {
-      await call('POST', `/jobs/${id}/restore`)
+      await call('POST', where + '/restore')
       setError('')
       await load()
       nextFocus.current = ITEM_TITLE
-      if (openId.current === id) refresh(id)
-      else openItem('vagas', id, openId.current)
+      if (openId.current !== id) openItem('vagas', id, openId.current)
+      else if (where.startsWith('/jobs/')) refresh(id)
     } catch (e) { setError((e as Error).message) } finally { busy.current = false }
   }
 
-  const approve = (j: Job) => act(j, '/approve', 'Aprovada. Está em Candidaturas', { leaves: true, undo: true })
+  const approve = (j: Item) => act(j, '/approve', 'Aprovada. Está em Candidaturas', { leaves: true, undo: true })
   // Descartar não pergunta o motivo: ele é opcional, anotado depois na vaga descartada.
-  const discard = (j: Job) => act(j, j.discard_suggested_reason ? '/discard/confirm' : '/discard', 'Descartada', { leaves: true, undo: true })
-  const keep = (j: Job) => act(j, '/discard/reject', 'A sugestão saiu. A vaga continua para decidir.')
+  const discard = (j: Item) => act(j, j.discard_suggested_reason ? '/discard/confirm' : '/discard', 'Descartada', { leaves: true, undo: true })
+  const keep = (j: Item) => act(j, '/discard/reject', 'A sugestão saiu. A vaga continua para decidir.')
+  // Liberar vale só para esta vaga e pede o motivo (BR-038).
+  async function release(j: Item) {
+    if (busy.current || settling()) return
+    const mins = [...new Set((j.fit?.points ?? []).filter(isBelow).map((p) => p.min))]
+    const f = await ask({
+      title: 'Liberar esta vaga?', field: 'Por quê?', placeholder: 'Ex.: conheço alguém do time', required: true, confirm: 'Liberar',
+      body: `Ela volta para a fila e você decide como as outras. Vale só para esta vaga; ${mins.length === 1 ? `o seu mínimo continua ${mins[0]}` : 'os seus mínimos não mudam'}.`,
+    })
+    // "Cancelar" fecha a caixa sobre a barra: o segundo toque não decide
+    if (!f) { shownAt.current = performance.now(); return }
+    act(j, '/release', 'Liberada. Está em Para decidir', { leaves: true, body: { reason: String(f.get('text')).trim() } })
+  }
+  async function askResearch(j: Item) {
+    const short = (j.fit?.points ?? []).filter(isBelow).map((p) => `${pointName[p.key]} ${p.score} (mínimo ${p.min})`).join(', ')
+    const text = [
+      `Faça uma nova pesquisa sobre a empresa ${j.company_name} e atualize as notas dela no hub (horário, benefícios e reputação).`,
+      short ? `Ponto(s) abaixo do mínimo hoje: ${short}.` : '',
+      `Vaga abaixo do mínimo: ${j.title}.`,
+      'Se houver evidência recente do time de TI ou do setor da vaga, informe o escopo e de onde veio.',
+    ].filter(Boolean).join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      setPrompt(''); say('Pedido copiado. Cole no Claude')
+    } catch { setPrompt(text) }
+  }
   async function annotate(j: Job) {
     const f = await ask({ title: 'Anotar motivo', body: j.title, field: 'Motivo', confirm: 'Salvar' })
     if (f) call('PATCH', `/jobs/${j.id}`, { discard_reason: String(f.get('text')) })
@@ -210,8 +261,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     load()
   }
   async function removeLink(l: Link) {
-    if (!detail || !await ask({ title: 'Remover este link?', body: `${l.label} vai para a lixeira.`, confirm: 'Remover link', danger: true })) return
-    call('DELETE', `/attachments/${l.id}`).then(() => refresh(detail.job.id)).catch((e: Error) => setError(e.message))
+    if (!view || !await ask({ title: 'Remover este link?', body: `${l.label} vai para a lixeira.`, confirm: 'Remover link', danger: true })) return
+    const { job: open, company } = view
+    call('DELETE', `/attachments/${l.id}`).then(() => found ? loadCompany(company.id, open.id) : refresh(open.id)).catch((e: Error) => setError(e.message))
   }
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -222,11 +274,13 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       .then(() => { setError(''); refresh(detail.job.id); load() }).catch((err: Error) => setError(err.message))
   }
 
-  const job = detail?.job
+  const job: Item | undefined = view?.job
   const review = job?.status === 'para_revisar'
   const canDiscard = review || job?.status === 'aprovada'
   const suggestion = canDiscard ? job?.discard_suggested_reason : undefined
-  const canApprove = review && !suggestion
+  // abaixo do mínimo não se aprova: ou libera com o motivo, ou descarta
+  const below = !!job && review && !suggestion && (!!job.found || job.fit?.group === 'abaixo')
+  const canApprove = review && !suggestion && !below
 
   // Atalhos D e A, só com uma vaga aberta e fora de campos de texto.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
@@ -243,7 +297,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     return () => document.removeEventListener('keydown', on)
   }, [])
 
-  const row = (j: Job) => {
+  const row = (j: Item) => {
     const attempts = j.past_attempts ?? 0
     const exceptions = (j.fit?.points ?? [])
       .filter((p) => p.source === 'vaga')
@@ -262,13 +316,16 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
         <RowScore score={j.compat_score} />
         {j.pending_application && suggestedRow && <span className="need">Currículo pronto, falta enviar</span>}
         {j.fit?.group === 'confirmar' && j.status === 'para_revisar' && !suggestedRow && <span className="need">Falta saber: {list(j.fit.missing ?? [])}</span>}
-        {j.fit?.group === 'abaixo' && j.status === 'para_revisar' && !suggestedRow && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
+        {j.fit?.group === 'abaixo' && j.status === 'para_revisar' && !suggestedRow && j.fit.points.some(isBelow) && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
         <span className="me">{prefix ? `${prefix}. ${meta}` : meta}</span>
       </button>
     )
   }
 
-  const actions: Action[] = !job ? [] : [
+  const actions: Action[] = !job ? [] : job.found ? [
+    { label: 'Pedir nova pesquisa', run: () => askResearch(job) },
+    { label: 'Corrigir uma nota da empresa', run: () => setRating('horario') },
+  ] : [
     { label: 'Editar vaga', run: () => setEditing(true) },
     { label: job.compat_score != null ? 'Ajustar compatibilidade' : 'Dar nota de compatibilidade', run: () => setRating('compatibilidade') },
     { label: 'Nota só para esta vaga', run: () => setRating('horario') },
@@ -276,16 +333,27 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     ...(job.status === 'descartada' ? [{ label: 'Anotar motivo', run: () => annotate(job) }] : []),
     { label: 'Apagar vaga', run: () => remove(job), danger: true },
   ]
-  const apps = detail?.applications ?? []
-  const currentCompany = detail && companyDetail?.id === detail.company.id ? companyDetail : null
+  const apps = view?.applications ?? []
+  const currentCompany = view && companyDetail?.id === view.company.id ? companyDetail : null
   const pending = apps.find((a) => a.status === 'pendente')
   const pastAppsList = (currentCompany?.applications ?? []).filter((a) => a.job_id !== job?.id || a.status !== 'pendente')
   const pastAttempts = job?.past_attempts ?? 0
 
-  const changed = () => { if (job) refresh(job.id); load() }
-  const facts = adRows(detail?.facts)
-  if (job?.location && !detail?.facts?.location) facts.push(['Local', job.location])
-  const technologies = detail?.facts?.technologies ?? []
+  const changed = () => {
+    if (job?.found) { setRating(null); loadCompany(job.company_id, job.id) } else if (job) refresh(job.id)
+    load()
+  }
+  const facts = adRows(view?.facts)
+  if (job?.location && !view?.facts?.location) facts.push(['Local', job.location])
+  const technologies = view?.facts?.technologies ?? []
+  // o que a empresa não alcança hoje; sem nada abaixo, vale o motivo da recusa
+  const shortfall = !below ? '' : (job.fit?.points ?? []).filter(isBelow).map((p) => {
+    const note = p.source === 'vaga' ? undefined : currentCompany?.ratings?.[p.key]?.note
+    return `${capital(pointName[p.key])} ${p.score}, e seu mínimo é ${p.min}.${note ? ' ' + note : ''}`
+  }).join(' ') || job.reason
+  const halfYear = new Date()
+  halfYear.setMonth(halfYear.getMonth() - 6)
+  const oldRating = below && (job.fit?.points ?? []).some((p) => isBelow(p) && !!p.rated_at && new Date(p.rated_at) < halfYear)
   const position = at >= 0 ? `${at + 1} de ${queue.length}` : inBlocked ? 'Abaixo do seu mínimo' : capital(statusText(job?.status ?? ''))
 
   return (
@@ -302,12 +370,12 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
           action={<button className="ghost" onClick={confirmAll}>{suggested.length === 1 ? 'Descartar' : `Descartar os ${suggested.length}`}</button>}>{suggested.map(row)}</Group>
         <div className="decided">
           <Group id="abaixo" title="Empresa abaixo do seu mínimo" count={blocked.length} force={inBlocked}>{blocked.map(row)}</Group>
-          <Group id="descartada" title="Descartadas" count={count(discarded)} force={discarded.some((j) => j.id === focusId)}>{discarded.map(row)}</Group>
+          <Group id="descartada" title="Descartadas" count={discardedCount} force={discarded.some((j) => j.id === focusId)}>{discarded.map(row)}</Group>
         </div>
       </section>
 
       <div className="read">
-        {detail && job ? (<>
+        {view && job ? (<>
           <article className="scroll" key={job.id}>
             <DetailBar onBack={() => closeItem('vagas')} position={position} items={editing ? [] : actions} />
             <Failure text={error} />
@@ -327,7 +395,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               </form>
             ) : (<>
               <header className="title">
-                <p>{detail.company.name}. {arrived(job)}</p>
+                <p>{view.company.name}. {arrived(job)}</p>
                 <h1 tabIndex={-1}>{job.title}</h1>
                 <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir no site da empresa</span></a>
               </header>
@@ -358,10 +426,13 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                 </div>
               )}
               <Compat job={job} editing={rating} onEdit={setRating} onChange={changed} />
-              <CompanyCard job={job} companyRatings={currentCompany?.ratings} editing={rating} onEdit={setRating} onChange={changed}
-                watch={<CompanyWatch key={detail.company.id} companyId={detail.company.id} inCompany />}
-                research={<Research id="fontes" notes={detail.company.notes} links={detail.company.links} onRemove={removeLink} />} />
-              {why && <Why job={job} entry={detail.entry} onClose={() => setWhy(false)} />}
+              {below && <div className="banner suggestion"><div><h2>A empresa ficou abaixo do seu mínimo</h2><p>{shortfall}</p></div></div>}
+              {oldRating && <div className="note"><div><b>Nota antiga</b><p>Tem mais de 6 meses.</p></div></div>}
+              {prompt && <label className="f">O navegador não deixou copiar sozinho: selecione o texto e copie.<textarea readOnly rows={5} value={prompt} onFocus={(e) => e.currentTarget.select()} /></label>}
+              <CompanyCard job={job} companyRatings={currentCompany?.ratings} saveBase={job.found ? `/companies/${job.company_id}` : undefined} editing={rating} onEdit={setRating} onChange={changed}
+                watch={<CompanyWatch key={view.company.id} companyId={view.company.id} inCompany />}
+                research={<Research id="fontes" notes={view.company.notes} links={view.company.links} onRemove={removeLink} />} />
+              {why && <Why job={job} entry={view.entry} onClose={() => setWhy(false)} />}
               <section className="pair"><div>
                 <h2>A vaga</h2>
                 {facts.length > 0
@@ -380,13 +451,13 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                   : <p className="help">Sem o texto do anúncio. Abra no site da empresa para ler.</p>}
                 {ad && job.description && <p className="long">{job.description}</p>}
               </section>
-              <details className="more extras">
+              {!job.found && <details className="more extras">
                 <summary>Histórico, minha nota e anexos</summary>
                 <div>
                   {apps.length > 0 && <p className="taps">{apps.length === 1 ? 'Candidatura' : 'Candidaturas'}: {apps.map((x, i) => <span key={x.id}>{i > 0 && ', '}<a href={`#/candidaturas/${x.id}`}>{x.status}</a></span>)}</p>}
                   <section>
                     <h2>Histórico</h2>
-                    <ul className="events">{detail.events.map((e) => <li key={e.id}>{capital(day(e.at))}, {hour(e.at)}. {eventText(e)}{eventNote(e) ? `: ${eventNote(e)}` : '.'}</li>)}</ul>
+                    <ul className="events">{view.events.map((e) => <li key={e.id}>{capital(day(e.at))}, {hour(e.at)}. {eventText(e)}{eventNote(e) ? `: ${eventNote(e)}` : '.'}</li>)}</ul>
                   </section>
                   <section>
                     <h2>Minha nota</h2>
@@ -395,9 +466,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
                       {rating !== 'minha' && <button className="ghost flush only-wide" onClick={() => setEditing(true)}>Editar vaga</button>}
                     </div>
                   </section>
-                  <div className="pair"><Files base={`/companies/${detail.company.id}`} files={detail.company.files ?? []} onChange={() => refresh(job.id)} /></div>
+                  <div className="pair"><Files base={`/companies/${view.company.id}`} files={view.company.files ?? []} onChange={() => refresh(job.id)} /></div>
                 </div>
-              </details>
+              </details>}
             </>)}
           </article>
           {!editing && (canDiscard || job.status === 'descartada') && (
@@ -405,19 +476,22 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
               {suggestion ? (<>
                 <button className="btn" onClick={() => keep(job)}>Manter na lista</button>
                 <button className="btn dark" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>
+              </>) : below ? (<>
+                <button className="btn" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>
+                <button className="btn dark" onClick={() => release(job)}>Liberar esta vaga</button>
               </>) : (<>
                 {canDiscard && <button className="btn" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>}
                 {canApprove && <button className="btn go" onClick={() => approve(job)}>Aprovar <kbd>A</kbd></button>}
               </>)}
-              {job.status === 'descartada' && <button className="btn" onClick={() => act(job, '/restore', 'A vaga voltou para decidir.')}>Voltar para decidir</button>}
+              {job.status === 'descartada' && <button className="btn" onClick={() => act(job, '/restore', job.found ? 'A vaga voltou para o grupo abaixo do seu mínimo.' : 'A vaga voltou para decidir.')}>Voltar para decidir</button>}
               {following && <span className="then">A seguir: {following.title}</span>}
             </div>
           )}
         </>) : (
           <div className="scroll">
             {focusId && <DetailBar onBack={() => closeItem('vagas')} items={[]} />}
-            {itemError ? <LoadFailure error={itemError} onRetry={() => setAttempt((n) => n + 1)} />
-              : (focusId || loaded || !listError) && <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Fila em dia. Nada para decidir agora.'}</p>}
+            {itemError && (loaded || listError) ? <LoadFailure error={(!loaded && listError) || itemError} onRetry={() => { setAttempt((n) => n + 1); load() }} />
+              : (focusId || loaded || !listError) && <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Você decidiu tudo.'}</p>}
           </div>
         )}
       </div>

@@ -144,7 +144,7 @@ func TestRefusedJobSameURLDoesNotDuplicate(t *testing.T) {
 	}
 }
 
-func TestReleaseAndKeepBlocked(t *testing.T) {
+func TestReleaseAndDiscardBlocked(t *testing.T) {
 	s := newScene(t)
 	_, err := s.r.CreateJob(ctx, JobInput{
 		Title:       "Dev Plataforma",
@@ -199,7 +199,7 @@ func TestReleaseAndKeepBlocked(t *testing.T) {
 		t.Errorf("expected ErrTransition releasing promoted found_job, got %v", err)
 	}
 
-	// Testar KeepBlocked em outra vaga recusada.
+	// Testar DiscardBlocked em outra vaga recusada.
 	_, _ = s.r.CreateJob(ctx, JobInput{
 		Title:       "Dev Mobile",
 		URL:         "https://vagas.example.com/aurora/mobile",
@@ -209,17 +209,17 @@ func TestReleaseAndKeepBlocked(t *testing.T) {
 	})
 	review, err = s.r.ListReview(ctx)
 	if err != nil || len(review) != 1 {
-		t.Fatalf("expected 1 found_job for KeepBlocked, got %d (err=%v)", len(review), err)
+		t.Fatalf("expected 1 found_job for DiscardBlocked, got %d (err=%v)", len(review), err)
 	}
-	kept, err := s.r.KeepBlocked(ctx, review[0].ID)
+	kept, err := s.r.DiscardBlocked(ctx, review[0].ID)
 	if err != nil {
-		t.Fatalf("KeepBlocked: %v", err)
+		t.Fatalf("DiscardBlocked: %v", err)
 	}
 	if kept.State != FoundDismissed {
 		t.Errorf("expected state %q, got %q", FoundDismissed, kept.State)
 	}
 	if review, _ = s.r.ListReview(ctx); len(review) != 0 {
-		t.Errorf("expected empty review list after KeepBlocked, got %d", len(review))
+		t.Errorf("expected empty review list after DiscardBlocked, got %d", len(review))
 	}
 }
 
@@ -246,8 +246,8 @@ func TestFoundJobsOwnerIsolation(t *testing.T) {
 	if otherList, err := other.ListReview(ctx); err != nil || len(otherList) != 0 {
 		t.Errorf("expected 0 found_jobs for u2, got %d (err=%v)", len(otherList), err)
 	}
-	if _, err := other.KeepBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
-		t.Errorf("expected ErrNotFound for cross-owner KeepBlocked, got %v", err)
+	if _, err := other.DiscardBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound for cross-owner DiscardBlocked, got %v", err)
 	}
 	if _, err := other.Release(ctx, u1ID, "tentativa indevida"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("expected ErrNotFound for cross-owner Release, got %v", err)

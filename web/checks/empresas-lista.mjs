@@ -97,14 +97,6 @@ async function api(_req, url, send) {
   }
   const company = companiesForList.find((c) => url.pathname === `/api/companies/${c.id}`)
   if (company) return send(200, { ...company, jobs: [], applications: [], rating_history: [] })
-  if (url.pathname === '/api/review') {
-    return send(200, {
-      items: [
-        { id: 'f1', company_id: 'c-loja', company_name: 'Loja Fictícia S.A.', title: 'Vaga A', url: 'https://example.com/a', state: 'reavaliar', created_at: now, updated_at: now },
-        { id: 'f2', company_id: 'c-loja', company_name: 'Loja Fictícia S.A.', title: 'Vaga B', url: 'https://example.com/b', state: 'reavaliar', created_at: now, updated_at: now },
-      ],
-    })
-  }
   if (url.pathname === '/api/criteria') {
     return send(200, { criteria: [], rules })
   }

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -23,16 +24,18 @@ func saveCrit(t *testing.T, r *Repo, in CriteriaInput) Criteria {
 
 type scene struct {
 	r             *Repo
+	store         *Store
+	db            *sql.DB
 	must, good    Criteria
 	big, mid      Criteria
 	registeredURL int
 }
 
 func newScene(t *testing.T) *scene {
-	s, _ := newStore(t)
+	s, d := newStore(t)
 	r := s.ForOwner("u1")
 	yes := true
-	return &scene{r: r,
+	return &scene{r: r, store: s, db: d,
 		must: saveCrit(t, r, CriteriaInput{Name: "Júnior, CLT e remoto", Description: "x", Activate: true}),
 		good: saveCrit(t, r, CriteriaInput{Name: "Empresa boa", Description: "x", Minimums: mins(7, 7, 7), Activate: true}),
 		big:  saveCrit(t, r, CriteriaInput{Name: "Grande e internacional", Description: "x", Role: RoleSize, ShowsFirst: &yes, Activate: true}),

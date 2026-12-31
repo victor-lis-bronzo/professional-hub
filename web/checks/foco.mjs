@@ -27,7 +27,6 @@ async function api(req, url, send) {
   await sleep(latency)
   const [, kind, id, action] = url.pathname.match(/^\/api\/([\w-]+)(?:\/([\w-]+))?(?:\/([\w-]+))?/) ?? []
   if (kind === 'jobs' && req.method === 'DELETE') { left = left.filter((j) => j.id !== id); return send(200, {}) }
-  if (kind === 'review' && action === 'keep') return send(200, {})
   if (kind === 'jobs' && id) return send(200, { job: jobs.find((j) => j.id === id), company: { id: 'c1', name: 'Empresa Aurora 1' }, events: [], applications: [] })
   if (kind === 'jobs') return send(200, { jobs: url.searchParams.get('status') === 'para_revisar' ? left : [] })
   if (kind === 'applications' && id === 'waiting-resume') return send(200, { items: [] })
@@ -35,7 +34,6 @@ async function api(req, url, send) {
   if (kind === 'applications') return send(200, { applications })
   if (kind === 'companies' && id) return send(200, { ...companies.find((c) => c.id === id), applications: [], jobs: [], links: [], files: [], rating_history: [] })
   if (kind === 'companies') return send(200, { companies })
-  if (kind === 'review') return send(200, { items: jobs.map((j) => ({ ...j, id: 'r' + j.id })) })
   if (kind === 'watchlist') return send(200, { companies: companies.map((c) => ({ ...c, status: 'em_dia', sources: [{ ...source, id: 's' + c.id, company_id: c.id }] })), totals: { watched_companies: 14, sources: 14, problems: 0, without_source: 0 } })
   if (kind === 'criteria') return send(200, { criteria: [], rules: { must: [], minimums, by_size: false, first: [], later: [] } })
   if (kind === 'profile') return send(200, { categories: range(14).map((n) => ({ id: 'p' + n, slug: 'categoria-' + n, name: `Categoria ${n}`, items: 0, hidden: false })), items: [], questions: [], imports: [] })
@@ -48,7 +46,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const esc = async () => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }) }
   const lists = [
     ['Decidir', '#/vagas'], ['Candidaturas', '#/candidaturas'], ['Empresas', '#/empresas'],
-    ['Acompanhadas', '#/empresas'], ['Reavaliar', '#/empresas/reavaliar'], ['Perfil', '#/perfil'],
+    ['Acompanhadas', '#/empresas'], ['Perfil', '#/perfil'],
   ]
 
   latency = 40 // o item demora: o foco espera por ele e não fica no anterior

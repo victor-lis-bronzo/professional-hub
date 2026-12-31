@@ -18,7 +18,7 @@ const filters: { key: Filter; label: string }[] = [
 const matches = (j: CollectedJob, f: Filter) => f === 'todas' || (j.work_mode ?? 'nao_informada') === f
 const at: Partial<Record<SourcePlatform, string>> = { greenhouse: 'no Greenhouse', lever: 'na Lever', ashby: 'no Ashby' }
 
-const states: Record<string, string> = { nova: 'Nova', filtrada: 'Cortada', dispensada: 'Dispensada', virou_vaga: 'Virou vaga', reavaliar_empresa: 'Para reavaliar' }
+const states: Record<string, string> = { nova: 'Nova', filtrada: 'Cortada', dispensada: 'Dispensada', virou_vaga: 'Virou vaga', reavaliar_empresa: 'Abaixo do seu mínimo' }
 
 export const loadCollected = () => call<{ items?: CollectedJob[] }>('GET', '/collected').then((d) => d.items ?? [])
 

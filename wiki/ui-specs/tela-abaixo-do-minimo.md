@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário libera uma vaga boa de empresa barrada, ou a descarta.
 
-Ainda não construído: peça 3.3 do [[plano-da-busca]].
+Construída na peça 3.3 do [[plano-da-busca]] ([[ui-decidir-abaixo-do-minimo]]). Código: `web/src/Jobs.tsx` e `web/src/queue.ts`.
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -33,6 +33,8 @@ Substitui a aba Reavaliar. O grupo fica em Decidir, fechado e fora da soma.
 | Faixa | `A empresa ficou abaixo do seu mínimo`, com o ponto, a nota, o mínimo e o motivo |
 | Barra | `Descartar` e `Liberar esta vaga` |
 | Caixa | `Liberar esta vaga?`, `Ela volta para a fila e você decide como as outras. Vale só para esta vaga; o seu mínimo continua 6.`, campo `Por quê?` |
+
+O mínimo mostrado é o do usuário. Quando os pontos abaixo têm mínimos diferentes, a caixa diz "os seus mínimos não mudam". O grupo também recebe a vaga que já estava na fila e cuja empresa passou a ficar abaixo; uma barrada no registro continua no grupo até ser liberada ou descartada, mesmo que a nota da empresa melhore. "Pedir nova pesquisa" e "Corrigir uma nota da empresa" ficam no menu "⋯", e "Nota antiga" avisa quando a nota que barra tem mais de 6 meses.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

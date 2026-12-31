@@ -25,12 +25,14 @@ Especificação: [[tela-abaixo-do-minimo]].
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `tela-abaixo-do-minimo/T1`: Dada uma vaga abaixo do mínimo, quando o usuário abre Decidir, então ela está no grupo fechado e não entra no número da aba.
-- `tela-abaixo-do-minimo/T2`: Dada a caixa aberta sem motivo, quando o usuário olha os botões, então "Liberar" está desligado.
-- `tela-abaixo-do-minimo/T3`: Dado um motivo escrito, quando o usuário libera, então a vaga entra em Para decidir e a nota da empresa não muda.
-- `tela-abaixo-do-minimo/T4`: Dado o endereço `#/empresas/reavaliar/ID`, quando o usuário o abre, então a mesma vaga abre em Decidir.
-- `tela-abaixo-do-minimo/T5`: Dada uma vaga descartada daqui, quando o usuário toca em "Voltar para decidir", então ela volta para este grupo, e não para a fila.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-abaixo-do-minimo/T1` | `web/checks/abaixo-do-minimo.mjs` | green | grupo fechado, fora da soma |
+| `tela-abaixo-do-minimo/T2` | `web/checks/abaixo-do-minimo.mjs` | green | desligado também só com espaços |
+| `tela-abaixo-do-minimo/T3` | `web/checks/abaixo-do-minimo.mjs` | green | também em `internal/store/decidir_test.go` |
+| `tela-abaixo-do-minimo/T4` | `web/checks/abaixo-do-minimo.mjs` | green | o endereço é trocado sem nova entrada no histórico |
+| `tela-abaixo-do-minimo/T5` | `web/checks/abaixo-do-minimo.mjs` | green | também em `internal/store/decidir_test.go` |
 
 ## Arquivos previstos
 - `web/src/Review.tsx`

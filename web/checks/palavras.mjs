@@ -137,7 +137,10 @@ function api(req, url, send) {
     return send(200, { ...c, links: [link], files: [file], rating_history: [rating('qualidade', 3, 'outro_setor')], jobs: [jobs[0]], applications: [apps[4]] })
   }
   if (path === '/watchlist') return send(200, { companies: [{ id: 'c1', name: 'Empresa Aurora', watched: true, status: 'sem_adaptador', sources }, { id: 'c2', name: 'Casa Brisa', watched: true, status: 'sem_fonte', sources: [] }], totals: { watched_companies: 2, sources: 7, problems: 1, without_source: 1 } })
-  if (path === '/review') return send(200, { items: [found('r1', 'reavaliar_empresa', { compat_score: 9 }), found('r2', 'reavaliar_empresa')] })
+  if (path === '/review') {
+    const barred = (id, state) => found(id, state, { compat_score: 9, fit: { group: 'abaixo', points } })
+    return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
+  }
   if (path === '/coverage') return send(200, coverage)
   if (path === '/collected') return send(200, { items: collected })
   if ((id = is(/^\/collected\/(\w+)$/))) return send(200, collected.find((f) => f.id === id))
@@ -277,9 +280,14 @@ await withPage((req, url, send) => {
   await go('#/empresas/todas')
   await press('^Mostrar:')
   await dialog('^Adicionar empresa')
-  await go('#/empresas/reavaliar/r1')
-  await press('^Pedir nova pesquisa')
-  await press('^Liberar esta vaga', '.bar')
+  await go('#/vagas/r1')
+  await press('Mais ações')
+  await press('^Pedir nova pesquisa', '.menu')
+  await press('Mais ações')
+  await press('^Corrigir uma nota', '.menu')
+  await press('^Cancelar', 'form')
+  await dialog('^Liberar esta vaga', '.bar')
+  await go('#/vagas/r3')
   await go('#/empresas/cobertura')
 
   await go('#/criterio')
@@ -311,8 +319,8 @@ await withPage((req, url, send) => {
   await read('#/acesso (chaves criadas)')
 
   // vazio, erro e carregando
-  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/reavaliar', '#/empresas/cobertura', '#/criterio', '#/criterio/fluxo', '#/perfil', '#/mais', '#/lixeira', '#/acesso']
-  const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/empresas/reavaliar/r1', '#/perfil/projetos']
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/fluxo', '#/perfil', '#/mais', '#/lixeira', '#/acesso']
+  const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
   for (const state of ['empty', 'error', 'loading']) {
     mode = state
     for (const hash of [...routes, ...(state === 'empty' ? [] : items)]) {

@@ -201,9 +201,9 @@ func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []
 // ListCollectedStates devolve as vagas lidas pelo coletor que ainda não viraram vaga: novas,
 // filtradas e dispensadas, a mais recente primeiro. O texto do anúncio não vem.
 func (r *Repo) ListCollectedStates(ctx context.Context) (out []FoundJob, err error) {
-	// facts <> '': uma vaga de Reavaliar mantida barrada também fica dispensada
+	// a descartada abaixo do mínimo também fica dispensada, mas vive em Decidir, e tem nota
 	return r.queryFound(ctx, strings.Replace(foundJobCols, "f.description", "''", 1),
-		`f.state IN (?, ?, ?) AND f.facts <> ''`, FoundNew, FoundFiltered, FoundDismissed)
+		`f.state IN (?, ?, ?) AND f.facts <> '' AND f.compat_score IS NULL`, FoundNew, FoundFiltered, FoundDismissed)
 }
 
 // GetCollected devolve uma vaga coletada, com o texto do anúncio.

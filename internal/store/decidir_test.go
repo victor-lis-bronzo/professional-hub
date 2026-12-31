@@ -85,3 +85,90 @@ func TestAnotarMotivoDoDescarte(t *testing.T) {
 		t.Fatalf("motivo = %q %v", got.Job.DiscardReason, err)
 	}
 }
+
+// As vagas da lista de um estado, pelo id.
+func found(items []ReviewItem) (ids []string) {
+	for _, i := range items {
+		ids = append(ids, i.ID)
+	}
+	return
+}
+
+func TestDescartarEVoltarAbaixoDoMinimo(t *testing.T) {
+	s := newScene(t)
+	item := refused(t, s, "https://vagas.example.com/abaixo")
+	waiting, discarded, err := s.r.ListReviewItems(ctx)
+	if err != nil || len(waiting) != 1 || len(discarded) != 0 || waiting[0].Fit.Group != GroupBelow {
+		t.Fatalf("antes: %v %v %v", waiting, discarded, err)
+	}
+	if _, err = s.r.DiscardBlocked(ctx, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	waiting, discarded, _ = s.r.ListReviewItems(ctx)
+	if len(waiting) != 0 || len(discarded) != 1 {
+		t.Fatalf("descartada: %v %v", found(waiting), found(discarded))
+	}
+	// não reaparece em Novas como dispensada
+	states, err := s.r.ListCollectedStates(ctx)
+	if err != nil || len(states) != 0 {
+		t.Fatalf("Novas: %v %v", states, err)
+	}
+	if _, err = s.store.ForOwner("outro").RestoreBlocked(ctx, item.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("outro dono restaura: %v", err)
+	}
+	if w, d, _ := s.store.ForOwner("outro").ListReviewItems(ctx); len(w)+len(d) != 0 {
+		t.Fatal("outro dono vê a vaga")
+	}
+	t.Run("tela-abaixo-do-minimo/T5 volta para este grupo, e não para a fila", func(t *testing.T) {
+		if _, err := s.r.RestoreBlocked(ctx, item.ID); err != nil {
+			t.Fatal(err)
+		}
+		waiting, discarded, _ := s.r.ListReviewItems(ctx)
+		jobs, _ := s.r.ListJobs(ctx, JobFilter{Status: JobToReview})
+		if len(waiting) != 1 || len(discarded) != 0 || len(jobs) != 0 {
+			t.Fatalf("grupo %v, descartadas %v, fila %v", found(waiting), found(discarded), jobs)
+		}
+	})
+}
+
+// Uma vaga dispensada em Novas não entra no grupo abaixo do mínimo pela volta.
+func TestVoltarNaoAceitaDispensadaDeNovas(t *testing.T) {
+	s := newScene(t)
+	item := refused(t, s, "https://vagas.example.com/novas")
+	if _, err := s.db.Exec(`UPDATE found_jobs SET state = 'dispensada', compat_score = NULL WHERE id = ?`, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.r.RestoreBlocked(ctx, item.ID); !errors.Is(err, ErrTransition) {
+		t.Fatalf("esperava recusa, veio %v", err)
+	}
+}
+
+func TestLiberarVagaDaFilaAbaixoDoMinimo(t *testing.T) {
+	s := newScene(t)
+	j, err := s.register(s.big.ID, n(8), n(8), n(8), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.r.RateCompanyMany(ctx, j.CompanyID, map[string]Rating{RatingHours: {n(3), "relato novo"}}, nil, nil, ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.r.ReleaseJob(ctx, j.ID, "  "); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("sem motivo: %v", err)
+	}
+	if _, err = s.store.ForOwner("outro").ReleaseJob(ctx, j.ID, "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("outro dono: %v", err)
+	}
+	t.Run("tela-abaixo-do-minimo/T3 entra em Para decidir sem mudar a nota da empresa", func(t *testing.T) {
+		got, err := s.r.ReleaseJob(ctx, j.ID, "conheço o time")
+		if err != nil || got.Fit.Group == GroupBelow || got.Status != JobToReview || got.HoursNote != "conheço o time" {
+			t.Fatalf("%+v %v", got, err)
+		}
+		c, err := s.r.GetCompanyDetail(ctx, got.CompanyID, "")
+		if err != nil || *c.Ratings[RatingHours].Score != 3 {
+			t.Fatalf("a nota da empresa mudou: %+v %v", c.Ratings, err)
+		}
+	})
+	if _, err = s.r.ReleaseJob(ctx, j.ID, "de novo"); !errors.Is(err, ErrTransition) {
+		t.Fatalf("já liberada: %v", err)
+	}
+}
