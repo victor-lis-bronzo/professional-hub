@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # Índice
 
-> Última atualização: 2026-12-30 · 139 páginas · 11 fontes
+> Última atualização: 2026-12-30 · 143 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -107,8 +107,8 @@ updated: 2026-12-30
 ## Tasks de Implementação
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
 - [[modelo-de-vagas]] — Modelar empresa, vaga e candidatura · vertical: vagas · status: completed · issue: #8
-- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: in-progress · issue: #18
-- [[oauth-no-mcp]] — Login OAuth no MCP para o app do Gemini · vertical: integracoes · status: in-progress · issue: #54
+- [[autenticacao-mcp-e-ui]] — Proteger o MCP e a UI com autenticação · vertical: integracoes · status: completed · issue: #18
+- [[oauth-no-mcp]] — Login OAuth no MCP para o app do Gemini · vertical: integracoes · status: completed · issue: #54
 - [[servidor-mcp-hub]] — Criar servidor MCP do hub para vagas, candidaturas e critérios · vertical: integracoes · status: completed · issue: #13
 - [[criterios-de-busca]] — Perfil de critério de busca editável e exposto por MCP · vertical: vagas · status: completed · issue: #14
 - [[anexos-e-links]] — Anexos e links de pesquisa da empresa e arquivos da candidatura · vertical: vagas · status: completed · issue: #15
@@ -122,11 +122,11 @@ updated: 2026-12-30
 - [[isolamento-por-dono]] — Isolar dados por dono na camada de dados · vertical: integracoes · status: completed · issue: #22
 - [[controles-de-custo-aws]] — Controles de custo na AWS contra fatura inesperada · vertical: base · status: completed · issue: #23
 - [[auditoria-e-logs]] — Registrar auditoria de acessos e mudanças · vertical: integracoes · status: in-progress · issue: #24
-- [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: in-progress · issue: #25
+- [[limitar-estrago-invasao]] — Limitar o estrago de uma invasão · vertical: integracoes · status: completed · issue: #25
 - [[ui-celular-navegacao]] — Menu fixo e cabeçalho compacto no celular · vertical: base · status: completed · issue: #37
 - [[ui-celular-lista-e-detalhe]] — Lista e detalhe em telas separadas no celular · vertical: base · status: completed · issue: #38
 - [[ui-celular-toques-e-textos]] — Toques, cartões, formulários e textos longos · vertical: base · status: completed · issue: #39
-- [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: in-progress · issue: #40
+- [[ui-celular-curriculo-pdf]] — PDF no celular e compilador comprimido com cache · vertical: base · status: completed · issue: #40
 - [[perfil-dados-e-api]] — Guardar o perfil e servi-lo à interface · vertical: base · status: done · issue: #61
 - [[perfil-no-mcp]] — Ler, editar, importar e exportar o perfil pelo MCP · vertical: integracoes · status: done · issue: #62
 - [[ui-perfil]] — Aba Perfil na interface · vertical: base · status: done · issue: #63
@@ -167,6 +167,10 @@ updated: 2026-12-30
 - [[ui-cobertura-e-saude-das-fontes]] — feat(web): add the coverage screen with source health and origin targets · vertical: base · status: planned · issue: #110
 - [[docs-coletor-regras-e-limites]] — docs(collector): record rules, limits and tests of the collector · vertical: integracoes · status: planned · issue: #111
 - [[spike-credenciais-de-terceiros]] — docs(security): spike on third-party credentials for agents · vertical: integracoes · status: planned · issue: #113
+- [[agente-nao-aprova-vaga-no-store]] — Recusar no store a aprovação de vaga pelo agente · vertical: vagas · status: planned · issue: #144
+- [[vagas-prioritarias-antes-do-corte]] — Não perder vagas prioritárias no corte de 100 · vertical: vagas · status: planned · issue: #143
+- [[alertas-do-servidor]] — Avisar por SNS sobre login, backup, memória e swap · vertical: integracoes · status: planned · issues: #24, #19
+- [[ui-ativar-fontes]] — Ativar e desativar fontes de vagas na tela · vertical: base · status: planned · issue: #138
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
