@@ -57,12 +57,14 @@ export function ApprovedPage({ d, waiting, asking, error, actions, onBack, onGiv
 }) {
   const { job, company } = d
   const closed = job.status === 'descartada'
+  // voltou de Encerradas mas não foi aprovada: está em Decidir
+  const deciding = job.status === 'para_revisar'
   const gone = !closed && goneAd(waiting)
   const state = closed ? undefined : waiting?.progress?.state
   const since = !closed && waiting ? `. ${capital(approvedSince(waiting.approved_at))}` : ''
   return (<>
     <article className="scroll" key={job.id}>
-      <DetailBar onBack={onBack} position={closed ? 'Encerrada' : 'Aprovada'} items={actions} />
+      <DetailBar onBack={onBack} position={closed ? 'Encerrada' : deciding ? 'Para decidir' : 'Aprovada'} items={actions} />
       <Failure text={error} />
       <header className="title">
         <p>{company.name}{job.location ? `, ${place(job.location)}` : ''}{since}</p>
@@ -70,6 +72,7 @@ export function ApprovedPage({ d, waiting, asking, error, actions, onBack, onGiv
         <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir no site da empresa</span></a>
       </header>
       {closed && <div className="note"><div><b>Você desistiu desta vaga</b><p>Ela está em Encerradas.</p></div></div>}
+      {deciding && <div className="note"><div><b>Esta vaga está em Decidir</b><p>Ela ainda não foi aprovada.</p></div></div>}
       {gone && <div className="note"><div><b>O anúncio saiu do ar</b><p>Não dá mais para se candidatar.</p></div></div>}
       {state === 'fazendo' && (
         <div className="note">
@@ -93,7 +96,7 @@ export function ApprovedPage({ d, waiting, asking, error, actions, onBack, onGiv
       )}
     </article>
     <div className="bar">
-      {closed ? <button className="btn" onClick={onReturn}>Voltar para Candidaturas</button>
+      {closed || deciding ? <button className="btn" onClick={onReturn}>Voltar para Candidaturas</button>
         : <button className="btn" onClick={onGiveUp}>Desistir desta vaga</button>}
     </div>
   </>)

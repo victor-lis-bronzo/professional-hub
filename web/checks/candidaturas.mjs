@@ -1,6 +1,7 @@
 // Lista de Candidaturas com a etapa marcada (#153) e etiquetas da revisão de ATS alinhadas (#154).
 // O que falta enviar, o que espera currículo e a página da vaga aprovada (tela-candidaturas, #197).
 // Dados inventados: Empresa Aurora, example.com.
+import { setTimeout as sleep } from 'node:timers/promises'
 import { withPage } from './pagina.mjs'
 
 // datas no fuso deste computador, que é o mesmo do Chrome do teste
@@ -54,14 +55,27 @@ const gone = { state: 'anuncio_fora_do_ar', reason: '', started_at: updated }
 const newScene = () => ({
   apps: [...['p1', 'p2', 'p3'].map((id) => app(id, 'pendente', undefined, { sent_at: undefined, ats_review: reviewOk })), app('e1', 'entrevista', [interview(at(3, 11).toISOString())])],
   waiting: [approved('w1', 'Desenvolvedor Go Júnior', 'Casa Brisa'), approved('w2', 'Engenheira de Software', 'Instituto Modelo'), approved('w3', 'Desenvolvedor Back-end', 'Empresa Aurora'), approved('w4', 'Programador Web Júnior', 'Rede Costa Azul', { progress: gone })],
-  given: [], // vagas de que o usuário desistiu
+  // encerrada por outro motivo: o filtro do servidor a deixa fora de Encerradas
+  given: [{ w: approved('x1', 'Analista de Dados', 'Empresa Aurora'), reason: 'Salário' }],
+  review: [approved('r1', 'Desenvolvedora Júnior', 'Casa Brisa')], // para revisar, em Decidir
+  failApprove: 0, // quantas aprovações o hub recusa
 })
+
+// As vagas do cenário, cada uma com a sua situação.
+const vacancies = () => [
+  ...scene.waiting.map((w) => vacancy(w, 'aprovada')),
+  ...scene.given.map((g) => vacancy(g.w, 'descartada', g.reason)),
+  ...(scene.review ?? []).map((w) => vacancy(w, 'para_revisar')),
+]
 
 async function api(req, url, send) {
   if (url.pathname === '/api/applications/waiting-resume') return send(200, { items: scene?.waiting ?? [] })
   if (scene) {
     if (url.pathname === '/api/applications') return send(200, { applications: scene.apps })
-    if (url.pathname === '/api/jobs') return send(200, { jobs: url.searchParams.get('status') === 'descartada' ? scene.given.map((g) => vacancy(g.w, 'descartada', g.reason)) : [] })
+    if (url.pathname === '/api/jobs') {
+      const status = url.searchParams.get('status'), reason = url.searchParams.get('discard_reason')
+      return send(200, { jobs: url.searchParams.has('suggested_discard') ? [] : vacancies().filter((j) => (!status || j.status === status) && (!reason || j.discard_reason === reason)) })
+    }
     const [, id, action] = url.pathname.match(/^\/api\/jobs\/([\w-]+)(?:\/(\w+))?$/) ?? []
     if (id && req.method === 'POST') {
       let body = ''
@@ -71,12 +85,20 @@ async function api(req, url, send) {
         const i = scene.waiting.findIndex((w) => w.job_id === id)
         scene.given.push({ w: scene.waiting.splice(i, 1)[0], reason: JSON.parse(body).reason })
       }
-      if (action === 'approve') scene.waiting.push(scene.given.splice(scene.given.findIndex((g) => g.w.job_id === id), 1)[0].w)
+      if (action === 'restore') {
+        const i = scene.given.findIndex((g) => g.w.job_id === id)
+        if (i < 0) return send(409, { error: 'a vaga não está encerrada' })
+        scene.review.push(scene.given.splice(i, 1)[0].w)
+      }
+      if (action === 'approve') {
+        if (scene.failApprove-- > 0) return send(500, { error: 'o hub não conseguiu aprovar' })
+        scene.waiting.push(scene.review.splice(scene.review.findIndex((w) => w.job_id === id), 1)[0])
+      }
       return send(200, {})
     }
     if (id) {
-      const w = scene.waiting.find((x) => x.job_id === id), g = scene.given.find((x) => x.w.job_id === id)
-      return send(200, { job: w ? vacancy(w, 'aprovada') : vacancy(g.w, 'descartada', g.reason), company: { id: company.id, name: (w ?? g.w).company_name }, events: [], applications: [],
+      const job = vacancies().find((j) => j.id === id)
+      return send(200, { job, company: { id: company.id, name: job.company_name }, events: [], applications: [],
         facts: { work_mode: { value: 'remoto', origin: 'campo' }, contract: { value: 'clt', origin: 'texto' } } })
     }
   }
@@ -161,7 +183,9 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     check(!banned.test(listed), `tela-candidaturas/T2 ${size}: nenhuma palavra proibida na lista`, listed.match(banned)?.[0])
     check(await run(`!!document.querySelector('.queue .say') && getComputedStyle(document.querySelector('.queue .say')).display !== 'none'`) === width < 1000, `tela-candidaturas/T5 ${size}: a frase na lista só no celular`)
     await goto('#/vagas', `${text('.head h1')}.includes('para decidir')`)
-    check(await run(text('.head .num')) === '0' && !(await run(`[...document.querySelectorAll('.queue .row')].some((r) => r.innerText.includes('Desenvolvedor Go Júnior'))`)), `tela-candidaturas/T2 ${size}: não está em Decidir`)
+    await until(`${text('.queue')}.includes('Desenvolvedora Júnior')`)
+    const deciding = await run(text('.queue'))
+    check(await run(text('.head .num')) === '1' && !deciding.includes('Desenvolvedor Go Júnior') && !deciding.includes('Engenheira de Software'), `tela-candidaturas/T2 ${size}: em Decidir só a que está para revisar, não a aprovada`, deciding)
 
     await goto('#/candidaturas/vaga/w4', `${text('.read h1')} === 'Programador Web Júnior'`)
     const lost = await run(text('.read'))
@@ -191,6 +215,36 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     await run(`${button('Desfazer')}.focus(); ${button('Desfazer')}.click()`)
     await until(`(${rows('Aprovadas')}).includes('Desenvolvedor Go Júnior')`)
     check(posts.join() === 'w1/discard,w1/restore,w1/approve' && !(await run(rows('Encerradas'))).includes('Desenvolvedor Go'), `tela-candidaturas/T4 ${size}: "Desfazer" traz a vaga de volta`, posts.join())
+
+    // duas desistências seguidas: o segundo aviso tem o tempo inteiro dele (o aviso dura 6 s)
+    if (width < 1000) {
+      scene = newScene()
+      await goto('#/candidaturas/vaga/w1', `${text('.read h1')} === 'Desenvolvedor Go Júnior'`)
+      await run(`${button('Desistir desta vaga')}.click()`)
+      await until(`${text('.toast')}.includes('Desfazer')`)
+      await sleep(3500)
+      await run(`location.hash = '#/candidaturas/vaga/w2'`)
+      await until(`${text('.read h1')} === 'Engenheira de Software'`)
+      await run(`${button('Desistir desta vaga')}.click()`)
+      await until(`${text('.head p')}.includes('2 sem currículo')`)
+      await sleep(3500)
+      check(await run(text('.toast')).then((t) => t.includes('Desfazer')), `tela-candidaturas/T4 ${size}: a segunda desistência mantém o "Desfazer" pelo tempo dela`, await run(text('.toast')))
+    }
+
+    // voltou a para revisar mas a aprovação falhou: a tela diz isso e deixa tentar de novo
+    scene = newScene()
+    scene.failApprove = 1
+    await goto('#/candidaturas/vaga/w1', `${text('.read h1')} === 'Desenvolvedor Go Júnior'`)
+    await run(`${button('Desistir desta vaga')}.click()`)
+    await until(`!!${button('Desfazer')}`)
+    posts.length = 0
+    await run(`${button('Desfazer')}.click()`)
+    await until(`${text('.read')}.includes('Esta vaga está em Decidir')`)
+    const half = await run(text('.read'))
+    check(!half.includes('Aprovada') && await run(bar) === 'Voltar para Candidaturas' && !banned.test(half), `tela-candidaturas/T4 ${size}: sem a aprovação, a página não diz "Aprovada"`, half)
+    await run(`${button('Voltar para Candidaturas')}.click()`)
+    await until(`${bar} === 'Desistir desta vaga'`)
+    check(posts.join() === 'w1/restore,w1/approve,w1/approve', `tela-candidaturas/T4 ${size}: tentar de novo só aprova`, posts.join())
 
     scene = newScene()
     scene.given.push({ w: scene.waiting.shift(), reason: 'Desisti desta vaga' })

@@ -124,11 +124,12 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
       const [a, w, g] = await Promise.all([
         call<{ applications: Application[] }>('GET', '/applications'),
         call<{ items: WaitingJob[] }>('GET', '/applications/waiting-resume'),
-        call<{ jobs: Job[] }>('GET', '/jobs?status=descartada'),
+        // o hub filtra o motivo antes do corte de 100: desistências antigas não somem
+        call<{ jobs: Job[] }>('GET', `/jobs?status=descartada&discard_reason=${encodeURIComponent(GAVE_UP)}`),
       ])
       if (run !== loads.current) return
       setItems(a.applications); setWaiting([...w.items].reverse()); // a aprovação mais nova primeiro
-      setGiven(g.jobs.filter((j) => j.discard_reason === GAVE_UP))
+      setGiven(g.jobs)
       setLoaded(true); setListError(null)
     } catch (e) { if (run === loads.current) setListError(e as Error) }
   }, [])
@@ -182,16 +183,22 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
 
   const copied = () => { setUndo(undefined); setSaid('Copiado. Cole no Claude') }
   // Volta a vaga encerrada: ela passa por "para revisar" e é aprovada de novo.
-  async function bringBack(id: string) {
+  // Se só a aprovação falhar, ela fica em "para revisar" e a página dela deixa tentar de novo.
+  async function bringBack(id: string, status = 'descartada') {
     setSaid(''); setError('')
+    let restored = status !== 'descartada'
     try {
-      await call('POST', `/jobs/${id}/restore`)
+      if (!restored) { await call('POST', `/jobs/${id}/restore`); restored = true }
       await call('POST', `/jobs/${id}/approve`)
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) {
+      setError((e as Error).message)
+      if (restored) window.location.hash = `#/candidaturas/vaga/${id}`
+    }
     await load(); setJobVersion((v) => v + 1)
   }
   async function giveUp(id: string) {
-    setError('')
+    // tira o aviso anterior, para o novo ter o tempo inteiro dele
+    setError(''); setSaid(''); setUndo(undefined)
     try { await call('POST', `/jobs/${id}/discard`, { reason: GAVE_UP }) } catch (e) { setError((e as Error).message); return }
     await load()
     setUndo({ run: () => bringBack(id) }); setSaid('Você desistiu desta vaga')
@@ -353,7 +360,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         {jobId && job?.job.id === jobId && loaded ? (
           <ApprovedPage d={job} waiting={waiting.find((w) => w.job_id === jobId)} asking={asking} error={error}
             actions={[{ label: 'Ver a vaga no hub', run: () => { window.location.hash = `/vagas/${jobId}` } }]}
-            onBack={() => closeItem('candidaturas')} onGiveUp={() => giveUp(jobId)} onReturn={() => bringBack(jobId)} onCopied={copied} />
+            onBack={() => closeItem('candidaturas')} onGiveUp={() => giveUp(jobId)} onReturn={() => bringBack(jobId, job.job.status)} onCopied={copied} />
         ) : a && detail ? (<>
           <article className="scroll" key={a.id}>
             <DetailBar onBack={() => closeItem('candidaturas')} position={a.status === 'pendente' ? 'Falta enviar' : capital(a.status)} items={actions} />

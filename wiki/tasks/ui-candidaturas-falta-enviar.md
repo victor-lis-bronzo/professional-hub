@@ -30,7 +30,7 @@ Especificação: [[tela-candidaturas]].
 | `tela-candidaturas/T1` | web/checks/candidaturas.mjs | green |  |
 | `tela-candidaturas/T2` | web/checks/candidaturas.mjs | green |  |
 | `tela-candidaturas/T3` | web/checks/candidaturas.mjs | green |  |
-| `tela-candidaturas/T4` | web/checks/candidaturas.mjs | green |  |
+| `tela-candidaturas/T4` | web/checks/candidaturas.mjs, internal/api/api_test.go | green |  |
 | `tela-candidaturas/T5` | web/checks/candidaturas.mjs | green |  |
 | `tela-candidaturas/T6` | web/checks/candidaturas.mjs | green |  |
 

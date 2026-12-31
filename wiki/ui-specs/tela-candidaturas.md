@@ -39,7 +39,7 @@ Regras completas da área: [candidaturas](../../docs/design/busca/regras/candida
 
 Grupos, nesta ordem: `Currículo pronto, falta enviar`, `Aprovadas, sem currículo` (a aprovação mais nova primeiro), `Entrevistas` (ou `Entrevistas e propostas`), e `Enviadas` e `Encerradas`, que começam fechadas. A linha de uma aprovada também diz `O Claude está fazendo` ou `Parou no meio`, conforme o andamento. A página da vaga aprovada fica em `#/candidaturas/vaga/ID`; no celular, a frase para copiar aparece também na lista.
 
-`Desistir desta vaga` descarta a vaga com o motivo `Desisti desta vaga`, que é o que a põe em `Encerradas`. `Desfazer` e `Voltar para Candidaturas` a devolvem para revisar e a aprovam de novo.
+`Desistir desta vaga` descarta a vaga com o motivo `Desisti desta vaga`, que é o que a põe em `Encerradas`. `Desfazer` e `Voltar para Candidaturas` a devolvem para revisar e a aprovam de novo. Se só a aprovação falhar, a página da vaga diz `Esta vaga está em Decidir` e `Voltar para Candidaturas` tenta aprovar outra vez. O hub filtra as desistências pelo motivo antes de cortar a lista (`GET /jobs?status=descartada&discard_reason=...`), então elas não somem atrás de outras vagas descartadas.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

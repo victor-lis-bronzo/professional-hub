@@ -472,7 +472,8 @@ func (r *Repo) CheckJob(ctx context.Context, rawURL, title, companyName string) 
 type JobFilter struct {
 	Status           string
 	CompanyID        string
-	SuggestedDiscard bool // só vagas com descarte sugerido aguardando o usuário
+	SuggestedDiscard bool   // só vagas com descarte sugerido aguardando o usuário
+	DiscardReason    string // só as descartadas com este motivo, filtradas antes do corte
 	// PriorityFirst põe antes do corte as vagas com candidatura pendente; em cada grupo,
 	// das mais novas para as mais antigas.
 	PriorityFirst bool
@@ -496,6 +497,10 @@ func (r *Repo) ListJobs(ctx context.Context, f JobFilter) (out []Job, err error)
 	}
 	if f.SuggestedDiscard {
 		where += "AND j.discard_suggested_reason <> '' "
+	}
+	if f.DiscardReason != "" {
+		where += "AND j.discard_reason = ? "
+		args = append(args, f.DiscardReason)
 	}
 	limit := f.Limit
 	if limit <= 0 || limit > 500 {
