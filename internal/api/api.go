@@ -82,6 +82,7 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("POST /sources/{id}/check", a.repo(a.withCollector(a.checkSource)))
 	mux.HandleFunc("POST /sources/test", a.repo(a.withCollector(a.testSource)))
 	mux.HandleFunc("GET /watchlist", a.repo(a.getWatchlist))
+	mux.HandleFunc("GET /coverage", a.repo(a.getCoverage))
 	mux.HandleFunc("POST /companies/{id}/links", a.repo(a.addLink))
 	mux.HandleFunc("POST /companies/{id}/files", a.repo(a.uploadFile("company")))
 	mux.HandleFunc("GET /collected", a.repo(a.listCollected))

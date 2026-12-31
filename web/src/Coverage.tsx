@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react'
+import { call, type Coverage, type CoverageProblem, type CoverageShare, type FoundVia } from './api'
+import { checkTime } from './Watchlist'
+import { Head, Icon, LoadFailure } from './ui'
+
+const origins: Record<FoundVia, { bar: string; came: string }> = {
+  coletor: { bar: 'Coletor', came: '' },
+  watchlist: { bar: 'Watchlist, pelo agente', came: 'veio da watchlist, pelo agente' },
+  busca_aberta: { bar: 'Busca aberta', came: 'veio da busca aberta' },
+  manual: { bar: 'Adicionadas por você', came: 'foi adicionada por você' },
+  candidatura: { bar: 'De uma candidatura', came: 'veio de uma candidatura' },
+  '': { bar: 'Sem origem registrada', came: 'não tem origem registrada' },
+}
+
+function Share({ title, share }: { title: string; share: CoverageShare }) {
+  if (share.percent === undefined) return <section><h2>{title}</h2><p className="help">Nenhuma vaga nos últimos 30 dias.</p></section>
+  return (
+    <section>
+      <h2>{title}: {share.percent}%</h2>
+      <p className="help">Meta do coletor: 85 a 90%. {share.below_target ? <b>Abaixo da meta.</b> : 'Dentro da meta.'}</p>
+      {share.origins.map((o) => (
+        <div className="meterline" key={o.found_via}>
+          <div className="sh"><span>{origins[o.found_via].bar}</span><b>{o.percent === 0 && o.count > 0 ? 'menos de 1%' : `${o.percent}%`}</b></div>
+          <span className="meter"><i style={{ width: `${o.percent}%` }} /></span>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function problemText(p: CoverageProblem): string {
+  if (p.status === 'sem_fonte') return 'Empresa observada sem fonte'
+  if (p.status === 'sem_adaptador') return 'Sem adaptador'
+  if (p.status === 'vazia_suspeita') return 'Vazia suspeita'
+  if (p.status === 'com_erro') return `Com erro na última verificação, ${checkTime(p.last_checked_at)}`
+  return p.last_checked_at ? 'Verificação atrasada' : 'Ainda não verificada'
+}
+
+// Cobertura (#/empresas/cobertura): mostra se o coletor está perdendo vagas.
+export default function CoveragePage() {
+  const [data, setData] = useState<Coverage | null>(null)
+  const [error, setError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let live = true
+    call<Coverage>('GET', '/coverage').then((d) => { if (live) { setData(d); setError(null) } }).catch((e: Error) => { if (live) setError(e) })
+    return () => { live = false }
+  }, [attempt])
+
+  return (
+    <div className="page">
+      <div className="up"><a className="ghost" href="#/empresas/watchlist"><Icon name="back" size={20} />Watchlist</a></div>
+      <Head n={data && data.sources_total > 0 ? `${data.sources_ok}/${data.sources_total}` : undefined}
+        title={!data ? 'Cobertura' : data.sources_total === 0 ? 'Nenhuma fonte observada' : data.sources_total === 1 ? 'fonte em dia' : 'fontes em dia'} sub="Cobertura dos últimos 30 dias" />
+      <div className="body">
+        <LoadFailure error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} />
+        {!data && !error && <p className="placeholder">Carregando…</p>}
+        {data && (<>
+          {data.escapes.map((e) => (
+            <div className="note" key={e.job_id}>
+              <div><b>1 vaga que o coletor não achou</b><p>{e.title} da {e.company_name} {origins[e.found_via].came}.</p></div>
+              <a className="btn" href={`#/vagas/${e.job_id}`}>Ver a vaga</a>
+            </div>
+          ))}
+          <Share title="Vagas registradas" share={data.registered} />
+          <Share title="Vagas aprovadas" share={data.approved} />
+          {data.problems.length > 0 && (
+            <section>
+              <h2>Com problema</h2>
+              <ul className="records">{data.problems.map((p) => (
+                <li key={p.source_id ?? p.company_id}>
+                  <div><b>{p.company_name}</b><p>{problemText(p)}</p></div>
+                  <span className="tag">{p.status === 'sem_fonte' ? 'sem fonte' : 'agente'}</span>
+                </li>
+              ))}</ul>
+            </section>
+          )}
+          <p className="help">Não há garantia para vaga não publicada, fechada entre verificações ou em fonte não cadastrada.</p>
+        </>)}
+      </div>
+    </div>
+  )
+}

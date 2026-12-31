@@ -438,3 +438,6 @@ type: log
 ## [2026-12-31] implement | tela Coletadas e ficha do anúncio
 - Concluída: [[ui-coletadas-e-ficha-de-fatos]] (issue #109): abas em Decidir, grupos com motivo, filtro de modalidade, ficha com a origem de cada fato, dispensar, recuperar e pedir avaliação. `consultar_coletadas` aceita `found_id`.
 - Atualizados: [[integracoes-e-mcp]], `docs/design.md`, wiki/index.md.
+
+## [2026-12-31] implement | tela Cobertura
+- Concluída: [[ui-cobertura-e-saude-das-fontes]] (issue #110): fontes em dia, parcela do coletor entre registradas e aprovadas, vagas que ele não achou e fontes com problema. O usuário decidiu o que entra na conta. Atualizados: `docs/design.md`, wiki/index.md.
