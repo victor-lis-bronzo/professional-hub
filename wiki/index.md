@@ -184,6 +184,7 @@ updated: 2026-12-31
 - [[empresas-remover-alvo]] — Remover a marca de empresa-alvo · vertical: vagas · status: completed · issue: #174
 - [[ui-buscar-vagas-da-empresa]] — Um controle só para buscar vagas de uma empresa · vertical: vagas · status: completed · issue: #175
 - [[ui-textos-da-fila]] — Textos da fila e do histórico em Decidir · vertical: base · status: completed · issue: #141
+- [[docs-hub-atual]] — Documentação, diagramas e capturas do hub atual · vertical: base · status: completed · issue: #145
 - [[ui-candidaturas-entrevista-e-etiquetas]] — Entrevista na lista de Candidaturas e etiquetas da revisão · vertical: base · status: completed · issue: #153
 
 ## Fontes

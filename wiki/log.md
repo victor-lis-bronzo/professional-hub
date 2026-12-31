@@ -466,3 +466,6 @@ type: log
 
 ## [2026-12-31] implement | observar a empresa a partir da vaga e da candidatura
 - Entregue [[ui-observar-da-vaga-e-da-candidatura]] (#181): a chave "Buscar vagas desta empresa" nas páginas da vaga e da candidatura, com o aviso de falta de fonte e o caminho até "Fontes de vagas". Wiki delta: nenhum. UI: conferida em 390 px e 1440x900.
+
+## [2026-12-31] implement | documentação do hub atual
+- Concluída: [[docs-hub-atual]] (issue #145): README, diagramas, capturas, `docs/design.md`, `docs/deploy.md` e `docs/deploy-aws.md`. Atualizados: [[overview]], [[integracoes-e-mcp]] e notas "mudou depois" em quatro tarefas antigas. Wiki index atualizado. UI: capturas em 390 px e 1440x900.

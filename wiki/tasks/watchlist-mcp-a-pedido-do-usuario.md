@@ -8,7 +8,7 @@ github_issue: 137
 depends_on: ["[[watchlist-mcp-leitura-e-registro]]"]
 related: ["[[2026-12-30-empresas-watchlist-coletor]]", "[[integracoes-e-mcp]]"]
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # feat(mcp): let the agent watch companies and activate job sources on request
@@ -28,3 +28,4 @@ O agente cuida da watchlist quando o usuário pede na conversa, sem o usuário p
 - `consultar_empresa` traz as fontes, inclusive as inativas, para o agente achar a que vai ativar.
 - Parar de observar não desativa as fontes: elas seguem em `consultar_watchlist` até serem desativadas.
 - A interface ainda não mostra o autor; o dado já vem na API.
+  - Mudou depois: a página da empresa mostra quem ativou a fonte, como "Ativada por você". O texto acima fica como estava na entrega.

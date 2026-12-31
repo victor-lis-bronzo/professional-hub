@@ -6,7 +6,7 @@ tags: [overview]
 sources: [raw/2026-12-12-pedido-inicial.md, raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-26
+updated: 2026-12-31
 ---
 
 # Professional Hub
@@ -31,4 +31,5 @@ Plataforma 24/7 (VPS ou EC2), com front-end, back-end e um servidor MCP, para ac
 
 ## Próximos Passos
 - Backlog no GitHub Project: ver `Tasks de Implementação` em [[index]].
-- Definir a parte técnica: stack, hospedagem, autenticação, armazenamento de arquivos.
+- Definido e no ar desde 2026-12: Go e React em um único binário ([[2026-12-21-go-e-spa-react]]), SQLite ([[2026-12-21-sqlite-no-inicio]]), uma EC2 `t4g.micro` ([[2026-12-21-hospedar-em-ec2]]), login pelo Cognito na interface e token ou OAuth no MCP ([[2026-12-21-autenticacao-cognito]]), anexos no disco da instância com backup no S3 e deploy por tag ([[2026-12-25-deploy-por-tag]]).
+- Cresceu além do escopo inicial: fichas de empresa, watchlist e coletor de vagas ([[2026-12-30-empresas-watchlist-coletor]]), revisão de ATS e candidatura só marcada como enviada pelo usuário.

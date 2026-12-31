@@ -9,7 +9,7 @@ implements: [REQ-001]
 github_issue: 143
 related: ["[[pipeline-de-vagas]]"]
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Não perder vagas prioritárias no corte de 100
@@ -20,6 +20,7 @@ Issue #143. A lista traz as 100 vagas mais novas por situação; uma vaga antiga
 ## Critérios de aceite
 - [x] Com 101 vagas para revisar, a mais antiga com candidatura pendente vem na lista que a tela recebe, no grupo "Currículo pronto, falta enviar".
 - [x] O mesmo vale para uma vaga de empresa-alvo.
+  - Mudou depois (#174): a marca de empresa-alvo foi removida, e só o currículo pronto passa na frente do corte. O critério fica como foi entregue.
 - [x] A lista do agente (`consultar_vagas`) continua das mais novas para as mais antigas.
 
 ## Notas
