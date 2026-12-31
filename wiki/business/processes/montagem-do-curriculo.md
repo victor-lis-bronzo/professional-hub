@@ -38,6 +38,19 @@ flowchart TD
   G --> H[Candidatura pendente]
 ```
 
+## Como vai ficar com várias vagas
+Aprovado em 2026-12-31 e ainda não em uso ([[2026-12-31-busca-em-lotes-auditaveis]]).
+```mermaid
+flowchart TD
+  A[Usuário pede os currículos das aprovadas] --> B[Agente recebe as vagas aprovadas sem currículo]
+  B --> C[Agente junta as parecidas e faz cada currículo]
+  C --> D{Deu certo?}
+  D -- Não --> E[A vaga mostra o motivo]
+  D -- Sim --> F[Usuário vê o que falta e o que mudou]
+  F --> G[Usuário envia no site da empresa]
+```
+Regras novas: [[br-044-aceite-vale-para-o-que-o-usuario-viu]], [[br-045-afirmacao-do-curriculo-aponta-a-origem]], [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]].
+
 ## Passos e regras aplicadas
 | # | Passo | Quem | Regras |
 |---|---|---|---|

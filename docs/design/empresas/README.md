@@ -2,6 +2,8 @@
 
 Desenho aprovado pelo usuário em 2026-12-30, depois de revisão de UI/UX. Segue o [Balcão](../../design.md): mesmo CSS, mesmos ícones e componentes. **Todos os dados das telas são inventados.**
 
+> **Substituído em parte.** Decidir, Coletadas, Empresas, Watchlist, Reavaliar, Cobertura, Mais e Estados têm desenho novo em [busca](../busca/README.md). Este continua mostrando o hub como está até as telas novas ficarem prontas.
+
 `telas/` tem as capturas; `html/` tem o HTML estático de cada tela, para copiar a marcação e as classes. O desenho manda na aparência; as issues mandam no comportamento. Se os dois discordarem, pare e pergunte.
 
 ## Telas

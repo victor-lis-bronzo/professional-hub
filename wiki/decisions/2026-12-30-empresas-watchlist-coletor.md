@@ -4,13 +4,15 @@ type: decision
 status: active
 tags: [decisao, vagas, integracoes]
 sources: []
-related: ["[[2026-12-27-criterios-por-nota-minima]]", "[[modelo-de-dominio]]", "[[integracoes-e-mcp]]"]
+related: ["[[2026-12-27-criterios-por-nota-minima]]", "[[modelo-de-dominio]]", "[[integracoes-e-mcp]]", "[[2026-12-31-busca-em-lotes-auditaveis]]"]
 supersedes: ""
 created: 2026-12-30
 updated: 2026-12-31
 ---
 
 # Nota na empresa, watchlist de fontes e coletor no hub
+
+> **Muda com [[2026-12-31-busca-em-lotes-auditaveis]]:** saem a prioridade e as telas Watchlist, Reavaliar, Coletadas e Cobertura, quando as novas estiverem prontas.
 
 ## Contexto
 As vagas eram achadas por busca aberta, meio por sorte. O usuário quer mirar empresas que já conhece.

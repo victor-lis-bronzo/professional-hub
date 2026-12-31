@@ -89,6 +89,19 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-041 | [[br-041-coletor-nao-inventa-fato]] — O coletor não pode completar uma informação que o anúncio não traz. | constraint | active |
 | BR-042 | [[br-042-vaga-filtrada-pode-ser-recuperada]] — Uma vaga filtrada pelo coletor deve continuar disponível para o usuário recuperar. | enablement | active |
 | BR-043 | [[br-043-falha-de-leitura-fica-visivel]] — Uma falha na leitura de uma fonte de vagas deve ficar visível para o usuário. | constraint | active |
+| BR-044 | [[br-044-aceite-vale-para-o-que-o-usuario-viu]] — O aceite do que falta em um currículo só pode valer para os itens que o usuário viu. | constraint | draft |
+| BR-045 | [[br-045-afirmacao-do-curriculo-aponta-a-origem]] — Toda experiência, habilidade ou resultado escrito no currículo deve apontar o item do perfil que o comprova. | constraint | draft |
+| BR-046 | [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo. | constraint | draft |
+| BR-047 | [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou. | derivation | draft |
+| BR-048 | [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área. | constraint | draft |
+| BR-049 | [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram. | constraint | draft |
+| BR-050 | [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu. | constraint | draft |
+| BR-051 | [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa. | constraint | draft |
+| BR-052 | [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas. | constraint | draft |
+| BR-053 | [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim. | constraint | draft |
+| BR-054 | [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu. | constraint | draft |
+| BR-055 | [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo. | constraint | draft |
+| BR-056 | [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga. | constraint | draft |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
@@ -102,6 +115,9 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-007 | [[req-007-proteger-meus-dados-e-limitar-o-agente]] — Manter meus dados seguros e limitar o que um agente pode fazer | must | BR-020, BR-021, BR-035 | active |
 | REQ-008 | [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora | must | BR-017, BR-025, BR-026, BR-027, BR-028 | active |
 | REQ-009 | [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou por uma revisão de triagem automática | must | BR-029, BR-030, BR-031 | active |
+| REQ-010 | [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei | must | BR-017, BR-029, BR-030, BR-044, BR-045, BR-046 | draft |
+| REQ-011 | [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião | must | BR-039, BR-047, BR-048, BR-052, BR-053 | draft |
+| REQ-012 | [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas | must | BR-043, BR-051, BR-054, BR-055 | draft |
 
 ## Perguntas em aberto
 - [ ] Reenviar o mesmo currículo cria uma nova versão ou mantém a anterior? — dono: usuário
