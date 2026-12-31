@@ -137,7 +137,7 @@ updated: 2026-12-30
 - [[agente-ve-o-pdf]] — Mostrar o PDF do currículo ao agente · vertical: integracoes · status: completed
 - [[revisao-ats-mcp]] — Revisar o currículo pelo MCP · vertical: integracoes · status: completed · issue: #68
 - [[revisao-ats-dados-e-api]] — Guardar a revisão de ATS e servi-la à interface · vertical: vagas · status: completed · issue: #67
-- [[backup-e-ensaio-antes-do-deploy]] — Backup no S3 e ensaio das migrações numa cópia do banco antes de cada versão · vertical: base · status: in-progress · issues: #133, #134
+- [[backup-e-ensaio-antes-do-deploy]] — Backup no S3 e ensaio das migrações numa cópia do banco antes de cada versão · vertical: base · status: completed · issues: #133, #134
 - [[deploy-24x7]] — Publicar o hub em EC2 t4g.micro rodando 24/7 · vertical: base · status: in-progress · issue: #19 (fluxo em docs/deploy.md)
 - [[empresas-notas-dados-e-migracao]] — feat(db): add company ratings, company profile fields and data migration · vertical: vagas · status: completed · issue: #85
 - [[empresas-encaixe-por-nota-da-empresa]] — feat(companies): resolve job fit from company ratings with per-job exceptions · vertical: vagas · status: completed · issue: #86
