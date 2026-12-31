@@ -246,7 +246,7 @@ updated: 2026-12-31
 - [[coletor-resumo-e-ordem-das-novas]] — Resumo curto e ordem explicada para as vagas novas · vertical: integracoes · status: planned · issue: #207
 - [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: completed · issue: #208
 - [[coletor-mesma-vaga-uma-vez]] — Contar a mesma vaga uma vez só · vertical: integracoes · status: planned · issue: #210
-- [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: in_progress · issue: #211
+- [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: completed · issue: #211
 - [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: planned · issue: #212
 - [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: planned · issue: #213
 - [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: planned · issue: #214

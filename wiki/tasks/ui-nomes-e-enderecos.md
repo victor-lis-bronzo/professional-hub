@@ -1,7 +1,7 @@
 ---
 title: "Uma palavra para cada coisa, com abas e endereços novos"
 type: task
-status: in_progress
+status: completed
 vertical: "base"
 priority: high
 github_issue: 211
@@ -20,9 +20,9 @@ Peça 3.1 de [[plano-da-busca]], issue #211. A issue tem o passo a passo e o con
 Especificação: [[tela-nomes-e-enderecos]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
