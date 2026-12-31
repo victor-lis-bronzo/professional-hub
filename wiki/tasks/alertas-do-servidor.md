@@ -1,7 +1,7 @@
 ---
 title: "Avisar por SNS sobre login, backup, memória e swap"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: medium
 depends_on: ["[[deploy-24x7]]", "[[auditoria-e-logs]]"]
