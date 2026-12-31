@@ -1,7 +1,7 @@
 ---
 title: "Aceitar de uma vez tudo o que falta em uma vaga"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 195
@@ -20,9 +20,9 @@ Peça 1.3 de [[plano-da-busca]], issue #195. A issue tem o passo a passo e o con
 Especificação: [[br-044-aceite-vale-para-o-que-o-usuario-viu]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Depois que a candidatura é enviada, desfazer é recusado.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Depois que a candidatura é enviada, desfazer é recusado.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
