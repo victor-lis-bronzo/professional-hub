@@ -33,22 +33,24 @@ type FoundJob struct {
 	CompatScore *int   `json:"compat_score,omitempty"`
 	CompatNote  string `json:"compat_note,omitempty"`
 	JobID       string `json:"job_id,omitempty"`
-	// SourceID e Facts só existem nas vagas lidas pelo coletor.
+	// SourceID, Platform e Facts só existem nas vagas lidas pelo coletor.
 	SourceID  string          `json:"source_id,omitempty"`
+	Platform  string          `json:"platform,omitempty"`
 	Facts     json.RawMessage `json:"facts,omitempty"`
 	CreatedAt string          `json:"created_at"`
 	UpdatedAt string          `json:"updated_at"`
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), f.facts, f.created_at, f.updated_at`
-const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id `
+	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.created_at, f.updated_at`
+const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
+	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id `
 
 func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
 	var facts string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &facts, &f.CreatedAt, &f.UpdatedAt)
+		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &f.CreatedAt, &f.UpdatedAt)
 	f.Facts = json.RawMessage(facts)
 	return f, err
 }

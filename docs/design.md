@@ -78,6 +78,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 Quatro destinos e "Mais": **Decidir**, **Candidaturas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do MCP e sair). O servidor só aparece quando está fora do ar.
 
 - **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta.
+- **Coletadas:** segunda aba de Decidir (`#/vagas/coletadas`), com o que o coletor leu. "Filtradas" e "Dispensadas" começam fechadas. A ficha mostra só o que o anúncio diz, e "Ver de onde veio" mostra a origem de cada fato. Código: `Collected.tsx` e `FactSheet.tsx`.
 - **Critérios:** "Lista" para editar e "Fluxo" (`#/criterio/fluxo`) para ver a relação entre eles. O fluxo usa o resumo da regra que o hub calcula, o mesmo da fila.
 - **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.
 - **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. Em Reavaliar vale o mesmo para Manter e Liberar, também depois de Cancelar. `npm run check`, em `web/`, confere isso no Chrome com rede lenta. O mesmo comando confere que uma resposta atrasada em Critérios não mexe em outro critério aberto.

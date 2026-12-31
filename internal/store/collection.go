@@ -144,7 +144,27 @@ func (r *Repo) ListCollected(ctx context.Context, limit int) (out []CollectedEnt
 		return nil, 0, err
 	}
 	total = len(found)
-	found = found[:min(limit, total)]
+	out, err = r.withCompanyRatings(ctx, found[:min(limit, total)])
+	return out, total, err
+}
+
+// GetCollectedEntry é uma só vaga da lista de avaliação.
+func (r *Repo) GetCollectedEntry(ctx context.Context, id string) (CollectedEntry, error) {
+	f, err := r.GetCollected(ctx, id)
+	if err != nil {
+		return CollectedEntry{}, err
+	}
+	if f.State != FoundNew {
+		return CollectedEntry{}, fmt.Errorf("%w: a vaga coletada %s está %q e não espera avaliação", ErrTransition, id, f.State)
+	}
+	out, err := r.withCompanyRatings(ctx, []FoundJob{f})
+	if err != nil {
+		return CollectedEntry{}, err
+	}
+	return out[0], nil
+}
+
+func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []CollectedEntry, err error) {
 	companies := make([]string, len(found))
 	for i, f := range found {
 		companies[i] = f.CompanyID
@@ -166,22 +186,65 @@ func (r *Repo) ListCollected(ctx context.Context, limit int) (out []CollectedEnt
 	return
 }
 
+// ListCollectedStates devolve as vagas lidas pelo coletor que ainda não viraram vaga: novas,
+// filtradas e dispensadas, a mais recente primeiro. O texto do anúncio não vem.
+func (r *Repo) ListCollectedStates(ctx context.Context) (out []FoundJob, err error) {
+	out = []FoundJob{}
+	for _, state := range []string{FoundNew, FoundFiltered, FoundDismissed} {
+		found, err := r.ListFound(ctx, state)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range found {
+			if len(f.Facts) > 0 { // uma vaga de Reavaliar mantida barrada também fica dispensada
+				f.Description = ""
+				out = append(out, f)
+			}
+		}
+	}
+	return out, nil
+}
+
+// GetCollected devolve uma vaga coletada, com o texto do anúncio.
+func (r *Repo) GetCollected(ctx context.Context, id string) (out FoundJob, err error) {
+	err = r.read(ctx, func(q querier) (e error) {
+		out, e = r.getFoundJob(ctx, q, id)
+		return e
+	})
+	return
+}
+
 // DismissCollected tira uma vaga coletada da lista de avaliação, com o motivo.
 func (r *Repo) DismissCollected(ctx context.Context, id, reason string) (out FoundJob, err error) {
 	reason = norm.Text(reason)
 	if norm.IsEmpty(reason) {
 		return FoundJob{}, invalid("informe o motivo para dispensar a vaga")
 	}
+	return r.moveCollected(ctx, id, FoundNew, FoundDismissed, reason)
+}
+
+// DismissCollectedMine dispensa a pedido do usuário, que não precisa explicar.
+func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveCollected(ctx, id, FoundNew, FoundDismissed, "")
+}
+
+// RecoverCollected devolve às novas uma vaga filtrada. Só o usuário pode chamar: não tem
+// ferramenta MCP.
+func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveCollected(ctx, id, FoundFiltered, FoundNew, "")
+}
+
+func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (out FoundJob, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		cur, e := r.getFoundJob(ctx, q, id)
 		if e != nil {
 			return e
 		}
-		if cur.State != FoundNew {
-			return fmt.Errorf("%w: a vaga coletada %s está %q e não pode ser dispensada", ErrTransition, id, cur.State)
+		if cur.State != from {
+			return fmt.Errorf("%w: a vaga coletada %s está %q, e só uma %q pode passar para %q", ErrTransition, id, cur.State, from, to)
 		}
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
-			FoundDismissed, reason, r.ts(), r.owner, id); e != nil {
+			to, reason, r.ts(), r.owner, id); e != nil {
 			return e
 		}
 		out, e = r.getFoundJob(ctx, q, id)

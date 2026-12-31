@@ -124,6 +124,15 @@ export type FoundJob = {
   compat_score?: number; compat_note?: string; job_id?: string; created_at: string; updated_at: string
 }
 
+// Ficha do anúncio: valores literais. Campo ausente = não informado.
+export type Fact = { value: string; origin: 'campo' | 'titulo' | 'texto' }
+export type Facts = {
+  work_mode?: Fact; contract?: Fact; level?: Fact; weekly_hours?: Fact; location?: Fact; salary?: Fact; published_at?: Fact
+  technologies?: Fact[]
+}
+export type WorkMode = 'remoto' | 'hibrido' | 'presencial'
+export type CollectedJob = FoundJob & { facts?: Facts; work_mode?: WorkMode; platform?: SourcePlatform }
+
 export type Link = { id: string; label: string; url: string; purpose: string; origin?: string }
 export type FileItem = { id: string; label: string; filename: string; mime_type: string; size_bytes: number; origin: string; created_at: string }
 export type JobDetail = {
@@ -132,6 +141,7 @@ export type JobDetail = {
   company: { id: string; name: string; website?: string; notes?: string; is_target?: boolean; links?: Link[]; files?: FileItem[] }
   applications?: { id: string; status: string }[]
   duplicates?: Job[]
+  facts?: Facts // só nas vagas que vieram do coletor
   events: { id: string; kind: string; from?: string; to: string; actor: string; note?: string; at: string }[]
 }
 

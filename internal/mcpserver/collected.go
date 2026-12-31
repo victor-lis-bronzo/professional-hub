@@ -10,7 +10,8 @@ import (
 )
 
 type consultarColetadasIn struct {
-	Limit int `json:"limit,omitempty" jsonschema:"máximo de vagas nesta resposta, de 1 a 20 (padrão 5: cada uma traz o texto inteiro)"`
+	FoundID string `json:"found_id,omitempty" jsonschema:"traz só esta vaga (use quando o usuário pedir a avaliação de uma)"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"máximo de vagas nesta resposta, de 1 a 20 (padrão 5: cada uma traz o texto inteiro)"`
 }
 
 type dispensarColetadaIn struct {
@@ -25,6 +26,13 @@ func addCollectedTools(m *mcp.Server, s *Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_coletadas", Annotations: ro("Vagas coletadas por avaliar"),
 		Description: "Lista as vagas que o próprio hub leu nas empresas observadas e que ainda não foram avaliadas, com o texto do anúncio, a ficha e as notas da empresa. Não abra o anúncio: o texto já vem pronto. Siga como_usar."},
 		handle(s, func(ctx context.Context, r *store.Repo, in consultarColetadasIn) (any, error) {
+			if in.FoundID != "" {
+				entry, err := r.GetCollectedEntry(ctx, in.FoundID)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"jobs": []store.CollectedEntry{entry}, "total": 1, "como_usar": howToUseCollected}, nil
+			}
 			switch {
 			case in.Limit == 0:
 				in.Limit = 5

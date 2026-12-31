@@ -434,3 +434,7 @@ type: log
 
 ## [2026-12-31] implement | coletadas entregues ao agente
 - Concluída: [[coletor-mcp-entrega-para-avaliacao]] (issue #108): `consultar_coletadas`, `dispensar_coletada`, `registrar_vaga` com `found_id`, protocolo em três passos, migration 0025 e correção da limpeza da lixeira. Atualizadas: [[integracoes-e-mcp]], [[pipeline-de-vagas]].
+
+## [2026-12-31] implement | tela Coletadas e ficha do anúncio
+- Concluída: [[ui-coletadas-e-ficha-de-fatos]] (issue #109): abas em Decidir, grupos com motivo, filtro de modalidade, ficha com a origem de cada fato, dispensar, recuperar e pedir avaliação. `consultar_coletadas` aceita `found_id`.
+- Atualizados: [[integracoes-e-mcp]], `docs/design.md`, wiki/index.md.

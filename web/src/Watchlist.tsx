@@ -42,7 +42,7 @@ export function detectSourcePlatform(raw: string): { platform: SourcePlatform; i
   return { platform: 'pagina', identifier: '' }
 }
 
-function checkTime(s?: string): string {
+export function checkTime(s?: string): string {
   if (!s) return 'nunca verificada'
   const d = daysAgo(s)
   if (d === 0) {

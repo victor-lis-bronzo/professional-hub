@@ -159,6 +159,9 @@ func (v *vocabulary) in(contexts ...string) (out []*regexp.Regexp) {
 	return
 }
 
+// WorkModeClass diz a modalidade de um valor da ficha: remoto, hibrido, presencial ou vazio.
+func WorkModeClass(value string) string { return workMode.classOf(value) }
+
 func (v *vocabulary) classOf(word string) string {
 	for i, re := range v.res {
 		if re.MatchString(word) {

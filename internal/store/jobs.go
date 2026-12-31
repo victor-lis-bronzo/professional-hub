@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -522,6 +523,8 @@ type JobDetail struct {
 	Applications []Application `json:"applications,omitempty"`
 	Duplicates   []Job         `json:"duplicates,omitempty"` // possíveis repetições (BR-006)
 	Events       []Event       `json:"events"`
+	// Facts é a ficha do anúncio, quando a vaga veio do coletor.
+	Facts json.RawMessage `json:"facts,omitempty"`
 }
 
 // GetJob devolve a vaga com empresa, candidaturas e histórico.
@@ -547,6 +550,12 @@ func (r *Repo) GetJob(ctx context.Context, id string) (d JobDetail, err error) {
 			id, r.owner, id, d.Job.CompanyID, r.owner, id); err != nil {
 			return err
 		}
+		var facts string
+		err = q.QueryRowContext(ctx, `SELECT facts FROM found_jobs WHERE owner_id = ? AND job_id = ? AND facts <> '' LIMIT 1`, r.owner, id).Scan(&facts)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		d.Facts = json.RawMessage(facts)
 		d.Events, err = r.events(ctx, q, "vaga", id)
 		return err
 	})
