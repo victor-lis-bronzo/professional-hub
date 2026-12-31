@@ -76,7 +76,11 @@ export async function withPage(api, body) {
       await cdp('Page.navigate', { url: 'about:blank' })
       await cdp('Page.navigate', { url: base + hash })
       await until(`location.origin === '${base.slice(0, -1)}'`)
-      if (!await run(`sessionStorage.getItem('hub-token')`)) { await run(`sessionStorage.setItem('hub-token', 'x')`); await cdp('Page.reload') }
+      if (await run(`sessionStorage.getItem('hub-token')`)) return
+      // sem esperar a recarga, a conferência pode ver a página antiga pronta e perguntar à nova, ainda vazia
+      await run(`sessionStorage.setItem('hub-token', 'x'); window.antesDaRecarga = true`)
+      await cdp('Page.reload')
+      await until(`!window.antesDaRecarga`)
     }
     const check = (ok, name, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok   ' : 'FALHA'} ${name}${ok || !detail ? '' : ': ' + detail}`) }
     await body({ cdp, run, until, button, click, key, open, check })
