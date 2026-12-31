@@ -514,3 +514,6 @@ type: log
 
 ## [2026-12-31] orchestrate | curriculo-aponta-o-perfil
 - Entregue [[curriculo-aponta-o-perfil]] (#196, PR #243, cycle 0, ci_retries 0): Ligar cada afirmação do currículo ao item do Perfil. Wiki delta: [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).
+
+## [2026-12-31] orchestrate | ui-candidaturas-falta-enviar
+- Entregue [[ui-candidaturas-falta-enviar]] (#197, PR #244, cycle 1, ci_retries 0): Candidaturas mostra o que falta enviar e o que espera currículo. Wiki delta: [[tela-candidaturas]]. UI: pass.
