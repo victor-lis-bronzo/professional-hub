@@ -3,6 +3,8 @@ import { Icon, capital, list, type IconName } from './ui'
 
 export const pointName = { horario: 'horário', beneficios: 'benefícios', qualidade: 'reputação' } as const
 export const isBelow = (p: Point) => p.min != null && p.score != null && p.score < p.min
+// o que ainda barra a vaga: o ponto que o usuário liberou nela fica de fora (BR-038)
+export const isBarring = (p: Point) => !p.released && isBelow(p)
 
 type Step = { kind: 'ok' | 'ask' | 'end'; title: string; text: string }
 const icon: Record<Step['kind'], IconName> = { ok: 'check', ask: 'ask', end: 'enter' }

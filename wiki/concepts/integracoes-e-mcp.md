@@ -64,6 +64,7 @@ A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]
 
 - A liberação e o descarte abaixo do mínimo são só da tela, sem ferramenta MCP: `GET /review` (esperando e descartadas, com o encaixe de hoje), `POST /review/{id}/release`, `/discard` e `/restore`, e `POST /jobs/{id}/release` para a vaga da fila cuja empresa passou a ficar abaixo (BR-038, BR-039).
 - A vaga com `origin = candidatura` entrou junto com uma candidatura: o `fit.group` dela nunca é `abaixo`, na API, no MCP e na tela (BR-033).
+- O ponto que o usuário liberou na vaga vem com `fit.points[].released = true` e não barra. `registrar_vaga` de uma vaga que o usuário descartou abaixo do mínimo, e que agora passa, a registra como `descartada` e devolve o aviso `vaga_descartada_antes` (BR-009).
 
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub, exceto a leitura das fontes pelo coletor. O hub não chama o Gmail nem modelos de linguagem.

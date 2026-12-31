@@ -338,6 +338,8 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		{"GET", "/api/review", ""},
 		{"POST", "/api/review/" + rid + "/release", `{"reason":"ok"}`},
 		{"POST", "/api/review/" + rid + "/discard", ""},
+		{"POST", "/api/review/" + rid + "/restore", ""},
+		{"POST", "/api/jobs/" + res.Job.ID + "/release", `{"reason":"ok"}`},
 		{"GET", "/api/jobs", ""},
 		{"GET", "/api/jobs/" + res.Job.ID, ""},
 	}
@@ -362,6 +364,8 @@ func TestEmpresasEReavaliarAuthEIsolamento(t *testing.T) {
 		{"DELETE", "/api/companies/" + cid + "/my-rating", ""},
 		{"POST", "/api/review/" + rid + "/release", `{"reason":"tentativa"}`},
 		{"POST", "/api/review/" + rid + "/discard", ""},
+		{"POST", "/api/review/" + rid + "/restore", ""},
+		{"POST", "/api/jobs/" + res.Job.ID + "/release", `{"reason":"tentativa"}`},
 		{"GET", "/api/jobs/" + res.Job.ID, ""},
 	}
 	for _, tc := range isolated {

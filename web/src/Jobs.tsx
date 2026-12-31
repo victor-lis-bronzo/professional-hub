@@ -9,7 +9,7 @@ import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScr
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { asItem, byScore, sections, split, type Item, type ReviewItem } from './queue'
 import { Research } from './Research'
-import { Why, isBelow, pointName } from './Why'
+import { Why, isBarring, pointName } from './Why'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, statusText, type Action } from './ui'
 
 type Lists = Record<string, Item[]>
@@ -206,7 +206,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   // Liberar vale só para esta vaga e pede o motivo (BR-038).
   async function release(j: Item) {
     if (busy.current || settling()) return
-    const mins = [...new Set((j.fit?.points ?? []).filter(isBelow).map((p) => p.min))]
+    const mins = [...new Set((j.fit?.points ?? []).filter(isBarring).map((p) => p.min))]
     const f = await ask({
       title: 'Liberar esta vaga?', field: 'Por quê?', placeholder: 'Ex.: conheço alguém do time', required: true, confirm: 'Liberar',
       body: `Ela volta para a fila e você decide como as outras. Vale só para esta vaga; ${mins.length === 1 ? `o seu mínimo continua ${mins[0]}` : 'os seus mínimos não mudam'}.`,
@@ -216,7 +216,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     act(j, '/release', 'Liberada. Está em Para decidir', { leaves: true, body: { reason: String(f.get('text')).trim() } })
   }
   async function askResearch(j: Item) {
-    const short = (j.fit?.points ?? []).filter(isBelow).map((p) => `${pointName[p.key]} ${p.score} (mínimo ${p.min})`).join(', ')
+    const short = (j.fit?.points ?? []).filter(isBarring).map((p) => `${pointName[p.key]} ${p.score} (mínimo ${p.min})`).join(', ')
     const text = [
       `Faça uma nova pesquisa sobre a empresa ${j.company_name} e atualize as notas dela no hub (horário, benefícios e reputação).`,
       short ? `Ponto(s) abaixo do mínimo hoje: ${short}.` : '',
@@ -316,7 +316,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
         <RowScore score={j.compat_score} />
         {j.pending_application && suggestedRow && <span className="need">Currículo pronto, falta enviar</span>}
         {j.fit?.group === 'confirmar' && j.status === 'para_revisar' && !suggestedRow && <span className="need">Falta saber: {list(j.fit.missing ?? [])}</span>}
-        {j.fit?.group === 'abaixo' && j.status === 'para_revisar' && !suggestedRow && j.fit.points.some(isBelow) && <span className="need">{capital(list(j.fit.points.filter(isBelow).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
+        {j.fit?.group === 'abaixo' && j.status === 'para_revisar' && !suggestedRow && j.fit.points.some(isBarring) && <span className="need">{capital(list(j.fit.points.filter(isBarring).map((p) => `${pointName[p.key]} ${p.score}, mínimo ${p.min}`)))}</span>}
         <span className="me">{prefix ? `${prefix}. ${meta}` : meta}</span>
       </button>
     )
@@ -347,13 +347,13 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   if (job?.location && !view?.facts?.location) facts.push(['Local', job.location])
   const technologies = view?.facts?.technologies ?? []
   // o que a empresa não alcança hoje; sem nada abaixo, vale o motivo da recusa
-  const shortfall = !below ? '' : (job.fit?.points ?? []).filter(isBelow).map((p) => {
+  const shortfall = !below ? '' : (job.fit?.points ?? []).filter(isBarring).map((p) => {
     const note = p.source === 'vaga' ? undefined : currentCompany?.ratings?.[p.key]?.note
     return `${capital(pointName[p.key])} ${p.score}, e seu mínimo é ${p.min}.${note ? ' ' + note : ''}`
   }).join(' ') || job.reason
   const halfYear = new Date()
   halfYear.setMonth(halfYear.getMonth() - 6)
-  const oldRating = below && (job.fit?.points ?? []).some((p) => isBelow(p) && !!p.rated_at && new Date(p.rated_at) < halfYear)
+  const oldRating = below && (job.fit?.points ?? []).some((p) => isBarring(p) && !!p.rated_at && new Date(p.rated_at) < halfYear)
   const position = at >= 0 ? `${at + 1} de ${queue.length}` : inBlocked ? 'Abaixo do seu mínimo' : capital(statusText(job?.status ?? ''))
 
   return (

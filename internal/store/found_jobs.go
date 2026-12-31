@@ -218,16 +218,19 @@ func (r *Repo) ReleaseJob(ctx context.Context, id, reason string) (j Job, err er
 	return
 }
 
-// release grava a exceção dos pontos abaixo do mínimo e o motivo da liberação na vaga.
+// release grava a exceção dos pontos que barram e o motivo da liberação na vaga. O ponto já
+// liberado antes fica como está.
 func (r *Repo) release(ctx context.Context, q querier, jobID, reason string, points []Point) error {
+	added := ""
 	for _, p := range points {
-		if p.Min != nil && p.Score != nil && *p.Score < *p.Min {
+		if p.Min != nil && p.Score != nil && *p.Score < *p.Min && !p.Released {
+			added += p.Key + " "
 			if _, err := r.rate(ctx, q, jobID, p.Key, Rating{Score: p.Score, Note: reason}, ActorUser); err != nil {
 				return err
 			}
 		}
 	}
-	_, err := q.ExecContext(ctx, `UPDATE jobs SET release_reason = ? WHERE owner_id = ? AND id = ?`, reason, r.owner, jobID)
+	_, err := q.ExecContext(ctx, `UPDATE jobs SET release_reason = ?, released_points = released_points || ? WHERE owner_id = ? AND id = ?`, reason, added, r.owner, jobID)
 	return err
 }
 

@@ -2,7 +2,8 @@ import type { FoundJob, Job } from './api'
 
 // "Para decidir" (tela-para-decidir): em que grupo cai cada vaga e o que entra no número da aba.
 // A mesma conta vale na lista, no topo e na outra aba.
-// A barrada no registro (`found`) fica no grupo até o usuário liberar, mesmo que a nota mude.
+// A barrada no registro (`found`) não sai do grupo porque a nota mudou: sai quando o usuário libera
+// ou descarta, ou quando o agente a registra de novo e ela passa.
 export type Item = Job & { found?: boolean; facts?: FoundJob['facts']; reason?: string }
 export type ReviewItem = FoundJob & { fit: NonNullable<Job['fit']> }
 export const isBlocked = (j: Item) => !j.discard_suggested_reason && (!!j.found || j.fit?.group === 'abaixo')

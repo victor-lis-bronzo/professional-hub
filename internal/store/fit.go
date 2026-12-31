@@ -31,6 +31,8 @@ type Point struct {
 	Source  string `json:"source,omitempty"`   // vaga | empresa
 	Scope   string `json:"scope,omitempty"`    // geral | ti | outro_setor | nao_se_sabe
 	RatedAt string `json:"rated_at,omitempty"` // data da nota quando vem da empresa
+	// Released: o usuário liberou este ponto nesta vaga (BR-038); não barra.
+	Released bool `json:"released,omitempty"`
 }
 
 // Fit é o encaixe da vaga nos critérios em uso. É calculado a cada leitura, então mudar um
@@ -159,13 +161,14 @@ func (ru rules) fit(j Job, companyRatings map[string]CompanyRating) Fit {
 	if f.Required = toConfirm(j.Description); f.Required != "" {
 		f.Missing = append(f.Missing, f.Required)
 	}
-	for _, p := range f.Points {
-		switch {
+	for i := range f.Points {
+		f.Points[i].Released = j.released(f.Points[i])
+		switch p := f.Points[i]; {
 		case p.Min == nil:
 		case p.Score == nil:
 			f.Missing = append(f.Missing, pointNames[p.Key])
 		// quem entra junto com uma candidatura já decidiu: a nota mínima não barra (BR-033)
-		case *p.Score < *p.Min && j.Origin != OriginApplication && !j.released(p):
+		case *p.Score < *p.Min && j.Origin != OriginApplication && !p.Released:
 			below = true
 		}
 	}
@@ -267,9 +270,9 @@ func (r *Repo) entry(ctx context.Context, q querier, id string) (*Entry, error) 
 	return &e, json.Unmarshal([]byte(raw), &e)
 }
 
-// released diz se o ponto abaixo do mínimo é uma exceção que o usuário liberou nesta vaga
-// (BR-038). A nota da empresa que cair depois, em outro ponto, volta a barrar.
+// released diz se o ponto é uma exceção que o usuário liberou nesta vaga (BR-038). Nota dada
+// por ele em outro ponto, ou nota da empresa que cair depois, volta a barrar.
 func (j Job) released(p Point) bool {
 	origin := map[string]string{RatingHours: j.HoursOrigin, RatingBenefits: j.BenefitsOrigin, RatingQuality: j.QualityOrigin}[p.Key]
-	return j.ReleaseReason != "" && p.Source == PointSourceJob && origin == ActorUser
+	return p.Source == PointSourceJob && origin == ActorUser && strings.Contains(j.releasedPoints, p.Key+" ")
 }

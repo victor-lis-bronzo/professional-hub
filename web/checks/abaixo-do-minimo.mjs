@@ -281,6 +281,18 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   await until(`!document.querySelector('[data-row="job-baixa"]')?.closest('.group').querySelector('h2').innerText.startsWith(${below}) && !!document.querySelector('[data-row="job-baixa"]')`)
   check(posts.join() === 'jobs/job-baixa release', 'a vaga da fila que caiu abaixo do mínimo também se libera', posts.join())
 
+  // o ponto já liberado não volta na faixa nem na caixa
+  reset([{ ...structuredClone(common), id: 'job-dois', title: 'Vaga com exceção', fit: { group: 'abaixo', points: [
+    { key: 'horario', score: 3, min: 7, source: 'vaga', released: true }, { key: 'beneficios', score: 2, min: 6, source: 'vaga' }] } }])
+  await open('#/vagas/job-dois')
+  await until(`${title} === 'Vaga com exceção' && !!${button('Liberar esta vaga')} && !!document.querySelector('[data-row="job-dois"]')`)
+  const only = [await text('.banner'), await text('[data-row="job-dois"] .need')]
+  await run(`${button('Liberar esta vaga')}.click()`)
+  await until(`!!${box}`)
+  only.push(await text('dialog[open]'))
+  check(only[0] === 'A empresa ficou abaixo do seu mínimo Benefícios 2, e seu mínimo é 6.' && only[1] === 'Benefícios 2, mínimo 6' && only[2].includes('o seu mínimo continua 6.'),
+    'BR-038: o ponto já liberado não é listado de novo', only.join(' | '))
+
   // um toque decide uma vaga só
   reset()
   await show('rev-1')

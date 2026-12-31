@@ -257,3 +257,129 @@ func TestMinimoENaCandidatura(t *testing.T) {
 		}
 	})
 }
+
+// releasedByHours libera uma vaga barrada só pelo horário.
+func releasedByHours(t *testing.T) (*scene, Job) {
+	t.Helper()
+	s := newScene(t)
+	job, err := s.r.Release(ctx, refused(t, s, "https://vagas.example.com/excecao").ID, "conheço o time")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, job
+}
+
+func (s *scene) rateJob(t *testing.T, id, kind string, score *int, note string) Job {
+	t.Helper()
+	if _, err := s.r.RateJob(ctx, id, kind, score, note, ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.r.GetJob(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.Job
+}
+
+// Só os pontos liberados valem como exceção: a nota que o usuário dá depois só nesta vaga barra.
+func TestSoOPontoLiberadoEExcecao(t *testing.T) {
+	t.Run("BR-038/E1 nota baixa dada depois pelo usuário barra", func(t *testing.T) {
+		s, job := releasedByHours(t)
+		if got := s.rateJob(t, job.ID, RatingBenefits, n(2), "o time não tem o plano"); got.Fit.Group != GroupBelow {
+			t.Fatalf("%+v", got.Fit)
+		}
+	})
+	t.Run("BR-038/E1 mínimo que sobe barra o ponto não liberado", func(t *testing.T) {
+		s, job := releasedByHours(t)
+		if got := s.rateJob(t, job.ID, RatingBenefits, n(8), "bom plano neste time"); got.Fit.Group == GroupBelow {
+			t.Fatalf("8 passa: %+v", got.Fit)
+		}
+		saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Minimums: mins(7, 9, 7), Partial: true})
+		d, err := s.r.GetJob(ctx, job.ID)
+		if err != nil || d.Job.Fit.Group != GroupBelow {
+			t.Fatalf("%+v %v", d.Job.Fit, err)
+		}
+	})
+	t.Run("BR-038/E1 exceção apagada não volta a valer", func(t *testing.T) {
+		s, job := releasedByHours(t)
+		s.rateJob(t, job.ID, RatingHours, nil, "")
+		if got := s.rateJob(t, job.ID, RatingHours, n(2), "plantão toda semana"); got.Fit.Group != GroupBelow {
+			t.Fatalf("%+v", got.Fit)
+		}
+	})
+	t.Run("BR-038/E1 liberar outro ponto não regrava o já liberado", func(t *testing.T) {
+		s, job := releasedByHours(t)
+		s.rateJob(t, job.ID, RatingBenefits, n(2), "o time não tem o plano")
+		got, err := s.r.ReleaseJob(ctx, job.ID, "o plano é negociável")
+		if err != nil || got.Fit.Group == GroupBelow {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if got.HoursNote != "conheço o time" || got.BenefitsNote != "o plano é negociável" {
+			t.Fatalf("motivos: %q %q", got.HoursNote, got.BenefitsNote)
+		}
+		if p := got.Fit.Points; !p[0].Released || !p[1].Released || p[2].Released {
+			t.Fatalf("liberados: %+v", p)
+		}
+	})
+}
+
+// Descartada abaixo do mínimo e registrada de novo com notas boas: uma entrada só, e o
+// descarte do usuário continua valendo.
+func TestDescartadaRegistradaDeNovo(t *testing.T) {
+	const url = "https://vagas.example.com/descartada"
+	discardedThen := func(t *testing.T) (*scene, FoundJob) {
+		s := newScene(t)
+		item := refused(t, s, url)
+		if _, err := s.r.DiscardBlocked(ctx, item.ID); err != nil {
+			t.Fatal(err)
+		}
+		return s, item
+	}
+	register := func(s *scene, hours int) (JobResult, error) {
+		return s.r.CreateJob(ctx, JobInput{Title: "Dev", URL: url, CompanyName: "Empresa Aurora", CompanySize: s.big.ID,
+			Ratings: ratingsWithCompat(n(hours), n(9), n(9), n(9), "combina muito")})
+	}
+	t.Run("BR-009 fica descartada, numa entrada só", func(t *testing.T) {
+		s, item := discardedThen(t)
+		res, err := register(s, 9)
+		if err != nil || res.Job.Status != JobDiscarded {
+			t.Fatalf("%+v %v", res.Job, err)
+		}
+		if len(res.Warnings) == 0 || res.Warnings[len(res.Warnings)-1].Code != "vaga_descartada_antes" {
+			t.Fatalf("avisos: %+v", res.Warnings)
+		}
+		if waiting, gone, err := s.r.ListReviewItems(ctx); err != nil || len(waiting)+len(gone) != 0 {
+			t.Fatalf("sobrou a entrada antiga: %v %v %v", found(waiting), found(gone), err)
+		}
+		if _, err = s.r.RestoreBlocked(ctx, item.ID); !errors.Is(err, ErrTransition) {
+			t.Fatalf("voltar pela entrada antiga: %v", err)
+		}
+		back, err := s.r.TransitionJob(ctx, res.Job.ID, JobToReview, ActorUser, "")
+		if err != nil || back.Status != JobToReview {
+			t.Fatalf("Voltar para decidir: %+v %v", back, err)
+		}
+	})
+	t.Run("BR-038 ainda abaixo continua em Descartadas", func(t *testing.T) {
+		s, _ := discardedThen(t)
+		if _, err := register(s, 3); !errors.Is(err, ErrBelowMinimum) {
+			t.Fatal(err)
+		}
+		if waiting, gone, err := s.r.ListReviewItems(ctx); err != nil || len(waiting) != 0 || len(gone) != 1 {
+			t.Fatalf("%v %v %v", found(waiting), found(gone), err)
+		}
+	})
+	t.Run("BR-033 com candidatura vai para decidir, numa entrada só", func(t *testing.T) {
+		s, _ := discardedThen(t)
+		res, err := s.r.CreateApplication(ctx, appInput(url, "Dev"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := s.r.GetJob(ctx, res.Application.JobID)
+		if err != nil || d.Job.Status != JobToReview {
+			t.Fatalf("%+v %v", d.Job, err)
+		}
+		if _, gone, err := s.r.ListReviewItems(ctx); err != nil || len(gone) != 0 {
+			t.Fatalf("sobrou a entrada antiga: %v %v", found(gone), err)
+		}
+	})
+}
