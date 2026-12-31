@@ -41,7 +41,7 @@ func TestWatchlistFluxoCompleto(t *testing.T) {
 		t.Errorf("watch com prioridade inválida: esperava 422, veio %d", code)
 	}
 	code, c := do(t, ts, "PUT", "/api/companies/"+auroraID+"/watch", `{"watched":true,"priority":"alta"}`)
-	if code != 200 || c["watched"] != true || c["watch_priority"] != store.WatchPriorityHigh {
+	if code != 200 || c["watched"] != true || c["watch_priority"] != store.WatchPriorityHigh || c["watch_changed_by"] != store.ActorUser {
 		t.Fatalf("PUT watch aurora: %d %v", code, c)
 	}
 	code, c = do(t, ts, "PUT", "/api/companies/"+borealID+"/watch", `{"watched":true,"priority":"normal"}`)
@@ -174,7 +174,7 @@ func TestWatchlistAuthEIsolamento(t *testing.T) {
 		t.Fatal(err)
 	}
 	cid := res.Company.ID
-	if _, err := bob.SetCompanyWatch(t.Context(), cid, true, store.WatchPriorityHigh); err != nil {
+	if _, err := bob.SetCompanyWatch(t.Context(), cid, true, store.WatchPriorityHigh, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
 	src, err := bob.AddCompanySource(t.Context(), cid, "https://boards.greenhouse.io/cedro", store.ActorUser)

@@ -20,6 +20,7 @@ func TestDetectSourcePlatform(t *testing.T) {
 		{"greenhouse boards subpath", "https://boards.greenhouse.io/aurora/jobs/123", SourcePlatformGreenhouse, "aurora"},
 		{"greenhouse job-boards", "https://job-boards.greenhouse.io/aurora-labs", SourcePlatformGreenhouse, "aurora-labs"},
 		{"lever", "https://jobs.lever.co/aurora", SourcePlatformLever, "aurora"},
+		{"lever europa", "https://jobs.eu.lever.co/aurora", SourcePlatformLever, "aurora"},
 		{"lever uppercase host", "https://JOBS.LEVER.CO/aurora/abc", SourcePlatformLever, "aurora"},
 		{"ashby", "https://jobs.ashbyhq.com/aurora", SourcePlatformAshby, "aurora"},
 		{"greenhouse missing id", "https://boards.greenhouse.io/", SourcePlatformPage, ""},
@@ -164,7 +165,7 @@ func TestCompanySourcesUsualCountAndValidation(t *testing.T) {
 		t.Fatalf("unexpected default watch state: watched=%v priority=%q", c.Watched, c.WatchPriority)
 	}
 
-	c, err = s.r.SetCompanyWatch(ctx, j.CompanyID, true, WatchPriorityHigh)
+	c, err = s.r.SetCompanyWatch(ctx, j.CompanyID, true, WatchPriorityHigh, ActorUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +173,7 @@ func TestCompanySourcesUsualCountAndValidation(t *testing.T) {
 		t.Fatalf("expected watched=true priority=alta, got watched=%v priority=%q", c.Watched, c.WatchPriority)
 	}
 
-	if _, err := s.r.SetCompanyWatch(ctx, j.CompanyID, true, "urgente"); !errors.Is(err, ErrInvalid) {
+	if _, err := s.r.SetCompanyWatch(ctx, j.CompanyID, true, "urgente", ActorUser); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expected ErrInvalid for bad priority, got %v", err)
 	}
 
@@ -288,7 +289,7 @@ func TestCompanySourcesOwnerIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := other.SetCompanyWatch(ctx, j.CompanyID, true, WatchPriorityHigh); !errors.Is(err, ErrNotFound) {
+	if _, err := other.SetCompanyWatch(ctx, j.CompanyID, true, WatchPriorityHigh, ActorUser); !errors.Is(err, ErrNotFound) {
 		t.Errorf("other.SetCompanyWatch: got %v, want ErrNotFound", err)
 	}
 	if _, err := other.AddCompanySource(ctx, j.CompanyID, "https://jobs.lever.co/aurora", ActorUser); !errors.Is(err, ErrNotFound) {
@@ -300,7 +301,7 @@ func TestCompanySourcesOwnerIsolation(t *testing.T) {
 	if _, err := other.GetCompanySource(ctx, src.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("other.GetCompanySource: got %v, want ErrNotFound", err)
 	}
-	if _, err := other.SetCompanySourceActive(ctx, src.ID, false); !errors.Is(err, ErrNotFound) {
+	if _, err := other.SetCompanySourceActive(ctx, src.ID, false, ActorUser); !errors.Is(err, ErrNotFound) {
 		t.Errorf("other.SetCompanySourceActive: got %v, want ErrNotFound", err)
 	}
 	if _, err := other.RecordSourceCheck(ctx, src.ID, true, 10, ""); !errors.Is(err, ErrNotFound) {
@@ -311,5 +312,45 @@ func TestCompanySourcesOwnerIsolation(t *testing.T) {
 	}
 	if wl, err := other.GetWatchlist(ctx); err != nil || len(wl.Companies) != 0 {
 		t.Errorf("other.GetWatchlist: got (%+v, %v), want empty", wl, err)
+	}
+}
+
+// Issue #137: o hub guarda quem mudou a observação e a ativação.
+func TestAutorDaWatchlist(t *testing.T) {
+	s := newScene(t)
+	j := mustJob(t, s.r, JobInput{Title: "Dev Go", URL: "https://careers.example.com/1", CompanyName: "Empresa Aurora"}).Job
+	watch := func(watched bool, priority, actor, wantPriority, wantActor string) {
+		t.Helper()
+		c, err := s.r.SetCompanyWatch(ctx, j.CompanyID, watched, priority, actor)
+		if err != nil || c.Watched != watched || c.WatchPriority != wantPriority || c.WatchChangedBy != wantActor {
+			t.Errorf("SetCompanyWatch(%v, %q, %q) = %+v, %v", watched, priority, actor, c, err)
+		}
+	}
+	watch(true, WatchPriorityHigh, ActorUser, WatchPriorityHigh, ActorUser)
+	watch(true, "", ActorAgent, WatchPriorityHigh, ActorUser) // nada mudou: o autor fica
+	watch(true, WatchPriorityNormal, ActorAgent, WatchPriorityNormal, ActorAgent)
+	watch(false, "", ActorUser, WatchPriorityNormal, ActorUser)
+	if _, err := s.r.SetCompanyWatch(ctx, j.CompanyID, true, "", "outro"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("autor inválido: %v", err)
+	}
+
+	mine, err := s.r.AddCompanySource(ctx, j.CompanyID, "https://jobs.lever.co/aurora", ActorUser)
+	if err != nil || mine.ActiveChangedBy != ActorUser {
+		t.Errorf("fonte do usuário: %+v %v", mine, err)
+	}
+	src, err := s.r.SuggestCompanySource(ctx, j.CompanyID, "https://boards.greenhouse.io/aurora")
+	if err != nil || src.ActiveChangedBy != "" {
+		t.Fatalf("fonte sugerida: %+v %v", src, err)
+	}
+	for _, step := range []struct {
+		active      bool
+		actor, want string
+	}{{true, ActorAgent, ActorAgent}, {true, ActorUser, ActorAgent}, {false, ActorUser, ActorUser}} {
+		if src, err = s.r.SetCompanySourceActive(ctx, src.ID, step.active, step.actor); err != nil || src.Active != step.active || src.ActiveChangedBy != step.want {
+			t.Errorf("%+v: %+v %v", step, src, err)
+		}
+	}
+	if _, err := s.r.SetCompanySourceActive(ctx, src.ID, true, "outro"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("autor inválido: %v", err)
 	}
 }

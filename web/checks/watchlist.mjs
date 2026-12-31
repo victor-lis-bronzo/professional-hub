@@ -268,6 +268,16 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await until(`document.querySelectorAll('.records li').length === 2`)
   check(sourcePosts.length === 1 && sourcePosts[0].url === 'https://boards.greenhouse.io/aurora-novo', 'POST /sources salva fonte Greenhouse reconhecida', JSON.stringify(sourcePosts))
 
+  // Lever Europa (issue #105)
+  await run(`(() => {
+    const el = document.querySelector('input[type="url"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://jobs.eu.lever.co/aurora-exemplo')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await run(`${button('Reconhecer')}.click()`)
+  await until(`document.querySelector('.note')?.innerText.includes('Reconhecida: Lever')`)
+  check(true, 'endereço europeu do Lever é reconhecido')
+
   // Test source recognition for custom page ("pagina")
   await run(`(() => {
     const el = document.querySelector('input[type="url"]')

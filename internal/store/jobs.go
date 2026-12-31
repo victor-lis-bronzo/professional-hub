@@ -82,11 +82,14 @@ type Job struct {
 	PendingApplication bool `json:"pending_application,omitempty"`
 }
 
+// hasPending diz se a vaga tem candidatura pendente (currículo pronto, falta enviar).
+const hasPending = `EXISTS(SELECT 1 FROM applications p WHERE p.owner_id = j.owner_id AND p.job_id = j.id AND p.status = 'pendente')`
+
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
 	j.quality_score, j.quality_note, j.quality_origin, j.hours_score, j.hours_note, j.hours_origin,
 	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, c.size, j.my_score, j.my_note, j.origin, j.found_via, j.status,
 	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at,
-	EXISTS(SELECT 1 FROM applications p WHERE p.owner_id = j.owner_id AND p.job_id = j.id AND p.status = 'pendente')`
+	` + hasPending
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
 type rowScanner interface{ Scan(dest ...any) error }
@@ -443,10 +446,14 @@ type JobFilter struct {
 	Status           string
 	CompanyID        string
 	SuggestedDiscard bool // só vagas com descarte sugerido aguardando o usuário
-	Limit            int
+	// PriorityFirst põe antes do corte as vagas com candidatura pendente e, depois, as de
+	// empresa-alvo; em cada grupo, das mais novas para as mais antigas.
+	PriorityFirst bool
+	Limit         int
 }
 
-// ListJobs lista as vagas do dono, das mais novas para as mais antigas.
+// ListJobs lista as vagas do dono, das mais novas para as mais antigas (ou com as prioritárias
+// na frente, se o filtro pedir).
 func (r *Repo) ListJobs(ctx context.Context, f JobFilter) (out []Job, err error) {
 	where, args := "", []any{}
 	if f.Status != "" {
@@ -467,7 +474,11 @@ func (r *Repo) ListJobs(ctx context.Context, f JobFilter) (out []Job, err error)
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	where += "ORDER BY j.id DESC LIMIT ?"
+	where += "ORDER BY "
+	if f.PriorityFirst {
+		where += "CASE WHEN " + hasPending + " THEN 0 WHEN c.is_target = 1 THEN 1 ELSE 2 END, "
+	}
+	where += "j.id DESC LIMIT ?"
 	args = append(args, limit)
 	err = r.read(ctx, func(q querier) (e error) {
 		if out, e = r.queryJobs(ctx, q, where, args...); e != nil {
@@ -577,6 +588,9 @@ func (r *Repo) TransitionJob(ctx context.Context, id, to, actor, note string) (j
 		}
 		if actor == ActorAgent && to == JobDiscarded {
 			return fmt.Errorf("%w: o agente só pode sugerir o descarte; quem confirma é o usuário (BR-011)", ErrTransition)
+		}
+		if actor == ActorAgent && to == JobApproved {
+			return fmt.Errorf("%w: o agente não pode aprovar a vaga; quem decide é o usuário (BR-039)", ErrTransition)
 		}
 		if e = r.setJobStatus(ctx, q, cur, to, actor, note); e != nil {
 			return e

@@ -1,0 +1,7 @@
+[
+ {"id":"b1","text":"Software Engineer","hostedUrl":"https://jobs.lever.co/brisa/b1","country":"BR","createdAt":1798000000000,"workplaceType":"remote",
+  "categories":{"commitment":"Full-time","location":"São Paulo","allLocations":["São Paulo","Recife"]},
+  "descriptionPlain":"Somos a Empresa Brisa.","lists":[{"text":"Requisitos","content":"<li>Go</li><li>SQL</li>"}],"additionalPlain":"Plano de saúde.",
+  "salaryRange":{"min":5000,"max":7000,"currency":"BRL","interval":"per-month-salary"}},
+ {"id":"b2","text":"Designer","hostedUrl":"https://jobs.lever.co/brisa/b2","country":null,"createdAt":1798000001000,"workplaceType":"unspecified","categories":{"location":"Curitiba"},"descriptionPlain":""}
+]

@@ -387,3 +387,32 @@ type: log
 - Atualizados: [[pipeline-de-vagas]] (estados e T1), [[candidatura-direta]], [[acompanhamento-de-candidaturas]], [[curadoria-de-vagas]], [[glossary]], [[catalog]], [[req-001-revisar-vagas-encontradas]], [[req-002-acompanhar-candidaturas]], [[modelo-de-vagas]].
 - Decisão de tela: a vaga para revisar com candidatura pendente vai para o grupo "Currículo pronto, falta enviar", o primeiro da fila.
 - Vagas já marcadas como candidatadas sem envio voltam à situação anterior pela migração 0022, a pedido do usuário.
+
+## [2026-12-30] increment | conclusões da v0.11.0 e tasks da Fila 1
+- Concluídas: [[autenticacao-mcp-e-ui]], [[limitar-estrago-invasao]], [[ui-celular-curriculo-pdf]], [[oauth-no-mcp]].
+- [[deploy-24x7]]: prova de reinício e memória; falta o alarme. [[backup-e-ensaio-antes-do-deploy]]: `install.sh` da v0.11.0 executado.
+- Criadas: [[agente-nao-aprova-vaga-no-store]] (#144), [[vagas-prioritarias-antes-do-corte]] (#143), [[alertas-do-servidor]] (#24, #19), [[ui-ativar-fontes]] (#138).
+
+## [2026-12-30] orchestrate | agente-nao-aprova-vaga-no-store
+- Entregue [[agente-nao-aprova-vaga-no-store]] (PR #160, cycle 0, ci_retries 0). Wiki delta: nenhum. UI: na (só o servidor).
+
+## [2026-12-30] orchestrate | vagas-prioritarias-antes-do-corte
+- Entregue [[vagas-prioritarias-antes-do-corte]] (PR #162, cycle 0, ci_retries 0). Wiki delta: [[pipeline-de-vagas]]. UI: na (só o servidor).
+
+## [2026-12-30] implement | agente cuida da watchlist a pedido
+- Criada: [[watchlist-mcp-a-pedido-do-usuario]] (issue #137). Atualizadas: [[2026-12-30-empresas-watchlist-coletor]] (o agente também ativa fontes, só a pedido) e [[integracoes-e-mcp]].
+
+## [2026-12-30] orchestrate | alertas-do-servidor
+- Código entregue de [[alertas-do-servidor]] (PR #163, cycle 0, ci_retries 0). A task segue em andamento até a ativação no servidor. Wiki delta: [[contencao-de-dano]]. UI: na (só o servidor).
+
+## [2026-12-30] query | viabilidade do coletor
+- Criada: [[coletor-viabilidade]] (issue #104): Greenhouse, Lever e Ashby viáveis; Gupy e Workable não. O usuário aprovou as três e o Lever Europa; a meta de 85% espera a contagem por plataforma.
+
+## [2026-12-30] implement | leitor das plataformas do coletor
+- Concluída: [[coletor-cliente-http-e-adaptadores]] (issue #105): Greenhouse, Lever (com a Europa) e Ashby. Limite por resposta de 50 MiB, escolhido na task depois que o usuário autorizou passar de 20 MiB.
+
+## [2026-12-30] increment | v0.12.0 em produção
+- Concluída [[backup-e-ensaio-antes-do-deploy]] (#133, #134): primeira tag com backup e ensaio automáticos. [[alertas-do-servidor]] espera o `install.sh` da v0.12.0.
+
+## [2026-12-30] increment | alertas ativos em produção
+- Concluídas: [[alertas-do-servidor]] e [[auditoria-e-logs]] (#24): os três avisos chegaram por e-mail. Concluída também [[deploy-24x7]] (#19); a ressalva dos créditos no orçamento fica na #35.

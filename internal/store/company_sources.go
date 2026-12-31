@@ -45,28 +45,31 @@ const (
 
 // CompanySource representa uma fonte onde uma empresa publica vagas.
 type CompanySource struct {
-	ID            string `json:"id"`
-	CompanyID     string `json:"company_id"`
-	URL           string `json:"url"`
-	Platform      string `json:"platform"`
-	Identifier    string `json:"identifier,omitempty"`
-	Active        bool   `json:"active"`
-	CreatedBy     string `json:"created_by"`
-	LastCheckedAt string `json:"last_checked_at,omitempty"`
-	LastResult    string `json:"last_result"`
-	LastCount     int    `json:"last_count"`
-	UsualCount    int    `json:"usual_count"`
-	ErrorText     string `json:"error_text,omitempty"`
-	CreatedAt     string `json:"created_at"`
+	ID         string `json:"id"`
+	CompanyID  string `json:"company_id"`
+	URL        string `json:"url"`
+	Platform   string `json:"platform"`
+	Identifier string `json:"identifier,omitempty"`
+	Active     bool   `json:"active"`
+	CreatedBy  string `json:"created_by"`
+	// ActiveChangedBy diz quem ativou ou desativou a fonte por último; vazio é
+	// desconhecido ou nunca ativada.
+	ActiveChangedBy string `json:"active_changed_by,omitempty"`
+	LastCheckedAt   string `json:"last_checked_at,omitempty"`
+	LastResult      string `json:"last_result"`
+	LastCount       int    `json:"last_count"`
+	UsualCount      int    `json:"usual_count"`
+	ErrorText       string `json:"error_text,omitempty"`
+	CreatedAt       string `json:"created_at"`
 }
 
-const companySourceCols = `id, company_id, url, platform, identifier, active, created_by,
+const companySourceCols = `id, company_id, url, platform, identifier, active, created_by, active_changed_by,
 	last_checked_at, last_result, last_count, usual_count, error_text, created_at`
 
 func scanCompanySource(s rowScanner) (CompanySource, error) {
 	var src CompanySource
 	var active int
-	err := s.Scan(&src.ID, &src.CompanyID, &src.URL, &src.Platform, &src.Identifier, &active, &src.CreatedBy,
+	err := s.Scan(&src.ID, &src.CompanyID, &src.URL, &src.Platform, &src.Identifier, &active, &src.CreatedBy, &src.ActiveChangedBy,
 		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt)
 	src.Active = active == 1
 	return src, err
@@ -84,7 +87,7 @@ func DetectSourcePlatform(rawURL string) (platform, identifier string) {
 	switch host {
 	case "boards.greenhouse.io", "job-boards.greenhouse.io":
 		platform = SourcePlatformGreenhouse
-	case "jobs.lever.co":
+	case "jobs.lever.co", "jobs.eu.lever.co":
 		platform = SourcePlatformLever
 	case "jobs.ashbyhq.com":
 		platform = SourcePlatformAshby
@@ -181,12 +184,20 @@ func validWatchPriority(priority string) bool {
 	return priority == WatchPriorityHigh || priority == WatchPriorityNormal
 }
 
-// SetCompanyWatch atualiza o flag de observação e a prioridade da empresa.
-func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bool, priority string) (c Company, err error) {
-	if priority == "" {
-		priority = WatchPriorityNormal
+func validWatchActor(actor string) error {
+	if actor != ActorAgent && actor != ActorUser {
+		return invalid("autor %q inválido (use %q ou %q)", actor, ActorAgent, ActorUser)
 	}
-	if !validWatchPriority(priority) {
+	return nil
+}
+
+// SetCompanyWatch atualiza o flag de observação e a prioridade da empresa e guarda
+// quem mudou. Prioridade vazia mantém a atual; repetir o que já vale mantém o autor.
+func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bool, priority, actor string) (c Company, err error) {
+	if err := validWatchActor(actor); err != nil {
+		return Company{}, err
+	}
+	if priority != "" && !validWatchPriority(priority) {
 		return Company{}, invalid("prioridade de observação %q inválida (use %q ou %q)", priority, WatchPriorityHigh, WatchPriorityNormal)
 	}
 	flag := 0
@@ -194,13 +205,19 @@ func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bo
 		flag = 1
 	}
 	err = r.tx(ctx, func(q querier) error {
-		res, e := q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_priority = ?, updated_at = ?
-			WHERE owner_id = ? AND id = ?`, flag, priority, r.ts(), r.owner, companyID)
-		if e != nil {
+		var e error
+		if c, e = r.getCompany(ctx, q, companyID); e != nil {
 			return e
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: empresa %s", ErrNotFound, companyID)
+		if priority == "" {
+			priority = c.WatchPriority
+		}
+		if c.Watched == watched && c.WatchPriority == priority {
+			return nil
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_priority = ?, watch_changed_by = ?, updated_at = ?
+			WHERE owner_id = ? AND id = ?`, flag, priority, actor, r.ts(), r.owner, companyID); e != nil {
+			return e
 		}
 		c, e = r.getCompany(ctx, q, companyID)
 		return e
@@ -254,7 +271,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 	now := r.s.now().UTC()
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT
-			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by,
+			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by, s.active_changed_by,
 			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at,
 			c.name, c.watch_priority, c.watched
 			FROM company_sources s
@@ -271,7 +288,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			var eItem WatchlistEntry
 			var active, watched int
 			if e := rows.Scan(
-				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy,
+				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy, &eItem.ActiveChangedBy,
 				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt,
 				&eItem.CompanyName, &eItem.WatchPriority, &watched,
 			); e != nil {
@@ -296,7 +313,7 @@ func (r *Repo) AddCompanySource(ctx context.Context, companyID, rawURL, createdB
 }
 
 // SuggestCompanySource cadastra uma fonte inativa sugerida pelo agente.
-// Ela não aparece na watchlist até o usuário ativá-la.
+// Ela não aparece na watchlist até ser ativada: pelo usuário ou pelo agente a pedido dele.
 func (r *Repo) SuggestCompanySource(ctx context.Context, companyID, rawURL string) (CompanySource, error) {
 	return r.addCompanySource(ctx, companyID, rawURL, ActorAgent, false)
 }
@@ -313,9 +330,9 @@ func (r *Repo) addCompanySource(ctx context.Context, companyID, rawURL, createdB
 	if createdBy != ActorAgent && createdBy != ActorUser {
 		return CompanySource{}, invalid("autor %q inválido para fonte (use %q ou %q)", createdBy, ActorAgent, ActorUser)
 	}
-	activeFlag := 0
+	activeFlag, activeChangedBy := 0, ""
 	if active {
-		activeFlag = 1
+		activeFlag, activeChangedBy = 1, createdBy
 	}
 	platform, identifier := DetectSourcePlatform(cleanURL)
 	err = r.tx(ctx, func(q querier) error {
@@ -325,9 +342,9 @@ func (r *Repo) addCompanySource(ctx context.Context, companyID, rawURL, createdB
 		id := r.newID()
 		now := r.ts()
 		if _, e := q.ExecContext(ctx, `INSERT INTO company_sources
-			(id, owner_id, company_id, url, platform, identifier, active, created_by, last_checked_at, last_result, last_count, usual_count, error_text, created_at)
-			VALUES (?,?,?,?,?,?,?,?,'','',0,0,'',?)`,
-			id, r.owner, companyID, cleanURL, platform, identifier, activeFlag, createdBy, now); e != nil {
+			(id, owner_id, company_id, url, platform, identifier, active, created_by, active_changed_by, last_checked_at, last_result, last_count, usual_count, error_text, created_at)
+			VALUES (?,?,?,?,?,?,?,?,?,'','',0,0,'',?)`,
+			id, r.owner, companyID, cleanURL, platform, identifier, activeFlag, createdBy, activeChangedBy, now); e != nil {
 			if strings.Contains(strings.ToLower(e.Error()), "unique") {
 				return invalid("fonte já cadastrada para esta empresa")
 			}
@@ -374,20 +391,24 @@ func (r *Repo) ListCompanySources(ctx context.Context, companyID string) (out []
 	return
 }
 
-// SetCompanySourceActive ativa ou desativa uma fonte de vagas.
-func (r *Repo) SetCompanySourceActive(ctx context.Context, id string, active bool) (src CompanySource, err error) {
+// SetCompanySourceActive ativa ou desativa uma fonte de vagas e guarda quem mudou.
+// Repetir o que já vale mantém o autor.
+func (r *Repo) SetCompanySourceActive(ctx context.Context, id string, active bool, actor string) (src CompanySource, err error) {
+	if err := validWatchActor(actor); err != nil {
+		return CompanySource{}, err
+	}
 	flag := 0
 	if active {
 		flag = 1
 	}
 	err = r.tx(ctx, func(q querier) error {
-		res, e := q.ExecContext(ctx, `UPDATE company_sources SET active = ? WHERE owner_id = ? AND id = ?`,
-			flag, r.owner, id)
-		if e != nil {
+		var e error
+		if src, e = r.getCompanySource(ctx, q, id); e != nil || src.Active == active {
 			return e
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: fonte %s", ErrNotFound, id)
+		if _, e = q.ExecContext(ctx, `UPDATE company_sources SET active = ?, active_changed_by = ? WHERE owner_id = ? AND id = ?`,
+			flag, actor, r.owner, id); e != nil {
+			return e
 		}
 		src, e = r.getCompanySource(ctx, q, id)
 		return e

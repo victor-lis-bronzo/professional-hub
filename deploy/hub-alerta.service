@@ -1,0 +1,31 @@
+[Unit]
+Description=Verifica logins, memória e swap do Professional Hub e avisa por SNS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=hub-alerta
+Group=hub-alerta
+# Lê o journal do hub, sem ser root.
+SupplementaryGroups=systemd-journal
+# Opcional: sem o arquivo, a verificação não faz nada.
+EnvironmentFile=-/etc/hub/alertas.env
+ExecStart=/usr/local/bin/hub-alerta verificar
+TimeoutStartSec=4min
+StateDirectory=hub-alerta
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+# O serviço não precisa dos dados do hub.
+InaccessiblePaths=-/var/lib/hub
