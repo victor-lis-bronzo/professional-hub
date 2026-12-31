@@ -281,8 +281,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   // Return to Reavaliar and keep the remaining 2 items
   await open('#/empresas/reavaliar')
   await until(`document.querySelectorAll('.queue .row').length === 2`)
+  await until(`!!${button('Manter')}`) // o detalhe carrega depois da lista
   await run(`${button('Manter')}.click()`)
   await until(`document.querySelectorAll('.queue .row').length === 1`)
+  await until(`!!${button('Manter')}`) // o detalhe carrega depois da lista
   await run(`${button('Manter')}.click()`)
   await until(`document.querySelectorAll('.queue .row').length === 0 && document.body.innerText.includes('Nada a rever.')`)
   const emptyText = await run(`document.querySelector('.queue .empty')?.innerText.trim()`)

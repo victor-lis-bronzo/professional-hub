@@ -55,6 +55,7 @@ function eventText(e: JobDetail['events'][number]) {
   const w = who(e.actor)
   if (e.kind === 'descarte_sugerido') return `${w} sugeriu descartar`
   if (e.kind === 'descarte_recusado') return `${w} recusou o descarte sugerido`
+  if (e.actor === 'sistema' && e.from === 'candidatada') return `O hub corrigiu a situação da vaga para ${e.to.replace('_', ' ')}`
   if (!e.from) return e.to === 'candidatada' ? 'A vaga entrou junto com uma candidatura' : `${w} enviou a vaga para revisar`
   return { aprovada: `${w} aprovou a vaga`, descartada: `${w} descartou a vaga`, para_revisar: `${w} devolveu a vaga para revisar` }[e.to] ?? 'A vaga virou candidatura'
 }

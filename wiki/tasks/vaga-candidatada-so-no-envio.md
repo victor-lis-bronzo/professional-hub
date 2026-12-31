@@ -19,6 +19,7 @@ updated: 2026-12-30
 - [x] Marcar como enviada passa a vaga para `candidatada`
 - [x] Nenhuma ferramenta MCP aprova ou descarta uma vaga
 - [x] A vaga com candidatura pendente não se perde na lista de revisão
+- [x] Vagas antigas marcadas como `candidatada` sem envio voltam à situação anterior
 
 ## Rastreabilidade de testes
 | Teste esperado | Arquivo de teste | Estado | Nota |
@@ -33,4 +34,4 @@ updated: 2026-12-30
 - `CreateApplication` não toca na vaga; `transition` a passa para `candidatada` ao enviar, na mesma transação, também no envio sem aprovação da revisão de ATS. A mudança direta de `aprovada` para `candidatada` saiu da matriz.
 - Vaga criada por uma candidatura começa `para_revisar` (antes, `candidatada`).
 - Tela: a vaga para revisar com candidatura pendente fica no primeiro grupo da fila, "Currículo pronto, falta enviar"; o detalhe mostra o mesmo aviso, com o caminho para a candidatura. O campo `pending_application` da vaga é calculado na leitura.
-- **Fora do escopo:** vagas que já estavam `candidatada` por uma candidatura nunca enviada continuam assim; não há migração de dados.
+- Dados antigos: a migração `0022_candidatada_so_no_envio` devolve à situação anterior, pelo histórico, as vagas `candidatada` sem nenhum envio; as que nasceram com a candidatura vão para `para_revisar`. O motivo do descarte volta do histórico e a correção fica registrada como feita pelo hub. Uma sugestão de descarte que estava em aberto não volta. Teste em `internal/db/candidatada_test.go`.

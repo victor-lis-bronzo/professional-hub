@@ -383,4 +383,4 @@ type: log
 - Criados: [[br-039-so-o-usuario-decide-a-vaga]], [[br-040-vaga-so-vira-candidatada-no-envio]], [[vaga-candidatada-so-no-envio]] (issue #136).
 - Atualizados: [[pipeline-de-vagas]] (estados e T1), [[candidatura-direta]], [[acompanhamento-de-candidaturas]], [[curadoria-de-vagas]], [[glossary]], [[catalog]], [[req-001-revisar-vagas-encontradas]], [[req-002-acompanhar-candidaturas]], [[modelo-de-vagas]].
 - Decisão de tela: a vaga para revisar com candidatura pendente vai para o grupo "Currículo pronto, falta enviar", o primeiro da fila.
-- Vagas já marcadas como candidatadas sem envio não foram migradas.
+- Vagas já marcadas como candidatadas sem envio voltam à situação anterior pela migração 0022, a pedido do usuário.
