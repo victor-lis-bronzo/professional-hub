@@ -17,7 +17,7 @@ async function api(req, url, send) {
     const b = await body(req)
     sent.push(`${req.method} ${path}`)
     if (slow) await slow
-    if (failing) return send(422, { error: 'endereço inválido: use https' })
+    if (failing) return send(500, { error: 'erro inventado ao salvar' })
     fn(b)
   }
   if (path === '/companies' && req.method === 'GET') return send(200, { companies: [{ ...company, notes: undefined }] })
@@ -67,8 +67,13 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   check(await run(`document.activeElement?.name`) === 'label', 'o foco começa no nome do link')
   await run(`(() => { const d = ${dialog}; d.querySelector('[name=label]').value = 'Avaliações'; d.querySelector('[name=url]').value = 'https://reviews.example.com/aurora' })()`)
   await submit('Adicionar link')
-  await until(`document.body.innerText.includes('endereço inválido: use https')`)
+  await until(`document.body.innerText.includes('erro inventado ao salvar')`)
   check(links.length === 0, 'a falha aparece e nada é guardado')
+  await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Adicionar link').click()`)
+  await until(`${dialog}?.querySelector('input[name=label]')`)
+  check(await run(`${dialog}.querySelector('[name=label]').value === 'Avaliações' && ${dialog}.querySelector('[name=url]').value === 'https://reviews.example.com/aurora'`), 'depois da falha, o link digitado volta ao reabrir')
+  await run(`[...${dialog}.querySelectorAll('button')].find((b) => b.innerText === 'Cancelar').click()`)
+  await until(`!${dialog}`)
   failing = false
 
   // com o envio em andamento, os botões ficam desabilitados
@@ -82,15 +87,26 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   check(true, 'enquanto envia, os botões da pesquisa ficam desabilitados')
   slow = null; release()
   await until(`${research}.querySelector('a[href="https://reviews.example.com/aurora"]')`)
+  await until(`document.activeElement?.id === 'pesquisa-link'`)
+  check(true, 'depois de adicionar, o foco volta ao botão Adicionar link')
   check(links.length === 1 && sent.filter((s) => s === 'POST /companies/c1/links').length === 2, 'o link entra e aparece na pesquisa')
-  check(!await run(`document.body.innerText.includes('endereço inválido')`), 'o erro antigo some')
+  check(!await run(`document.body.innerText.includes('erro inventado')`), 'o erro antigo some')
 
-  // editar anotações
+  // editar anotações: a falha guarda o texto
+  failing = true
   await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Escrever anotações').click()`)
   await until(`${dialog}?.querySelector('textarea[name=notes]')`)
   await run(`${dialog}.querySelector('textarea').value = 'Anotação inventada sobre a Empresa Aurora'`)
   await submit('Salvar anotações')
+  await until(`document.body.innerText.includes('erro inventado ao salvar')`)
+  await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Escrever anotações').click()`)
+  await until(`${dialog}?.querySelector('textarea[name=notes]')`)
+  check(await run(`${dialog}.querySelector('textarea').value === 'Anotação inventada sobre a Empresa Aurora'`), 'depois da falha, as anotações digitadas voltam ao reabrir')
+  failing = false
+  await submit('Salvar anotações')
   await until(`${research}.innerText.includes('Anotação inventada')`)
+  await until(`document.activeElement?.id === 'pesquisa-notes'`)
+  check(true, 'depois de salvar as anotações, o foco volta ao botão')
   check(company.notes === 'Anotação inventada sobre a Empresa Aurora', 'as anotações são salvas e mostradas')
   check(await run(`[...${research}.querySelectorAll('button')].some((b) => b.innerText === 'Editar anotações')`), 'com anotações, o botão passa a ser Editar')
 
@@ -99,6 +115,8 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await until(`${dialog}`)
   await submit('Remover link')
   await until(`!${research}.querySelector('a[href="https://reviews.example.com/aurora"]')`)
+  await until(`document.activeElement === ${research}.querySelector('h2')`)
+  check(true, 'depois de remover um link, o foco vai ao título da pesquisa')
   check(links.length === 0, 'o link sai da pesquisa')
 
   // celular: sem rolagem lateral e alvos de 44 px

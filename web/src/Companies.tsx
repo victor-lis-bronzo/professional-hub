@@ -241,42 +241,55 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   }, [refreshList])
 
   // Pesquisa da empresa: o link entra como "pesquisa" e sai como na página da vaga (lixeira).
-  const saveResearch = async (c: CompanyDetail, send: () => Promise<unknown>) => {
+  // Uma falha não apaga o que foi digitado: o rascunho de cada empresa fica até dar certo.
+  const linkDraft = useRef<Record<string, { label: string; url: string }>>({})
+  const notesDraft = useRef<Record<string, string>>({})
+  // Terminado o envio, o foco volta para onde o usuário estava: o botão que abriu o diálogo, ou o título da seção.
+  const saveResearch = async (c: CompanyDetail, send: () => Promise<unknown>, focus: string): Promise<boolean> => {
     setResearching(true)
     setActionError('')
+    let ok = false
     try {
       await send()
+      ok = true
       refreshDetail(c.id)
     } catch (e) { if (openId.current === c.id) setActionError((e as Error).message) } finally { setResearching(false) }
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(focus)?.focus()))
+    return ok
   }
   const addLink = async (c: CompanyDetail) => {
     if (researching) return
+    const draft = linkDraft.current[c.id] ?? { label: '', url: '' }
     const form = await ask({
       title: 'Adicionar link de pesquisa',
       body: (
         <div className="form">
-          <label className="f">Nome do link<input name="label" required autoComplete="off" autoFocus placeholder="Avaliações dos funcionários" /></label>
-          <label className="f">Endereço<input name="url" type="url" required placeholder="https://example.com/empresa" autoComplete="off" /></label>
+          <label className="f">Nome do link<input name="label" required autoComplete="off" autoFocus defaultValue={draft.label} placeholder="Avaliações dos funcionários" /></label>
+          <label className="f">Endereço<input name="url" type="url" required defaultValue={draft.url} placeholder="https://example.com/empresa" autoComplete="off" /></label>
         </div>
       ),
       confirm: 'Adicionar link',
     })
-    if (!form) return
-    await saveResearch(c, () => call('POST', `/companies/${c.id}/links`, { label: String(form.get('label') ?? '').trim(), url: String(form.get('url') ?? '').trim(), purpose: 'pesquisa' }))
+    if (!form) { document.querySelector<HTMLElement>('#pesquisa-link')?.focus(); return }
+    const sent = { label: String(form.get('label') ?? '').trim(), url: String(form.get('url') ?? '').trim() }
+    linkDraft.current[c.id] = sent
+    if (await saveResearch(c, () => call('POST', `/companies/${c.id}/links`, { ...sent, purpose: 'pesquisa' }), '#pesquisa-link')) delete linkDraft.current[c.id]
   }
   const removeLink = async (c: CompanyDetail, l: Link) => {
     if (researching || !await ask({ title: 'Remover este link?', body: `${l.label} vai para a lixeira.`, confirm: 'Remover link', danger: true })) return
-    await saveResearch(c, () => call('DELETE', `/attachments/${l.id}`))
+    await saveResearch(c, () => call('DELETE', `/attachments/${l.id}`), '#pesquisa h2')
   }
   const editNotes = async (c: CompanyDetail) => {
     if (researching) return
     const form = await ask({
       title: 'Anotações da pesquisa',
-      body: <label className="f">Anotações<textarea name="notes" rows={8} autoFocus defaultValue={c.notes ?? ''} /></label>,
+      body: <label className="f">Anotações<textarea name="notes" rows={8} autoFocus defaultValue={notesDraft.current[c.id] ?? c.notes ?? ''} /></label>,
       confirm: 'Salvar anotações',
     })
-    if (!form) return
-    await saveResearch(c, () => call('PUT', `/companies/${c.id}/notes`, { notes: String(form.get('notes') ?? '') }))
+    if (!form) { document.querySelector<HTMLElement>('#pesquisa-notes')?.focus(); return }
+    const text = String(form.get('notes') ?? '')
+    notesDraft.current[c.id] = text
+    if (await saveResearch(c, () => call('PUT', `/companies/${c.id}/notes`, { notes: text }), '#pesquisa-notes')) delete notesDraft.current[c.id]
   }
 
   // Uma empresa pode entrar sem vaga, para ser observada. Se já existe, abre a que existe.
