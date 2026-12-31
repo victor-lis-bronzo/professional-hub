@@ -1,7 +1,7 @@
 ---
 title: "Aceitar de uma vez tudo o que falta em uma vaga"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 195

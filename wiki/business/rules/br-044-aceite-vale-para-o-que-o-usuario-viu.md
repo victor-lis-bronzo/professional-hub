@@ -3,7 +3,7 @@ title: "O aceite do que falta em um currículo só pode valer para os itens que 
 type: business-rule
 id: BR-044
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-030-so-o-usuario-aceita-lacuna]]", "[[br-031-curriculo-alterado-perde-a-revisao]]"]
