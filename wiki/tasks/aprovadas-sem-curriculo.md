@@ -1,7 +1,7 @@
 ---
 title: "Listar as vagas aprovadas que não têm currículo"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 193
