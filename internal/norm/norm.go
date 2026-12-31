@@ -207,6 +207,9 @@ func atsSlug(u string) (domain, slug string, ok bool) {
 	host := strings.TrimPrefix(strings.ToLower(p.Hostname()), "www.")
 	switch {
 	case atsBySubdomain[d]:
+		if host == d {
+			return "", "", false // o endereço da plataforma, sem empresa
+		}
 		sub := strings.TrimSuffix(host, "."+d)
 		if sub == "" || sub == d || strings.Contains(sub, ".") && d != "myworkdayjobs.com" {
 			// subdomínios compostos (ex.: empresa.wd5.myworkdayjobs.com) usam o primeiro rótulo
@@ -257,7 +260,20 @@ func CompanySite(raw string) string {
 			}
 		}
 	}
+	if atsBySubdomain[d] || atsByPath[d] {
+		// endereço da plataforma sem a empresa (ex.: portal.gupy.io): nunca junta empresas
+		return ""
+	}
 	if jobBoards[d] {
+		u, err := ParseURL(raw)
+		if err != nil {
+			return ""
+		}
+		path := strings.Trim(strings.ToLower(u.EscapedPath()), "/")
+		if path == "" || d == "linkedin.com" && (path == "jobs" || strings.HasPrefix(path, "jobs/")) {
+			// o site de vagas puro, ou a busca de vagas dele: não diz qual é a empresa
+			return ""
+		}
 		k, err := URLKey(raw)
 		if err != nil {
 			return ""

@@ -113,6 +113,14 @@ func TestCompanySite(t *testing.T) {
 		"https://www.linkedin.com/company/aurora/about/":  "linkedin.com/company/aurora",
 		"https://www.indeed.com/cmp/aurora?from=x":        "indeed.com/cmp/aurora?from=x",
 		"https://www.linkedin.com/school/aurora":          "linkedin.com/school/aurora",
+		"https://www.linkedin.com":                        "",
+		"https://linkedin.com/":                           "",
+		"https://www.linkedin.com/jobs":                   "",
+		"https://www.linkedin.com/jobs/view/123":          "",
+		"https://portal.gupy.io":                          "",
+		"https://gupy.io/":                                "",
+		"https://boards.greenhouse.io":                    "",
+		"https://www.indeed.com":                          "",
 	}
 	for in, want := range cases {
 		if got := CompanySite(in); got != want {
