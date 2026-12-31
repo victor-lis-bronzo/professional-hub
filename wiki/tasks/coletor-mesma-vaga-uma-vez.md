@@ -1,7 +1,7 @@
 ---
 title: "Contar a mesma vaga uma vez só"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: medium
 github_issue: 210

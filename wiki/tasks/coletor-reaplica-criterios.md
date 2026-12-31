@@ -1,7 +1,7 @@
 ---
 title: "Aplicar a mudança das escolhas nas vagas já lidas"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: medium
 github_issue: 204
