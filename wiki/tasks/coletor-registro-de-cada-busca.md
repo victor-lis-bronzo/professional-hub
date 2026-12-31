@@ -1,7 +1,7 @@
 ---
 title: "Guardar o registro de cada busca"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 203
