@@ -5,7 +5,7 @@ import { call, type CompanyDetail, type CompanySummary, type Criteria, type Entr
 import { closeItem, openItem, useFirstOpen, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
 import { Why, isBelow, pointName } from './Why'
-import { DetailBar, Failure, Group, Head, Icon, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, type Action } from './ui'
 
 const decided = [
   { key: 'aprovada', label: 'Aprovadas' }, { key: 'candidatada', label: 'Candidatadas' }, { key: 'descartada', label: 'Descartadas' },
@@ -64,7 +64,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const [detail, setDetail] = useState<JobDetail | null>(null)
   const [companyDetail, setCompanyDetail] = useState<CompanyDetail | null>(null)
   const [error, setError] = useState('')
-  const [failed, setFailed] = useState('')
+  const [listError, setListError] = useState<Error | null>(null)
+  const [itemError, setItemError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a vaga outra vez
   const [loaded, setLoaded] = useState(false)
   const [editing, setEditing] = useState(false)
   const [rating, setRating] = useState<RatingKind | null>(null)
@@ -94,8 +96,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       const next: Lists = { novas: review.filter((j) => !j.discard_suggested_reason).sort(byScore), sugeridas: suggested.sort(byScore) }
       decided.forEach((d, i) => { next[d.key] = rest[i].filter((j) => !j.discard_suggested_reason) })
       setTargetIds(new Set(companies.filter((c) => c.is_target).map((c) => c.id)))
-      setLists(next); setLoaded(true)
-    } catch (e) { if (run === round.current) setError((e as Error).message) }
+      setLists(next); setLoaded(true); setListError(null)
+    } catch (e) { if (run === round.current) setListError(e as Error) }
   }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (editing) call<{ criteria: Criteria[] }>('GET', '/criteria').then((d) => setSizes(d.criteria.filter((c) => c.role === 'tamanho'))).catch(() => undefined) }, [editing])
@@ -105,7 +107,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
 
   // A vaga aberta vem do endereço (#/vagas/ID).
   useEffect(() => {
-    setEditing(false); setRating(null); setFailed(''); setWhy(false)
+    setEditing(false); setRating(null); setItemError(null); setWhy(false)
     if (!keepError.current) setError('')
     keepError.current = false
     setDetail((d) => (d?.job.id === focusId ? d : null))
@@ -116,9 +118,9 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       if (!live) return
       setDetail(d)
       call<CompanyDetail>('GET', `/companies/${d.company.id}`).then((c) => { if (live && c?.id) setCompanyDetail(c) }).catch(() => undefined)
-    }).catch((e: Error) => { if (live) setFailed(e.message) })
+    }).catch((e: Error) => { if (live) setItemError(e) })
     return () => { live = false }
-  }, [focusId])
+  }, [focusId, attempt])
   useLayoutEffect(() => {
     if (detail && advanced.current) { advanced.current = false; shownAt.current = performance.now(); title.current?.focus({ preventScroll: true }) }
   }, [detail])
@@ -276,11 +278,12 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     <div className={focusId ? 'split has-item' : 'split'}>
       <section className="queue" aria-label="Fila">
         <Head n={loaded ? queue.length : undefined} title={loaded ? 'para decidir' : 'Vagas'}
-          sub={!loaded ? 'Carregando…' : queue.length === 0 ? 'Fila em dia' : (<>
+          sub={!loaded ? (listError ? '' : 'Carregando…') : queue.length === 0 ? 'Fila em dia' : (<>
             <span className="only-wide">{alvoItems.length > 0 ? 'Empresas-alvo primeiro, depois a nota' : fresh.some((j) => ['primeiro', 'depois'].includes(groupOf(j))) ? 'Por tamanho da empresa, depois a nota' : 'Maior compatibilidade primeiro'}</span>
             <span className="only-compact">{alvoItems.length > 0 ? `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${alvoItems.length} de ${alvoItems.length === 1 ? 'empresa-alvo' : 'empresas-alvo'}` : `${plural(fresh.length, 'vaga nova', 'vagas novas')}, ${plural(suggested.length, 'descarte', 'descartes')}`}</span>
           </>)} />
         {!focusId && <Failure text={error} />}
+        <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
         <Group title={groups[0].label} count={count(ready)}>{ready.map(row)}</Group>
         <Group title="Empresas-alvo" count={count(alvoItems)}>{alvoItems.map(row)}</Group>
         {groups.slice(1).map((g) => {
@@ -406,7 +409,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
         </>) : (
           <div className="scroll">
             {focusId && <DetailBar onBack={() => closeItem('vagas')} items={[]} />}
-            {failed ? <Failure text={failed} /> : <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Fila em dia. Nada para decidir agora.'}</p>}
+            {itemError ? <LoadFailure error={itemError} onRetry={() => setAttempt((n) => n + 1)} />
+              : (focusId || loaded || !listError) && <p className="placeholder">{focusId || !loaded ? 'Carregando…' : 'Fila em dia. Nada para decidir agora.'}</p>}
           </div>
         )}
       </div>

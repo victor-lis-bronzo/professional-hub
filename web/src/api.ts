@@ -48,7 +48,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     sessionStorage.removeItem('hub-token')
     window.dispatchEvent(new Event('hub-logout'))
   }
-  if (!res.ok) throw new Error(data.error ? plain(data.error) : `erro ${res.status}`)
+  if (!res.ok) throw Object.assign(new Error(data.error ? plain(data.error) : `erro ${res.status}`), { status: res.status })
   return data as T
 }
 
