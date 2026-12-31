@@ -107,7 +107,7 @@ await withPage(router, async ({ cdp, run, until, button, open, check }) => {
   await open('#/vagas/v-pronta')
   await shown('Vaga Pronta')
   const groups = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText)`)
-  check(groups[0] === 'Currículo pronto, falta enviar, 1' && !groups.slice(1).some((g) => g.startsWith('Currículo pronto')), 'vaga com currículo pronto vem no primeiro grupo da fila, uma vez só', JSON.stringify(groups))
+  check(groups[0] === 'Já tem currículo, 1' && !groups.slice(1).some((g) => g.startsWith('Já tem currículo')), 'vaga com currículo pronto vem no primeiro grupo da fila, uma vez só', JSON.stringify(groups))
   const text = await banner()
   check(text.includes('Currículo pronto, falta enviar') && text.includes('Aprove ou descarte'), 'a vaga para revisar avisa do currículo pronto e pede a decisão', text)
   check(await run(`document.querySelector('.banner a').getAttribute('href')`) === '#/candidaturas/a-1', 'o aviso leva à candidatura')
@@ -119,15 +119,15 @@ await withPage(router, async ({ cdp, run, until, button, open, check }) => {
   await shown('Vaga Aprovada')
   const approved = await banner()
   check(approved.includes('Currículo pronto, falta enviar') && !approved.includes('ainda sem currículo'), 'a vaga aprovada com currículo pronto não diz que falta currículo', approved)
-  const row = await run(`document.querySelector('.row[aria-current]').innerText`)
-  check(row.includes('Currículo pronto, falta enviar'), 'a linha da vaga aprovada mostra que falta enviar', row)
+  check(!(await run(`!!document.querySelector('[data-row="v-aprovada"]')`)), 'a vaga aprovada não fica na lista de Decidir: vive em Candidaturas')
 
   // no celular, o link da candidatura é fácil de tocar
   for (const [width, height] of [[390, 844], [360, 640]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
     await open('#/vagas/v-pronta')
     await shown('Vaga Pronta')
-    const h = await run(`[...document.querySelectorAll('.read .pair a[href^="#/candidaturas/"]')].map((a) => a.getBoundingClientRect().height)`)
+    await run(`document.querySelector('.read .extras').open = true`)
+    const h = await run(`[...document.querySelectorAll('.read .pair a[href^="#/candidaturas/"], .read .extras a[href^="#/candidaturas/"]')].map((a) => a.getBoundingClientRect().height)`)
     check(h.length > 0 && h.every((x) => x >= 44), `celular ${width}x${height}: "Candidatura: pendente" tem 44 px`, h.join())
   }
 

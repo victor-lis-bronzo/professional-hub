@@ -203,6 +203,10 @@ func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error
 			}
 		}
 
+		if _, e = q.ExecContext(ctx, `UPDATE jobs SET release_reason = ? WHERE owner_id = ? AND id = ?`, reason, r.owner, jobID); e != nil {
+			return e
+		}
+
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, job_id = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
 			FoundPromoted, jobID, r.ts(), r.owner, id); e != nil {
 			return e

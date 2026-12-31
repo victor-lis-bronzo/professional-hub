@@ -48,6 +48,8 @@ Migrações 0018 e 0019: as notas de horário, benefícios e reputação passara
 ## Fontes e vagas coletadas (2026-12-31)
 Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (plataforma, última verificação, contagem habitual, erro e quem ativou); `collected_at` é a leitura do coletor, separada da verificação que o agente registra. A coluna `companies.watch_priority` ficou sem uso: toda página é lida uma vez por dia ([[leitura-diaria]]).
 
+Migração 0032: `jobs.release_reason` guarda o motivo de o usuário ter liberado uma vaga apesar do mínimo (BR-038). Com ele preenchido a vaga não conta como abaixo do mínimo; a nota da empresa não muda, e apagar a exceção de um ponto ("Voltar à nota da empresa") limpa o motivo. O motivo de um descarte pode ser anotado depois, pelo usuário, em vaga descartada (`PATCH /jobs/{id}` com `discard_reason`).
+
 Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fim da lista e `announced_count` guarda quantas vagas a página anuncia (0, não se sabe). Nas respostas, `last_result` e a situação aparecem como `parcial` (BR-051). Uma vaga coletada entra em `found_jobs` com a ficha (`facts`: valor literal e origem) e passa por estes estados:
 
 | Estado | Significado | Quem muda |

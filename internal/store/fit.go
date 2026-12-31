@@ -178,7 +178,7 @@ func (ru rules) fit(j Job, companyRatings map[string]CompanyRating) Fit {
 		f.Missing = append(f.Missing, "tamanho da empresa")
 	}
 	switch {
-	case below:
+	case below && j.ReleaseReason == "": // a liberada pelo usuário segue na fila (BR-038)
 		f.Group = GroupBelow
 	case len(f.Missing) > 0:
 		f.Group = GroupConfirm

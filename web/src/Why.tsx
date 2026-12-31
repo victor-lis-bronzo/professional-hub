@@ -7,7 +7,7 @@ export const isBelow = (p: Point) => p.min != null && p.score != null && p.score
 type Step = { kind: 'ok' | 'ask' | 'end'; title: string; text: string }
 const icon: Record<Step['kind'], IconName> = { ok: 'check', ask: 'ask', end: 'enter' }
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-const groupName = { primeiro: 'Primeiro', depois: 'Depois', confirmar: 'Falta confirmar', unico: '', abaixo: '' }
+const groupName = { confirmar: 'Falta saber algo' }
 
 // O mínimo quando é o mesmo nos três pontos; senão, null.
 const shared = (ps: Point[]) => ps.length === 3 && ps.every((p) => p.min != null && p.min === ps[0].min) ? ps[0].min : null
@@ -46,7 +46,7 @@ function steps(e: Entry): Step[] {
     !held.length ? { kind: 'ok', title: 'Nenhuma nota mínima em uso', text: notes }
       : blank ? { kind: 'ask', title: blank === 1 ? 'Falta confirmar um dado da empresa' : `Falta confirmar ${blank} dados da empresa`, text: notes }
       : { kind: 'ok', title: held.length === 3 ? 'A empresa passou nos três pontos' : 'A empresa passou nos pontos exigidos', text: notes },
-    { kind: 'end', title: e.group === 'unico' ? 'Entrou na fila' : `Entrou no grupo “${groupName[e.group]}”`,
+    { kind: 'end', title: e.group === 'unico' ? 'Entrou na fila' : e.group === 'confirmar' ? `Entrou no grupo “${groupName.confirmar}”` : `Entrou no grupo “${e.size_name || 'Outro tamanho'}”`,
       text: `${where} A compatibilidade${e.compat != null ? `, ${e.compat},` : ''} define o lugar no grupo e não barra.` },
   ]
 }
@@ -60,11 +60,12 @@ function todayText(points: Point[]) {
 const decision: Record<string, string> = { aprovada: 'Você aprovou esta vaga.', descartada: 'Você descartou esta vaga.', candidatada: 'Você se candidatou a esta vaga.' }
 
 // "Por que entrou?": o caminho da vaga pelos critérios do dia em que chegou.
-export function Why({ job, entry }: { job: Job; entry?: Entry }) {
+export function Why({ job, entry, onClose }: { job: Job; entry?: Entry; onClose: () => void }) {
   const points = job.fit?.points ?? []
   return (
     <section id="por-que-entrou" className="why-in" aria-labelledby="why-title">
       <h2 id="why-title">Por que esta vaga entrou</h2>
+      <button className="ghost flush" onClick={onClose}>Fechar explicação</button>
       <p className="lead">{entry ? reason(entry, points)
         : job.origin === 'candidatura' ? 'Ela entrou junto com uma candidatura, sem passar pelos critérios.'
         : 'Ela entrou antes de o hub guardar o motivo, então não há caminho para mostrar.'}</p>

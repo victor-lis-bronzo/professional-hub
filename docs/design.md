@@ -62,7 +62,7 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 | Componente | Regra | Código |
 |---|---|---|
 | Topo da fila | um número grande e o que ele quer dizer | `Head` em `ui.tsx` |
-| Grupo | título com contagem; os já decididos começam fechados | `Group` em `ui.tsx` |
+| Grupo | título com contagem; o que não entra na soma começa fechado | `Group` em `ui.tsx` |
 | Linha da fila | título, empresa, local, data e nota; "sem nota" quando falta; em caramelo, o que falta saber ou o que ficou abaixo do mínimo | `Jobs.tsx`, `RowScore` |
 | A empresa | no topo da vaga: horário, benefícios e reputação, sempre com nota e texto | `CompanyCard` em `Ratings.tsx` |
 | Por que entrou? | fechado por padrão, dentro da vaga: uma frase e três passos, com as notas e os mínimos do dia da entrada | `Why.tsx` |
@@ -84,7 +84,8 @@ As duas vêm dos pacotes `@fontsource-variable` e são servidas pelo próprio hu
 
 Cinco destinos e "Mais" no computador: **Decidir**, **Candidaturas**, **Empresas**, **Critérios**, **Perfil** e **Mais** (lixeira, acesso do Claude e sair). No celular são quatro destinos mais "Mais", e **Critérios** passa para dentro de "Mais". O servidor só aparece quando está fora do ar.
 
-- **Fila:** em grupos: "Primeiro" e "Depois" (pelo tamanho da empresa), "Falta confirmar", "Abaixo do mínimo" e descartes sugeridos. Dentro de cada grupo, maior compatibilidade primeiro. Sem critério de tamanho em uso, um grupo só, "Vagas novas". No computador, a primeira já vem aberta. Com currículos prontos na fila, o grupo "Currículo pronto, falta enviar" vem primeiro; o subtítulo diz "Currículos prontos primeiro, depois a nota" no computador e, no celular, conta os currículos prontos à parte das vagas novas. Não há marca de empresa-alvo.
+- **Para decidir:** em grupos, nesta ordem: "Já tem currículo", um por tamanho de empresa (sem critério de tamanho em uso, um só, "Vagas"), "Falta saber algo", "O Claude sugere descartar", "Empresa abaixo do seu mínimo" e "Descartadas". Os dois últimos começam fechados e ficam fora da soma da aba. Dentro de cada grupo, maior compatibilidade primeiro. Aprovadas e candidatadas saem daqui e vivem em Candidaturas. No computador, a primeira já vem aberta. Não há marca de empresa-alvo.
+- **Na vaga:** a opinião do Claude ("Combina com você", "Combina em parte" ou "Combina pouco"), "A empresa" com a chave "Acompanhar esta empresa", "A vaga", o que ela pede, o texto do anúncio e a barra. "Aprovar" e "Descartar" trazem "Desfazer" no aviso; "Descartar" não pergunta o motivo.
 - **Empresas:** abas **Acompanhadas** (`#/empresas`) e **Todas** (`#/empresas/todas`); a reavaliação (`#/empresas/reavaliar`) e o alcance da busca se abrem por links em Acompanhadas. Todas pode ser filtrada por "Mostrar". A ficha (`#/empresas/ID`) tem a pesquisa da empresa, com anotações e links, e as páginas de vagas. A marca de alvo não existe.
 - **Reavaliar:** vagas com compatibilidade 7 ou mais que ficaram fora da fila por uma nota da empresa. Só eu libero uma, com o motivo, e a exceção vale só para aquela vaga. O agente nunca libera sozinho.
 - **Novas:** segunda aba de Decidir (`#/vagas/novas`), com o que o hub leu. "Cortadas" e "Dispensadas" começam fechadas. A ficha mostra só o que o anúncio diz, e "Ver de onde veio" mostra a origem de cada fato. Código: `Collected.tsx` e `FactSheet.tsx`.
@@ -94,7 +95,7 @@ Cinco destinos e "Mais" no computador: **Decidir**, **Candidaturas**, **Empresas
 - **Depois de decidir:** a próxima abre sozinha. No celular, "voltar" sempre leva à fila.
 - **Toque duplo:** por 600 ms depois que a próxima vaga aparece, Aprovar e Descartar não respondem. Em Reavaliar vale o mesmo para Manter e Liberar, também depois de Cancelar. `npm run check`, em `web/`, confere isso no Chrome com rede lenta. O mesmo comando confere que uma resposta atrasada em Critérios não mexe em outro critério aberto.
 - **Atalhos no computador:** `A` aprova e `D` descarta, fora de campos de texto e com o menu "⋯" fechado.
-- **Descartes sugeridos:** "Confirmar os N" abre a lista com os motivos e descarta só os marcados.
+- **Descartes sugeridos:** "Descartar os N" abre a lista com os motivos e descarta só os marcados. Dentro da vaga, "Manter na lista" ou "Descartar".
 - **Candidaturas:** "com você" (pendente, entrevista, oferta), "com a empresa" (enviada) e "encerradas". Uma anotação com data futura, ou uma entrevista ou teste de hoje, vira a faixa escura no topo.
 - **No celular, dentro de um item,** o menu dá lugar à barra de decisão. O botão de voltar aparece sempre, também enquanto o item carrega ou quando ele não existe mais. Se o item aberto sai da lista, a tela volta para ela.
 - **Foco:** no celular, abrir um item leva o foco ao título, e voltar, à linha de onde se saiu. Depois de uma decisão, o foco vai para o título do item que abriu. No computador, o primeiro item abre sem tirar o foco de onde está. Fechar um diálogo aberto pelo menu "⋯" volta ao botão. Código: `useItemFocus` em `nav.ts`.

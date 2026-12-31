@@ -75,10 +75,12 @@ type Job struct {
 	DiscardSuggestedReason string `json:"discard_suggested_reason,omitempty"`
 	DiscardSuggestedAt     string `json:"discard_suggested_at,omitempty"`
 	DiscardReason          string `json:"discard_reason,omitempty"`
-	CreatedAt              string `json:"created_at"`
-	UpdatedAt              string `json:"updated_at"`
-	Fit                    *Fit   `json:"fit,omitempty"` // encaixe nos critérios em uso, calculado na leitura
-	CompanyApplications    int    `json:"company_applications"`
+	// Motivo de o usuário ter liberado a vaga apesar do mínimo (BR-038); vazio = não liberada.
+	ReleaseReason       string `json:"release_reason,omitempty"`
+	CreatedAt           string `json:"created_at"`
+	UpdatedAt           string `json:"updated_at"`
+	Fit                 *Fit   `json:"fit,omitempty"` // encaixe nos critérios em uso, calculado na leitura
+	CompanyApplications int    `json:"company_applications"`
 	// PendingApplication diz que há currículo pronto esperando o usuário enviar.
 	PendingApplication bool `json:"pending_application,omitempty"`
 	// PastAttempts são as candidaturas à empresa, sem as pendentes desta vaga: o que
@@ -93,7 +95,7 @@ const pendingCount = `(SELECT COUNT(*) FROM applications p WHERE p.owner_id = j.
 const jobCols = `j.id, j.company_id, c.name, j.title, j.url, j.description, j.location, j.compat_score, j.compat_note, j.compat_origin,
 	j.quality_score, j.quality_note, j.quality_origin, j.hours_score, j.hours_note, j.hours_origin,
 	j.benefits_score, j.benefits_note, j.benefits_origin, j.company_size, c.size, j.my_score, j.my_note, j.origin, j.found_via, j.status,
-	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.created_at, j.updated_at,
+	j.discard_suggested_reason, j.discard_suggested_at, j.discard_reason, j.release_reason, j.created_at, j.updated_at,
 	` + pendingCount
 const jobFrom = ` FROM jobs j JOIN companies c ON c.owner_id = j.owner_id AND c.id = j.company_id `
 
@@ -104,7 +106,7 @@ func scanJob(s rowScanner) (Job, error) {
 	err := s.Scan(&j.ID, &j.CompanyID, &j.CompanyName, &j.Title, &j.URL, &j.Description, &j.Location, &j.CompatScore, &j.CompatNote, &j.CompatOrigin,
 		&j.QualityScore, &j.QualityNote, &j.QualityOrigin, &j.HoursScore, &j.HoursNote, &j.HoursOrigin,
 		&j.BenefitsScore, &j.BenefitsNote, &j.BenefitsOrigin, &j.CompanySize, &j.companySize, &j.MyScore, &j.MyNote, &j.Origin, &j.FoundVia, &j.Status,
-		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.CreatedAt, &j.UpdatedAt, &j.pending)
+		&j.DiscardSuggestedReason, &j.DiscardSuggestedAt, &j.DiscardReason, &j.ReleaseReason, &j.CreatedAt, &j.UpdatedAt, &j.pending)
 	j.PendingApplication = j.pending > 0
 	return j, err
 }
@@ -738,6 +740,8 @@ type JobEdit struct {
 	Description *string `json:"description"`
 	Location    *string `json:"location"`
 	CompanySize *string `json:"company_size"` // id do critério de tamanho, "outro" ou vazio
+	// DiscardReason anota o motivo depois do descarte; só vale em vaga descartada.
+	DiscardReason *string `json:"discard_reason"`
 }
 
 // UpdateJob corrige título, endereço, descrição e local de uma vaga. A situação e a
@@ -762,6 +766,14 @@ func (r *Repo) UpdateJob(ctx context.Context, id string, in JobEdit) (res JobRes
 		}
 		if in.Location != nil {
 			loc = norm.Text(*in.Location)
+		}
+		if in.DiscardReason != nil {
+			if j.Status != JobDiscarded {
+				return fmt.Errorf("%w: só vaga descartada tem motivo de descarte", ErrTransition)
+			}
+			if _, e := q.ExecContext(ctx, `UPDATE jobs SET discard_reason = ? WHERE owner_id = ? AND id = ?`, norm.Text(*in.DiscardReason), r.owner, id); e != nil {
+				return e
+			}
 		}
 		urlKey, e := norm.URLKey(rawURL)
 		if e != nil {
@@ -921,6 +933,12 @@ func (r *Repo) rate(ctx context.Context, q querier, id, kind string, v Rating, a
 		}
 		if origin == ActorUser {
 			return true, nil
+		}
+	}
+	// o usuário desfaz a exceção de um ponto da empresa: a vaga deixa de estar liberada (BR-038)
+	if actor == ActorUser && kind != RatingCompat && v.Score == nil && note == "" {
+		if _, err = q.ExecContext(ctx, `UPDATE jobs SET release_reason = '' WHERE owner_id = ? AND id = ?`, r.owner, id); err != nil {
+			return false, err
 		}
 	}
 	if note == "" {

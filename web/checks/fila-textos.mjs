@@ -1,4 +1,4 @@
-// Textos de Decidir: histórico (#140), tentativas anteriores (#141) e subtítulo da fila (#142).
+// Textos de Decidir: histórico (#140), tentativas anteriores (#141) e subtítulo da fila (#142, trocado pela tela-para-decidir).
 // Dados inventados: Empresa Aurora, Cooperativa Exemplo, example.com.
 import { withPage } from './pagina.mjs'
 
@@ -42,6 +42,8 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     for (const [to, label] of [['para_revisar', 'Para decidir'], ['aprovada', 'Aprovada'], ['descartada', 'Descartada']]) {
       events = [{ id: `e-${to}`, kind: 'status', actor: 'sistema', from: 'candidatada', to, at: now }]
       await show('comum')
+      await until(`!!document.querySelector('.read .extras')`)
+      await run(`document.querySelector('.read .extras').open = true`)
       await until(`document.querySelector('.read')?.innerText.includes('O hub corrigiu a situação da vaga')`)
       const said = await run(`document.querySelector('.read').innerText`)
       check(said.includes(`O hub corrigiu a situação da vaga para "${label}"`) && !said.includes('para para'), `${at}: histórico lê bem a correção para ${label}`)
@@ -65,22 +67,17 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
     check(one.every((t) => t.includes('Você já tentou aqui 1 vez') && !t.includes('vezes')), `${at}: uma enviada e duas pendentes: uma tentativa nos dois lugares`, one[0])
     apps = []
 
-    // subtítulo
-    const wide = width > 1000
-    const sub = async (list) => {
+    // subtítulo: o da tela-para-decidir, qualquer que seja a fila
+    for (const [name, list] of [
+      ['por tamanho', [sized]],
+      ['com sugestão', [plain, suggested]],
+      ['com currículo pronto', [ready, other, plain]],
+    ]) {
       jobs = list
       await open('#/vagas')
       await until(`document.querySelectorAll('.queue .row').length === ${list.length}`)
-      return run(`document.querySelector('.head p').innerText`)
-    }
-    for (const [name, list, desktop, phone] of [
-      ['sem prontos, por tamanho', [sized], 'Por tamanho da empresa, depois a nota', '1 vaga nova, 0 descartes'],
-      ['sem prontos nem tamanho', [plain, suggested], 'Maior compatibilidade primeiro', '1 vaga nova, 1 descarte'],
-      ['prontos e comuns', [ready, other, plain], 'Currículos prontos primeiro, depois a nota', '1 currículo pronto, 2 vagas novas, 0 descartes'],
-      ['prontos e tamanho', [ready, sized], 'Currículos prontos primeiro, depois a nota', '1 currículo pronto, 1 vaga nova, 0 descartes'],
-    ]) {
-      const got = await sub(list)
-      check(got === (wide ? desktop : phone), `${at}: subtítulo ${name}`, got)
+      const got = await run(`document.querySelector('.head').innerText.replace(/\\s+/g, ' ')`)
+      check(got.includes(`${list.length} para decidir`) && got.includes('O Claude leu e deu nota. Falta você'), `${at}: subtítulo ${name}`, got)
     }
   }
 })

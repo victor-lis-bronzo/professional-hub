@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "check": "node checks/decisao-repetida.mjs && node checks/criterios.mjs && node checks/empresas-vaga.mjs && node checks/empresas-lista.mjs && node checks/empresas-detalhe.mjs && node checks/reavaliar.mjs && node checks/watchlist.mjs && node checks/fontes.mjs && node checks/fila-textos.mjs && node checks/candidaturas.mjs && node checks/curriculo-pronto.mjs && node checks/falhas.mjs && node checks/foco.mjs && node checks/coletadas.mjs && node checks/cobertura.mjs && node checks/empresas-adicionar.mjs && node checks/empresas-pesquisa.mjs && node checks/empresas-observar.mjs && node checks/enderecos.mjs && node checks/palavras.mjs",
+    "check": "node checks/decisao-repetida.mjs && node checks/decidir.mjs && node checks/criterios.mjs && node checks/empresas-vaga.mjs && node checks/empresas-lista.mjs && node checks/empresas-detalhe.mjs && node checks/reavaliar.mjs && node checks/watchlist.mjs && node checks/fontes.mjs && node checks/fila-textos.mjs && node checks/candidaturas.mjs && node checks/curriculo-pronto.mjs && node checks/falhas.mjs && node checks/foco.mjs && node checks/coletadas.mjs && node checks/cobertura.mjs && node checks/empresas-adicionar.mjs && node checks/empresas-pesquisa.mjs && node checks/empresas-observar.mjs && node checks/enderecos.mjs && node checks/palavras.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
