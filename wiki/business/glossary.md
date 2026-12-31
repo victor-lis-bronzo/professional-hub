@@ -28,7 +28,7 @@ updated: 2026-12-31
 | Dúvida do agente | Pergunta que o agente deixa para o usuário quando não deve mudar o perfil sozinho. | — | "O fechamento caiu para 5 ou para 8 minutos?" |
 | Empresa | Organização que oferece uma ou mais vagas. | ~~empregador~~ | Empresa Exemplo Ltda. |
 | Empresa acompanhada | Empresa cujas páginas de vagas são lidas a pedido do usuário: todo dia pelo hub ou, quando ele não consegue, pelo agente quando o usuário chama. Nome novo de **empresa observada**. | Empresa sugerida | A Empresa Exemplo é acompanhada. |
-| Empresa observada | Empresa cujas fontes de vagas o hub acompanha a pedido do usuário. | — | A Empresa Exemplo é observada, com prioridade alta. |
+| Empresa observada | Empresa cujas fontes de vagas o hub acompanha a pedido do usuário. | — | A Empresa Exemplo é observada: o hub lê as páginas de vagas dela uma vez por dia. |
 | Empresa sugerida | Empresa que o agente achou e que o usuário ainda não escolheu. | Empresa acompanhada | A Oficina Exemplo está sugerida. |
 | Exceção da vaga | Nota própria de horário, benefícios ou reputação aplicada a uma única vaga, com evidência daquele time, sem mudar a nota da empresa. | Nota da empresa | A vaga do time de plataforma recebeu exceção de horário 9. |
 | Falta confirmar | Grupo das vagas em que falta saber um dado: contrato, nível, local, tamanho da empresa ou um dos três pontos. Fica depois das que passaram. | Descarte sugerido | A vaga está em "Falta confirmar" porque ninguém fala do horário. |

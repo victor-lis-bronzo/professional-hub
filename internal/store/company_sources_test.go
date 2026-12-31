@@ -51,69 +51,49 @@ func TestSourceStatus(t *testing.T) {
 	}
 
 	cases := []struct {
-		name     string
-		src      CompanySource
-		priority string
-		want     string
+		name string
+		src  CompanySource
+		want string
 	}{
 		{
-			name:     "sem_adaptador for pagina even with error",
-			src:      CompanySource{Platform: SourcePlatformPage, LastResult: SourceResultError},
-			priority: WatchPriorityHigh,
-			want:     SourceStatusNoAdapter,
+			name: "sem_adaptador for pagina even with error",
+			src:  CompanySource{Platform: SourcePlatformPage, LastResult: SourceResultError},
+			want: SourceStatusNoAdapter,
 		},
 		{
-			name:     "com_erro overrides vazia_suspeita and vencida",
-			src:      CompanySource{Platform: SourcePlatformGreenhouse, LastResult: SourceResultError, LastCount: 0, UsualCount: 5, LastCheckedAt: ts(100 * time.Hour)},
-			priority: WatchPriorityHigh,
-			want:     SourceStatusError,
+			name: "com_erro overrides vazia_suspeita and vencida",
+			src:  CompanySource{Platform: SourcePlatformGreenhouse, LastResult: SourceResultError, LastCount: 0, UsualCount: 5, LastCheckedAt: ts(100 * time.Hour)},
+			want: SourceStatusError,
 		},
 		{
-			name:     "vazia_suspeita when last 0 and usual >= 3",
-			src:      CompanySource{Platform: SourcePlatformLever, LastResult: SourceResultOK, LastCount: 0, UsualCount: 3, LastCheckedAt: ts(1 * time.Hour)},
-			priority: WatchPriorityNormal,
-			want:     SourceStatusSuspiciousEmpty,
+			name: "vazia_suspeita when last 0 and usual >= 3",
+			src:  CompanySource{Platform: SourcePlatformLever, LastResult: SourceResultOK, LastCount: 0, UsualCount: 3, LastCheckedAt: ts(1 * time.Hour)},
+			want: SourceStatusSuspiciousEmpty,
 		},
 		{
-			name:     "zero is em_dia when usual < 3",
-			src:      CompanySource{Platform: SourcePlatformAshby, LastResult: SourceResultOK, LastCount: 0, UsualCount: 2, LastCheckedAt: ts(1 * time.Hour)},
-			priority: WatchPriorityNormal,
-			want:     SourceStatusUpToDate,
+			name: "zero is em_dia when usual < 3",
+			src:  CompanySource{Platform: SourcePlatformAshby, LastResult: SourceResultOK, LastCount: 0, UsualCount: 2, LastCheckedAt: ts(1 * time.Hour)},
+			want: SourceStatusUpToDate,
 		},
 		{
-			name:     "vencida when never checked",
-			src:      CompanySource{Platform: SourcePlatformGreenhouse},
-			priority: WatchPriorityNormal,
-			want:     SourceStatusOverdue,
+			name: "vencida when never checked",
+			src:  CompanySource{Platform: SourcePlatformGreenhouse},
+			want: SourceStatusOverdue,
 		},
 		{
-			name:     "vencida for alta after 24h",
-			src:      CompanySource{Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 4, UsualCount: 4, LastCheckedAt: ts(24*time.Hour + time.Minute)},
-			priority: WatchPriorityHigh,
-			want:     SourceStatusOverdue,
+			name: "vencida after 25h",
+			src:  CompanySource{Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 4, UsualCount: 4, LastCheckedAt: ts(25*time.Hour + time.Minute)},
+			want: SourceStatusOverdue,
 		},
 		{
-			name:     "em_dia for alta within 24h",
-			src:      CompanySource{Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 4, UsualCount: 4, LastCheckedAt: ts(24 * time.Hour)},
-			priority: WatchPriorityHigh,
-			want:     SourceStatusUpToDate,
-		},
-		{
-			name:     "vencida for normal after 72h",
-			src:      CompanySource{Platform: SourcePlatformLever, LastResult: SourceResultOK, LastCount: 4, UsualCount: 4, LastCheckedAt: ts(72*time.Hour + time.Minute)},
-			priority: WatchPriorityNormal,
-			want:     SourceStatusOverdue,
-		},
-		{
-			name:     "em_dia for normal within 72h",
-			src:      CompanySource{Platform: SourcePlatformLever, LastResult: SourceResultOK, LastCount: 4, UsualCount: 4, LastCheckedAt: ts(72 * time.Hour)},
-			priority: WatchPriorityNormal,
-			want:     SourceStatusUpToDate,
+			name: "em_dia within 25h",
+			src:  CompanySource{Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 4, UsualCount: 4, LastCheckedAt: ts(25 * time.Hour)},
+			want: SourceStatusUpToDate,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := SourceStatus(tc.src, tc.priority, now); got != tc.want {
+			if got := SourceStatus(tc.src, now); got != tc.want {
 				t.Errorf("SourceStatus() = %q, quer %q", got, tc.want)
 			}
 		})
@@ -125,24 +105,23 @@ func TestCompanyWatchStatus(t *testing.T) {
 	fresh := now.Add(-1 * time.Hour).UTC().Format("2006-01-02T15:04:05.000Z")
 
 	cases := []struct {
-		name     string
-		watched  bool
-		priority string
-		sources  []CompanySource
-		want     string
+		name    string
+		watched bool
+		sources []CompanySource
+		want    string
 	}{
-		{"not watched", false, WatchPriorityNormal, nil, ""},
-		{"watched without sources", true, WatchPriorityNormal, nil, SourceStatusNoSource},
-		{"watched with only inactive source", true, WatchPriorityNormal, []CompanySource{{Active: false, Platform: SourcePlatformGreenhouse, LastCheckedAt: fresh}}, SourceStatusNoSource},
-		{"watched with active ok source", true, WatchPriorityNormal, []CompanySource{{Active: true, Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 5, UsualCount: 5, LastCheckedAt: fresh}}, SourceStatusUpToDate},
-		{"worst active status wins", true, WatchPriorityHigh, []CompanySource{
+		{"not watched", false, nil, ""},
+		{"watched without sources", true, nil, SourceStatusNoSource},
+		{"watched with only inactive source", true, []CompanySource{{Active: false, Platform: SourcePlatformGreenhouse, LastCheckedAt: fresh}}, SourceStatusNoSource},
+		{"watched with active ok source", true, []CompanySource{{Active: true, Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 5, UsualCount: 5, LastCheckedAt: fresh}}, SourceStatusUpToDate},
+		{"worst active status wins", true, []CompanySource{
 			{Active: true, Platform: SourcePlatformGreenhouse, LastResult: SourceResultOK, LastCount: 5, UsualCount: 5, LastCheckedAt: fresh},
 			{Active: true, Platform: SourcePlatformLever, LastResult: SourceResultError, LastCheckedAt: fresh},
 		}, SourceStatusError},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := CompanyWatchStatus(tc.watched, tc.priority, tc.sources, now); got != tc.want {
+			if got := CompanyWatchStatus(tc.watched, tc.sources, now); got != tc.want {
 				t.Errorf("CompanyWatchStatus() = %q, quer %q", got, tc.want)
 			}
 		})
@@ -156,25 +135,16 @@ func TestCompanySourcesUsualCountAndValidation(t *testing.T) {
 
 	j := mustJob(t, s.r, JobInput{Title: "Dev Go", URL: "https://vagas.example.com/aurora/1", CompanyName: "Empresa Aurora"}).Job
 
-	// Padrão ao criar empresa: não observada, prioridade normal.
+	// Padrão ao criar empresa: não observada.
 	c, err := s.r.GetCompany(ctx, j.CompanyID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Watched || c.WatchPriority != WatchPriorityNormal {
-		t.Fatalf("unexpected default watch state: watched=%v priority=%q", c.Watched, c.WatchPriority)
+	if c.Watched {
+		t.Fatal("unexpected default watch state: watched")
 	}
-
-	c, err = s.r.SetCompanyWatch(ctx, j.CompanyID, true, WatchPriorityHigh, ActorUser)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !c.Watched || c.WatchPriority != WatchPriorityHigh {
-		t.Fatalf("expected watched=true priority=alta, got watched=%v priority=%q", c.Watched, c.WatchPriority)
-	}
-
-	if _, err := s.r.SetCompanyWatch(ctx, j.CompanyID, true, "urgente", ActorUser); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("expected ErrInvalid for bad priority, got %v", err)
+	if c, err = s.r.SetCompanyWatch(ctx, j.CompanyID, true, ActorUser); err != nil || !c.Watched {
+		t.Fatalf("expected watched=true, got %+v %v", c, err)
 	}
 
 	// Rejeita http.
@@ -210,8 +180,8 @@ func TestCompanySourcesUsualCountAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if src.LastCount != 0 || src.UsualCount != 5 || SourceStatus(src, WatchPriorityHigh, now) != SourceStatusSuspiciousEmpty {
-		t.Fatalf("after suspicious ok(0): %+v status=%q", src, SourceStatus(src, WatchPriorityHigh, now))
+	if src.LastCount != 0 || src.UsualCount != 5 || SourceStatus(src, now) != SourceStatusSuspiciousEmpty {
+		t.Fatalf("after suspicious ok(0): %+v status=%q", src, SourceStatus(src, now))
 	}
 
 	// Check 3: erro -> preserva last_count e usual_count.
@@ -220,8 +190,8 @@ func TestCompanySourcesUsualCountAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if src.LastResult != SourceResultError || src.ErrorText != "tempo esgotado" || src.UsualCount != 5 || SourceStatus(src, WatchPriorityHigh, now) != SourceStatusError {
-		t.Fatalf("after error: %+v status=%q", src, SourceStatus(src, WatchPriorityHigh, now))
+	if src.LastResult != SourceResultError || src.ErrorText != "tempo esgotado" || src.UsualCount != 5 || SourceStatus(src, now) != SourceStatusError {
+		t.Fatalf("after error: %+v status=%q", src, SourceStatus(src, now))
 	}
 
 	// Check 4: volta com 2 vagas -> usual_count = 2; depois zero deixa de ser suspeito.
@@ -237,8 +207,8 @@ func TestCompanySourcesUsualCountAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if src.LastCount != 0 || src.UsualCount != 0 || SourceStatus(src, WatchPriorityHigh, now) != SourceStatusUpToDate {
-		t.Fatalf("after non-suspicious ok(0): %+v status=%q", src, SourceStatus(src, WatchPriorityHigh, now))
+	if src.LastCount != 0 || src.UsualCount != 0 || SourceStatus(src, now) != SourceStatusUpToDate {
+		t.Fatalf("after non-suspicious ok(0): %+v status=%q", src, SourceStatus(src, now))
 	}
 }
 
@@ -289,7 +259,7 @@ func TestCompanySourcesOwnerIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := other.SetCompanyWatch(ctx, j.CompanyID, true, WatchPriorityHigh, ActorUser); !errors.Is(err, ErrNotFound) {
+	if _, err := other.SetCompanyWatch(ctx, j.CompanyID, true, ActorUser); !errors.Is(err, ErrNotFound) {
 		t.Errorf("other.SetCompanyWatch: got %v, want ErrNotFound", err)
 	}
 	if _, err := other.AddCompanySource(ctx, j.CompanyID, "https://jobs.lever.co/aurora", ActorUser); !errors.Is(err, ErrNotFound) {
@@ -319,18 +289,18 @@ func TestCompanySourcesOwnerIsolation(t *testing.T) {
 func TestAutorDaWatchlist(t *testing.T) {
 	s := newScene(t)
 	j := mustJob(t, s.r, JobInput{Title: "Dev Go", URL: "https://careers.example.com/1", CompanyName: "Empresa Aurora"}).Job
-	watch := func(watched bool, priority, actor, wantPriority, wantActor string) {
+	watch := func(watched bool, actor, wantActor string) {
 		t.Helper()
-		c, err := s.r.SetCompanyWatch(ctx, j.CompanyID, watched, priority, actor)
-		if err != nil || c.Watched != watched || c.WatchPriority != wantPriority || c.WatchChangedBy != wantActor {
-			t.Errorf("SetCompanyWatch(%v, %q, %q) = %+v, %v", watched, priority, actor, c, err)
+		c, err := s.r.SetCompanyWatch(ctx, j.CompanyID, watched, actor)
+		if err != nil || c.Watched != watched || c.WatchChangedBy != wantActor {
+			t.Errorf("SetCompanyWatch(%v, %q) = %+v, %v", watched, actor, c, err)
 		}
 	}
-	watch(true, WatchPriorityHigh, ActorUser, WatchPriorityHigh, ActorUser)
-	watch(true, "", ActorAgent, WatchPriorityHigh, ActorUser) // nada mudou: o autor fica
-	watch(true, WatchPriorityNormal, ActorAgent, WatchPriorityNormal, ActorAgent)
-	watch(false, "", ActorUser, WatchPriorityNormal, ActorUser)
-	if _, err := s.r.SetCompanyWatch(ctx, j.CompanyID, true, "", "outro"); !errors.Is(err, ErrInvalid) {
+	watch(true, ActorUser, ActorUser)
+	watch(true, ActorAgent, ActorUser) // nada mudou: o autor fica
+	watch(false, ActorAgent, ActorAgent)
+	watch(false, ActorUser, ActorAgent)
+	if _, err := s.r.SetCompanyWatch(ctx, j.CompanyID, true, "outro"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("autor inválido: %v", err)
 	}
 
@@ -364,7 +334,7 @@ func TestTotaisSoContamEmpresasObservadas(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, watched := range []bool{false, true} {
-		if _, err := r.SetCompanyWatch(ctx, id, watched, "", ActorUser); err != nil {
+		if _, err := r.SetCompanyWatch(ctx, id, watched, ActorUser); err != nil {
 			t.Fatal(err)
 		}
 		want := WatchlistTotals{}

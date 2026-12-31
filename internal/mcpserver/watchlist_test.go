@@ -12,7 +12,7 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
-func seedWatchlistCompany(t *testing.T, r *store.Repo, name, url, priority string) (store.Company, store.CompanySource) {
+func seedWatchlistCompany(t *testing.T, r *store.Repo, name, url string) (store.Company, store.CompanySource) {
 	t.Helper()
 	j, err := r.CreateJob(ctx, store.JobInput{
 		Title:       "Dev Go",
@@ -23,7 +23,7 @@ func seedWatchlistCompany(t *testing.T, r *store.Repo, name, url, priority strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := r.SetCompanyWatch(ctx, j.Company.ID, true, priority, store.ActorUser)
+	c, err := r.SetCompanyWatch(ctx, j.Company.ID, true, store.ActorUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,32 +41,30 @@ func TestConsultarWatchlistOnlyDueAndOrder(t *testing.T) {
 	e.st.SetClock(func() time.Time { return now })
 	r := e.st.ForOwner("dono-1")
 
-	_, highUpToDate := seedWatchlistCompany(t, r, "Empresa Aurora", "https://boards.greenhouse.io/aurora", store.WatchPriorityHigh)
-	_, highOverdue := seedWatchlistCompany(t, r, "Empresa Brisa", "https://jobs.lever.co/brisa", store.WatchPriorityHigh)
-	_, normalUpToDate := seedWatchlistCompany(t, r, "Empresa Mirante", "https://jobs.ashbyhq.com/mirante", store.WatchPriorityNormal)
-	_, normalOverdue := seedWatchlistCompany(t, r, "Empresa Horizonte", "https://boards.greenhouse.io/horizonte", store.WatchPriorityNormal)
-	_, highNever := seedWatchlistCompany(t, r, "Empresa Solis", "https://jobs.lever.co/solis", store.WatchPriorityHigh)
+	seed := func(name, url string) store.CompanySource {
+		_, src := seedWatchlistCompany(t, r, name, url)
+		return src
+	}
+	fresh := seed("Empresa Aurora", "https://boards.greenhouse.io/aurora")
+	old26 := seed("Empresa Brisa", "https://jobs.lever.co/brisa")
+	old48 := seed("Empresa Mirante", "https://jobs.ashbyhq.com/mirante")
+	old73 := seed("Empresa Horizonte", "https://boards.greenhouse.io/horizonte")
+	never := seed("Empresa Solis", "https://jobs.lever.co/solis")
 
-	// Verificações antigas (vencidas).
-	e.st.SetClock(func() time.Time { return now.Add(-25 * time.Hour) })
-	e.mustCall(t, "registrar_verificacao_fonte", map[string]any{"source_id": highOverdue.ID, "result": "ok", "count": 4})
-
-	e.st.SetClock(func() time.Time { return now.Add(-73 * time.Hour) })
-	e.mustCall(t, "registrar_verificacao_fonte", map[string]any{"source_id": normalOverdue.ID, "result": "ok", "count": 2})
-
-	// Verificações recentes (em dia).
-	e.st.SetClock(func() time.Time { return now.Add(-2 * time.Hour) })
-	e.mustCall(t, "registrar_verificacao_fonte", map[string]any{"source_id": highUpToDate.ID, "result": "ok", "count": 5})
-
-	e.st.SetClock(func() time.Time { return now.Add(-48 * time.Hour) })
-	e.mustCall(t, "registrar_verificacao_fonte", map[string]any{"source_id": normalUpToDate.ID, "result": "ok", "count": 3})
+	for _, check := range []struct {
+		src   store.CompanySource
+		hours time.Duration
+	}{{fresh, 2}, {old26, 26}, {old48, 48}, {old73, 73}} {
+		e.st.SetClock(func() time.Time { return now.Add(-check.hours * time.Hour) })
+		e.mustCall(t, "registrar_verificacao_fonte", map[string]any{"source_id": check.src.ID, "result": "ok", "count": 4})
+	}
 
 	// Volta para now.
 	e.st.SetClock(func() time.Time { return now })
 
 	all := e.mustCall(t, "consultar_watchlist", map[string]any{})
 	allSources := all["sources"].([]any)
-	wantAllOrder := []string{highNever.ID, highOverdue.ID, highUpToDate.ID, normalOverdue.ID, normalUpToDate.ID}
+	wantAllOrder := []string{never.ID, old73.ID, old48.ID, old26.ID, fresh.ID}
 	if len(allSources) != len(wantAllOrder) {
 		t.Fatalf("esperava %d fontes, veio %d: %v", len(wantAllOrder), len(allSources), allSources)
 	}
@@ -79,7 +77,7 @@ func TestConsultarWatchlistOnlyDueAndOrder(t *testing.T) {
 
 	due := e.mustCall(t, "consultar_watchlist", map[string]any{"only_due": true})
 	dueSources := due["sources"].([]any)
-	wantDueOrder := []string{highNever.ID, highOverdue.ID, normalOverdue.ID}
+	wantDueOrder := []string{never.ID, old73.ID, old48.ID, old26.ID}
 	if len(dueSources) != len(wantDueOrder) {
 		t.Fatalf("only_due: esperava %d fontes, veio %d: %v", len(wantDueOrder), len(dueSources), dueSources)
 	}
@@ -101,7 +99,7 @@ func TestFailedCheckKeepsSourceDueAndComErro(t *testing.T) {
 	e.st.SetClock(func() time.Time { return now })
 	r := e.st.ForOwner("dono-1")
 
-	_, src := seedWatchlistCompany(t, r, "Empresa Aurora", "https://boards.greenhouse.io/aurora", store.WatchPriorityNormal)
+	_, src := seedWatchlistCompany(t, r, "Empresa Aurora", "https://boards.greenhouse.io/aurora")
 
 	// Primeiro ok para garantir que está em dia.
 	e.mustCall(t, "registrar_verificacao_fonte", map[string]any{"source_id": src.ID, "result": "ok", "count": 4})
@@ -110,7 +108,7 @@ func TestFailedCheckKeepsSourceDueAndComErro(t *testing.T) {
 		t.Fatalf("depois de ok não deveria estar vencida: %v", due)
 	}
 
-	// Agora falha logo em seguida (ainda dentro da janela de 72h).
+	// Agora falha logo em seguida (ainda dentro do prazo).
 	e.st.SetClock(func() time.Time { return now.Add(time.Minute) })
 	out := e.mustCall(t, "registrar_verificacao_fonte", map[string]any{
 		"source_id":  src.ID,
@@ -170,7 +168,7 @@ func TestSugerirFonteHiddenUntilUserActivates(t *testing.T) {
 	}
 
 	// Usuário observa a empresa e ativa a fonte.
-	if _, err := r.SetCompanyWatch(ctx, j.Company.ID, true, "", store.ActorUser); err != nil {
+	if _, err := r.SetCompanyWatch(ctx, j.Company.ID, true, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.SetCompanySourceActive(ctx, srcID, true, store.ActorUser); err != nil {
@@ -200,7 +198,8 @@ func TestAgenteCuidaDaWatchlistAPedido(t *testing.T) {
 	}
 
 	c := e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true, "priority": "alta"})
-	if c["watched"] != true || c["watch_priority"] != "alta" || c["watch_changed_by"] != store.ActorAgent {
+	// um cliente antigo ainda manda priority: é ignorada e não volta
+	if _, has := c["watch_priority"]; has || c["watched"] != true || c["watch_changed_by"] != store.ActorAgent {
 		t.Fatalf("observar_empresa: %v", c)
 	}
 	e.mustCall(t, "sugerir_fonte", map[string]any{"company_id": cid, "url": "https://boards.greenhouse.io/aurora"})
@@ -222,15 +221,12 @@ func TestAgenteCuidaDaWatchlistAPedido(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("watchlist: %v", got)
 	}
-	if w := got[0].(map[string]any); w["id"] != id || w["watched"] != true || w["watch_priority"] != "alta" || w["active_changed_by"] != store.ActorAgent {
+	w := got[0].(map[string]any)
+	if _, has := w["watch_priority"]; has || w["id"] != id || w["watched"] != true || w["active_changed_by"] != store.ActorAgent {
 		t.Errorf("entrada da watchlist: %v", w)
 	}
 
-	// prioridade omitida não rebaixa a empresa
-	if c = e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true}); c["watch_priority"] != "alta" {
-		t.Errorf("prioridade omitida mudou a atual: %v", c)
-	}
-	if c = e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": false}); c["watched"] != false {
+	if c = e.mustCall(t, "observar_empresa", map[string]any{"company_id": cid, "watched": false, "priority": "urgente"}); c["watched"] != false {
 		t.Errorf("parar de observar: %v", c)
 	}
 	// parar de observar basta: a fonte continua ativa, mas ninguém a visita
@@ -246,16 +242,13 @@ func TestAgenteCuidaDaWatchlistAPedido(t *testing.T) {
 		t.Errorf("fonte desativada na watchlist: %v", got)
 	}
 
-	// esquecer o valor não pode desligar nada, e prioridade desconhecida é recusada
+	// esquecer o valor não pode desligar nada
 	for name, args := range map[string]map[string]any{
 		"observar_empresa": {"company_id": cid}, "ativar_fonte": {"source_id": id},
 	} {
 		if res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args}); err == nil && !res.IsError {
 			t.Errorf("%s sem o valor obrigatório deveria falhar", name)
 		}
-	}
-	if _, msg := e.call(t, "observar_empresa", map[string]any{"company_id": cid, "watched": true, "priority": "urgente"}); !strings.Contains(msg, "inválida") {
-		t.Errorf("prioridade inválida: %q", msg)
 	}
 }
 

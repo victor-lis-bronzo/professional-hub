@@ -62,7 +62,16 @@ var (
 	ErrPlatform   = errors.New("plataforma sem leitor")
 )
 
-type adapter func(ctx context.Context, c *Client, s Source) ([]Posting, error)
+// Reading é uma leitura da fonte. Sem prova de que a lista acabou, Complete é falso e
+// Reason diz por quê. Announced é quantas vagas a página anuncia; 0, não se sabe.
+type Reading struct {
+	Postings  []Posting
+	Complete  bool
+	Announced int
+	Reason    string
+}
+
+type adapter func(ctx context.Context, c *Client, s Source) (Reading, error)
 
 var adapters = map[string]adapter{
 	Greenhouse: fetchGreenhouse,
@@ -70,23 +79,23 @@ var adapters = map[string]adapter{
 	Ashby:      fetchAshby,
 }
 
-// Fetch lê todas as vagas publicadas na fonte. Ou devolve a lista inteira, ou um erro:
-// nunca uma parte.
-func (c *Client) Fetch(ctx context.Context, s Source) ([]Posting, error) {
+// Fetch lê as vagas publicadas na fonte. Resposta que falha, cortada ou fora do formato é
+// erro; resposta boa que não prova o fim da lista é uma leitura incompleta.
+func (c *Client) Fetch(ctx context.Context, s Source) (Reading, error) {
 	fetch, ok := adapters[s.Platform]
 	if !ok {
-		return nil, ErrPlatform
+		return Reading{}, ErrPlatform
 	}
 	if !validIdentifier.MatchString(s.Identifier) {
-		return nil, ErrIdentifier
+		return Reading{}, ErrIdentifier
 	}
 	out, err := fetch(ctx, c, s)
 	if err != nil {
-		return nil, err
+		return Reading{}, err
 	}
-	for _, p := range out {
+	for _, p := range out.Postings {
 		if err := p.check(); err != nil {
-			return nil, err
+			return Reading{}, err
 		}
 	}
 	return out, nil

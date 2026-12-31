@@ -31,7 +31,7 @@ const source = (id, status, more = {}) => ({ id, company_id: 'c', url: 'https://
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/collected') return send(200, { items })
-  if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, watch_priority: 'alta', status: 'em_dia', sources }], totals: {} })
+  if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources }], totals: {} })
   const m = path.match(/^\/collected\/(\w+)(?:\/(\w+))?$/)
   if (m) {
     const it = items.find((i) => i.id === m[1])
@@ -172,4 +172,11 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await open('#/vagas/coletadas')
   await until(`document.querySelector('.empty')?.innerText.includes('problema')`)
   check(await text('.empty') === 'Nenhuma vaga nova. 2 fontes lidas, 1 com problema.', 'vazio não esconde a fonte com problema', await text('.empty'))
+
+  // leitura pela metade: as vagas contam, e o topo diz que não veio tudo (BR-051)
+  sources = [source('s-1', 'parcial', { last_result: 'parcial', collect_failed: true, last_count: 40 })]
+  await open('#/empresas')
+  await open('#/vagas/coletadas')
+  await until(`document.querySelector('.head')?.innerText.includes('pela metade')`)
+  check((await text('.head')).includes('40 lidas hoje em 1 fonte, 1 pela metade'), 'topo não apresenta a leitura pela metade como completa', await text('.head'))
 })

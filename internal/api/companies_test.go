@@ -373,7 +373,7 @@ func TestMergeCompaniesAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := alice.SetCompanyWatch(t.Context(), dropCo.Company.ID, true, "", store.ActorUser); err != nil {
+	if _, err := alice.SetCompanyWatch(t.Context(), dropCo.Company.ID, true, store.ActorUser); err != nil {
 		t.Fatal(err)
 	}
 	bobCo, err := bob.CreateJob(t.Context(), store.JobInput{

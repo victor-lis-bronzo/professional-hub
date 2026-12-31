@@ -14,7 +14,7 @@ const collectedText = "Trabalho remoto. Contrato CLT. Go e SQL."
 func collect(t *testing.T, e *env, jobs ...store.CollectedJob) store.CompanySource {
 	t.Helper()
 	r := e.st.ForOwner("dono-1")
-	_, src := seedWatchlistCompany(t, r, "Empresa Aurora", "https://boards.greenhouse.io/aurora", store.WatchPriorityHigh)
+	_, src := seedWatchlistCompany(t, r, "Empresa Aurora", "https://boards.greenhouse.io/aurora")
 	if err := r.RecordCollection(ctx, src.ID, len(jobs), jobs); err != nil {
 		t.Fatal(err)
 	}

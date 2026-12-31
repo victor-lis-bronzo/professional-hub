@@ -1,7 +1,7 @@
 ---
 title: "Nunca mostrar uma leitura parcial como completa"
 type: task
-status: planned
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 206
@@ -20,13 +20,16 @@ Peça 2.7 de [[plano-da-busca]], issue #206. A issue tem o passo a passo e o con
 Especificação: [[br-051-leitura-incompleta-nao-parece-completa]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-051/E1`: Dado que a página da Empresa Exemplo anuncia 60 vagas, quando o hub consegue ler 40, então a leitura aparece como "pela metade", com "Li 40 vagas, mas a página tem mais".
-- `BR-051/E2`: Dado que a página não informa quantas vagas tem e o hub não achou o fim da lista, quando a leitura termina, então ela aparece como "pela metade".
-- `BR-051/E3`: Dado que a página informa 12 vagas e o hub leu 12, quando a leitura termina, então ela aparece como completa.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-051/E1` | internal/collector/collector_test.go | green | situação e contagens |
+| `BR-051/E1` | web/checks/watchlist.mjs | green | o texto na tela |
+| `BR-051/E2` | internal/collector/collector_test.go | green | |
+| `BR-051/E3` | internal/collector/collector_test.go | green | |
 
 ## Arquivos previstos
 - `internal/collector/collector.go`

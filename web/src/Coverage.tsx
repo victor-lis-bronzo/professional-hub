@@ -33,7 +33,9 @@ function problemText(p: CoverageProblem): string {
   if (p.status === 'sem_adaptador') return 'Sem adaptador'
   if (p.status === 'vazia_suspeita') return 'Vazia suspeita'
   if (p.status === 'com_erro') return `Com erro na última verificação, ${checkTime(p.last_checked_at)}`
-  return p.last_checked_at ? 'Verificação atrasada' : 'Ainda não verificada'
+  if (p.status === 'parcial') return `Leitura pela metade, ${checkTime(p.last_checked_at)}`
+  if (p.status === 'vencida') return p.last_checked_at ? 'Verificação atrasada' : 'Ainda não verificada'
+  return 'Situação desconhecida'
 }
 
 // Cobertura (#/empresas/cobertura): mostra se o coletor está perdendo vagas.

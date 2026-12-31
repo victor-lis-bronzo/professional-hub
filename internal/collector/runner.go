@@ -13,12 +13,12 @@ import (
 
 // Runner lê as fontes, uma de cada vez, e guarda o resultado na camada de dados.
 type Runner struct {
-	fetch func(context.Context, Source) ([]Posting, error)
+	fetch func(context.Context, Source) (Reading, error)
 	turn  chan struct{} // uma leitura por vez no processo: cada uma ocupa memória
 }
 
 // NewRunner recebe Client.Fetch; os testes passam outra função.
-func NewRunner(fetch func(context.Context, Source) ([]Posting, error)) *Runner {
+func NewRunner(fetch func(context.Context, Source) (Reading, error)) *Runner {
 	return &Runner{fetch: fetch, turn: make(chan struct{}, 1)}
 }
 
@@ -67,12 +67,12 @@ func (r *Runner) Check(ctx context.Context, repo *store.Repo, sourceID string) (
 	case !src.Active:
 		return none, fmt.Errorf("%w: ative a fonte antes de verificar", store.ErrInvalid)
 	}
-	postings, err := r.read(ctx, NewSource(src.Platform, src.Identifier, src.URL))
+	reading, err := r.read(ctx, NewSource(src.Platform, src.Identifier, src.URL))
 	if ctx.Err() != nil {
 		return none, ctx.Err() // quem pediu desistiu; a fonte não tem culpa
 	}
 	if err == nil {
-		err = r.save(ctx, repo, src.ID, postings)
+		err = r.save(ctx, repo, src.ID, reading)
 		if err != nil && !errors.Is(err, store.ErrInvalid) {
 			return none, err
 		}
@@ -85,21 +85,21 @@ func (r *Runner) Check(ctx context.Context, repo *store.Repo, sourceID string) (
 	return repo.GetWatchlistSource(ctx, src.ID)
 }
 
-// Test diz a plataforma de um endereço e quantas vagas ela publica, sem guardar nada. Na
-// página própria não há o que contar.
-func (r *Runner) Test(ctx context.Context, url string) (platform string, count int, err error) {
+// Test diz a plataforma de um endereço, quantas vagas foram lidas e se a lista veio inteira,
+// sem guardar nada. Na página própria não há o que contar.
+func (r *Runner) Test(ctx context.Context, url string) (platform string, count int, complete bool, err error) {
 	platform, identifier := store.DetectSourcePlatform(url)
 	if platform == store.SourcePlatformPage {
-		return platform, 0, nil
+		return platform, 0, false, nil
 	}
-	postings, err := r.read(ctx, NewSource(platform, identifier, url))
-	return platform, len(postings), err
+	reading, err := r.read(ctx, NewSource(platform, identifier, url))
+	return platform, len(reading.Postings), reading.Complete, err
 }
 
-func (r *Runner) read(ctx context.Context, s Source) ([]Posting, error) {
+func (r *Runner) read(ctx context.Context, s Source) (Reading, error) {
 	select {
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return Reading{}, ctx.Err()
 	case r.turn <- struct{}{}:
 	}
 	defer func() { <-r.turn }()
@@ -108,7 +108,8 @@ func (r *Runner) read(ctx context.Context, s Source) ([]Posting, error) {
 
 // save guarda as vagas que o hub ainda não conhece. A ficha é montada só para elas, e fora
 // da transação.
-func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, postings []Posting) error {
+func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, reading Reading) error {
+	postings := reading.Postings
 	urls := make([]string, len(postings))
 	for i, p := range postings {
 		urls[i] = p.URL
@@ -134,6 +135,10 @@ func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, po
 		}
 		jobs = append(jobs, store.CollectedJob{Title: p.Title, URL: p.URL, Location: f.Location.Value, Description: p.Text,
 			Facts: string(b), Reason: Filter(p, f, conditions)})
+	}
+	if !reading.Complete {
+		log.Printf("coletor: fonte %s lida pela metade: %s", sourceID, reading.Reason)
+		return repo.RecordPartialCollection(ctx, sourceID, len(postings), reading.Announced, jobs)
 	}
 	return repo.RecordCollection(ctx, sourceID, len(postings), jobs)
 }

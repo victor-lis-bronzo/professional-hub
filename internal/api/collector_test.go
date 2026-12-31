@@ -9,11 +9,12 @@ import (
 )
 
 func TestVerificarETestarFonte(t *testing.T) {
-	fetch := func(_ context.Context, s collector.Source) ([]collector.Posting, error) {
+	fetch := func(_ context.Context, s collector.Source) (collector.Reading, error) {
 		if s.Identifier == "sumiu" {
-			return nil, collector.ErrNotFound
+			return collector.Reading{}, collector.ErrNotFound
 		}
-		return []collector.Posting{{ID: "1", Title: "Dev", URL: "https://jobs.lever.co/aurora/1"}}, nil
+		return collector.Reading{Postings: []collector.Posting{{ID: "1", Title: "Dev", URL: "https://jobs.lever.co/aurora/1"}},
+			Complete: s.Identifier != "metade"}, nil
 	}
 	ts, st := srvWith(t, "alice", collector.NewRunner(fetch))
 	r := st.ForOwner("alice")
@@ -44,8 +45,11 @@ func TestVerificarETestarFonte(t *testing.T) {
 		t.Errorf("inexistente: %d", code)
 	}
 
-	if code, b := do(t, ts, "POST", "/api/sources/test", `{"url":"https://jobs.lever.co/aurora"}`); code != 200 || b["platform"] != "lever" || b["count"] != 1.0 {
+	if code, b := do(t, ts, "POST", "/api/sources/test", `{"url":"https://jobs.lever.co/aurora"}`); code != 200 || b["platform"] != "lever" || b["count"] != 1.0 || b["complete"] != true {
 		t.Errorf("testar: %d %v", code, b)
+	}
+	if code, b := do(t, ts, "POST", "/api/sources/test", `{"url":"https://jobs.lever.co/metade"}`); code != 200 || b["complete"] != false {
+		t.Errorf("testar pela metade: %d %v", code, b)
 	}
 	if code, b := do(t, ts, "POST", "/api/sources/test", `{"url":"https://aurora.example.com/vagas"}`); code != 200 || b["platform"] != "pagina" || b["count"] != nil {
 		t.Errorf("testar página: %d %v", code, b)

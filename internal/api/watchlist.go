@@ -13,17 +13,13 @@ import (
 
 func (a *API) setCompanyWatch(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	var b struct {
-		Watched  *bool  `json:"watched"`
-		Priority string `json:"priority"`
+		Watched *bool `json:"watched"` // priority, de clientes antigos, é ignorada
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil || b.Watched == nil {
-		httpserver.WriteError(w, http.StatusBadRequest, "informe watched (true ou false) e priority (alta ou normal)")
+		httpserver.WriteError(w, http.StatusBadRequest, "informe watched (true ou false)")
 		return
 	}
-	if b.Priority == "" {
-		b.Priority = store.WatchPriorityNormal
-	}
-	c, err := repo.SetCompanyWatch(r.Context(), r.PathValue("id"), *b.Watched, b.Priority, store.ActorUser)
+	c, err := repo.SetCompanyWatch(r.Context(), r.PathValue("id"), *b.Watched, store.ActorUser)
 	if err != nil {
 		fail(w, err)
 		return

@@ -75,18 +75,21 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
 // O que o coletor leu (a verificação feita pelo agente não conta): só fontes ativas, de empresa observada e com leitor.
 function readings(w: WatchlistOverview | null) {
   const sources = (w?.companies ?? []).filter((c) => c.watched).flatMap((c) => c.sources).filter((s) => s.active && s.platform !== 'pagina')
-  const today = sources.filter((s) => s.last_result === 'ok' && s.collected_at && !s.collect_failed && daysAgo(s.collected_at) === 0)
+  // a pela metade trouxe vagas: conta nas lidas, e a linha diz que não veio tudo (BR-051)
+  const today = sources.filter((s) => (s.last_result === 'ok' && !s.collect_failed || s.last_result === 'parcial') && s.collected_at && daysAgo(s.collected_at) === 0)
   return {
     read: sources.filter((s) => s.collected_at).length,
     problems: sources.filter((s) => s.collected_at && s.status !== 'em_dia').length,
     today: today.length,
     jobs: today.reduce((n, s) => n + s.last_count, 0),
+    half: today.filter((s) => s.last_result === 'parcial').length,
   }
 }
 function headline(w: WatchlistOverview | null): string {
   if (!w) return ''
   const r = readings(w)
-  return r.today ? `${plural(r.jobs, 'lida', 'lidas')} hoje em ${plural(r.today, 'fonte', 'fontes')}` : 'Nenhuma leitura hoje'
+  const half = r.half ? `, ${r.half} pela metade` : ''
+  return r.today ? `${plural(r.jobs, 'lida', 'lidas')} hoje em ${plural(r.today, 'fonte', 'fontes')}${half}` : 'Nenhuma leitura hoje'
 }
 function emptyText(w: WatchlistOverview | null): string {
   if (!w) return 'Nenhuma vaga nova.'

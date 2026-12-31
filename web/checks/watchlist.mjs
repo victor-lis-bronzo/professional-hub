@@ -7,12 +7,12 @@ const now = new Date()
 const hoursAgo = (h) => new Date(now.getTime() - h * 3600_000).toISOString()
 
 const companies = [
-  { id: 'c-aurora', name: 'Empresa Aurora', watched: true, watch_priority: 'alta', ratings: {}, job_count: 14, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(1) },
-  { id: 'c-coop', name: 'Cooperativa Exemplo', watched: true, watch_priority: 'alta', ratings: {}, job_count: 2, application_count: 0, created_at: hoursAgo(120), updated_at: hoursAgo(96) },
-  { id: 'c-horizonte', name: 'Consultoria Horizonte', watched: true, watch_priority: 'alta', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
-  { id: 'c-modelo', name: 'Instituto Modelo', watched: true, watch_priority: 'alta', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
-  { id: 'c-loja', name: 'Loja Fictícia S.A.', watched: true, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
-  { id: 'c-fora', name: 'Estúdio Fora', watched: false, watch_priority: 'normal', ratings: {}, job_count: 1, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
+  { id: 'c-aurora', name: 'Empresa Aurora', watched: true, ratings: {}, job_count: 14, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(1) },
+  { id: 'c-coop', name: 'Cooperativa Exemplo', watched: true, ratings: {}, job_count: 2, application_count: 0, created_at: hoursAgo(120), updated_at: hoursAgo(96) },
+  { id: 'c-horizonte', name: 'Consultoria Horizonte', watched: true, ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
+  { id: 'c-modelo', name: 'Instituto Modelo', watched: true, ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(2) },
+  { id: 'c-loja', name: 'Loja Fictícia S.A.', watched: true, ratings: {}, job_count: 0, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
+  { id: 'c-fora', name: 'Estúdio Fora', watched: false, ratings: {}, job_count: 1, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(48) },
 ]
 
 let watchlist = {
@@ -21,7 +21,6 @@ let watchlist = {
       id: 'c-aurora',
       name: 'Empresa Aurora',
       watched: true,
-      watch_priority: 'alta',
       status: 'em_dia',
       sources: [
         {
@@ -45,7 +44,6 @@ let watchlist = {
       id: 'c-coop',
       name: 'Cooperativa Exemplo',
       watched: true,
-      watch_priority: 'alta',
       status: 'sem_adaptador',
       sources: [
         {
@@ -68,7 +66,6 @@ let watchlist = {
       id: 'c-horizonte',
       name: 'Consultoria Horizonte',
       watched: true,
-      watch_priority: 'alta',
       status: 'com_erro',
       sources: [
         {
@@ -93,7 +90,6 @@ let watchlist = {
       id: 'c-modelo',
       name: 'Instituto Modelo',
       watched: true,
-      watch_priority: 'alta',
       status: 'vazia_suspeita',
       sources: [
         {
@@ -117,7 +113,6 @@ let watchlist = {
       id: 'c-loja',
       name: 'Loja Fictícia S.A.',
       watched: true,
-      watch_priority: 'normal',
       status: 'sem_fonte',
       sources: [],
     },
@@ -129,6 +124,19 @@ let watchlist = {
     without_source: 1,
   },
 }
+
+// A mesma página lida pela metade (BR-051): com o total anunciado, sem ele, e uma situação
+// que a tela não conhece.
+const halfRead = (status, announced) => ({
+  companies: [{
+    id: 'c-exemplo', name: 'Empresa Exemplo', watched: true, status,
+    sources: [{
+      id: 's-m', company_id: 'c-exemplo', url: 'https://boards.greenhouse.io/exemplo', platform: 'greenhouse', identifier: 'exemplo', active: true,
+      created_by: 'usuario', last_checked_at: hoursAgo(1), last_result: 'parcial', last_count: 40, usual_count: 60, announced_count: announced, status, created_at: hoursAgo(48),
+    }],
+  }],
+  totals: { watched_companies: 1, sources: 1, problems: 1, without_source: 0 },
+})
 
 let emptyMode = false
 let hold = null // enquanto existir, GET /watchlist espera por ela
@@ -192,10 +200,10 @@ async function api(req, url, send) {
     watchlist = {
       ...watchlist,
       companies: watchlist.companies.map((c) =>
-        c.id === watchMatch[1] ? { ...c, watched: parsed.watched, watch_priority: parsed.priority || c.watch_priority } : c,
+        c.id === watchMatch[1] ? { ...c, watched: parsed.watched } : c,
       ).filter((c) => c.watched || c.sources.length > 0), // como no hub: sem observar e sem fonte, sai da lista
     }
-    return send(200, { id: watchMatch[1], watched: parsed.watched, watch_priority: parsed.priority || 'normal' })
+    return send(200, { id: watchMatch[1], watched: parsed.watched })
   }
   if (url.pathname === '/api/watchlist' && req.method === 'GET') {
     await hold
@@ -228,11 +236,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   )
 
   const groups = await run(`[...document.querySelectorAll('.group .gh')].map((g) => g.innerText.replace(/\\s+/g, ' ').trim())`)
-  check(
-    JSON.stringify(groups) === JSON.stringify(['Prioridade alta, 4 Verificação diária', 'Demais, 1 A cada 3 dias']),
-    'grupos Prioridade alta e Demais aparecem corretamente',
-    JSON.stringify(groups),
-  )
+  check(groups.length === 0 && !(await run(`/prioridade|a cada 3 dias/i.test(document.body.innerText)`)), 'uma lista só, sem grupos nem controle de prioridade', JSON.stringify(groups))
 
   const queueText = await run(`document.querySelector('.queue').innerText`)
   check(
@@ -247,7 +251,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const bodyText = await run(`document.body.innerText`)
   check(!bodyText.includes('Verificar agora') && bodyText.includes('Ver cobertura'), 'leva à cobertura, e o que está fora do escopo não aparece')
 
-  // Detail has status tag, a single switch and the priority select
+  // Detail has status tag and a single switch
   const tagText = await run(`document.querySelector('.records .tag')?.innerText.trim()`)
   check(tagText === 'em dia', 'detalhe mostra tag de status em dia', tagText)
   check(await run(`document.querySelectorAll('.switch').length === 1 && document.querySelector('.switch').innerText.trim() === 'Buscar vagas desta empresa' && !document.body.innerText.includes('Parar de observar')`), 'um controle só: Buscar vagas desta empresa')
@@ -352,6 +356,34 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     const left = await run(`document.querySelector('.queue').innerText`)
     check(left.includes('Empresa Aurora') && !left.includes('Loja Fictícia'), `celular ${width}x${height}: desligar a busca em empresa sem fonte volta para a watchlist`, left)
   }
+
+  // Leitura pela metade
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+  const shows = async (data) => {
+    watchlist = data
+    await open('#/empresas')
+    await open('#/empresas/watchlist/c-exemplo')
+    await until(`!!document.querySelector('.records .tag') && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo'`)
+    return run(`({ tag: document.querySelector('.records .tag').innerText.trim(), record: document.querySelector('.records').innerText, row: document.querySelector('.queue .row').innerText })`)
+  }
+  const half = await shows(halfRead('parcial', 60))
+  check(
+    half.tag === 'pela metade' && half.record.includes('Li 40 vagas, mas a página tem mais.') && half.row.includes('Li 40 vagas, mas a página tem mais'),
+    'BR-051/E1: a leitura aparece como "pela metade", com "Li 40 vagas, mas a página tem mais"',
+    JSON.stringify(half),
+  )
+  const unknownTotal = await shows(halfRead('parcial', undefined))
+  check(
+    unknownTotal.tag === 'pela metade' && unknownTotal.record.includes('Pela metade. 40 vagas lidas.') && !unknownTotal.record.includes('tem mais'),
+    'BR-051/E2: sem total anunciado, aparece "pela metade" sem afirmar quantas faltam',
+    JSON.stringify(unknownTotal),
+  )
+  const unknown = await shows(halfRead('outra_coisa', 0))
+  check(
+    unknown.tag === 'situação desconhecida' && unknown.row.includes('Situação desconhecida') && !/vagas lidas|atrasada|sem fonte/i.test(unknown.record),
+    'situação que a tela não conhece não vira "em dia" nem "sem fonte"',
+    JSON.stringify(unknown),
+  )
 
   // Empty state
   emptyMode = true

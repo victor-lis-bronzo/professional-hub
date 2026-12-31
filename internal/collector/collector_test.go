@@ -42,11 +42,21 @@ func fixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-// fetch roda em tempo simulado, para não esperar o intervalo entre chamadas.
-func fetch(t *testing.T, rt fake, s Source) (out []Posting, err error) {
+// read roda em tempo simulado, para não esperar o intervalo entre chamadas.
+func read(t *testing.T, rt fake, s Source) (out Reading, err error) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) { out, err = newClient(rt).Fetch(t.Context(), s) })
 	return
+}
+
+// fetch é read para quem espera a lista inteira.
+func fetch(t *testing.T, rt fake, s Source) ([]Posting, error) {
+	t.Helper()
+	out, err := read(t, rt, s)
+	if err == nil && !out.Complete {
+		t.Errorf("leitura pela metade: %d vagas, %s", len(out.Postings), out.Reason)
+	}
+	return out.Postings, err
 }
 
 // leverAPI responde como a API com skip e limit. list devolve a lista no momento de cada
@@ -90,12 +100,16 @@ func TestPlataformasIguaisAsDoStore(t *testing.T) {
 
 func TestGreenhouse(t *testing.T) {
 	var asked string
-	got, err := fetch(t, func(r *http.Request) (*http.Response, error) {
+	reading, err := read(t, func(r *http.Request) (*http.Response, error) {
 		asked = r.URL.String()
 		return reply(200, strings.NewReader(fixture(t, "greenhouse"))), nil
 	}, Source{Platform: Greenhouse, Identifier: "aurora"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	got := reading.Postings
+	if !reading.Complete || reading.Announced != 2 {
+		t.Errorf("completa = %v, anunciadas = %d", reading.Complete, reading.Announced)
 	}
 	if asked != "https://boards-api.greenhouse.io/v1/boards/aurora/jobs?content=true" {
 		t.Errorf("endereço = %s", asked)
@@ -194,26 +208,10 @@ func TestLeituraIncompletaEErro(t *testing.T) {
 		platform string
 		rt       fake
 	}{
-		"greenhouse cortado no meio": {Greenhouse, serve(gh[:len(gh)/2])},
-		"greenhouse sem o fim":       {Greenhouse, serve(strings.TrimSuffix(strings.TrimSpace(gh), "}"))},
-		"greenhouse com total maior": {Greenhouse, serve(strings.Replace(gh, `"total":2`, `"total":3`, 1))},
-		"greenhouse sem total":       {Greenhouse, serve(`{"jobs":[]}`)},
-		"lever: vaga nova no começo": {Lever, leverAPI(func(call int) []string {
-			if call == 1 {
-				return ids(1, 151)
-			}
-			return ids(0, 151)
-		})},
-		"lever: vaga retirada do começo": {Lever, leverAPI(func(call int) []string {
-			if call == 1 {
-				return ids(0, 150)
-			}
-			return ids(1, 150)
-		})},
-		"lever: lista esvaziada":          {Lever, leverAPI(func(call int) []string { return ids(0, 150*(call%2)) })},
-		"lever: vaga repetida":            {Lever, leverAPI(func(int) []string { return append(ids(0, 150), "j3") })},
+		"greenhouse cortado no meio":      {Greenhouse, serve(gh[:len(gh)/2])},
+		"greenhouse sem o fim":            {Greenhouse, serve(strings.TrimSuffix(strings.TrimSpace(gh), "}"))},
+		"greenhouse com total menor":      {Greenhouse, serve(strings.Replace(gh, `"total":2`, `"total":1`, 1))},
 		"lever cortado no meio":           {Lever, serve(lv[:len(lv)/2])},
-		"lever sem fim":                   {Lever, leverAPI(func(int) []string { return ids(0, 6000) })},
 		"lever com um objeto":             {Lever, serve(`{"ok":false}`)},
 		"ashby cortado no meio":           {Ashby, serve(as[:len(as)/2])},
 		"ashby sem a lista":               {Ashby, serve(`{"apiVersion":"2"}`)},
@@ -247,6 +245,84 @@ func TestLeituraIncompletaEErro(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// A resposta está bem formada, mas não prova que a lista acabou: vêm as vagas, sem repetir,
+// marcadas como leitura pela metade.
+func TestLeituraPelaMetade(t *testing.T) {
+	gh := fixture(t, "greenhouse")
+	for name, tc := range map[string]struct {
+		platform        string
+		rt              fake
+		jobs, announced int
+	}{
+		"greenhouse com total maior": {Greenhouse, serve(strings.Replace(gh, `"total":2`, `"total":3`, 1)), 2, 3},
+		"greenhouse sem total":       {Greenhouse, serve(`{"jobs":[]}`), 0, 0},
+		"lever: vaga nova no começo": {Lever, leverAPI(func(call int) []string {
+			if call == 1 {
+				return ids(1, 151)
+			}
+			return ids(0, 151)
+		}), 150, 0},
+		"lever: vaga retirada do começo": {Lever, leverAPI(func(call int) []string {
+			if call == 1 {
+				return ids(0, 150)
+			}
+			return ids(1, 150)
+		}), 150, 0},
+		"lever: lista esvaziada": {Lever, leverAPI(func(call int) []string { return ids(0, 150*(call%2)) }), 100, 0},
+		"lever: vaga repetida":   {Lever, leverAPI(func(int) []string { return append(ids(0, 150), "j3") }), 150, 0},
+		"lever sem fim":          {Lever, leverAPI(func(int) []string { return ids(0, 6000) }), 4951, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := read(t, tc.rt, Source{Platform: tc.platform, Identifier: "brisa"})
+			seen := map[string]bool{}
+			for _, p := range got.Postings {
+				seen[p.ID] = true
+			}
+			if err != nil || got.Complete || got.Reason == "" || len(got.Postings) != tc.jobs || len(seen) != tc.jobs || got.Announced != tc.announced {
+				t.Errorf("completa = %v, %d vagas (%d diferentes) de %d, %q, %v", got.Complete, len(got.Postings), len(seen), got.Announced, got.Reason, err)
+			}
+		})
+	}
+}
+
+// greenhouseBoard responde com n vagas inventadas e o total informado; total negativo, sem ele.
+func greenhouseBoard(n, total int) fake {
+	var jobs []string
+	for i := range n {
+		jobs = append(jobs, fmt.Sprintf(`{"id":%d,"title":"Dev","absolute_url":"https://job-boards.greenhouse.io/exemplo/jobs/%d"}`, i+1, i+1))
+	}
+	meta := ""
+	if total >= 0 {
+		meta = fmt.Sprintf(`,"meta":{"total":%d}`, total)
+	}
+	return serve(`{"jobs":[` + strings.Join(jobs, ",") + `]` + meta + `}`)
+}
+
+// Exemplos da BR-051, da resposta do site até a situação da página.
+func TestBR051(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		jobs, total      int
+		status           string
+		count, announced int
+	}{
+		{"BR-051/E1: a página anuncia 60 vagas e o hub lê 40", 40, 60, store.SourceStatusPartial, 40, 60},
+		{"BR-051/E2: sem total e sem o fim da lista, fica pela metade", 40, -1, store.SourceStatusPartial, 40, 0},
+		{"BR-051/E3: a página informa 12 vagas e o hub lê 12", 12, 12, store.SourceStatusUpToDate, 12, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHub(t)
+			a := h.source("Exemplo", "https://job-boards.greenhouse.io/exemplo")
+			h.run = NewRunner(newClient(greenhouseBoard(tc.jobs, tc.total)).Fetch)
+			h.collect()
+			s := h.status(a.ID)
+			if s.Status != tc.status || s.LastCount != tc.count || s.AnnouncedCount != tc.announced || len(h.found(store.FoundNew)) != tc.count {
+				t.Errorf("fonte = %+v, %d novas", s, len(h.found(store.FoundNew)))
+			}
+		})
+	}
 }
 
 func TestIdentificadorInvalido(t *testing.T) {

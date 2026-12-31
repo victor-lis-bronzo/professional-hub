@@ -5,7 +5,7 @@ import { withPage } from './pagina.mjs'
 const at = '2026-12-01T12:00:00Z'
 const score = (n) => ({ id: 'n' + n, score: n, note: 'Nota inventada.', scope: 'geral', actor: 'agente', created_at: at })
 const company = {
-  id: 'c1', name: 'Empresa Aurora', watched: true, watch_priority: 'alta', job_count: 1, application_count: 1,
+  id: 'c1', name: 'Empresa Aurora', watched: true, job_count: 1, application_count: 1,
   ratings: { horario: score(5), beneficios: score(8), qualidade: score(8) },
 }
 const job = { id: 'v1', company_id: 'c1', company_name: 'Empresa Aurora', title: 'Desenvolvedora Júnior', url: 'https://example.com/v1', compat_score: 9, origin: 'agente', status: 'para_revisar', created_at: at }
@@ -114,7 +114,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     await open('#/empresas/watchlist/c1')
     await until(`!!document.querySelector('.switch')`)
     broken = ['/api/watchlist']
-    await run(`document.querySelector('.read select').value = 'normal'; document.querySelector('.read select').dispatchEvent(new Event('change', { bubbles: true }))`)
+    await run(`document.querySelector('.switch input').click()`)
     await until(`!!${retry}`)
     check(await run(`location.hash === '#/empresas/watchlist/c1' && document.querySelector('.read h1')?.innerText === 'Empresa Aurora'`), `${width}: falha ao atualizar mantém o item aberto`)
     check(!/\d+ (empresas?|fontes?)|\b0\b/.test(await run(`document.querySelector('.queue .head').textContent`)), `${width}: falha ao atualizar não mostra zero`)

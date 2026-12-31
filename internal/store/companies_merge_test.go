@@ -30,7 +30,7 @@ func TestMergeCompaniesMovesAllRowsNoOrphans(t *testing.T) {
 		t.Fatalf("expected distinct companies, got %s", keepID)
 	}
 
-	if _, err := r.SetCompanyWatch(ctx, dropID, true, WatchPriorityHigh, ActorAgent); err != nil {
+	if _, err := r.SetCompanyWatch(ctx, dropID, true, ActorAgent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,8 +67,8 @@ func TestMergeCompaniesMovesAllRowsNoOrphans(t *testing.T) {
 	if merged.Company.ID != keepID {
 		t.Fatalf("expected kept id %s, got %s", keepID, merged.Company.ID)
 	}
-	if c := merged.Company; !c.Watched || c.WatchPriority != WatchPriorityHigh || c.WatchChangedBy != ActorAgent {
-		t.Errorf("expected the dropped company's watch to be kept, got %v %q %q", c.Watched, c.WatchPriority, c.WatchChangedBy)
+	if c := merged.Company; !c.Watched || c.WatchChangedBy != ActorAgent {
+		t.Errorf("expected the dropped company's watch to be kept, got %v %q", c.Watched, c.WatchChangedBy)
 	}
 	if len(merged.Jobs) != 2 {
 		t.Errorf("expected 2 jobs after merge, got %d", len(merged.Jobs))
@@ -170,22 +170,16 @@ func TestMergeCompaniesRejectsSelfAndOtherOwner(t *testing.T) {
 }
 
 func TestMergeCompaniesKeepsStrongestWatch(t *testing.T) {
-	type watch struct {
-		on       bool
-		priority string
-	}
-	high, normal, off := watch{true, WatchPriorityHigh}, watch{true, WatchPriorityNormal}, watch{false, WatchPriorityNormal}
-	for _, c := range []struct{ keep, drop, want watch }{
-		{normal, high, high}, {high, normal, high}, {high, off, high}, {off, normal, normal}, {off, off, off},
-		{normal, watch{false, WatchPriorityHigh}, normal}, // prioridade de quem não é observada não conta
+	for _, c := range []struct{ keep, drop, want bool }{
+		{true, true, true}, {true, false, true}, {false, true, true}, {false, false, false},
 	} {
 		s, _ := newStore(t)
 		r := s.ForOwner("u1")
 		var ids []string
-		for i, w := range []watch{c.keep, c.drop} {
+		for i, on := range []bool{c.keep, c.drop} {
 			host := []string{"aurora.example.com", "horizonte.example.org"}[i]
 			id := mustJob(t, r, JobInput{Title: "Dev", URL: "https://" + host + "/1", CompanyName: []string{"Empresa Aurora", "Consultoria Horizonte"}[i], CompanyWebsite: "https://" + host}).Company.ID
-			if _, err := r.SetCompanyWatch(ctx, id, w.on, w.priority, ActorUser); err != nil {
+			if _, err := r.SetCompanyWatch(ctx, id, on, ActorUser); err != nil {
 				t.Fatal(err)
 			}
 			ids = append(ids, id)
@@ -194,7 +188,7 @@ func TestMergeCompaniesKeepsStrongestWatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := (watch{d.Company.Watched, d.Company.WatchPriority}); got != c.want {
+		if got := d.Company.Watched; got != c.want {
 			t.Errorf("%v + %v = %v, quero %v", c.keep, c.drop, got, c.want)
 		}
 	}

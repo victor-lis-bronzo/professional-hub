@@ -81,19 +81,19 @@ export type CompanyRating = {
   id: string; company_id: string; kind: PointKey; score: number | null; note: string
   origin: 'agente' | 'usuario'; scope: RatingScope; created_at: string
 }
-export type WatchPriority = 'alta' | 'normal'
 export type SourcePlatform = 'greenhouse' | 'lever' | 'ashby' | 'pagina'
-export type SourceStatus = 'sem_adaptador' | 'com_erro' | 'vazia_suspeita' | 'vencida' | 'em_dia' | 'sem_fonte'
+export type SourceStatus = 'sem_adaptador' | 'com_erro' | 'vazia_suspeita' | 'parcial' | 'vencida' | 'em_dia' | 'sem_fonte'
 export type CompanySource = {
   id: string; company_id: string; url: string; platform: SourcePlatform; identifier?: string
   active: boolean; created_by: 'agente' | 'usuario'
   active_changed_by?: 'agente' | 'usuario' // ausente: autor desconhecido
-  last_checked_at?: string; collected_at?: string; collect_failed?: boolean; last_result: '' | 'ok' | 'erro'
+  last_checked_at?: string; collected_at?: string; collect_failed?: boolean; last_result: '' | 'ok' | 'erro' | 'parcial'
+  announced_count?: number // em leitura pela metade: quantas a página anuncia
   last_count: number; usual_count: number; error_text?: string; created_at: string
 }
 export type WatchlistSource = CompanySource & { status: SourceStatus }
 export type WatchlistCompany = {
-  id: string; name: string; watched: boolean; watch_priority: WatchPriority
+  id: string; name: string; watched: boolean
   status: SourceStatus | ''; sources: WatchlistSource[]
 }
 export type WatchlistTotals = {
@@ -113,7 +113,7 @@ export type Coverage = {
 }
 export type Company = {
   id: string; name: string; website?: string; notes?: string
-  size?: string; size_origin?: string; watched?: boolean; watch_priority?: WatchPriority
+  size?: string; size_origin?: string; watched?: boolean
   my_score?: number; my_note?: string
   links?: Link[]; files?: FileItem[]; created_at: string; updated_at: string
 }

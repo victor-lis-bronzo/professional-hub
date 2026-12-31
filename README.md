@@ -60,7 +60,7 @@ O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o cu
 |---|---|
 | ![Lista de empresas e a ficha de uma empresa com notas, vagas e pesquisa](docs/ui/24-empresas.png) | ![Ficha de uma empresa cadastrada sem vaga](docs/ui/26-empresa-sem-vaga.png) |
 | **Fontes de vagas e chave de observação** | **Watchlist, com a fonte que deu erro** |
-| ![Fontes de vagas de uma empresa e a chave Buscar vagas desta empresa](docs/ui/25-empresa.png) | ![Empresas observadas por prioridade, com uma fonte com erro](docs/ui/27-watchlist.png) |
+| ![Fontes de vagas de uma empresa e a chave Buscar vagas desta empresa](docs/ui/25-empresa.png) | ![Empresas observadas, com uma fonte com erro](docs/ui/27-watchlist.png) |
 | **Reavaliar: boa vaga em empresa barrada** | **Coletadas: vagas lidas pelo coletor** |
 | ![Vaga barrada por uma nota da empresa, com os botões Manter e Liberar esta vaga](docs/ui/28-reavaliar.png) | ![Vaga coletada ainda sem nota, com os botões Dispensar e Pedir avaliação](docs/ui/29-coletadas.png) |
 | **Cobertura das fontes** | **Currículo pronto, falta enviar** |
