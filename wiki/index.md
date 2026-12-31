@@ -71,7 +71,7 @@ updated: 2026-12-31
 - [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área · BR-048 · status: draft
 - [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram · BR-049 · status: draft
 - [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu · BR-050 · status: draft
-- [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa · BR-051 · status: draft
+- [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa · BR-051 · status: active
 - [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas · BR-052 · status: draft
 - [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim · BR-053 · status: draft
 - [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu · BR-054 · status: draft
@@ -104,7 +104,7 @@ updated: 2026-12-31
 - [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1 (inclui o desenho de rede do servidor)
 - [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
 - [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: active
-- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: draft
+- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: active
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: draft
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: draft
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: draft
@@ -241,8 +241,8 @@ updated: 2026-12-31
 - [[coletor-corta-so-o-que-o-anuncio-diz]] — Cortar só o que o anúncio diz e o usuário não quer · vertical: integracoes · status: planned · issue: #202
 - [[coletor-registro-de-cada-busca]] — Guardar o registro de cada busca · vertical: integracoes · status: planned · issue: #203
 - [[coletor-reaplica-criterios]] — Aplicar a mudança das escolhas nas vagas já lidas · vertical: integracoes · status: planned · issue: #204
-- [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: planned · issue: #205
-- [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: planned · issue: #206
+- [[coletor-leitura-diaria-sem-prioridade]] — Ler toda página uma vez por dia e tirar a prioridade · vertical: integracoes · status: in_progress · issue: #205
+- [[coletor-leitura-parcial-aparece]] — Nunca mostrar uma leitura parcial como completa · vertical: integracoes · status: in_progress · issue: #206
 - [[coletor-resumo-e-ordem-das-novas]] — Resumo curto e ordem explicada para as vagas novas · vertical: integracoes · status: planned · issue: #207
 - [[coletor-leitor-de-pagina-com-teste]] — Ler qualquer página com dados padrão de vaga, testando antes · vertical: integracoes · status: planned · issue: #208
 - [[coletor-mesma-vaga-uma-vez]] — Contar a mesma vaga uma vez só · vertical: integracoes · status: planned · issue: #210

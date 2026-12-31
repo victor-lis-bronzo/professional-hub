@@ -1,7 +1,7 @@
 ---
 title: "Ler toda página uma vez por dia e tirar a prioridade"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 205
