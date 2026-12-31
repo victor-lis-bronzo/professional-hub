@@ -107,7 +107,7 @@ export function rowNeedLine(c: WatchlistCompany): string {
   }
   if (c.status === 'parcial') return ['Pela metade', missingLine(src)].filter(Boolean).join('. ')
   if (c.status === 'vencida') return 'Verificação atrasada'
-  return ''
+  return !c.status || c.status === 'em_dia' ? '' : 'Situação desconhecida'
 }
 
 function rowMetaLine(c: WatchlistCompany): string {

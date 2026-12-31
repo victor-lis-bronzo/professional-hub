@@ -52,5 +52,5 @@ func fetchGreenhouse(ctx context.Context, c *Client, s Source) (Reading, error) 
 	case *meta.Total < len(out):
 		return Reading{}, fmt.Errorf("%w: vieram mais vagas que o total informado", ErrIncomplete)
 	}
-	return Reading{Postings: out, Complete: true}, nil
+	return Reading{Postings: out, Complete: true, Announced: *meta.Total}, nil
 }

@@ -100,12 +100,16 @@ func TestPlataformasIguaisAsDoStore(t *testing.T) {
 
 func TestGreenhouse(t *testing.T) {
 	var asked string
-	got, err := fetch(t, func(r *http.Request) (*http.Response, error) {
+	reading, err := read(t, func(r *http.Request) (*http.Response, error) {
 		asked = r.URL.String()
 		return reply(200, strings.NewReader(fixture(t, "greenhouse"))), nil
 	}, Source{Platform: Greenhouse, Identifier: "aurora"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	got := reading.Postings
+	if !reading.Complete || reading.Announced != 2 {
+		t.Errorf("completa = %v, anunciadas = %d", reading.Complete, reading.Announced)
 	}
 	if asked != "https://boards-api.greenhouse.io/v1/boards/aurora/jobs?content=true" {
 		t.Errorf("endereço = %s", asked)

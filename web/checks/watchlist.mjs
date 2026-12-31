@@ -380,7 +380,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   )
   const unknown = await shows(halfRead('outra_coisa', 0))
   check(
-    unknown.tag === 'situação desconhecida' && !/vagas lidas|atrasada|sem fonte/i.test(unknown.record),
+    unknown.tag === 'situação desconhecida' && unknown.row.includes('Situação desconhecida') && !/vagas lidas|atrasada|sem fonte/i.test(unknown.record),
     'situação que a tela não conhece não vira "em dia" nem "sem fonte"',
     JSON.stringify(unknown),
   )
