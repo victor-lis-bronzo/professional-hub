@@ -16,7 +16,7 @@ O hub lê empresas observadas e sites de vagas, corta só o claramente errado, m
 
 - **Telas:** [desenho completo](../../docs/design/busca/README.md) e as especificações em `wiki/ui-specs/`.
 - **Peças e ordem:** [[plano-da-busca]].
-- **Regras novas:** BR-044 a BR-056 e REQ-010 a REQ-012, no [[catalog]].
+- **Regras novas:** BR-044 a BR-058 e REQ-010 a REQ-012, no [[catalog]].
 
 ## Fluxos
 
@@ -94,6 +94,7 @@ flowchart TD
 - **Cadastro:** o usuário adiciona empresas e sites pela tela, ou pede ao agente na conversa. O agente não monta listas por conta própria. Uma ferramenta do MCP faz o cadastro completo em uma chamada.
 - **Fonte simples ou avançada:** no simples, basta o endereço, e o hub lê o formato padrão `JobPosting` (schema.org). No avançado, informam-se parâmetros e onde ficam os campos. Tela e MCP usam os mesmos campos, e "Testar" mostra exemplos antes de salvar.
 - **Um ritmo só:** toda fonte é lida uma vez por dia; a prioridade sai.
+- **Busca a pedido e horário:** o usuário roda o hub na hora, com um botão em Buscas ou dizendo ao Claude "roda o hub agora", e escolhe um ou dois horários por dia ([[br-057-usuario-pode-buscar-a-qualquer-momento]], [[br-058-usuario-escolhe-o-horario-da-busca]]). Quem lê é sempre o hub, sem IA.
 - **Cortes:** área, nível, contrato e local, vindos de campos dos critérios. Informação ausente nunca corta.
 - **Um corte só, para watchlist e sites:** cai apenas o que o hub reconhece como errado. **O que não estiver marcado em Critérios é cortado**, inclusive um nível acima: para ver Pleno, basta deixá-lo marcado. Com duas áreas ou dois níveis no título, basta um estar marcado ([[br-047-anuncio-com-opcao-desmarcada-e-cortado]]).
 - **Ficha curta:** título, fatos, requisitos e benefícios, até cerca de 2.000 caracteres, feita por regra. Avisa quando o texto foi cortado e separa "não informado" de "não consegui extrair".
