@@ -126,7 +126,7 @@ type sample struct {
 }
 
 // checkSample salva as escolhas, lê o anúncio pelo coletor e confere o que ficou guardado.
-func checkSample(t *testing.T, id string) {
+func checkSample(t *testing.T, id string) store.FoundJob {
 	t.Helper()
 	b, err := os.ReadFile("testdata/regras.json")
 	if err != nil {
@@ -146,7 +146,7 @@ func checkSample(t *testing.T, id string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.source("Aurora", "https://jobs.lever.co/aurora", store.WatchPriorityHigh)
+	h.source("Aurora", "https://jobs.lever.co/aurora")
 	p := post(1, s.Posting.Title)
 	p.Text, p.WorkMode, p.Locations = s.Posting.Text, s.Posting.WorkMode, s.Posting.Locations
 	h.b.jobs["aurora"] = []Posting{p}
@@ -161,13 +161,23 @@ func checkSample(t *testing.T, id string) {
 	if cut, _ := Filter(p, ExtractFacts(p), prefs); cut.Word != s.Want.Word {
 		t.Errorf("palavra = %q, quer %q", cut.Word, s.Want.Word)
 	}
+	return got[0]
 }
 
 // Exemplos das regras dos cortes (BR-047 e BR-048), um de testdata/regras.json por exemplo.
 func TestRegrasDosCortes(t *testing.T) {
 	t.Run("BR-047/E1: nível desmarcado corta, com a palavra do título", func(t *testing.T) { checkSample(t, "BR-047/E1") })
 	t.Run("BR-047/E2: em um par de níveis, basta um marcado", func(t *testing.T) { checkSample(t, "BR-047/E2") })
-	t.Run("BR-047/E3: contrato não informado não corta", func(t *testing.T) { checkSample(t, "BR-047/E3") })
+	t.Run("BR-047/E3: contrato não informado não corta", func(t *testing.T) {
+		var facts Facts
+		if err := json.Unmarshal(checkSample(t, "BR-047/E3").Facts, &facts); err != nil {
+			t.Fatal(err)
+		}
+		// a ficha foi gravada (tem a forma de trabalho) e o contrato ficou "não informado"
+		if facts.WorkMode.Value == "" || facts.Contract != (Fact{}) {
+			t.Errorf("ficha = %+v, quer o contrato vazio", facts)
+		}
+	})
 	t.Run("BR-047/E4: só PJ no anúncio e só CLT marcado corta", func(t *testing.T) { checkSample(t, "BR-047/E4") })
 	t.Run("BR-047/E5: presencial em cidade não escolhida corta", func(t *testing.T) { checkSample(t, "BR-047/E5") })
 	t.Run("BR-047/E6: híbrido aceito na cidade escolhida continua", func(t *testing.T) { checkSample(t, "BR-047/E6") })
