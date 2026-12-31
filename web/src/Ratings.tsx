@@ -148,7 +148,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
         </div>
       ))}</dl>
       {fixing ? (
-        <div className="fix">
+        <div className="rating-fix">
           <label className="f">Nota a ajustar<select value={fixing} onChange={(e) => onEdit(e.target.value as PointKey)}>{companyKinds.map((k) => <option key={k} value={k}>{info[k].title}</option>)}</select></label>
           <RatingForm
             key={fixing}

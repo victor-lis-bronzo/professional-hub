@@ -25,24 +25,33 @@ const mine = ['entrevista', 'oferta', 'pendente'], closed = ['reprovada', 'arqui
 
 const ago = (n: number) => n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`
 function hint(a: Application) {
+  const n = closed.includes(a.status) ? undefined : upcoming(a.scheduled ?? [])
+  if (n) return shortWhen(n.happened_at)
   if (a.status === 'pendente') return a.ats_review ? reviewHint(a.ats_review) : 'Falta enviar'
   if (a.status === 'enviada') return a.sent_at ? `Enviada ${ago(daysAgo(a.sent_at))}` : 'Enviada'
   return `Desde ${dayMonth(a.updated_at)}`
 }
 
 // Próxima etapa marcada: anotação com data futura, ou entrevista e teste de hoje.
-function upcoming(d: ApplicationDetail) {
-  return d.annotations.filter((n) => daysAgo(n.happened_at) === 0 && (n.kind === 'entrevista' || n.kind === 'teste') || (n.happened_at.length === 10 ? daysAgo(n.happened_at) < 0 : toDate(n.happened_at).getTime() > Date.now()))
+// Vale para a lista e para a página.
+function upcoming<T extends { kind: string; happened_at: string }>(notes: T[]): T | undefined {
+  return notes.filter((n) => daysAgo(n.happened_at) === 0 && (n.kind === 'entrevista' || n.kind === 'teste') || (n.happened_at.length === 10 ? daysAgo(n.happened_at) < 0 : toDate(n.happened_at).getTime() > Date.now()))
     .sort((a, b) => toDate(a.happened_at).getTime() - toDate(b.happened_at).getTime())[0]
 }
+const weekday = (s: string) => toDate(s).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')
+// Na linha da lista: "Terça, 14h"; a partir de uma semana, também a data.
+function shortWhen(s: string) {
+  const left = -daysAgo(s)
+  return [left === 0 ? 'Hoje' : capital(weekday(s)), left >= 7 ? dayMonth(s) : '', s.length > 10 ? hour(s) : ''].filter(Boolean).join(', ')
+}
 function when(s: string) {
-  const w = toDate(s).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')
+  const w = weekday(s)
   return `${/^(s[aá]b|dom)/.test(w) ? 'no' : 'na'} ${w}, ${dayMonth(s)}${s.length > 10 ? `, às ${hour(s)}` : ''}`
 }
 function banner(d: ApplicationDetail): { title: string; text: string } | null {
   const a = d.application
   if (closed.includes(a.status)) return null
-  const n = upcoming(d)
+  const n = upcoming(d.annotations)
   if (n) {
     const left = -daysAgo(n.happened_at)
     return { title: `${noteTitle(n)} ${when(n.happened_at)}`, text: `${left <= 0 ? 'É hoje.' : left === 1 ? 'É amanhã.' : `Faltam ${left} dias.`} ${n.body ?? ''}` }
@@ -270,7 +279,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
             {top && <div className="banner"><div><h2>{top.title}</h2><p>{top.text}</p></div>
               {blocked ? <button className="btn" onClick={() => document.getElementById('ats')?.scrollIntoView({ block: 'start' })}>Ver o que falta</button> : <CopyContext path={`/applications/${a.id}`} />}</div>}
             <div className="pair paper">
-              <Process appId={a.id} detail={detail} onChange={() => refresh(a.id)} />
+              <Process appId={a.id} detail={detail} onChange={() => { refresh(a.id); load() }} />
               <section className="cv">
                 <h2>{a.sent_at ? 'Currículo enviado' : 'Currículo'}</h2>
                 {/* folha ilustrativa: o PDF de verdade só é montado quando pedido */}
@@ -325,7 +334,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
                 <RatingNotes job={detail.job} />
                 {!top && <CopyContext path={`/applications/${a.id}`} />}
               </section>
-              <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => refresh(a.id)} />
+              <Files base={`/applications/${a.id}`} files={detail.files ?? []} onChange={() => { refresh(a.id); load() }} />
             </div>
             <details className="more tech">
               <summary>Detalhes técnicos</summary>
