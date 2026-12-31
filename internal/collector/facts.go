@@ -227,11 +227,16 @@ func (v *vocabulary) read(origin, text string, contexts []*regexp.Regexp) readin
 	return reading{Fact{value, origin}, at >= 0}
 }
 
-// rivalNear procura a primeira classe na frase que contém text[start:end].
+// rivalWindow é o máximo da frase lido de cada lado da palavra.
+const rivalWindow = 500
+
+// rivalNear procura a primeira classe na frase que contém text[start:end]. Sem o limite, um
+// texto sem pontuação seria relido a cada menção.
 func (v *vocabulary) rivalNear(text string, start, end int) bool {
-	from := strings.LastIndexAny(text[:start], ".;!?\n") + 1
-	to := len(text)
-	if i := strings.IndexAny(text[end:], ".;!?\n"); i >= 0 {
+	low, high := max(0, start-rivalWindow), min(len(text), end+rivalWindow)
+	from := low + strings.LastIndexAny(text[low:start], ".;!?\n") + 1
+	to := high
+	if i := strings.IndexAny(text[end:high], ".;!?\n"); i >= 0 {
 		to = end + i
 	}
 	sentence := text[from:to]

@@ -85,15 +85,67 @@ func (r *Runner) Check(ctx context.Context, repo *store.Repo, sourceID string) (
 	return repo.GetWatchlistSource(ctx, src.ID)
 }
 
-// Test diz a plataforma de um endereço, quantas vagas foram lidas e se a lista veio inteira,
-// sem guardar nada. Na página própria não há o que contar.
-func (r *Runner) Test(ctx context.Context, url string) (platform string, count int, complete bool, err error) {
+// Resultados do teste de um endereço.
+const (
+	ResultOK         = "ok"
+	ResultPartial    = "parcial"
+	ResultNone       = "nenhuma"
+	ResultUnreadable = "nao_le"
+)
+
+// testTimeout é quanto o teste insiste antes de desistir, contando a espera pela vez.
+const testTimeout = 20 * time.Second
+
+// maxExamples é quantas vagas o teste mostra.
+const maxExamples = 3
+
+// Example é uma vaga mostrada no teste; o que o anúncio não diz fica vazio.
+type Example struct {
+	Title    string `json:"title"`
+	Mode     string `json:"mode"`
+	Contract string `json:"contract"`
+}
+
+// TestResult é o que o hub achou em um endereço. Announced 0: a página não diz.
+type TestResult struct {
+	Result    string    `json:"result"`
+	Reason    string    `json:"reason"`
+	Count     int       `json:"count"`
+	Announced int       `json:"announced"`
+	Examples  []Example `json:"examples"`
+}
+
+// Test lê um endereço sem guardar nada. A falha da leitura é um resultado, com o motivo; o
+// erro é só de quem pediu e desistiu.
+func (r *Runner) Test(ctx context.Context, url string) (TestResult, error) {
 	platform, identifier := store.DetectSourcePlatform(url)
-	if platform == store.SourcePlatformPage {
-		return platform, 0, false, nil
+	limited, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+	reading, err := r.read(limited, NewSource(platform, identifier, url))
+	out := TestResult{Result: ResultUnreadable, Examples: []Example{}}
+	switch {
+	case ctx.Err() != nil:
+		return out, ctx.Err()
+	case errors.Is(err, context.DeadlineExceeded):
+		out.Reason = errTestTimeout.Error()
+	case err != nil:
+		out.Reason = err.Error()
+	case !reading.Complete:
+		out.Result = ResultPartial
+	case len(reading.Postings) == 0:
+		out.Result = ResultNone
+	default:
+		out.Result = ResultOK
 	}
-	reading, err := r.read(ctx, NewSource(platform, identifier, url))
-	return platform, len(reading.Postings), reading.Complete, err
+	if err != nil {
+		return out, nil
+	}
+	out.Reason, out.Count, out.Announced = reading.Reason, len(reading.Postings), reading.Announced
+	for _, p := range reading.Postings[:min(maxExamples, len(reading.Postings))] {
+		f := ExtractFacts(p)
+		out.Examples = append(out.Examples, Example{p.Title, f.WorkMode.Value, f.Contract.Value})
+	}
+	return out, nil
 }
 
 func (r *Runner) read(ctx context.Context, s Source) (Reading, error) {

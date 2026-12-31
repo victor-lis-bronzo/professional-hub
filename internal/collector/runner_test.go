@@ -547,9 +547,9 @@ func TestUmaFontePorVez(t *testing.T) {
 		done := make(chan error)
 		for range 3 {
 			go func() {
-				_, n, _, err := r.Test(t.Context(), "https://jobs.lever.co/aurora")
-				if err == nil && n != 1 {
-					err = fmt.Errorf("contou %d", n)
+				got, err := r.Test(t.Context(), "https://jobs.lever.co/aurora")
+				if err == nil && got.Count != 1 {
+					err = fmt.Errorf("contou %d", got.Count)
 				}
 				done <- err
 			}()
@@ -569,15 +569,17 @@ func TestTestarEndereco(t *testing.T) {
 	h := newHub(t)
 	h.b.jobs["aurora"] = []Posting{post(1, "Dev"), post(2, "Dev")}
 	h.b.fail["sumiu"] = ErrNotFound
-	if p, n, complete, err := h.run.Test(t.Context(), "https://jobs.lever.co/aurora"); p != Lever || n != 2 || !complete || err != nil {
-		t.Errorf("%q %d %v %v", p, n, complete, err)
+	if got, err := h.run.Test(t.Context(), "https://jobs.lever.co/aurora"); got.Result != ResultOK || got.Count != 2 || err != nil {
+		t.Errorf("%+v %v", got, err)
 	}
-	if p, _, _, err := h.run.Test(t.Context(), "https://jobs.lever.co/sumiu"); p != Lever || !errors.Is(err, ErrNotFound) {
-		t.Errorf("%q %v", p, err)
+	if got, err := h.run.Test(t.Context(), "https://jobs.lever.co/sumiu"); got.Result != ResultUnreadable || got.Reason != ErrNotFound.Error() || err != nil {
+		t.Errorf("%+v %v", got, err)
 	}
-	h.b.asked = nil
-	if p, _, _, err := h.run.Test(t.Context(), "https://cais.example.com/vagas"); p != store.SourcePlatformPage || err != nil || len(h.b.asked) != 0 {
-		t.Errorf("página própria: %q %v %v", p, err, h.b.asked)
+	// a página própria vai para o leitor de página, com o endereço digitado
+	var asked Source
+	h.b.hook = func(_ context.Context, s Source) { asked = s }
+	if _, err := h.run.Test(t.Context(), "https://cais.example.com/vagas"); err != nil || asked != (Source{Platform: store.SourcePlatformPage, URL: "https://cais.example.com/vagas"}) {
+		t.Errorf("página própria: %+v %v", asked, err)
 	}
 	if len(h.found(store.FoundNew)) != 0 {
 		t.Error("testar não guarda vaga")

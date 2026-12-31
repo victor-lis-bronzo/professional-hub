@@ -532,3 +532,6 @@ type: log
 
 ## [2026-12-31] orchestrate | coletor-leitura-parcial-aparece
 - Entregue [[coletor-leitura-parcial-aparece]] (#206, PR #249, cycle 1, ci_retries 0): Nunca mostrar uma leitura parcial como completa. Wiki delta: [[leitura-diaria]], [[integracoes-e-mcp]], [[modelo-de-dominio]], [[glossary]]. UI: pass.
+
+## [2026-12-31] orchestrate | coletor-leitor-de-pagina-com-teste
+- Entregue [[coletor-leitor-de-pagina-com-teste]] (#208, PR #250, cycle 2, ci_retries 0): Ler qualquer página com dados padrão de vaga, testando antes. Wiki delta: [[leitor-de-pagina]], [[integracoes-e-mcp]]. UI: na (sem tela).

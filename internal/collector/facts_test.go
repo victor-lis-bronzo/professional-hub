@@ -335,3 +335,12 @@ func TestCondicoesDosCriterios(t *testing.T) {
 		}
 	}
 }
+
+// A frase em volta de uma modalidade é limitada: sem pontuação, o texto inteiro seria relido
+// a cada menção, depois do prazo do teste.
+func TestModalidadeFraseLimitada(t *testing.T) {
+	text := "modelo híbrido " + strings.Repeat("x ", rivalWindow) + "remoto"
+	if got := ExtractFacts(Posting{Title: "Dev", Text: text}).WorkMode.Value; got != "híbrido" {
+		t.Errorf("%q", got)
+	}
+}

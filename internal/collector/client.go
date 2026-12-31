@@ -20,10 +20,13 @@ const (
 	// vaga: com 5 MiB, uma empresa de 110 vagas falharia sempre (issue #104).
 	maxBody = 50 << 20
 	hostGap = time.Second
+
+	userAgent = "professional-hub-collector"
 )
 
-// allowedHosts são os únicos endereços que o coletor visita: as plataformas aprovadas
-// no estudo da issue #104. Um host novo exige a mesma verificação.
+// allowedHosts são os únicos endereços que os leitores de plataforma visitam: as aprovadas
+// no estudo da issue #104. Um host novo exige a mesma verificação. A página digitada pelo
+// usuário passa por outro caminho (jobposting.go).
 var allowedHosts = map[string]bool{
 	hostGreenhouse: true,
 	hostLever:      true,
@@ -32,16 +35,18 @@ var allowedHosts = map[string]bool{
 }
 
 var (
-	ErrNotAllowed     = errors.New("endereço fora da lista de plataformas")
-	ErrBlockedAddress = errors.New("a plataforma aponta para um endereço de rede não permitido")
+	ErrNotAllowed     = errors.New("o endereço não é uma página de vagas que o hub abre")
+	ErrBlockedAddress = errors.New("o endereço aponta para uma rede interna, que o hub não abre")
 	ErrTooLarge       = errors.New("resposta maior que o limite")
-	ErrNotFound       = errors.New("página de vagas não encontrada na plataforma")
+	ErrNotFound       = errors.New("a página de vagas não foi encontrada")
 	ErrIncomplete     = errors.New("leitura incompleta das vagas")
 )
 
-// Client faz só leituras, por HTTPS, nas plataformas de allowedHosts.
+// Client faz só leituras, por HTTPS: nas plataformas de allowedHosts e nas páginas de vagas
+// que o usuário testa.
 type Client struct {
-	http *http.Client
+	http  *http.Client
+	pages *http.Client // não segue redirecionamento: cada salto é conferido antes (follow)
 
 	mu   sync.Mutex
 	next map[string]time.Time // quando cada host pode ser chamado de novo
@@ -62,6 +67,10 @@ func NewClient() *Client {
 	})
 }
 
+// NewClientWith troca a rede, para testes de fora do pacote. Sem a conexão de NewClient não
+// há conferência do IP: não use fora de testes.
+func NewClientWith(rt http.RoundTripper) *Client { return newClient(rt) }
+
 func newClient(rt http.RoundTripper) *Client {
 	c := &Client{next: map[string]time.Time{}}
 	c.http = &http.Client{
@@ -76,6 +85,11 @@ func newClient(rt http.RoundTripper) *Client {
 			}
 			return c.wait(req.Context(), req.URL.Host)
 		},
+	}
+	c.pages = &http.Client{
+		Transport:     rt,
+		Timeout:       requestTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return c
 }
@@ -102,10 +116,13 @@ var reserved = []netip.Prefix{
 	netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("2001::/32"),
 	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("::/96"),
+	netip.MustParsePrefix("fec0::/10"),
 }
 
 func isPublic(ip netip.Addr) bool {
-	ip = ip.Unmap()
+	// com zona ("fe80::1%eth0"), nenhuma faixa casaria
+	ip = ip.Unmap().WithZone("")
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
 		return false
 	}
@@ -121,6 +138,12 @@ func isPublic(ip netip.Addr) bool {
 func (c *Client) wait(ctx context.Context, host string) error {
 	c.mu.Lock()
 	now := time.Now()
+	// os hosts digitados pelo usuário não podem acumular aqui
+	for h, t := range c.next {
+		if t.Before(now) {
+			delete(c.next, h)
+		}
+	}
 	at := c.next[host]
 	if at.Before(now) {
 		at = now
@@ -150,7 +173,7 @@ func (c *Client) get(ctx context.Context, u *url.URL, read func(io.Reader) error
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "professional-hub-collector")
+	req.Header.Set("User-Agent", userAgent)
 	res, err := c.http.Do(req)
 	if err != nil {
 		return friendly(err)
@@ -160,7 +183,7 @@ func (c *Client) get(ctx context.Context, u *url.URL, read func(io.Reader) error
 	case res.StatusCode == http.StatusNotFound:
 		return ErrNotFound
 	case res.StatusCode != http.StatusOK:
-		return fmt.Errorf("a plataforma respondeu com o código %d", res.StatusCode)
+		return fmt.Errorf("o site respondeu com o código %d", res.StatusCode)
 	case res.ContentLength > maxBody:
 		return ErrTooLarge
 	}
@@ -177,7 +200,7 @@ func friendly(err error) error {
 	case errors.Is(err, context.Canceled):
 		return err
 	case errors.As(err, &timeout) && timeout.Timeout():
-		return errors.New("a plataforma demorou demais para responder")
+		return errors.New("o site demorou demais para responder")
 	}
 	for _, known := range []error{ErrNotAllowed, ErrBlockedAddress, ErrTooLarge, ErrIncomplete} {
 		if errors.Is(err, known) {
@@ -186,7 +209,7 @@ func friendly(err error) error {
 	}
 	var transport *url.Error
 	if errors.As(err, &transport) {
-		return errors.New("não foi possível falar com a plataforma")
+		return errors.New("não foi possível falar com o site")
 	}
 	return err
 }

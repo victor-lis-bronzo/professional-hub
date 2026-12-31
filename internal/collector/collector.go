@@ -1,4 +1,5 @@
-// Package collector lê as vagas publicadas nas APIs públicas das plataformas aprovadas.
+// Package collector lê as vagas publicadas nas APIs públicas das plataformas aprovadas e,
+// no teste de uma página, o JobPosting que ela publica.
 // É determinístico: devolve o que a plataforma informou e deixa vazio o que ela não
 // informou. Não grava nada; quem guarda é a camada de dados.
 package collector
@@ -12,6 +13,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
 // Plataformas com leitor. Os valores são os mesmos de store.SourcePlatform*.
@@ -27,12 +30,17 @@ type Source struct {
 	Identifier string
 	// EU indica uma conta do Lever na instância europeia, que tem outro endereço.
 	EU bool
+	// URL é o endereço digitado, usado só pelo leitor de página (plataforma "pagina").
+	URL string
 }
 
-// NewSource monta a fonte guardada no hub. Do endereço cadastrado só interessa se ele é
-// da instância europeia do Lever; a URL visitada sai sempre da plataforma e do
-// identificador, nunca desse texto.
+// NewSource monta a fonte guardada no hub. Nas plataformas, do endereço cadastrado só
+// interessa se ele é da instância europeia do Lever; a URL visitada sai sempre da
+// plataforma e do identificador. Na página própria, o endereço é o que se visita.
 func NewSource(platform, identifier, registeredURL string) Source {
+	if platform == store.SourcePlatformPage {
+		return Source{Platform: platform, URL: registeredURL}
+	}
 	// mesma leitura de store.DetectSourcePlatform
 	u, err := url.Parse(strings.TrimSpace(registeredURL))
 	return Source{Platform: platform, Identifier: identifier,
@@ -79,9 +87,13 @@ var adapters = map[string]adapter{
 	Ashby:      fetchAshby,
 }
 
-// Fetch lê as vagas publicadas na fonte. Resposta que falha, cortada ou fora do formato é
-// erro; resposta boa que não prova o fim da lista é uma leitura incompleta.
+// Fetch lê as vagas publicadas na fonte. Nas plataformas, resposta que falha, cortada ou
+// fora do formato é erro; resposta boa que não prova o fim da lista é uma leitura
+// incompleta. Para a página própria, ver readPage.
 func (c *Client) Fetch(ctx context.Context, s Source) (Reading, error) {
+	if s.Platform == store.SourcePlatformPage && s.URL != "" {
+		return c.readPage(ctx, s.URL)
+	}
 	fetch, ok := adapters[s.Platform]
 	if !ok {
 		return Reading{}, ErrPlatform

@@ -1,7 +1,7 @@
 ---
 title: "Ler qualquer página com dados padrão de vaga, testando antes"
 type: task
-status: planned
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 208
@@ -20,17 +20,19 @@ Peça 2.9 de [[plano-da-busca]], issue #208. A issue tem o passo a passo e o con
 Especificação: [[leitor-de-pagina]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os testes usam só um servidor local falso e `example.com`: nenhum site real é chamado.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os testes usam só um servidor local falso e `example.com`: nenhum site real é chamado.
+- [x] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `leitor-de-pagina/T1`: Dada uma página com 12 vagas em `JobPosting`, quando o usuário testa, então o resultado é ok, 12, com 3 exemplos.
-- `leitor-de-pagina/T2`: Dada uma página que mostra 40 de 60, quando o usuário testa, então o resultado é parcial e diz as duas contagens.
-- `leitor-de-pagina/T3`: Dada uma página sem `JobPosting`, quando o usuário testa, então o resultado é que o hub não consegue ler.
-- `leitor-de-pagina/T4`: Dado um endereço que redireciona para um IP interno, quando o usuário testa, então o hub recusa sem abrir o destino.
-- `leitor-de-pagina/T5`: Dado um site cujo robots.txt proíbe a página, quando o usuário testa, então o hub não abre a página e diz o motivo.
-- `leitor-de-pagina/T6`: Dado um teste qualquer, quando ele termina, então nenhuma empresa, página ou vaga foi criada.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `leitor-de-pagina/T1` | internal/collector/collector_test.go | green | |
+| `leitor-de-pagina/T2` | internal/collector/collector_test.go | green | |
+| `leitor-de-pagina/T3` | internal/collector/collector_test.go | green | |
+| `leitor-de-pagina/T4` | internal/collector/collector_test.go | green | |
+| `leitor-de-pagina/T5` | internal/collector/collector_test.go | green | |
+| `leitor-de-pagina/T6` | internal/api/collector_test.go | green | |
 
 ## Arquivos previstos
 - `internal/collector/jobposting.go` (new)
