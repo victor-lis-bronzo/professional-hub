@@ -195,7 +195,7 @@ type CompanyRef struct {
 // do mínimo segue em seguida para "descartada" (ver createJob). Quando a empresa fica
 // abaixo do mínimo, a vaga não é criada, mas a empresa e suas notas são guardadas
 // em uma segunda transação; com compatibilidade 7 ou mais, a vaga também fica em
-// found_jobs para o usuário reavaliar.
+// found_jobs, e o usuário a libera ou descarta em Decidir.
 func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err error) {
 	var below string
 	err = r.tx(ctx, func(q querier) (e error) {
@@ -294,7 +294,7 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 		return JobResult{}, preserveErr
 	}
 	if saved {
-		return JobResult{}, fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. A vaga não entrou na fila, mas foi guardada para você reavaliar", ErrBelowMinimum, below)
+		return JobResult{}, fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. A vaga não entrou na fila, mas foi guardada em Decidir, no grupo \"Empresa abaixo do seu mínimo\"; só o usuário a libera", ErrBelowMinimum, below)
 	}
 	return JobResult{}, err
 }

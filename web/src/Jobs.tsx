@@ -209,7 +209,8 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const mins = [...new Set((j.fit?.points ?? []).filter(isBarring).map((p) => p.min))]
     const f = await ask({
       title: 'Liberar esta vaga?', field: 'Por quê?', placeholder: 'Ex.: conheço alguém do time', required: true, confirm: 'Liberar',
-      body: `Ela volta para a fila e você decide como as outras. Vale só para esta vaga; ${mins.length === 1 ? `o seu mínimo continua ${mins[0]}` : 'os seus mínimos não mudam'}.`,
+      body: `Ela volta para a fila e você decide como as outras. ${!mins.length ? 'Hoje nenhuma nota da empresa está abaixo do seu mínimo.'
+        : `Vale só para esta vaga; ${mins.length === 1 ? `o seu mínimo continua ${mins[0]}` : 'os seus mínimos não mudam'}.`}`,
     })
     // "Cancelar" fecha a caixa sobre a barra: o segundo toque não decide
     if (!f) { shownAt.current = performance.now(); return }
@@ -220,7 +221,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     const text = [
       `Faça uma nova pesquisa sobre a empresa ${j.company_name} e atualize as notas dela no hub (horário, benefícios e reputação).`,
       short ? `Ponto(s) abaixo do mínimo hoje: ${short}.` : '',
-      `Vaga abaixo do mínimo: ${j.title}.`,
+      `${short ? 'Vaga abaixo do mínimo' : 'Vaga barrada quando chegou'}: ${j.title}.`,
       'Se houver evidência recente do time de TI ou do setor da vaga, informe o escopo e de onde veio.',
     ].filter(Boolean).join('\n')
     try {
@@ -346,11 +347,11 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const facts = adRows(view?.facts)
   if (job?.location && !view?.facts?.location) facts.push(['Local', job.location])
   const technologies = view?.facts?.technologies ?? []
-  // o que a empresa não alcança hoje; sem nada abaixo, vale o motivo da recusa
+  // o que a empresa não alcança hoje; sem nada abaixo, a recusa é de quando a vaga chegou
   const shortfall = !below ? '' : (job.fit?.points ?? []).filter(isBarring).map((p) => {
     const note = p.source === 'vaga' ? undefined : currentCompany?.ratings?.[p.key]?.note
     return `${capital(pointName[p.key])} ${p.score}, e seu mínimo é ${p.min}.${note ? ' ' + note : ''}`
-  }).join(' ') || job.reason
+  }).join(' ') || `${job.reason ? `Quando a vaga chegou: ${job.reason}. ` : ''}Hoje nenhuma nota da empresa está abaixo do seu mínimo.`
   const halfYear = new Date()
   halfYear.setMonth(halfYear.getMonth() - 6)
   const oldRating = below && (job.fit?.points ?? []).some((p) => isBarring(p) && !!p.rated_at && new Date(p.rated_at) < halfYear)

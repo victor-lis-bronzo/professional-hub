@@ -150,6 +150,21 @@ func TestMudarRegraOuNotaMudaAFilaMasNaoOMotivoDaEntrada(t *testing.T) {
 	}
 }
 
+// Exceção da BR-033: ponto sem nota mínima em uso não impede o envio, por mais baixa que seja a nota.
+func TestPontoSemNotaMinimaEmUsoNaoBarra(t *testing.T) {
+	t.Run("BR-033 ponto sem nota mínima em uso não barra, mesmo com nota 1", func(t *testing.T) {
+		s := newScene(t)
+		saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "Empresa boa", Description: "x", Minimums: &Minimums{Hours: n(7), Benefits: n(7)}})
+		j, err := s.register(s.big.ID, n(8), n(8), n(1), "")
+		if err != nil || j.Fit.Group != GroupFirst || len(j.Fit.Missing) != 0 || j.Fit.Points[2].Min != nil || *j.Fit.Points[2].Score != 1 {
+			t.Fatalf("reputação 1 sem mínimo: %+v %v", j.Fit, err)
+		}
+		if _, err = s.register(s.big.ID, n(1), n(8), n(1), ""); !errors.Is(err, ErrBelowMinimum) {
+			t.Fatalf("horário 1 com mínimo 7: %v", err)
+		}
+	})
+}
+
 func TestVagaAntigaNaoTemMotivoDeEntrada(t *testing.T) {
 	s := newScene(t)
 	j := mustJob(t, s.r, JobInput{Title: "Dev", URL: "https://vagas.example.com/1", CompanyName: "X"}).Job

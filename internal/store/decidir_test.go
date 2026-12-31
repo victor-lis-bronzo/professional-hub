@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ func refused(t *testing.T, s *scene, url string) FoundJob {
 	}
 	items, err := s.r.ListReview(ctx)
 	if err != nil || len(items) == 0 {
-		t.Fatalf("lista para reavaliar: %v %v", items, err)
+		t.Fatalf("vagas abaixo do mínimo: %v %v", items, err)
 	}
 	return items[0]
 }
@@ -346,7 +347,7 @@ func TestDescartadaRegistradaDeNovo(t *testing.T) {
 		return s.r.CreateJob(ctx, JobInput{Title: "Dev", URL: url, CompanyName: "Empresa Aurora", CompanySize: s.big.ID,
 			Ratings: ratingsWithCompat(n(hours), n(9), n(9), n(9), "combina muito")})
 	}
-	t.Run("BR-009 fica descartada, numa entrada só", func(t *testing.T) {
+	t.Run("BR-009 e BR-012 começa para revisar e fica descartada, numa entrada só", func(t *testing.T) {
 		s, item := discardedThen(t)
 		res, err := register(s, 9)
 		if err != nil || res.Job.Status != JobDiscarded {
@@ -354,6 +355,20 @@ func TestDescartadaRegistradaDeNovo(t *testing.T) {
 		}
 		if len(res.Warnings) == 0 || res.Warnings[len(res.Warnings)-1].Code != "vaga_descartada_antes" {
 			t.Fatalf("avisos: %+v", res.Warnings)
+		}
+		// começa "para revisar" (BR-012) e só então segue para "descartada"
+		d, err := s.r.GetJob(ctx, res.Job.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var path []string
+		for _, e := range d.Events {
+			if e.To == JobToReview || e.To == JobDiscarded {
+				path = append(path, e.From+">"+e.To+" "+e.Actor)
+			}
+		}
+		if want := []string{">" + JobToReview + " " + ActorAgent, JobToReview + ">" + JobDiscarded + " " + ActorSystem}; !slices.Equal(path, want) {
+			t.Fatalf("BR-012 histórico: %v, esperava %v", path, want)
 		}
 		if waiting, gone, err := s.r.ListReviewItems(ctx); err != nil || len(waiting)+len(gone) != 0 {
 			t.Fatalf("sobrou a entrada antiga: %v %v %v", found(waiting), found(gone), err)

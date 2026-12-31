@@ -102,23 +102,25 @@ const seedReview = structuredClone(reviewItems)
 const rules = { must: [], minimums: { hours: 7, benefits: 7, reputation: 7 }, by_size: false, first: [], later: [] }
 const note = 'Há relatos de mensagens fora do horário em campanhas.'
 // O encaixe de hoje de cada barrada, como o hub calcula pelas notas da empresa.
-const fit = (item) => ({
-  group: 'abaixo',
-  points: ['horario', 'beneficios', 'qualidade'].map((key) => {
+const fit = (item) => {
+  const points = ['horario', 'beneficios', 'qualidade'].map((key) => {
     const r = companies.find((c) => c.id === item.company_id).ratings[key]
     return { key, score: r.score, min: 7, source: 'empresa', scope: r.scope, rated_at: r.created_at }
-  }),
-})
+  })
+  return { group: points.some((p) => p.score < p.min) ? 'abaixo' : 'unico', points }
+}
 const barred = () => structuredClone(reviewItems).map((i) => ({ ...i, fit: fit(i) }))
 let gone = []
 let hold = null // enquanto existir, GET /review espera por ela
 let jobs = [], posts = [], reasons = []
+let writes = [] // tudo o que muda algo no hub, em qualquer rota
 
 async function api(req, url, send) {
   const path = url.pathname.slice(4)
   const [, kind, id, action] = path.match(/^\/(review|jobs)\/([\w-]+)(?:\/(\w+))?$/) ?? []
   let body = ''
   for await (const chunk of req) body += chunk
+  if (req.method !== 'GET') writes.push(`${req.method} ${path}`)
   if (req.method === 'POST' && kind) {
     posts.push(`${kind}/${id} ${action}`)
     if (body) reasons.push(JSON.parse(body).reason)
@@ -165,7 +167,7 @@ async function api(req, url, send) {
 
 const common = { id: 'job-comum', company_id: 'c-atelie', company_name: 'Ateliê Dados', title: 'Vaga comum', url: 'https://atelie.example.com/comum',
   compat_score: 9, compat_note: 'Boa aderência.', origin: 'agente', status: 'para_revisar', fit: { group: 'unico', points: [] }, created_at: now.toISOString() }
-const reset = (more = []) => { reviewItems = structuredClone(seedReview); gone = []; posts = []; reasons = []; jobs = [structuredClone(common), ...more] }
+const reset = (more = []) => { reviewItems = structuredClone(seedReview); gone = []; posts = []; writes = []; reasons = []; jobs = [structuredClone(common), ...more] }
 
 await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   const title = `document.querySelector('.title h1')?.innerText`
@@ -227,8 +229,9 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   await until(`!${confirm}.disabled`)
   await run(`${confirm}.click()`)
   await until(`document.querySelector('[data-row="job-rev-1"]') && ${title} === 'Analista de Sistemas Júnior'`)
-  check(posts.join() === 'review/rev-1 release' && reasons.join() === 'Time de produto parece diferente.' && !(await run(inGroup('job-rev-1'))) && await tab() === '2' && companies[0].ratings.horario.score === 5,
-    'tela-abaixo-do-minimo/T3: a vaga liberada entra em Para decidir e a nota da empresa não muda', `${posts.join()} ${await tab()}`)
+  check(posts.join() === 'review/rev-1 release' && reasons.join() === 'Time de produto parece diferente.' && !(await run(inGroup('job-rev-1'))) && await tab() === '2',
+    'tela-abaixo-do-minimo/T3: a vaga liberada entra em Para decidir', `${posts.join()} ${await tab()}`)
+  check(writes.join() === 'POST /review/rev-1/release', 'tela-abaixo-do-minimo/T3: a nota da empresa não muda: liberar é a única escrita', writes.join())
 
   // o endereço antigo abre a mesma vaga, trocando o endereço no histórico
   reset()
@@ -292,6 +295,24 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   only.push(await text('dialog[open]'))
   check(only[0] === 'A empresa ficou abaixo do seu mínimo Benefícios 2, e seu mínimo é 6.' && only[1] === 'Benefícios 2, mínimo 6' && only[2].includes('o seu mínimo continua 6.'),
     'BR-038: o ponto já liberado não é listado de novo', only.join(' | '))
+
+  // barrada quando chegou, mas a empresa melhorou: a tela não diz que algo está abaixo hoje
+  const hours = companies[0].ratings.horario
+  for (const [reason, was] of [['horário 5, mínimo 7', 'Quando a vaga chegou: horário 5, mínimo 7. '], [undefined, '']]) {
+    reset()
+    reviewItems[0].reason = reason
+    companies[0].ratings.horario = { ...hours, score: 8, note: 'Relatos novos de horário respeitado.' }
+    await show('rev-1')
+    const better = [await text('.banner'), await text('.company .sum')]
+    await run(`${button('Liberar esta vaga')}.click()`)
+    await until(`!!${box}`)
+    better.push(await text('dialog[open]'))
+    companies[0].ratings.horario = hours
+    const today = 'Hoje nenhuma nota da empresa está abaixo do seu mínimo.'
+    check(better[0] === `A empresa ficou abaixo do seu mínimo ${was}${today}` && better[1].includes('Acima do seu mínimo nos três')
+      && better[2].includes(`Ela volta para a fila e você decide como as outras. ${today}`) && !/não mudam|continua|Vale só/.test(better[2]),
+      `a barrada cuja empresa melhorou diz a verdade na faixa e na caixa (${reason ? 'com' : 'sem'} motivo guardado)`, better.join(' | '))
+  }
 
   // um toque decide uma vaga só
   reset()

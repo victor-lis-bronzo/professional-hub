@@ -31,7 +31,7 @@ func TestRefusedJobCompat8SavesFoundJobAndCompanyRatings(t *testing.T) {
 	if !strings.Contains(err.Error(), "horário 3, mínimo 7") {
 		t.Errorf("expected blocking reason in error, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "guardada para você reavaliar") {
+	if !strings.Contains(err.Error(), `guardada em Decidir, no grupo "Empresa abaixo do seu mínimo"`) {
 		t.Errorf("expected saved-for-review message in error, got %v", err)
 	}
 
@@ -83,7 +83,7 @@ func TestRefusedJobCompat6SavesCompanyRatingsOnly(t *testing.T) {
 	if !errors.Is(err, ErrBelowMinimum) {
 		t.Fatalf("expected ErrBelowMinimum, got %v", err)
 	}
-	if strings.Contains(err.Error(), "guardada para você reavaliar") {
+	if strings.Contains(err.Error(), `guardada em Decidir, no grupo "Empresa abaixo do seu mínimo"`) {
 		t.Errorf("did not expect saved-for-review message for compat 6, got %v", err)
 	}
 
