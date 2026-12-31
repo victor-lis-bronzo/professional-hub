@@ -101,3 +101,26 @@ func TestIsEmpty(t *testing.T) {
 		t.Error("Go não é vazio")
 	}
 }
+
+func TestCompanySite(t *testing.T) {
+	cases := map[string]string{
+		"https://aurora.example.com/carreiras":            "example.com",
+		"https://www.aurora.com.br":                       "aurora.com.br",
+		"https://aurora.gupy.io":                          "gupy.io/aurora",
+		"https://boards.greenhouse.io/aurora":             "greenhouse.io/aurora",
+		"https://www.linkedin.com/company/Aurora/":        "linkedin.com/company/aurora",
+		"https://br.linkedin.com/company/aurora-br?trk=x": "linkedin.com/company/aurora-br",
+		"https://www.linkedin.com/company/aurora/about/":  "linkedin.com/company/aurora",
+		"https://www.indeed.com/cmp/aurora?from=x":        "indeed.com/cmp/aurora?from=x",
+		"https://www.linkedin.com/school/aurora":          "linkedin.com/school/aurora",
+	}
+	for in, want := range cases {
+		if got := CompanySite(in); got != want {
+			t.Errorf("CompanySite(%q) = %q, quer %q", in, got, want)
+		}
+	}
+	// os links de vaga não mudam
+	if got := PublishAddress("https://www.linkedin.com/company/aurora"); got != "" {
+		t.Errorf("PublishAddress do LinkedIn = %q", got)
+	}
+}

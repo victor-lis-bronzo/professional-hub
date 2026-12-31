@@ -53,3 +53,21 @@ func TestMesmoDominioProprioEhAMesmaEmpresa(t *testing.T) {
 		t.Errorf("mesmo domínio próprio deveria ser a mesma empresa (created=%v)", created)
 	}
 }
+
+func TestMesmoLinkedInEhAMesmaEmpresa(t *testing.T) {
+	r := newRepo(t)
+	a, _, _ := create(t, r, "Aurora", "https://www.linkedin.com/company/aurora")
+	b, created, _ := create(t, r, "Aurora Tecnologia", "https://br.linkedin.com/company/Aurora/?trk=x")
+	if created || a.ID != b.ID {
+		t.Errorf("o mesmo LinkedIn deveria ser a mesma empresa (created=%v)", created)
+	}
+}
+
+func TestMesmoNomeEmLinkedInsDiferentesSaoDuasComAviso(t *testing.T) {
+	r := newRepo(t)
+	a, _, _ := create(t, r, "Aurora", "https://www.linkedin.com/company/aurora-br")
+	b, created, warns := create(t, r, "Aurora", "https://www.linkedin.com/company/aurora-us")
+	if !created || a.ID == b.ID || len(warns) != 1 {
+		t.Errorf("created=%v, avisos=%v", created, warns)
+	}
+}
