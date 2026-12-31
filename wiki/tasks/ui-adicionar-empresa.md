@@ -1,30 +1,36 @@
 ---
-title: "feat(web): add a company without a job"
+title: "feat(companies): register a company without a job"
 type: task
 status: completed
 vertical: "base"
-priority: medium
-implements: [BR-005]
+priority: high
+github_issue: 180
+implements: [BR-005, BR-006]
 depends_on: ["[[ui-watchlist-e-formulario-de-fonte]]"]
-related: ["[[2026-12-30-empresas-watchlist-coletor]]", "[[watchlist-mover-listas-temporarias]]"]
+related: ["[[2026-12-30-empresas-watchlist-coletor]]", "[[watchlist-mover-listas-temporarias]]", "[[watchlist-mcp-a-pedido-do-usuario]]"]
 created: 2026-12-31
 updated: 2026-12-31
 ---
 
-# feat(web): add a company without a job
+# feat(companies): register a company without a job
 
 ## Contexto
-Uma empresa só entrava no hub com uma vaga ou candidatura, então não dava para observar uma empresa nova. Isso podia travar a [[watchlist-mover-listas-temporarias]] (issue #102). O usuário escolheu, em 2026-12-31, criar empresas pela tela.
+Uma empresa só entrava no hub com uma vaga ou candidatura, então não dava para observar uma empresa nova, e "Pesquisa da empresa" era só leitura. A issue #180 (antes #102 na tela) pede que o usuário e o agente registrem uma empresa sem vaga, guardem as notas dela e escolham onde buscar as vagas.
 
 ## O que foi feito
-- **"Adicionar empresa"** na visão Empresas: nome e, se quiser, o site. Ao salvar, a empresa abre, pronta para "Observar" e "Adicionar fonte".
-- **Repetição ([[br-005-empresa-igual-por-nome-site-links]]):** a empresa que já existe é aberta, sem criar outra. Nome igual com site diferente cria outra e avisa.
-- **Falha:** a mensagem aparece na lista, e o que foi digitado volta ao abrir de novo.
-- **API:** `POST /companies` devolve `company`, `created` e `warnings`.
+- **API:** `POST /companies` (nome e site opcional) reaproveita `ensureCompany` e devolve `company`, `created` e `warnings`. `PUT /companies/{id}/notes` troca as anotações de pesquisa; os links usam `POST /companies/{id}/links` e `DELETE /attachments/{id}`.
+- **MCP:** `registrar_empresa` (nome e site opcional), mesma função e mesma resposta. A descrição aponta `avaliar_empresa`, `registrar_pesquisa_empresa` e `sugerir_fonte`; `observar_empresa` e `ativar_fonte` continuam só a pedido do usuário.
+- **Tela:** "Adicionar empresa" em Empresas abre a página da empresa; se já existia, abre a que existe e diz isso; os avisos aparecem. Na página, "Pesquisa da empresa" ganha "Adicionar link", remoção de link e "Editar anotações", com erro visível, botões desabilitados durante o envio e alvos de 44 px no celular. A tela não distingue quem escreveu as anotações.
+- **Mesma empresa ([[br-005-empresa-igual-por-nome-site-links]]):** o site é comparado pelo endereço de divulgação (`norm.PublishAddress`), e não só pelo domínio: empresas diferentes no mesmo LinkedIn ou Gupy não se juntam. A coluna `website_domain` deixa de ser lida; o valor vem do `website`, sem migração, então empresas gravadas com o domínio antigo são reconhecidas.
 
 ## Critérios de aceite
-- [x] Empresa sem vaga aparece na lista e pode ser observada, e o coletor lê a fonte dela. `TestAdicionarEmpresaSemVaga`, em `internal/api/companies_test.go`.
-- [x] A tela funciona no computador, em 390 px e em 360 px. `web/checks/empresas-adicionar.mjs`.
+- [x] Pelo MCP, do banco vazio: registrar, avaliar, pesquisar, sugerir fonte sem leitor, observar e ativar; a fonte aparece em `consultar_watchlist`. `TestEmpresaSemVagaDoRegistroAWatchlist`, em `internal/mcpserver/registrar_empresa_test.go`.
+- [x] Na tela, o usuário registra uma empresa sem vaga e a página abre com notas, pesquisa e fontes. `web/checks/empresas-adicionar.mjs`.
+- [x] Empresa repetida não duplica e abre a que existe; nome parecido com outro site cria e avisa. `TestAdicionarEmpresaSemVaga`, `internal/store/companies_create_test.go`.
+- [x] Nome vazio ou site inválido é recusado com mensagem clara e não cria nada. `TestAdicionarEmpresaSemVaga` (confere a contagem) e o teste do MCP.
+- [x] O usuário adiciona e remove um link de pesquisa e edita as anotações na página da empresa. `TestPesquisaDaEmpresaSemVaga` e `web/checks/empresas-pesquisa.mjs`.
+- [x] Empresa com zero vagas funciona na lista, na página e na watchlist. `web/checks/empresas-pesquisa.mjs`.
+- [x] Empresas de outro dono nunca são casadas nem devolvidas: `TestAdicionarEmpresaSemVaga` (mesmo nome e site em outro dono cria outra, sem aviso).
 
 ## Fora do escopo
-O agente criar empresa sem vaga, e editar ou apagar uma empresa.
+Quem aprova, descarta ou envia continua sendo só o usuário. O hub não busca avaliações sozinho (o agente faz isso), e o coletor não ganha leitores novos.

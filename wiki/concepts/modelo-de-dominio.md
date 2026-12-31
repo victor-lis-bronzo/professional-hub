@@ -29,7 +29,7 @@ Quatro entidades principais, em cadeia: **candidatura → vaga → empresa**. Mo
 
 ## Regras
 - Criar candidatura sem vaga existente cria a vaga; sem empresa existente, cria a empresa.
-- O usuário também pode adicionar uma empresa sem vaga, para observá-la ([[ui-adicionar-empresa]]).
+- Uma empresa pode existir sem vaga: o usuário a adiciona na tela e o agente usa `registrar_empresa` ([[ui-adicionar-empresa]]). Duas empresas só são a mesma pelo endereço de divulgação (o domínio próprio, ou `plataforma/empresa` no LinkedIn e nos sistemas de recrutamento), nunca só pelo domínio de uma plataforma. As anotações e os links de pesquisa se editam na página da empresa.
 - Uma vaga sem candidatura continua válida (curadoria).
 - Uma vaga pode ter **mais de uma candidatura**, se a vaga permitir (reaplicar).
 - **Mesma empresa:** compara nome aproximado (não exato), domínio e links. Em caso de dúvida, avisa em vez de mesclar.

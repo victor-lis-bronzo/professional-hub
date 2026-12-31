@@ -456,4 +456,4 @@ type: log
 - Entregues [[empresas-remover-alvo]] (#174) e [[ui-buscar-vagas-da-empresa]] (#175), migration 0026. O usuário decidiu que a ordem da fila não importa e que escolher uma empresa é observá-la. Atualizadas: [[2026-12-30-empresas-watchlist-coletor]], [[modelo-de-dominio]], [[pipeline-de-vagas]], [[integracoes-e-mcp]].
 
 ## [2026-12-31] implement | adicionar empresa sem vaga
-- Concluída: [[ui-adicionar-empresa]], pedida pelo usuário para não travar a #102. Atualizados: [[modelo-de-dominio]], wiki/index.md.
+- Concluída: [[ui-adicionar-empresa]] (issue #180): tela, API, ferramenta `registrar_empresa` e pesquisa editável na página da empresa; empresas do mesmo LinkedIn ou Gupy não se juntam mais. Atualizados: [[modelo-de-dominio]], [[integracoes-e-mcp]], wiki/index.md.
