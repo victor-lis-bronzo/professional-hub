@@ -3,7 +3,7 @@ title: "Toda experiência, habilidade ou resultado escrito no currículo deve ap
 type: business-rule
 id: BR-045
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-017-curriculo-so-com-fatos-do-dossie]]", "[[br-015-agente-nao-inventa-informacao]]"]

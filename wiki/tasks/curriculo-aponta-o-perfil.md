@@ -1,7 +1,7 @@
 ---
 title: "Ligar cada afirmação do currículo ao item do Perfil"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 196

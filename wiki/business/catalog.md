@@ -90,7 +90,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-042 | [[br-042-vaga-filtrada-pode-ser-recuperada]] — Uma vaga filtrada pelo coletor deve continuar disponível para o usuário recuperar. | enablement | active |
 | BR-043 | [[br-043-falha-de-leitura-fica-visivel]] — Uma falha na leitura de uma fonte de vagas deve ficar visível para o usuário. | constraint | active |
 | BR-044 | [[br-044-aceite-vale-para-o-que-o-usuario-viu]] — O aceite do que falta em um currículo só pode valer para os itens que o usuário viu. | constraint | active |
-| BR-045 | [[br-045-afirmacao-do-curriculo-aponta-a-origem]] — Toda experiência, habilidade ou resultado escrito no currículo deve apontar o item do perfil que o comprova. | constraint | draft |
+| BR-045 | [[br-045-afirmacao-do-curriculo-aponta-a-origem]] — Toda experiência, habilidade ou resultado escrito no currículo deve apontar o item do perfil que o comprova. | constraint | active |
 | BR-046 | [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo. | constraint | active |
 | BR-047 | [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou. | derivation | draft |
 | BR-048 | [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área. | constraint | draft |
