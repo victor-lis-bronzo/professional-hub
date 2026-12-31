@@ -288,8 +288,8 @@ func curriculo() map[string]any {
 func TestFluxoDeCandidaturaDireta(t *testing.T) {
 	e := setup(t)
 	// currículo incompleto: erro que manda perguntar ao usuário, sem deixar restos
-	_, msg := e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
-		"job_title": "Analista", "curriculo": map[string]any{"name": "Ana"}})
+	_, msg := e.call(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": map[string]any{"name": "Ana"}}))
 	if !strings.Contains(msg, "faltam") || !strings.Contains(msg, "e-mail") || !strings.Contains(msg, "não invente") {
 		t.Fatalf("incompleto: %q", msg)
 	}
@@ -297,8 +297,8 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 		t.Fatal("currículo inválido deixou vaga para trás")
 	}
 
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
-		"job_title": "Analista", "curriculo": curriculo()})
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": curriculo()}))
 	app := out["application"].(map[string]any)
 	if str(app, "status") != "pendente" || out["job_created"] != true || out["company_created"] != true ||
 		str(app, "company_name") != "Exemplo" || str(app, "cv_template_version") != "v2" {
@@ -310,7 +310,7 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 	id := str(app, "id")
 
 	// segunda candidatura à mesma vaga: aceita, com aviso (BR-003/006)
-	out2 := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42", "curriculo": curriculo()})
+	out2 := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42", "curriculo": curriculo()}))
 	if codes := warningCodes(out2, "warnings"); len(codes) != 1 || codes[0] != "candidatura_repetida" || out2["job_created"] != false {
 		t.Errorf("repetida: %v", out2)
 	}
@@ -318,7 +318,7 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 	// pendente: o currículo pode ser trocado; depois de enviada, não
 	cv2 := curriculo()
 	cv2["summary"] = "Resumo novo"
-	edited := e.mustCall(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2})
+	edited := e.mustCall(t, "editar_candidatura", e.comOrigens(t, map[string]any{"id": id, "curriculo": cv2}))
 	if str(edited, "application", "cv_data", "summary") != "Resumo novo" || str(edited, "application", "status") != "pendente" {
 		t.Errorf("editar_candidatura: %v", edited)
 	}
@@ -327,7 +327,7 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 	}
 	approve(t, e.st, "dono-1", id)
 	sent := e.mustCall(t, "marcar_candidatura_enviada", map[string]any{"id": id})
-	if _, msg := e.call(t, "editar_candidatura", map[string]any{"id": id, "curriculo": cv2}); !strings.Contains(msg, "congelado") {
+	if _, msg := e.call(t, "editar_candidatura", e.comOrigens(t, map[string]any{"id": id, "curriculo": cv2})); !strings.Contains(msg, "congelado") {
 		t.Errorf("enviada deveria recusar: %q", msg)
 	}
 	if str(sent, "status") != "enviada" || len(str(sent, "cv_hash")) != 64 || str(sent, "sent_at") == "" {
@@ -346,7 +346,7 @@ func TestFluxoDeCandidaturaDireta(t *testing.T) {
 		t.Errorf("lista: %v", lista)
 	}
 	// vaga de site genérico exige a empresa
-	_, msg = e.call(t, "registrar_candidatura", map[string]any{"job_url": "https://www.linkedin.com/jobs/view/9", "job_title": "Dev", "curriculo": curriculo()})
+	_, msg = e.call(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://www.linkedin.com/jobs/view/9", "job_title": "Dev", "curriculo": curriculo()}))
 	if !strings.Contains(msg, "informe o nome da empresa") {
 		t.Errorf("linkedin: %q", msg)
 	}
@@ -461,10 +461,10 @@ func TestCandidaturaPorEnderecoComVagaDuplicadaAvisaDaAmbiguidade(t *testing.T) 
 	vaga := map[string]any{"hours_note": "sem dado", "benefits_note": "sem dado", "quality_note": "sem dado", "url": "https://careers.acme-exemplo.test/vaga/1", "title": "Dev Go", "company_name": "Acme Exemplo"}
 	e.mustCall(t, "registrar_vaga", vaga)
 	e.mustCall(t, "registrar_vaga", vaga) // repetição aceita, com aviso
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{
 		"job_url":   "https://careers.acme-exemplo.test/vaga/1",
 		"curriculo": map[string]any{"name": "Maria Exemplo", "email": "m@example.com", "experience": []any{map[string]any{"role": "Dev"}}},
-	})
+	}))
 	found := false
 	for _, w := range out["warnings"].([]any) {
 		if w.(map[string]any)["code"] == "vaga_ambigua" {
@@ -478,8 +478,8 @@ func TestCandidaturaPorEnderecoComVagaDuplicadaAvisaDaAmbiguidade(t *testing.T) 
 
 func TestContextoEAnotacoesDaCandidatura(t *testing.T) {
 	e := setup(t)
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
-		"job_title": "Analista", "curriculo": curriculo()})
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.exemplo.com.br/vaga/42",
+		"job_title": "Analista", "curriculo": curriculo()}))
 	appID := str(out, "application", "id")
 	jobID := str(out, "application", "job_id")
 
@@ -523,8 +523,8 @@ func TestProjetosDoCurriculoChegamInteiros(t *testing.T) {
 		"current": true, "description": "Servidor MCP fictício.", "bullets": []any{"Escreveu os testes."}}
 	c := curriculo()
 	c["projects"] = []any{want}
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.exemplo.com/vaga/projetos",
-		"job_title": "Dev", "company_name": "Empresa Exemplo", "curriculo": c})
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.exemplo.com/vaga/projetos",
+		"job_title": "Dev", "company_name": "Empresa Exemplo", "curriculo": c}))
 	app := e.mustCall(t, "consultar_candidatura", map[string]any{"id": str(out, "application", "id")})
 	data, _ := app["application"].(map[string]any)["cv_data"].(map[string]any)
 	got, _ := data["projects"].([]any)

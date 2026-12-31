@@ -15,4 +15,5 @@ const cvTailoring = `Como adaptar o currículo à vaga. Leia o anúncio inteiro 
    - Se a vaga pede nuvem: cite os serviços que ele usou e em qual contexto (trabalho ou estudo).
    - Se a vaga não pede, não deixe esses temas tomarem o espaço do que ela pede.
 3. Projetos (campo projects): inclua de 1 a 3 quando comprovarem algo que a vaga pede e que a experiência não mostra. Diga o que é e o que o usuário fez. Só use link público.
-4. Lacunas: o que a vaga pede e o dossiê não tem fica fora do currículo e é dito ao usuário. Curso não vira experiência, estudo não vira uso profissional.`
+4. Lacunas: o que a vaga pede e o dossiê não tem fica fora do currículo e é dito ao usuário. Curso não vira experiência, estudo não vira uso profissional.
+5. Origem: ao registrar ou editar, mande em origens o item do perfil (perfil_item_id, de ler_perfil) que comprova cada frase do resumo (resumo[0], resumo[1]...), realização (experiencias[0].itens[1], projetos[0].itens[0]), descrição de projeto (projetos[0].descricao) e habilidade (habilidades[0].itens[2]). A contagem começa em 0. Nome, contato e títulos não precisam. Em mudancas, diga o que mudou em relação ao currículo base (parte resumo, destaques ou projetos, com antes e agora).`

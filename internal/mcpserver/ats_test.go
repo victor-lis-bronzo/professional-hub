@@ -12,8 +12,8 @@ import (
 // BR-029 a BR-031 pelo MCP: o agente revisa, o hub deriva a situação.
 func TestRevisaoDeATSPeloMCP(t *testing.T) {
 	e := setup(t)
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.example.com/vaga/7",
-		"job_title": "Dev", "curriculo": curriculo()})
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.example.com/vaga/7",
+		"job_title": "Dev", "curriculo": curriculo()}))
 	id := str(out["application"].(map[string]any), "id")
 
 	det := e.mustCall(t, "consultar_candidatura", map[string]any{"id": id})
@@ -44,8 +44,8 @@ func TestRevisaoDeATSPeloMCP(t *testing.T) {
 // A credencial que grava o currículo fica registrada, para avisar se ela mesma revisar.
 func TestAvisaQuandoQuemRevisaMontouOCurriculo(t *testing.T) {
 	e := setup(t)
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.example.com/vaga/8",
-		"job_title": "Dev", "curriculo": curriculo()})
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.example.com/vaga/8",
+		"job_title": "Dev", "curriculo": curriculo()}))
 	id := str(out["application"].(map[string]any), "id")
 	repo := e.st.ForOwner("dono-1")
 	cred := auth.WithPrincipal(ctx, auth.Principal{Owner: "dono-1", TokenID: "tok-a"})

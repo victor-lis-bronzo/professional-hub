@@ -46,6 +46,7 @@ Candidatura:
 - Repetições (vaga, empresa, candidatura) são aceitas e vêm como avisos em "warnings": mostre-os ao usuário. Avisos do currículo (ex.: sem resumo) vêm em "cv_warnings" e em validar_curriculo.
 - Prefira job_id a job_url quando a vaga já existe: se houver mais de uma vaga com o mesmo endereço, o hub usa a mais recente e avisa.
 - Enquanto a candidatura está "pendente" dá para ajustar o currículo com editar_candidatura (envie o currículo completo de novo; ele substitui o anterior). Depois de enviada, o currículo está congelado.
+- Toda afirmação do currículo aponta, em origens, o item do perfil (id de ler_perfil) que a comprova; o que não tem prova no perfil fica fora do currículo.
 - Todo currículo passa pela revisão de ATS antes do envio: consultar_candidatura traz como_revisar e a situação em application.ats_review; grave o resultado com revisar_curriculo_ats. Depois de registrar_candidatura, avise o usuário que falta revisar, de preferência em outra conversa ou outro agente. Correção se resolve com editar_candidatura e nova revisão; lacuna só o usuário aceita, na tela do hub.
 - Para ver o PDF pronto (imagem e texto) e conferir o arquivo, use ver_pdf_curriculo; o usuário não precisa abrir o hub.
 - Quando o usuário entregar outro arquivo de currículo, extraia o texto (ex.: pdftotext -layout) e confira a ordem de leitura, uma página, o contato e os títulos de seção, e diga o que passou e o que não.
@@ -240,8 +241,10 @@ type avaliarVagaIn struct {
 }
 
 type editarCandidaturaIn struct {
-	ID        string    `json:"id" jsonschema:"id da candidatura (não é o id da vaga)"`
-	Curriculo Curriculo `json:"curriculo" jsonschema:"currículo COMPLETO, que substitui o atual; só com fatos do dossiê"`
+	ID        string           `json:"id" jsonschema:"id da candidatura (não é o id da vaga)"`
+	Curriculo Curriculo        `json:"curriculo" jsonschema:"currículo COMPLETO, que substitui o atual; só com fatos do dossiê"`
+	Origens   []store.CVOrigin `json:"origens,omitempty" jsonschema:"o item do perfil que comprova cada frase do resumo, realização, descrição de projeto e habilidade; sem isso o hub recusa"`
+	Mudancas  []store.CVChange `json:"mudancas,omitempty" jsonschema:"o que mudou em relação ao currículo base, por parte, com o antes e o agora"`
 }
 
 type listarVagasIn struct {
@@ -396,13 +399,15 @@ type cvLanguage struct {
 }
 
 type registrarCandidaturaIn struct {
-	JobID          string    `json:"job_id,omitempty" jsonschema:"vaga que já está no hub"`
-	JobURL         string    `json:"job_url,omitempty" jsonschema:"endereço da vaga; se o hub não a conhece, cria vaga e empresa"`
-	JobTitle       string    `json:"job_title,omitempty" jsonschema:"título da vaga (obrigatório quando o hub ainda não a conhece)"`
-	CompanyName    string    `json:"company_name,omitempty" jsonschema:"empresa (obrigatória se não der para deduzir do endereço)"`
-	CompanyWebsite string    `json:"company_website,omitempty" jsonschema:"site da empresa, quando o hub ainda não a conhece"`
-	Curriculo      Curriculo `json:"curriculo" jsonschema:"dados do currículo, só com fatos do dossiê"`
-	Notes          string    `json:"notes,omitempty" jsonschema:"anotação livre sobre esta candidatura (não faz parte do currículo)"`
+	JobID          string           `json:"job_id,omitempty" jsonschema:"vaga que já está no hub"`
+	JobURL         string           `json:"job_url,omitempty" jsonschema:"endereço da vaga; se o hub não a conhece, cria vaga e empresa"`
+	JobTitle       string           `json:"job_title,omitempty" jsonschema:"título da vaga (obrigatório quando o hub ainda não a conhece)"`
+	CompanyName    string           `json:"company_name,omitempty" jsonschema:"empresa (obrigatória se não der para deduzir do endereço)"`
+	CompanyWebsite string           `json:"company_website,omitempty" jsonschema:"site da empresa, quando o hub ainda não a conhece"`
+	Curriculo      Curriculo        `json:"curriculo" jsonschema:"dados do currículo, só com fatos do dossiê"`
+	Notes          string           `json:"notes,omitempty" jsonschema:"anotação livre sobre esta candidatura (não faz parte do currículo)"`
+	Origens        []store.CVOrigin `json:"origens,omitempty" jsonschema:"o item do perfil que comprova cada frase do resumo, realização, descrição de projeto e habilidade; sem isso o hub recusa"`
+	Mudancas       []store.CVChange `json:"mudancas,omitempty" jsonschema:"o que mudou em relação ao currículo base, por parte, com o antes e o agora"`
 }
 
 // ---------- registro das ferramentas ----------
@@ -579,6 +584,7 @@ func (s *Server) register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_candidatura", Annotations: write("Registrar candidatura"),
 		Description: "Registra uma candidatura \"pendente\" com os dados do currículo. Informe job_id ou job_url (+ job_title se o hub não conhece a vaga: ele cria vaga e empresa). Não muda a situação da vaga; vaga criada aqui começa \"para revisar\", e quem decide é o usuário. " +
 			"O hub valida o currículo: nome, e-mail e ao menos uma experiência ou formação são obrigatórios; se faltar algo, pergunte ao usuário, nunca invente. " +
+			"Em origens, aponte o item do perfil que comprova cada afirmação (nome, contato e títulos não precisam); em mudancas, o que mudou do currículo base. " +
 			"Devolve cv_warnings (ex.: sem resumo) e warnings (repetições) para mostrar ao usuário."},
 		handle(s, func(ctx context.Context, r *store.Repo, in registrarCandidaturaIn) (any, error) {
 			data, err := json.Marshal(in.Curriculo)
@@ -590,6 +596,7 @@ func (s *Server) register(m *mcp.Server) {
 				CompanyName: in.CompanyName, CompanyWebsite: in.CompanyWebsite,
 				CVData: data, TemplateVersion: cvtemplate.Version, CompilerVersion: cvtemplate.Compiler,
 				Actor: store.ActorAgent, Notes: in.Notes,
+				Proof: &store.CVProof{Origins: in.Origens, Changes: in.Mudancas},
 			})
 			if err != nil {
 				return nil, err
@@ -599,13 +606,14 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "editar_candidatura", Annotations: write("Editar currículo da candidatura"),
-		Description: "Troca o currículo de uma candidatura ainda \"pendente\" (envie o currículo completo, que substitui o atual). Depois de enviada, o currículo está congelado e a chamada é recusada. Devolve cv_warnings."},
+		Description: "Troca o currículo de uma candidatura ainda \"pendente\" (envie o currículo completo, com origens e mudancas, que substituem os atuais). Depois de enviada, o currículo está congelado e a chamada é recusada. Devolve cv_warnings."},
 		handle(s, func(ctx context.Context, r *store.Repo, in editarCandidaturaIn) (any, error) {
 			data, err := json.Marshal(in.Curriculo)
 			if err != nil {
 				return nil, err
 			}
-			res, err := r.UpdateCV(ctx, in.ID, data, cvtemplate.Version, cvtemplate.Compiler)
+			res, err := r.UpdateCVWithProof(ctx, in.ID, data, cvtemplate.Version, cvtemplate.Compiler,
+				store.CVProof{Origins: in.Origens, Changes: in.Mudancas})
 			if err != nil {
 				return nil, err
 			}

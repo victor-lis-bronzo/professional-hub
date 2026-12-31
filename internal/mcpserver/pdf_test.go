@@ -16,8 +16,8 @@ func TestAgenteVeOPDF(t *testing.T) {
 		}
 	}
 	e := setup(t)
-	out := e.mustCall(t, "registrar_candidatura", map[string]any{"job_url": "https://careers.example.com/vaga/9",
-		"job_title": "Dev", "curriculo": curriculo()})
+	out := e.mustCall(t, "registrar_candidatura", e.comOrigens(t, map[string]any{"job_url": "https://careers.example.com/vaga/9",
+		"job_title": "Dev", "curriculo": curriculo()}))
 	id := str(out["application"].(map[string]any), "id")
 
 	res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: "ver_pdf_curriculo", Arguments: map[string]any{"id": id}})

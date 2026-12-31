@@ -61,6 +61,9 @@ O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma e
 ## Andamento do currículo (2026-12-31)
 Uma linha por vaga em `resume_progress`: estado (`fazendo`, `nao_deu_certo`, `anuncio_fora_do_ar`), motivo, começo e último aviso. `parou` é calculado. A linha some quando a candidatura é registrada e junto com a vaga apagada de vez ([[br-046-curriculo-que-nao-terminou-aparece-com-motivo]], [[integracoes-e-mcp]]).
 
+## Origem das afirmações (2026-12-31)
+A candidatura guarda, em JSON, a origem de cada afirmação do currículo no perfil (`cv_origins`) e o que mudou do currículo base (`cv_changes`), na migração 0028 ([[br-045-afirmacao-do-curriculo-aponta-a-origem]], [[integracoes-e-mcp]]).
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
 

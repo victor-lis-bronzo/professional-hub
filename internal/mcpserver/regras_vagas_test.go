@@ -198,7 +198,7 @@ func TestExemplosDeCandidaturas(t *testing.T) {
 		for k, v := range over {
 			in[k] = v
 		}
-		return e.mustCall(t, "registrar_candidatura", in)
+		return e.mustCall(t, "registrar_candidatura", e.comOrigens(t, in))
 	}
 	t.Run("BR-001/E1, BR-004/E1, BR-013/E1, REQ-005/C1: vaga de fora cria vaga, empresa e candidatura pendente", func(t *testing.T) {
 		e := setup(t)
