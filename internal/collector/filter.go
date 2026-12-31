@@ -1,33 +1,19 @@
 package collector
 
 import (
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
 // Conditions são as condições dos critérios em uso que o anúncio pode contrariar.
-type Conditions struct {
-	Remote bool // só serve home office
-	CLT    bool
-}
+type Conditions = store.CutConditions
 
-// ConditionsFrom lê os params dos critérios obrigatórios em uso (store.Criteria.Params) e
-// junta todos: basta um pedir (BR-022). O que não dá para ler não vira condição.
-func ConditionsFrom(params ...json.RawMessage) (c Conditions) {
-	for _, raw := range params {
-		var m map[string]any
-		if json.Unmarshal(raw, &m) != nil {
-			continue
-		}
-		remote, _ := m["remoto"].(bool)
-		contract, _ := m["contrato"].(string)
-		c.Remote = c.Remote || remote
-		c.CLT = c.CLT || strings.EqualFold(strings.TrimSpace(contract), "CLT")
-	}
-	return
-}
+// ConditionsFrom lê os params dos critérios obrigatórios em uso (store.Criteria.Params). A
+// regra mora no store, que também a usa para o padrão do que o usuário quer ver.
+var ConditionsFrom = store.ConditionsFrom
 
 // Filter diz por que a vaga não serve, em uma frase para o usuário. Vazio: ela passa. Só
 // barra o que o anúncio afirma; fato vazio nunca barra.
