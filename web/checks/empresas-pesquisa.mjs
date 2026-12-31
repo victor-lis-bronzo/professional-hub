@@ -1,0 +1,114 @@
+// Pesquisa da empresa na página dela (#180): adicionar e remover link, editar anotações, falha visível,
+// e uma empresa com zero vagas na lista, na página e na watchlist. Dados inventados: Empresa Aurora, example.com.
+import { withPage } from './pagina.mjs'
+
+const now = new Date().toISOString()
+let company = { id: 'c1', name: 'Empresa Aurora', website: 'https://aurora.example.com', notes: '', watched: true, watch_priority: 'normal', ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now }
+let links = []
+let failing = false
+let slow = null // quando definido, a resposta só sai depois dele
+const sent = []
+
+const body = (req) => new Promise((ok) => { let raw = ''; req.on('data', (c) => { raw += c }).on('end', () => ok(raw ? JSON.parse(raw) : {})) })
+
+async function api(req, url, send) {
+  const path = url.pathname.replace('/api', '')
+  const write = async (fn) => {
+    const b = await body(req)
+    sent.push(`${req.method} ${path}`)
+    if (slow) await slow
+    if (failing) return send(422, { error: 'endereço inválido: use https' })
+    fn(b)
+  }
+  if (path === '/companies' && req.method === 'GET') return send(200, { companies: [{ ...company, notes: undefined }] })
+  if (path === '/companies/c1' && req.method === 'GET') return send(200, { ...company, links, files: [], rating_history: [], jobs: [], applications: [] })
+  if (path === '/companies/c1/links' && req.method === 'POST') {
+    return write((b) => { const l = { id: 'l' + (links.length + 1), label: b.label, url: b.url, purpose: 'pesquisa', origin: 'usuario' }; links = [...links, l]; send(201, l) })
+  }
+  if (path.startsWith('/attachments/') && req.method === 'DELETE') {
+    return write(() => { links = links.filter((l) => path !== `/attachments/${l.id}`); res204(send) })
+  }
+  if (path === '/companies/c1/notes' && req.method === 'PUT') {
+    return write((b) => { company = { ...company, notes: b.notes }; send(200, { notes: b.notes }) })
+  }
+  if (path === '/watchlist') return send(200, { companies: [{ id: 'c1', name: company.name, watched: true, watch_priority: 'normal', status: 'sem_fonte', sources: [] }], totals: { watched_companies: 1, sources: 0, problems: 0, without_source: 1 } })
+  if (path === '/review') return send(200, { items: [] })
+  return send(200, {})
+}
+const res204 = (send) => send(200, {})
+
+await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
+  const until = (expression) => wait(`!!(${expression})`)
+  const size = (width, height, mobile) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
+  const research = `document.querySelector('#pesquisa')`
+  const dialog = `document.querySelector('dialog[open]')`
+  const submit = (label) => run(`[...${dialog}.querySelectorAll('button')].find((b) => b.innerText === ${JSON.stringify(label)}).click()`)
+
+  await size(1440, 900, false)
+
+  // zero vagas: lista, página e watchlist funcionam
+  await open('#/empresas')
+  await until(`document.querySelector('[data-row="c1"]')`)
+  check(true, 'empresa sem vaga aparece na lista')
+  await open('#/empresas/c1')
+  await until(`document.querySelector('.read h1')?.innerText === 'Empresa Aurora' && ${research}`)
+  check(await run(`${research}.innerText.includes('Sem pesquisa registrada.')`), 'a página abre sem vagas, com a pesquisa vazia')
+  await open('#/empresas/watchlist')
+  await until(`document.body.innerText.includes('Empresa Aurora')`)
+  check(true, 'empresa sem vaga aparece na watchlist')
+
+  await open('#/empresas/c1')
+  await until(`${research}`)
+
+  // adicionar link: falha primeiro, visível, sem perder o que foi digitado em outra tentativa
+  failing = true
+  await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Adicionar link').click()`)
+  await until(`${dialog}?.querySelector('input[name=label]')`)
+  check(await run(`document.activeElement?.name`) === 'label', 'o foco começa no nome do link')
+  await run(`(() => { const d = ${dialog}; d.querySelector('[name=label]').value = 'Avaliações'; d.querySelector('[name=url]').value = 'https://reviews.example.com/aurora' })()`)
+  await submit('Adicionar link')
+  await until(`document.body.innerText.includes('endereço inválido: use https')`)
+  check(links.length === 0, 'a falha aparece e nada é guardado')
+  failing = false
+
+  // com o envio em andamento, os botões ficam desabilitados
+  let release
+  slow = new Promise((ok) => { release = ok })
+  await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Adicionar link').click()`)
+  await until(`${dialog}?.querySelector('input[name=label]')`)
+  await run(`(() => { const d = ${dialog}; d.querySelector('[name=label]').value = 'Avaliações'; d.querySelector('[name=url]').value = 'https://reviews.example.com/aurora' })()`)
+  await submit('Adicionar link')
+  await until(`[...${research}.querySelectorAll('button')].every((b) => b.disabled)`)
+  check(true, 'enquanto envia, os botões da pesquisa ficam desabilitados')
+  slow = null; release()
+  await until(`${research}.querySelector('a[href="https://reviews.example.com/aurora"]')`)
+  check(links.length === 1 && sent.filter((s) => s === 'POST /companies/c1/links').length === 2, 'o link entra e aparece na pesquisa')
+  check(!await run(`document.body.innerText.includes('endereço inválido')`), 'o erro antigo some')
+
+  // editar anotações
+  await run(`[...${research}.querySelectorAll('button')].find((b) => b.innerText === 'Escrever anotações').click()`)
+  await until(`${dialog}?.querySelector('textarea[name=notes]')`)
+  await run(`${dialog}.querySelector('textarea').value = 'Anotação inventada sobre a Empresa Aurora'`)
+  await submit('Salvar anotações')
+  await until(`${research}.innerText.includes('Anotação inventada')`)
+  check(company.notes === 'Anotação inventada sobre a Empresa Aurora', 'as anotações são salvas e mostradas')
+  check(await run(`[...${research}.querySelectorAll('button')].some((b) => b.innerText === 'Editar anotações')`), 'com anotações, o botão passa a ser Editar')
+
+  // remover link
+  await run(`${research}.querySelector('button[aria-label^="Remover o link"]').click()`)
+  await until(`${dialog}`)
+  await submit('Remover link')
+  await until(`!${research}.querySelector('a[href="https://reviews.example.com/aurora"]')`)
+  check(links.length === 0, 'o link sai da pesquisa')
+
+  // celular: sem rolagem lateral e alvos de 44 px
+  links = [{ id: 'l9', label: 'Avaliações', url: 'https://reviews.example.com/aurora', purpose: 'pesquisa', origin: 'usuario' }]
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    await size(width, height, true)
+    await open('#/empresas/c1')
+    await until(`${research}?.querySelector('a')`)
+    const small = await run(`[...${research}.querySelectorAll('button, a')].filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.innerText || e.ariaLabel)`)
+    check(small.length === 0, `${width}px: botões e links da pesquisa têm 44 px`, JSON.stringify(small))
+    check(!await run(`document.documentElement.scrollWidth > document.documentElement.clientWidth`), `${width}px: sem rolagem lateral`)
+  }
+})

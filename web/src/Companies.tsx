@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Link, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
@@ -160,6 +160,7 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const [actionError, setActionError] = useState('')
   const [toast, setToast] = useState('')
   const [adding, setAdding] = useState(false)
+  const [researching, setResearching] = useState(false) // envio de link ou anotações em andamento
   const [addError, setAddError] = useState('')
   const draft = useRef({ name: '', website: '' }) // uma falha não apaga o que foi digitado
   const isReview = focusId === 'reavaliar'
@@ -238,6 +239,45 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
       .catch((e: Error) => { if (openId.current === id) setActionError(e.message) })
     refreshList()
   }, [refreshList])
+
+  // Pesquisa da empresa: o link entra como "pesquisa" e sai como na página da vaga (lixeira).
+  const saveResearch = async (c: CompanyDetail, send: () => Promise<unknown>) => {
+    setResearching(true)
+    setActionError('')
+    try {
+      await send()
+      refreshDetail(c.id)
+    } catch (e) { if (openId.current === c.id) setActionError((e as Error).message) } finally { setResearching(false) }
+  }
+  const addLink = async (c: CompanyDetail) => {
+    if (researching) return
+    const form = await ask({
+      title: 'Adicionar link de pesquisa',
+      body: (
+        <div className="form">
+          <label className="f">Nome do link<input name="label" required autoComplete="off" autoFocus placeholder="Avaliações dos funcionários" /></label>
+          <label className="f">Endereço<input name="url" type="url" required placeholder="https://example.com/empresa" autoComplete="off" /></label>
+        </div>
+      ),
+      confirm: 'Adicionar link',
+    })
+    if (!form) return
+    await saveResearch(c, () => call('POST', `/companies/${c.id}/links`, { label: String(form.get('label') ?? '').trim(), url: String(form.get('url') ?? '').trim(), purpose: 'pesquisa' }))
+  }
+  const removeLink = async (c: CompanyDetail, l: Link) => {
+    if (researching || !await ask({ title: 'Remover este link?', body: `${l.label} vai para a lixeira.`, confirm: 'Remover link', danger: true })) return
+    await saveResearch(c, () => call('DELETE', `/attachments/${l.id}`))
+  }
+  const editNotes = async (c: CompanyDetail) => {
+    if (researching) return
+    const form = await ask({
+      title: 'Anotações da pesquisa',
+      body: <label className="f">Anotações<textarea name="notes" rows={8} autoFocus defaultValue={c.notes ?? ''} /></label>,
+      confirm: 'Salvar anotações',
+    })
+    if (!form) return
+    await saveResearch(c, () => call('PUT', `/companies/${c.id}/notes`, { notes: String(form.get('notes') ?? '') }))
+  }
 
   // Uma empresa pode entrar sem vaga, para ser observada. Se já existe, abre a que existe.
   const addCompany = async () => {
@@ -609,7 +649,8 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
                 </div>
               </div>
             </section>
-            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} /></div>
+            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} busy={researching}
+              onAdd={() => { void addLink(currentDetail) }} onEditNotes={() => { void editNotes(currentDetail) }} onRemove={(l) => { void removeLink(currentDetail, l) }} /></div>
             <SourcesSection
               companyId={currentDetail.id}
               watched={detailWatch?.watched ?? !!currentDetail.watched}

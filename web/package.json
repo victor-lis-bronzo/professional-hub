@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "check": "node checks/decisao-repetida.mjs && node checks/criterios.mjs && node checks/empresas-vaga.mjs && node checks/empresas-lista.mjs && node checks/empresas-detalhe.mjs && node checks/reavaliar.mjs && node checks/watchlist.mjs && node checks/fontes.mjs && node checks/curriculo-pronto.mjs && node checks/falhas.mjs && node checks/foco.mjs && node checks/coletadas.mjs && node checks/cobertura.mjs && node checks/empresas-adicionar.mjs",
+    "check": "node checks/decisao-repetida.mjs && node checks/criterios.mjs && node checks/empresas-vaga.mjs && node checks/empresas-lista.mjs && node checks/empresas-detalhe.mjs && node checks/reavaliar.mjs && node checks/watchlist.mjs && node checks/fontes.mjs && node checks/curriculo-pronto.mjs && node checks/falhas.mjs && node checks/foco.mjs && node checks/coletadas.mjs && node checks/cobertura.mjs && node checks/empresas-adicionar.mjs && node checks/empresas-pesquisa.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

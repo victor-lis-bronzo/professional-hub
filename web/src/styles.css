@@ -533,3 +533,5 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
   .page .up + .head { padding-top: 24px; }
   .page .up ~ .body { padding-top: 20px; }
 }
+.research-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.research-actions .ghost { margin-left: -12px; }
