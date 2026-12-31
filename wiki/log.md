@@ -379,6 +379,9 @@ type: log
 - Backup passa de diário para cada 6 horas; cópias guardadas por 30 dias, com limpeza pelo S3. Atualizadas [[2026-12-21-sqlite-no-inicio]] e [[deploy-24x7]]. Aplicar no servidor e no console é manual.
 - Restauração testada fora da produção, inclusive as migrações até a 0021; anexos em arquivo não foram testados, por não haver nenhum.
 
+## [2026-12-30] increment | backup e ensaio antes do deploy
+- Criada [[backup-e-ensaio-antes-do-deploy]] (issues #133 e #134); atualizada [[2026-12-25-deploy-por-tag]]. Falta instalar o `hub-deploy` novo no servidor.
+
 ## [2026-12-30] implement | vaga só vira candidatada no envio
 - Criados: [[br-039-so-o-usuario-decide-a-vaga]], [[br-040-vaga-so-vira-candidatada-no-envio]], [[vaga-candidatada-so-no-envio]] (issue #136).
 - Atualizados: [[pipeline-de-vagas]] (estados e T1), [[candidatura-direta]], [[acompanhamento-de-candidaturas]], [[curadoria-de-vagas]], [[glossary]], [[catalog]], [[req-001-revisar-vagas-encontradas]], [[req-002-acompanhar-candidaturas]], [[modelo-de-vagas]].

@@ -17,7 +17,8 @@ check() { # descrição, comando...
   fi
 }
 
-# O "binário" é um texto; o curl falso considera saudável o que começa com "good".
+# O "binário" novo é um script com o nome numa linha; o curl falso considera saudável o nome
+# que começa com "good". O ensaio dele obedece a $R/ensaio: ok, falha ou antigo.
 setup() { # conteúdo do binário novo
   R=$(mktemp -d -p "$base")
   mkdir -p "$R"/{fakes,pkg,run,var/tmp,var/lib/hub,etc/hub,etc/caddy,etc/systemd/system,usr/local/bin,usr/local/sbin}
@@ -26,7 +27,8 @@ setup() { # conteúdo do binário novo
   echo "HUB_BACKUP_BUCKET=bucket-de-teste" >"$R/etc/hub/backup.env"
   echo "HUB_DB_PATH=$R/var/lib/hub/hub.db" >"$R/etc/hub/hub.env"
   echo "0001" >"$R/var/lib/hub/hub.db"
-  printf '%s\n' "$1" >"$R/pkg/hub-linux-arm64"
+  printf '%s\n' '#!/usr/bin/env bash' ": '" "$1" "'" "exec '$R/fakes/ensaio' \"\$@\"" >"$R/pkg/hub-linux-arm64"
+  echo ok >"$R/ensaio"
   tar -czf "$R/bundle.tar.gz" -C "$R/pkg" hub-linux-arm64
   sum=$(sha256sum "$R/bundle.tar.gz" | cut -d' ' -f1)
 
@@ -35,9 +37,23 @@ setup() { # conteúdo do binário novo
 echo "\$*" >>"$R/aws.log"
 cp "$R/bundle.tar.gz" "\${!#}"
 EOF
+  cat >"$R/fakes/ensaio" <<EOF
+#!/usr/bin/env bash
+echo "\$*" >>"$R/ensaio.log"
+case \$(cat "$R/ensaio") in
+  antigo) echo "hub: comando desconhecido \"\$1\"; use hub" >&2 && exit 1 ;;
+  falha) echo 0002 >>"\$2" && echo "migração 0002: falhou" && echo "detalhe-privado" >&2 && exit 1 ;;
+  *) echo 0002 >>"\$2" && echo "migração 0002: ok" ;;
+esac
+EOF
+  cat >"$R/fakes/logger" <<EOF
+#!/usr/bin/env bash
+cat "\${!#}" >>"$R/journal"
+EOF
   cat >"$R/fakes/systemctl" <<EOF
 #!/usr/bin/env bash
 echo "\$*" >>"$R/systemctl.log"
+[ "\$*" != "start hub-backup.service" ] || { [ ! -e "$R/fakes/backup-fails" ]; exit; }
 # uma versão com "migrate" altera o esquema ao subir, como o hub faz
 case \$1 in start | restart) grep -q migrate "$R/usr/local/bin/hub" && echo 0002 >>"$R/var/lib/hub/hub.db" ;; esac
 exit 0
@@ -70,7 +86,14 @@ run() { # argumentos do hub-deploy
   PATH="$R/fakes:$PATH" HUB_DEPLOY_ROOT="$R" HUB_DEPLOY_HEALTH_TRIES=1 HUB_DEPLOY_SETTLE_SECONDS=0 \
     bash "$script" "$@" >"$R/out" 2>&1
 }
-installed() { [ "$(head -n1 "$R/usr/local/bin/hub")" = "$1" ]; }
+installed() { grep -qx "$1" "$R/usr/local/bin/hub"; }
+untouched() { # o hub nunca parou e nada mudou
+  installed good-old && ! grep -qx "stop hub" "$R/systemctl.log" && [ "$(cat "$R/var/lib/hub/hub.db")" = 0001 ] &&
+    [ ! -e "$R/var/lib/hub/hub.db.pre-deploy" ] && [ ! -e "$R/var/lib/hub/hub.db.ensaio" ]
+}
+fails() { ! run "$@"; }
+unsaid() { ! said "$1"; }
+backup_first() { [ "$(head -n2 "$R/systemctl.log")" = $'start hub-backup.service\nstop hub' ]; }
 said() { grep -q "$1" "$R/out"; }
 refused() { ! run "$@" && installed good-old && [ ! -e "$R/aws.log" ]; }
 
@@ -82,8 +105,37 @@ check "versão registrada" grep -qx v1.2.3 "$R/etc/hub/release"
 check "baixa só de releases/" grep -q "s3://bucket-de-teste/releases/v1.2.3.tar.gz" "$R/aws.log"
 check "cópia do banco apagada" test ! -e "$R/var/lib/hub/hub.db.pre-deploy"
 check "avisa configuração diferente" said AVISO
+check "backup antes de parar o hub" backup_first
+check "ensaia na cópia" grep -qx "migrate-check $R/var/lib/hub/hub.db.ensaio/hub.db" "$R/ensaio.log"
+check "mostra o ensaio" said "ensaio: migração 0002: ok"
+check "banco real sem a migração do ensaio" [ "$(cat "$R/var/lib/hub/hub.db")" = 0001 ]
+check "cópia do ensaio apagada" test ! -e "$R/var/lib/hub/hub.db.ensaio"
 check "repetir a mesma tag preserva o anterior" run v1.2.3 "$sum"
+check "repetir não faz outro backup" [ "$(grep -c hub-backup "$R/systemctl.log")" = 1 ]
+check "repetir não ensaia de novo" [ "$(wc -l <"$R/ensaio.log")" = 1 ]
 check "anterior continua o antigo" grep -qx good-old "$R/usr/local/bin/hub.previous"
+
+setup good-new
+touch "$R/fakes/backup-fails"
+check "backup com falha recusa o deploy" fails v1.2.3 "$sum"
+check "informa o backup" said "o backup no S3 falhou"
+check "hub segue no ar, sem mudanças" untouched
+check "nem chega ao ensaio" test ! -e "$R/ensaio.log"
+
+setup good-new
+echo falha >"$R/ensaio"
+check "ensaio com falha recusa o deploy" fails v1.2.3 "$sum"
+check "informa a migração" said "migração 0002: falhou"
+check "hub segue no ar, sem mudanças" untouched
+check "detalhe fora do log público" unsaid detalhe-privado
+check "detalhe no journal" grep -qx detalhe-privado "$R/journal"
+
+setup good-new
+echo antigo >"$R/ensaio"
+mkdir "$R/var/lib/hub/hub.db.ensaio" # sobra de um deploy interrompido
+check "versão sem o comando é publicada" run v1.2.3 "$sum"
+check "avisa que não ensaiou" said "anterior ao ensaio"
+check "binário trocado" installed good-new
 
 setup broken
 check "versão quebrada falha" bash -c "! PATH='$R/fakes':\$PATH HUB_DEPLOY_ROOT='$R' HUB_DEPLOY_HEALTH_TRIES=1 HUB_DEPLOY_SETTLE_SECONDS=0 bash '$script' v1.2.3 $sum >'$R/out' 2>&1"

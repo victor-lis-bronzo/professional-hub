@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -40,6 +41,11 @@ func main() {
 }
 
 func run() error {
+	// Antes de ler a configuração: este comando só pode tocar no arquivo recebido,
+	// nunca no banco de HUB_DB_PATH.
+	if len(os.Args) > 1 && os.Args[1] == "migrate-check" {
+		return migrateCheck(os.Args[2:], os.Stdout)
+	}
 	cfg, err := config.Load(".env")
 	if err != nil {
 		return err
@@ -113,6 +119,15 @@ func run() error {
 	return nil
 }
 
+// migrateCheck ensaia as migrações desta versão numa cópia do banco. O hub-deploy o
+// chama antes de trocar a versão e mostra a saída num log público.
+func migrateCheck(args []string, out io.Writer) error {
+	if len(args) != 1 || args[0] == "" {
+		return errors.New("uso: hub migrate-check ARQUIVO (uma cópia do banco, que será migrada)")
+	}
+	return db.Check(args[0], out)
+}
+
 // command executa os subcomandos de administração, que rodam na própria máquina
 // e por isso não precisam de login: quem tem o terminal tem o banco.
 func command(cfg config.Config, name string, args []string) error {
@@ -152,7 +167,7 @@ func command(cfg config.Config, name string, args []string) error {
 		fmt.Printf("Token %s (%s), vale até %s.\nGuarde agora, ele não aparece de novo:\n\n%s\n", t.Name, strings.Join(t.Scopes, " "), t.ExpiresAt, secret)
 		return nil
 	}
-	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token` ou `hub criteria`", name)
+	return fmt.Errorf("comando desconhecido %q; use `hub` (servidor), `hub token`, `hub criteria` ou `hub migrate-check`", name)
 }
 
 // purgeTrash apaga de vez o que passou da retenção na lixeira, ao iniciar e todo dia.

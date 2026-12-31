@@ -16,7 +16,7 @@ Primeira instalação feita em 2026-12-25 (ver `../docs/deploy.md`).
 | `hub.env.example` | Modelo de `/etc/hub/hub.env` (root, 0600) |
 | `Caddyfile` | HTTPS sem load balancer |
 | `backup.sh`, `hub-backup.*` | Backup do banco e dos anexos no S3 a cada 6 horas; o S3 apaga os antigos ([regra](../docs/deploy-aws.md#5-expirar-pacotes-e-backups-antigos)) |
-| `hub-deploy.sh`, `test-hub-deploy.sh` | Troca o binário no servidor e desfaz se falhar; testes |
+| `hub-deploy.sh`, `test-hub-deploy.sh` | Faz backup, ensaia as migrações, troca o binário no servidor e desfaz se falhar; testes |
 | `ssm-deploy-document.json` | Documento SSM `professional-hub-deploy` |
 | `iam-deploy-confianca.json`, `iam-deploy-permissoes.json` | Função assumida pelo GitHub Actions |
 | `iam-instancia.json` | Permissões da função da instância, além de `AmazonSSMManagedInstanceCore` |
