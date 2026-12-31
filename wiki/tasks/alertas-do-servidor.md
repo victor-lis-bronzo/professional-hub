@@ -29,3 +29,14 @@ Issue #24 e o alarme da #19. Hoje os alertas só aparecem no log do servidor.
 - Sem agente do CloudWatch ([[2026-12-21-hospedar-em-ec2]]).
 - Só passa a valer depois de rodar o `install.sh` da tag que o contenha.
 - O tópico precisa existir, com a inscrição confirmada.
+- Roteiro de ativação, testes à mão e limites em `docs/deploy-aws.md`, passo 10.
+- Falta, no servidor: rodar o `install.sh`, criar o tópico e o `alertas.env`, e receber um aviso de cada tipo.
+
+### Testes (`deploy/test-alertas.sh`, em `make test-deploy`)
+- Login: a linha do hub gera um aviso com a maior contagem; outro só depois de 1 hora; outras linhas `ALERTA` não contam; falha ao ler o journal não perde a janela.
+- Backup: a falha gera aviso; se a publicação falhar, a verificação seguinte envia; sai mesmo sem poder gravar o estado.
+- Memória e swap: avisa na terceira verificação seguida; picos isolados, limite exato e verificações espaçadas não avisam; repete só depois de 6 horas.
+- Publicação com falha: sai com erro, tenta de novo e não impede os outros avisos.
+- Sigilo: endereço, e-mail, token e ARN não aparecem no aviso nem na saída.
+- Sem tópico: sai com 0, sem publicar nem guardar estado.
+- Pacote: arquivos novos no `Makefile`, no `install.sh` e na comparação do `hub-deploy`; `OnFailure` no backup; serviços sem root.

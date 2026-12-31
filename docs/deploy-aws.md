@@ -146,6 +146,95 @@ merging** (0 aprovações) e **Require status checks to pass** com o check `test
 Em Settings → **Actions** → **General**: **Require approval for all external contributors** e,
 em Workflow permissions, **Read repository contents**.
 
+## 10. Avisos por e-mail
+
+O servidor avisa por SNS quando há falhas repetidas de login, quando o backup falha e quando a memória
+ou o swap ficam altos. É opcional: sem o arquivo do passo 3, nada é enviado e o resto funciona igual.
+
+Vale só depois de rodar o `install.sh` do pacote de uma tag que contenha os avisos
+([deploy/README.md](../deploy/README.md), passos 1, 2 e 5): o deploy por tag troca só o binário do hub.
+
+1. SNS → **Topics** → **Create topic** → **Standard**. Nome: `professional-hub-alertas` (exatamente: é o
+   que a política da instância permite). Copie o ARN.
+2. No tópico → **Create subscription** → Protocol **Email**, com o seu endereço. Abra o e-mail que
+   chega e confirme. Enquanto estiver **Pending confirmation**, nenhum aviso é entregue.
+3. No servidor, crie o arquivo e escreva nele a linha abaixo, com o ID da conta:
+
+```bash
+sudo touch /etc/hub/alertas.env && sudo chmod 600 /etc/hub/alertas.env && sudo nano /etc/hub/alertas.env
+```
+
+```
+HUB_ALERTAS_TOPICO=arn:aws:sns:us-east-1:ID-DA-CONTA:professional-hub-alertas
+```
+
+A função da instância precisa do bloco `PublicarAlertas` de `deploy/iam-instancia.json`. O `install.sh`
+não cria nem altera o `alertas.env`. Para desligar os avisos, apague o arquivo.
+
+| Aviso | Quando | Intervalo mínimo |
+|---|---|---|
+| Login | 5 ou mais falhas em 10 minutos | 1 hora |
+| Backup | O `hub-backup` falhou, agendado ou antes de um deploy | 1 hora |
+| Memória | Menos de 10% disponível ou mais de 50% do swap em uso, em 3 verificações seguidas | 6 horas |
+
+A verificação roda a cada 5 minutos. O aviso traz só o tipo e os números: sem endereço, e-mail ou
+trecho do log. O que não sair, ou ocorrer dentro do intervalo (login e backup), fica para a próxima verificação.
+
+### Testar
+
+**Backup.** Envia o aviso sem estragar um backup:
+
+```bash
+sudo systemctl start hub-alerta-backup.service
+```
+
+Confira também a ligação com o backup; deve mostrar `hub-alerta-backup.service`:
+
+```bash
+systemctl show -p OnFailure hub-backup.service
+```
+
+**Login.** No computador, 5 tentativas com um token inválido (cada uma responde `401`):
+
+```bash
+for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer teste' https://hub.victorlisbronzo.dev/mcp; done
+```
+
+No servidor, sem esperar os 5 minutos:
+
+```bash
+sudo systemctl start hub-alerta.service
+```
+
+**Memória.** Usa números inventados e um estado separado, sem ocupar a memória de verdade:
+
+```bash
+mkdir -p /tmp/teste/proc && printf 'MemTotal: 100 kB\nMemAvailable: 5 kB\n' > /tmp/teste/proc/meminfo && chmod -R a+rX /tmp/teste
+```
+
+```bash
+for i in 1 2 3; do sudo systemd-run --wait --pipe -p User=hub-alerta -p SupplementaryGroups=systemd-journal -p StateDirectory=hub-alerta-teste -p EnvironmentFile=/etc/hub/alertas.env -E HUB_ALERTA_ROOT=/tmp/teste /usr/local/bin/hub-alerta verificar; done
+```
+
+```bash
+sudo rm -r /var/lib/hub-alerta-teste /tmp/teste
+```
+
+Se nada chegar, veja o motivo, que aparece sem o ARN:
+
+```bash
+sudo journalctl -u hub-alerta -u hub-alerta-backup -n 30 --no-pager
+```
+
+### Limites dos avisos
+
+- Saem do próprio servidor: se ele cair, ficar sem rede ou o timer parar, nada chega.
+- Um backup que trava ou que nem começa não gera aviso; só o que termina com erro.
+- Com o disco cheio, só o aviso de backup sai, e sem o intervalo mínimo.
+- Um token de agente vencido também conta como falha de login.
+- O swap pode continuar ocupado depois que a memória folga; nesse caso o aviso se repete a cada 6 horas.
+- O pico de chamadas (limite por credencial) continua só no log do hub.
+
 ## Se falhar
 
 | Mensagem | Causa provável |
@@ -154,4 +243,6 @@ em Workflow permissions, **Read repository contents**.
 | `AccessDenied` no `s3 cp` | bucket errado na política ou no segredo |
 | `InvalidInstanceId` ou `AccessDenied` no `send-command` | documento, instância ou política com nome ou ID diferente |
 | `hub-deploy: not found` no log | faltou o passo 7 |
+| `alerta: o aviso não saiu (AuthorizationError)` | falta `PublicarAlertas` na função da instância, ou o nome do tópico é outro (passo 10) |
+| `alerta: o aviso não saiu (NotFound)` | o tópico não existe nessa conta ou região (passo 10) |
 | `deploy: ... voltando à versão anterior` | a versão não subiu; veja `sudo journalctl -u hub -n 50` no servidor |
