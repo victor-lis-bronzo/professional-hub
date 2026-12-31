@@ -173,6 +173,21 @@ func TestBR047CidadeNaDuvidaNaoCorta(t *testing.T) {
 	for _, chosen := range []string{"SP", "Grande São Paulo", "São Paulo e região", "Região Metropolitana de São Paulo", "Cidade Exemplo"} {
 		check("Osasco, SP", chosen, "")
 	}
+	// a escolha só vale se não sobra nada que o hub não entenda
+	for chosen, place := range map[string]string{
+		"São Paulo e RJ": "Rio de Janeiro", "Estado de São Paulo": "Campinas", "São Paulo e ABC": "Santo André",
+		"São Paulo e entorno": "Osasco", "São Paulo e cidades próximas": "Osasco", "São Paulo/RJ": "Recife",
+	} {
+		check(place, chosen, "")
+	}
+	for _, chosen := range []string{"Cidade de São Paulo", "São Paulo - SP, Brasil", "Campinas e São Paulo", "Campinas ou São Paulo capital"} {
+		check("Recife", chosen, "Recife")
+	}
+	// UF que não é a da cidade, ou região, deixa o local em dúvida
+	check("Rio de Janeiro/SP", "São Paulo", "")
+	check("Recife / SP", "São Paulo", "")
+	check("Campinas/SP", "São Paulo", "Campinas")
+	check("Grande São Paulo", "Osasco", "")
 	p := ad("Recife")
 	if got, _ := Filter(p, ExtractFacts(p), saved(cities("São Paulo", "SP"))); got.Kind != "" {
 		t.Errorf("uma escolha não reconhecida: corte = %+v", got)
@@ -183,7 +198,8 @@ func TestBR047CidadeNaDuvidaNaoCorta(t *testing.T) {
 func TestBR047AreaDeDesenvolvimentoNaoCorta(t *testing.T) {
 	dev := saved(areas("desenvolvimento"))
 	for _, title := range []string{"Engenheiros de Software - Dados", "Arquiteto de Software - Cloud", "Software Development Engineer, Data",
-		"Web Development Intern - Product", "Programadores Suporte", "Programadoras Suporte", "iOS Engineer - Product", "Devs - Dados"} {
+		"Web Development Intern - Product", "Programadores Suporte", "Programadoras Suporte", "iOS Engineer - Product", "Devs - Dados",
+		"Product Engineers", "Product Engineering", "Programmer - Data", "Programmers - Data", "Programming Intern - Data"} {
 		if got, doubt := Filter(Posting{Title: title}, Facts{}, dev); got.Kind != "" || doubt {
 			t.Errorf("%q: corte = %+v, dúvida = %v", title, got, doubt)
 		}

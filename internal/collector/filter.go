@@ -1,7 +1,9 @@
 package collector
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -68,8 +70,8 @@ func words(name, alternatives string) option {
 // As palavras de cada área. Palavra genérica ("analista", "engenheiro", "banco") fica de
 // fora: sem palavra conhecida o título fica em dúvida, nunca cortado.
 var areaWords = []option{
-	words("desenvolvimento", `desenvolvedor(?:es|a|as)?|desenvolvimento|developers?|devs?|programador(?:es|a|as)?|programacao|`+
-		`(?:engenheir[oa](?: a| o)?|engenharia) (?:de )?software|software (?:engineer(?:ing)?|developer)|product engineer|`+
+	words("desenvolvimento", `desenvolvedor(?:es|a|as)?|desenvolvimento|developers?|devs?|programador(?:es|a|as)?|programacao|programmers?|programming|`+
+		`(?:engenheir[oa](?: a| o)?|engenharia) (?:de )?software|software (?:engineer(?:ing)?|developer)|product engineer(?:s|ing)?|`+
 		`back ?end|front ?end|full ?stack|mobile|android|ios|software|development`),
 	words("dados", `dados|data|analytics|bi|business intelligence|machine learning|dbas?`),
 	words("testes", `qa|quality assurance|testes?|testers?|testing|testador(?:es|a|as)?|sdet`),
@@ -167,53 +169,67 @@ func cutByPlace(p Posting, f Facts, prefs store.Preferences) Cut {
 }
 
 var (
-	knownCity = set("sao paulo", "rio de janeiro", "belo horizonte", "brasilia", "curitiba", "porto alegre", "florianopolis", "recife", "fortaleza",
-		"salvador", "campinas", "goiania", "manaus", "belem", "vitoria", "natal", "joao pessoa", "maceio", "aracaju", "teresina", "sao luis", "cuiaba",
-		"campo grande", "porto velho", "boa vista", "macapa", "palmas", "rio branco", "santos", "guarulhos", "osasco", "barueri", "sao bernardo do campo",
-		"santo andre", "sao caetano do sul", "sorocaba", "ribeirao preto", "sao jose dos campos", "jundiai", "niteroi", "joinville", "blumenau",
-		"londrina", "maringa", "caxias do sul", "uberlandia", "juiz de fora", "contagem", "olinda", "vila velha", "sao jose do rio preto",
-		"piracicaba", "sao carlos", "chapeco", "itajai", "anapolis", "pelotas")
-	// uma escolha que fala de região não é uma cidade: as vizinhas também valem
-	region = regexp.MustCompile(`\b(?:regiao|metropolitana|interior|arredores)\b`)
+	// as cidades conhecidas e a UF de cada uma
+	knownCity = map[string]string{
+		"sao paulo": "SP", "rio de janeiro": "RJ", "belo horizonte": "MG", "brasilia": "DF", "curitiba": "PR", "porto alegre": "RS",
+		"florianopolis": "SC", "recife": "PE", "fortaleza": "CE", "salvador": "BA", "campinas": "SP", "goiania": "GO", "manaus": "AM",
+		"belem": "PA", "vitoria": "ES", "natal": "RN", "joao pessoa": "PB", "maceio": "AL", "aracaju": "SE", "teresina": "PI",
+		"sao luis": "MA", "cuiaba": "MT", "campo grande": "MS", "porto velho": "RO", "boa vista": "RR", "macapa": "AP", "palmas": "TO",
+		"rio branco": "AC", "santos": "SP", "guarulhos": "SP", "osasco": "SP", "barueri": "SP", "sao bernardo do campo": "SP",
+		"santo andre": "SP", "sao caetano do sul": "SP", "sorocaba": "SP", "ribeirao preto": "SP", "sao jose dos campos": "SP",
+		"jundiai": "SP", "niteroi": "RJ", "joinville": "SC", "blumenau": "SC", "londrina": "PR", "maringa": "PR", "caxias do sul": "RS",
+		"uberlandia": "MG", "juiz de fora": "MG", "contagem": "MG", "olinda": "PE", "vila velha": "ES", "sao jose do rio preto": "SP",
+		"piracicaba": "SP", "sao carlos": "SP", "chapeco": "SC", "itajai": "SC", "anapolis": "GO", "pelotas": "RS",
+	}
+	stateCode = regexp.MustCompile(`\b(?:AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b`)
+	// o que pode sobrar ao lado da cidade em uma escolha, além da UF dela
+	cityFiller = set("capital", "brasil", "brazil", "cidade", "de", "e", "ou")
 )
 
 // cityIn devolve a cidade conhecida que o local diz, como está escrita, ou vazio se ele não
-// diz uma. A sigla de um estado nunca é cidade.
+// diz uma ou cita a UF de outro estado. A sigla de um estado nunca é cidade.
 func cityIn(place string) string {
 	for _, part := range placeDivision.Split(place, -1) {
 		for _, piece := range strings.Split(part, "-") {
-			if knownCity[strings.TrimPrefix(norm.TitleKey(piece), "grande ")] {
-				return strings.TrimSpace(piece)
+			uf, known := knownCity[norm.TitleKey(piece)]
+			if !known {
+				continue
 			}
+			if slices.ContainsFunc(stateCode.FindAllString(place, -1), func(s string) bool { return s != uf }) {
+				return ""
+			}
+			return strings.TrimSpace(piece)
 		}
 	}
 	return ""
 }
 
 // citiesChosen acha as cidades conhecidas dentro do texto livre das escolhas. ok é falso se
-// alguma escolha não é reconhecida como cidade.
+// em alguma sobra algo que o hub não entende: uma região, um estado, outro nome.
 func citiesChosen(chosen []string) (keys []string, ok bool) {
+	// o nome mais longo primeiro, para que um nome dentro de outro não sobre pela metade
+	names := slices.SortedFunc(maps.Keys(knownCity), func(a, b string) int { return cmp.Or(len(b)-len(a), cmp.Compare(a, b)) })
 	for _, c := range chosen {
-		key := norm.TitleKey(c)
-		if key == "" {
+		rest := " " + norm.TitleKey(c) + " "
+		if rest == "  " {
 			continue
 		}
-		if region.MatchString(key) {
-			return nil, false
-		}
-		n := len(keys)
-		for city := range knownCity {
-			if !strings.Contains(" "+key+" ", " "+city+" ") {
-				continue
+		var found []string
+		for _, city := range names {
+			for strings.Contains(rest, " "+city+" ") {
+				rest = strings.Replace(rest, " "+city+" ", " ", 1)
+				found = append(found, city)
 			}
-			if strings.Contains(" "+key+" ", " grande "+city+" ") { // "Grande São Paulo"
+		}
+		for _, word := range strings.Fields(rest) {
+			if !cityFiller[word] && !slices.ContainsFunc(found, func(city string) bool { return strings.EqualFold(knownCity[city], word) }) {
 				return nil, false
 			}
-			keys = append(keys, city)
 		}
-		if len(keys) == n {
+		if len(found) == 0 {
 			return nil, false
 		}
+		keys = append(keys, found...)
 	}
 	return keys, len(keys) > 0
 }
