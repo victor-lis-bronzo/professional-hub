@@ -73,8 +73,8 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 | O que lê | Fontes ativas de empresas observadas, nas três plataformas. As outras são do agente |
 | Prazo | Uma vez por dia, a partir das 6h de São Paulo; o que falhar é tentado de novo às 7h, uma vez ([[leitura-diaria]]) |
 | Ritmo | Uma fonte por vez, com 1 s entre chamadas ao mesmo endereço |
-| Resposta | Até 50 MiB. Resposta que falha, cortada ou fora do formato é erro |
-| Fim da lista | Sem prova do fim, a leitura é `parcial` ("pela metade"): guarda as vagas, marca a página e não conta como leitura boa (BR-051). Greenhouse: total ausente ou maior que o lido. Lever: lista que mudou no meio ou páginas demais. Ashby: a resposta inteira é o fim |
+| Resposta | Das plataformas, até 50 MiB; resposta que falha, cortada ou fora do formato é erro. O teste de uma página tem limites próprios ([[leitor-de-pagina]]) |
+| Fim da lista | Sem prova do fim, a leitura é `parcial` ("pela metade"): guarda as vagas, marca a página e não conta como leitura boa (BR-051). Greenhouse: total ausente ou maior que o lido. Lever: lista que mudou no meio ou páginas demais. Ashby: a resposta inteira é o fim. Página testada: ver [[leitor-de-pagina]] |
 | Rede | Só `https`. A leitura diária visita só os endereços das três plataformas; o teste de um endereço visita também o site digitado, na porta 443 ([[leitor-de-pagina]]). Endereço de rede interna é recusado |
 | Filtro | Nível no título, modalidade, contrato PJ e país. Só barra o que o anúncio afirma |
 

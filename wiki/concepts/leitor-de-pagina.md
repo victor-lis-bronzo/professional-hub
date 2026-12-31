@@ -24,9 +24,17 @@ Peça 2.9 do [[plano-da-busca]]: o teste de um endereço está construído (`POS
 
 ## Como o teste decide
 - **Fim da lista** ([[br-051-leitura-incompleta-nao-parece-completa]]): o resultado só é `ok` quando a página declara o total (`numberOfItems` de um `ItemList`, ou um texto como "12 vagas abertas" ou "40 de 60 vagas") e o hub leu exatamente esse número, sem `rel="next"`. Total aproximado ("mais de 12") ou dois totais diferentes não provam nada. Sem isso, é `parcial`, com o motivo.
-  Mesmo com a contagem fechada, é `parcial` se uma vaga ligada seguida falhou (erro, 404 ou `robots.txt`), veio sem `JobPosting` ou redirecionou para uma página já lida, pelo `ItemList` ou por um link `<a>`: outra vaga pode ter entrado no lugar dela. Vale o mesmo quando, seguindo as ligadas, o hub descarta sem pedir um endereço do `ItemList` ou um link longo demais, um item de uma lista de vagas não traz endereço nem uma vaga com nome, quando o prazo ou o limite de 100 ligadas é atingido, e quando uma página passa de 1000 vagas. Um bloco JSON inválido solto, em uma página cujas vagas foram lidas, não impede o `ok`.
-- `nenhuma`: a página declara uma lista de vagas vazia (`numberOfItems: 0`) e não tem link com cara de vaga; um texto "0 vagas" não basta. `nao_le`: não há `JobPosting`, ou a página não pôde ser aberta; o motivo vem em `reason`.
-- **Vagas ligadas:** os endereços do `ItemList` e, depois, os links com cara de vaga (`/vagas/...`, `/jobs/...` ou abaixo do caminho da página). Só são seguidos quando a página não traz todas as vagas que declara.
+  Mesmo com a contagem fechada, é `parcial` quando algo ficou pelo caminho, na página ou em uma ligada, porque outra vaga pode ter entrado no lugar da perdida:
+  - uma vaga ligada falhou (erro, 404, `robots.txt`, outro site, tamanho), veio sem `JobPosting`, redirecionou para uma página já lida ou lista uma vaga que a página não mostra. `/vagas/1` e `/vagas/1/` que levam à mesma página são a mesma vaga, e isso não conta como perda;
+  - um `JobPosting` não traz título nem nome, ou um bloco inválido (ou o que sobra depois do primeiro valor JSON do bloco) cita `JobPosting` ou `ItemList`. Um bloco inválido que não cita nenhum dos dois não impede o `ok`;
+  - um item de uma lista de vagas não traz endereço nem vaga, ou aponta para um endereço que o hub não abre (outro site, `http`, outra porta);
+  - um link longo demais ou malformado, um comentário, script ou estilo sem fim, ou um total que o hub não entende;
+  - um limite foi atingido: o prazo, 100 ligadas, 1000 vagas, 5000 links ou 5000 itens por página, ou o corte do título ou do identificador. O corte dos outros campos do anúncio não muda o resultado;
+  - não dá para saber se duas vagas são a mesma: títulos iguais sem identificador em uma delas, ou o mesmo identificador com título, local ou endereço diferentes.
+
+  O que não impede o `ok`: um link `<a>` para um endereço que o hub não abre (outro site, `http`, outra porta), um link sem cara de vaga, uma lista que não parece ser de vagas (produtos, menus) e o total ou o `rel="next"` de uma página ligada. Para a lista, valem os da página digitada.
+- `nenhuma`: a página declara uma lista de vagas vazia (`numberOfItems: 0`) e não tem link com cara de vaga nem nada que tenha ficado sem ler; um texto "0 vagas" não basta. `nao_le`: não há `JobPosting`, ou a página não pôde ser aberta; o motivo vem em `reason`.
+- **Vagas ligadas:** os endereços do `ItemList` e, depois, os links com cara de vaga (`/vagas/...`, `/jobs/...` ou abaixo do caminho da página). São seguidos mesmo quando a contagem já fecha na página; fica de fora só o endereço que um anúncio da própria página já traz em `url`.
 - **Mesmo site:** o mesmo nome, com ou sem `www.`, também nos redirecionamentos (no máximo 3).
 - **robots.txt:** vale o grupo `professional-hub` ou, sem ele, o `*`; é conferido para cada página, vaga ligada e redirecionamento. Um 4xx libera, menos 401, 403 e 429; erro do site não libera. `Crawl-delay` não é lido.
 - **Limites:** 5 MiB por página e 500 KiB de robots.txt. Com 1 s entre chamadas, cabem cerca de 18 vagas ligadas nos 20 s; o que não coube deixa o teste `parcial`.
