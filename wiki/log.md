@@ -445,3 +445,6 @@ type: log
 ## [2026-12-31] grill-business | regras e limites do coletor
 - Concluída: [[docs-coletor-regras-e-limites]] (issue #111). Criadas: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]], [[br-043-falha-de-leitura-fica-visivel]].
 - Atualizados: [[catalog]], [[glossary]], [[req-001-revisar-vagas-encontradas]], [[modelo-de-dominio]], [[integracoes-e-mcp]], `docs/deploy.md`, wiki/index.md.
+
+## [2026-12-31] implement | adicionar empresa sem vaga
+- Concluída: [[ui-adicionar-empresa]], pedida pelo usuário para não travar a #102. Atualizados: [[modelo-de-dominio]], wiki/index.md.

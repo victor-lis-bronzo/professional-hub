@@ -461,3 +461,47 @@ func TestMergeCompaniesRequiresRecentMFA(t *testing.T) {
 		t.Fatalf("merge com MFA recente: %d %v", code, out)
 	}
 }
+
+// #102: a empresa entra sem vaga, pode ser observada na hora e não se repete (BR-005).
+func TestAdicionarEmpresaSemVaga(t *testing.T) {
+	ts, st := srv(t, "alice")
+	add := func(body string) (int, map[string]any) { t.Helper(); return do(t, ts, "POST", "/api/companies", body) }
+	code, b := add(`{"name":"Empresa Aurora","website":"https://aurora.example.com"}`)
+	company, _ := b["company"].(map[string]any)
+	if code != 201 || b["created"] != true || company["name"] != "Empresa Aurora" || len(b["warnings"].([]any)) != 0 {
+		t.Fatalf("criar: %d %v", code, b)
+	}
+	id := company["id"].(string)
+
+	// aparece na lista e aceita observação e fonte, sem nenhuma vaga
+	if _, l := do(t, ts, "GET", "/api/companies", ""); len(l["companies"].([]any)) != 1 {
+		t.Errorf("lista = %v", l)
+	}
+	if code, b := do(t, ts, "PUT", "/api/companies/"+id+"/watch", `{"watched":true,"priority":"alta"}`); code != 200 {
+		t.Errorf("observar: %d %v", code, b)
+	}
+	if code, b := do(t, ts, "POST", "/api/companies/"+id+"/sources", `{"url":"https://jobs.lever.co/aurora"}`); code != 201 {
+		t.Errorf("fonte: %d %v", code, b)
+	}
+	if due, err := st.ForOwner("alice").SourcesToCollect(t.Context()); err != nil || len(due) != 1 {
+		t.Errorf("o coletor deveria ler a fonte: %v %v", due, err)
+	}
+
+	if code, b := add(`{"name":" empresa AURORA "}`); code != 200 || b["created"] != false || b["company"].(map[string]any)["id"] != id {
+		t.Errorf("repetida: %d %v", code, b)
+	}
+	if code, b := add(`{"name":"Empresa Aurora","website":"https://outra.example.org"}`); code != 201 || len(b["warnings"].([]any)) != 1 {
+		t.Errorf("mesmo nome e outro site avisa: %d %v", code, b)
+	}
+	for _, body := range []string{`{"name":"  "}`, `{"name":"X","website":"javascript:alert(1)"}`, } {
+		if code, b := add(body); code != 422 {
+			t.Errorf("%s: %d %v", body, code, b)
+		}
+	}
+	if code, _ := add("x"); code != 400 {
+		t.Errorf("corpo inválido: %d", code)
+	}
+	if other, err := st.ForOwner("bob").ListCompanySummaries(t.Context()); err != nil || len(other) != 0 {
+		t.Errorf("outro dono vê %v %v", other, err)
+	}
+}

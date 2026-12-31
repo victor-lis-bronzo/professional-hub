@@ -29,6 +29,7 @@ Quatro entidades principais, em cadeia: **candidatura → vaga → empresa**. Mo
 
 ## Regras
 - Criar candidatura sem vaga existente cria a vaga; sem empresa existente, cria a empresa.
+- O usuário também pode adicionar uma empresa sem vaga, para observá-la ([[ui-adicionar-empresa]]).
 - Uma vaga sem candidatura continua válida (curadoria).
 - Uma vaga pode ter **mais de uma candidatura**, se a vaga permitir (reaplicar).
 - **Mesma empresa:** compara nome aproximado (não exato), domínio e links. Em caso de dúvida, avisa em vez de mesclar.

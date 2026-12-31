@@ -256,6 +256,16 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 	return c, true, warns, nil
 }
 
+// CreateCompany cadastra uma empresa sem vaga, para o usuário poder observá-la. Se ela já
+// existe (BR-005), devolve a que existe, com created falso.
+func (r *Repo) CreateCompany(ctx context.Context, name, website string) (c Company, created bool, warns []Warning, err error) {
+	err = r.tx(ctx, func(q querier) (e error) {
+		c, created, warns, e = r.ensureCompany(ctx, q, name, website, "")
+		return e
+	})
+	return
+}
+
 // AddCompanyLink guarda um link de pesquisa ou de divulgação da empresa.
 // Repetir o mesmo endereço não duplica.
 func (r *Repo) AddCompanyLink(ctx context.Context, companyID, label, rawURL, purpose, origin string) (l Link, err error) {

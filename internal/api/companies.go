@@ -58,6 +58,30 @@ func (a *API) listCompanies(w http.ResponseWriter, r *http.Request, repo *store.
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"companies": cs})
 }
 
+func (a *API) createCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Name    string `json:"name"`
+		Website string `json:"website"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	c, created, warns, err := repo.CreateCompany(r.Context(), b.Name, b.Website)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	if warns == nil {
+		warns = []store.Warning{}
+	}
+	httpserver.WriteJSON(w, status, map[string]any{"company": c, "created": created, "warnings": warns})
+}
+
 func (a *API) getCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	d, err := repo.GetCompanyDetail(r.Context(), r.PathValue("id"), "")
 	if err != nil {

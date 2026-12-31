@@ -152,6 +152,9 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
   const [actionError, setActionError] = useState('')
   const [toggling, setToggling] = useState(false)
   const [toast, setToast] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState('')
+  const draft = useRef({ name: '', website: '' }) // uma falha não apaga o que foi digitado
   const isReview = focusId === 'reavaliar'
   const isWatchlist = focusId === 'watchlist'
   const hasItem = isReview ? !!reviewId : isWatchlist ? !!watchId : !!focusId
@@ -240,6 +243,34 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
       })
       .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
       .finally(() => setToggling(false))
+  }
+
+  // Uma empresa pode entrar sem vaga, para ser observada. Se já existe, abre a que existe.
+  const addCompany = async () => {
+    if (adding) return
+    const form = await ask({
+      title: 'Adicionar empresa',
+      body: (
+        <div className="form">
+          <p>Depois, diga onde ela publica vagas para o hub observar.</p>
+          <label className="f">Nome<input name="name" required autoComplete="off" autoFocus defaultValue={draft.current.name} /></label>
+          <label className="f">Site (opcional)<input name="website" type="url" placeholder="https://example.com" autoComplete="off" defaultValue={draft.current.website} /></label>
+        </div>
+      ),
+      confirm: 'Adicionar',
+    })
+    if (!form) return
+    draft.current = { name: String(form.get('name') ?? '').trim(), website: String(form.get('website') ?? '').trim() }
+    setAdding(true)
+    setAddError('')
+    try {
+      const saved = await call<{ company: { id: string; name: string }; created: boolean; warnings: { message: string }[] }>('POST', '/companies', draft.current)
+      draft.current = { name: '', website: '' }
+      setToast(!saved.created ? `${saved.company.name} já estava no hub.` : saved.warnings.length ? `Empresa adicionada. Atenção: ${saved.warnings[0].message}.` : 'Empresa adicionada.')
+      refreshList()
+      nextFocus.current = ITEM_TITLE
+      openItem('empresas', saved.company.id, openId.current)
+    } catch (e) { setAddError((e as Error).message) } finally { setAdding(false) }
   }
 
   const targetCount = companies.filter((c) => c.is_target).length
@@ -403,13 +434,17 @@ export default function CompaniesPage({ focusId, reviewId, watchId }: { focusId?
           </a>
         </nav>
         {isWatchlist && <div className="filtro"><a className="ghost" href="#/empresas/cobertura">Ver cobertura</a></div>}
-        {!isReview && !isWatchlist && <FilterMenu value={filter} onChange={setFilter} />}
+        {!isReview && !isWatchlist && (<>
+          <div className="adicionar"><button className="ghost" disabled={adding} onClick={() => { void addCompany() }}><Icon name="plus" size={18} />Adicionar empresa</button></div>
+          <Failure text={addError} />
+          <FilterMenu value={filter} onChange={setFilter} />
+        </>)}
         {loading && <p className="placeholder">Carregando…</p>}
         {failure}
         {known && !isReview && !isWatchlist && (
           <>
             {companies.length === 0 ? !unsure && (
-              <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga.</p>
+              <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga ou quando você adiciona uma.</p>
             ) : visible.length === 0 ? (
               <p className="empty">Nenhuma empresa neste filtro.</p>
             ) : (
