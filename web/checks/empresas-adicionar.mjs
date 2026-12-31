@@ -60,7 +60,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   check(sent.length === 1 && sent[0].website === 'https://aurora.example.com', 'envia o nome e o site uma vez', JSON.stringify(sent))
   await until(`document.querySelector('[data-row="c2"]')`)
   const text = await run(`document.querySelector('.read').innerText`)
-  check(text.includes('Observar') && text.includes('Adicionar fonte'), 'abre a empresa nova, pronta para observar e receber a fonte')
+  check(text.includes('Buscar vagas desta empresa') && text.includes('Adicionar fonte'), 'abre a empresa nova, pronta para buscar vagas e receber a fonte')
 
   await ask()
   check(await run(`document.querySelector('dialog [name=name]').value`) === '', 'o próximo cadastro começa vazio')
