@@ -1,7 +1,7 @@
 ---
 title: "Recusar no store a aprovação de vaga pelo agente"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: low
 depends_on: ["[[vaga-candidatada-so-no-envio]]"]
