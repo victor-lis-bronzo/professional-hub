@@ -62,6 +62,8 @@ func TestRevisaoDerivaSituacaoDoQueFoiAchado(t *testing.T) {
 	}
 	if v, err = r.SetGapAccepted(ctx, a.ID, CritKeywords, "Kubernetes", false); err != nil || v.State != ReviewGaps {
 		t.Fatalf("desfazer: %+v %v", v, err)
+	} else if v.AcceptedAt != "" {
+		t.Errorf("sem decisão não há data: %q", v.AcceptedAt)
 	}
 	if _, err = r.SetGapAccepted(ctx, a.ID, CritKeywords, "Kubernetes", true, "outra justificativa"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("justificativa que mudou: %v", err)
@@ -186,6 +188,8 @@ func TestAceiteDeTodasAsLacunas(t *testing.T) {
 	}
 	if v, err := r.SetAllGapsAccepted(ctx, a.ID, true, []SeenGap{k8s}); err != nil || v.Gaps != 0 {
 		t.Fatalf("aceitar o resto: %+v %v", v, err)
+	} else if v.AcceptedAt == "" {
+		t.Error("a revisão não diz quando foi decidida")
 	}
 	// desfazer exige ver tudo o que está aceito
 	if _, err := r.SetAllGapsAccepted(ctx, a.ID, false, []SeenGap{k8s}); !errors.Is(err, ErrReviewChanged) {
