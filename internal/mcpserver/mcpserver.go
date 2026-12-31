@@ -89,7 +89,8 @@ var toolScopes = map[string]string{
 	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead, "consultar_aprovadas_sem_curriculo": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
-	"ler_perfil": auth.ScopePerfilRead, "salvar_no_perfil": auth.ScopePerfilWrite, "descartar_item_do_perfil": auth.ScopePerfilWrite,
+	"registrar_andamento_curriculo": auth.ScopeCandWrite,
+	"ler_perfil":                    auth.ScopePerfilRead, "salvar_no_perfil": auth.ScopePerfilWrite, "descartar_item_do_perfil": auth.ScopePerfilWrite,
 	"responder_duvida_do_perfil": auth.ScopePerfilWrite,
 	"contexto_candidatura":       auth.ScopeCandRead, "registrar_anotacao_candidatura": auth.ScopeCandWrite,
 	"consultar_criterios": auth.ScopeCritWrite, "salvar_criterio": auth.ScopeCritWrite,
@@ -159,6 +160,14 @@ type aprovadaSemCurriculo struct {
 	Titulo  string `json:"titulo"`
 	Empresa string `json:"empresa"`
 	URL     string `json:"url"`
+	// Progress é o andamento do currículo; nulo quando nada foi avisado.
+	Progress *store.ResumeProgress `json:"progress"`
+}
+
+type andamentoCurriculoIn struct {
+	JobID  string `json:"job_id" jsonschema:"id da vaga aprovada"`
+	Estado string `json:"estado" jsonschema:"fazendo, nao_deu_certo ou anuncio_fora_do_ar"`
+	Motivo string `json:"motivo,omitempty" jsonschema:"uma frase simples, até 200 caracteres; obrigatória em nao_deu_certo"`
 }
 
 type checarVagaIn struct {
@@ -618,17 +627,27 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_aprovadas_sem_curriculo", Annotations: ro("Vagas aprovadas sem currículo"),
-		Description: "Lista as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova: job_id, título, empresa e endereço. Use consultar_vaga para os detalhes de uma delas."},
+		Description: "Lista as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova: job_id, título, empresa, endereço e andamento (progress). Vaga com anúncio fora do ar não vem. Use consultar_vaga para os detalhes de uma delas."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {
-			ws, err := r.WaitingResume(ctx)
+			ws, err := r.WaitingForAgent(ctx)
 			if err != nil {
 				return nil, err
 			}
 			itens := make([]aprovadaSemCurriculo, len(ws))
 			for i, w := range ws {
-				itens[i] = aprovadaSemCurriculo{JobID: w.JobID, Titulo: w.Title, Empresa: w.CompanyName, URL: w.URL}
+				itens[i] = aprovadaSemCurriculo{JobID: w.JobID, Titulo: w.Title, Empresa: w.CompanyName, URL: w.URL, Progress: w.Progress}
 			}
 			return map[string]any{"total": len(itens), "itens": itens}, nil
+		}))
+
+	mcp.AddTool(m, &mcp.Tool{Name: "registrar_andamento_curriculo", Annotations: write("Andamento do currículo"),
+		Description: "Avisa o andamento do currículo de uma vaga aprovada, para o usuário não esperar em vão. Use \"fazendo\" ao começar e repita antes de 30 minutos enquanto trabalhar (sem notícia, o hub mostra que parou); \"nao_deu_certo\" com o motivo quando o currículo não ficar pronto; \"anuncio_fora_do_ar\" quando o anúncio tiver saído do ar. Registrar a candidatura já encerra o andamento."},
+		handle(s, func(ctx context.Context, r *store.Repo, in andamentoCurriculoIn) (any, error) {
+			p, err := r.SetResumeProgress(ctx, in.JobID, in.Estado, in.Motivo)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"job_id": in.JobID, "progress": p}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_candidatura", Annotations: ro("Detalhes da candidatura"),

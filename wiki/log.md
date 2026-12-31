@@ -505,3 +505,6 @@ type: log
 ## [2026-12-31] wiki:add | Buscar agora e horário da busca
 - Pedido do usuário: rodar o hub na hora, por botão ou pelo Claude, e escolher o horário. Criadas, em `draft`: [[br-057-usuario-pode-buscar-a-qualquer-momento]], [[br-058-usuario-escolhe-o-horario-da-busca]], [[busca-a-pedido]] e [[tela-buscar-agora]]. Peças 2.12, 2.13 e 3.15 no [[plano-da-busca]].
 - Quatro telas novas em `docs/design/busca/`. Atualizados: [[2026-12-31-busca-em-lotes-auditaveis]], [[curadoria-de-vagas]], [[catalog]], wiki/index.md.
+
+## [2026-12-31] orchestrate | andamento-do-curriculo
+- Entregue [[andamento-do-curriculo]] (#194, PR #241, cycle 0, ci_retries 0): Mostrar o andamento do currículo e por que um não terminou. Wiki delta: [[integracoes-e-mcp]], [[modelo-de-dominio]]. UI: na (sem tela).

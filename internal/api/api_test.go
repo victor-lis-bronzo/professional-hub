@@ -444,7 +444,21 @@ func TestAprovadasSemCurriculoNaAPI(t *testing.T) {
 		t.Fatalf("lista: %d %v", code, b)
 	}
 	it := items[0].(map[string]any)
-	if len(it) != 4 || it["job_id"] != id || it["title"] != "Dev alice" || it["company_name"] != "Empresa Aurora" || it["approved_at"] == "" {
+	if p, ok := it["progress"]; len(it) != 5 || !ok || p != nil || it["job_id"] != id || it["title"] != "Dev alice" || it["company_name"] != "Empresa Aurora" || it["approved_at"] == "" {
 		t.Errorf("item: %v", it)
+	}
+
+	// #194: a tela recebe o andamento, inclusive o do anúncio fora do ar
+	if _, err := st.ForOwner("alice").SetResumeProgress(context.Background(), id, store.ProgressGone, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, b = do(t, ts, "GET", "/api/applications/waiting-resume", "")
+	items, _ = b["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("fora do ar sumiu da tela: %v", b)
+	}
+	p, _ := items[0].(map[string]any)["progress"].(map[string]any)
+	if len(p) != 3 || p["state"] != "anuncio_fora_do_ar" || p["reason"] != "" || p["started_at"] == "" {
+		t.Errorf("progress: %v", p)
 	}
 }

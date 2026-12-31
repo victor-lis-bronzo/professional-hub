@@ -7,7 +7,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-EC2%20t4g.micro-FF9900)
-![MCP](https://img.shields.io/badge/MCP-37%20ferramentas-6b4f3a)
+![MCP](https://img.shields.io/badge/MCP-38%20ferramentas-6b4f3a)
 
 Um lugar só para acompanhar vagas e candidaturas. O agente de IA (Claude ou outro cliente MCP) procura vagas pelos critérios que eu defino e envia para o hub. Eu aprovo ou descarto, e acompanho cada candidatura até a resposta da empresa.
 
@@ -169,7 +169,7 @@ O envio leva a vaga a candidatada a partir de qualquer situação. Depois disso 
 
 ## Ferramentas MCP
 
-São 37 ferramentas, lidas de uma chamada real a `tools/list`.
+São 38 ferramentas, lidas de uma chamada real a `tools/list`.
 
 | Assunto | Ferramentas |
 |---|---|
@@ -178,7 +178,7 @@ São 37 ferramentas, lidas de uma chamada real a `tools/list`.
 | Empresas | `registrar_empresa`, `registrar_pesquisa_empresa`, `consultar_empresa`, `avaliar_empresa` |
 | Watchlist e coletor | `consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada` |
 | Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats`, `ver_pdf_curriculo` |
-| Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada`, `consultar_aprovadas_sem_curriculo` |
+| Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada`, `consultar_aprovadas_sem_curriculo`, `registrar_andamento_curriculo` |
 | Perfil | `ler_perfil`, `salvar_no_perfil`, `responder_duvida_do_perfil`, `descartar_item_do_perfil` |
 
 `marcar_candidatura_enviada` só vale quando eu aviso o agente de que enviei o currículo, e exige a revisão de ATS apta. Ela guarda o currículo como foi enviado e passa a vaga para candidatada. Repetir a chamada não faz mal.

@@ -165,7 +165,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
-		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
+		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,registrar_andamento_curriculo,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -589,8 +589,35 @@ func TestConsultarAprovadasSemCurriculo(t *testing.T) {
 	add("outro-dono", "https://example.com/vaga/2")
 	out = e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil)
 	want := map[string]any{"total": 1.0, "itens": []any{map[string]any{
-		"job_id": id, "titulo": "Dev", "empresa": "Empresa Aurora", "url": "https://example.com/vaga/1"}}}
+		"job_id": id, "titulo": "Dev", "empresa": "Empresa Aurora", "url": "https://example.com/vaga/1", "progress": nil}}}
 	if !reflect.DeepEqual(out, want) {
 		t.Errorf("resposta = %v, quer %v", out, want)
+	}
+}
+
+// #194: o agente avisa o andamento e a vaga fora do ar deixa a lista dele.
+func TestRegistrarAndamentoDoCurriculo(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	res, err := r.CreateJob(ctx, store.JobInput{Title: "Dev", URL: "https://example.com/vaga/1", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Job.ID
+	if _, err := r.TransitionJob(ctx, id, store.JobApproved, store.ActorUser, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg := e.call(t, "registrar_andamento_curriculo", map[string]any{"job_id": id, "estado": "nao_deu_certo"}); !strings.Contains(msg, "motivo") {
+		t.Errorf("sem motivo: %q", msg)
+	}
+	e.mustCall(t, "registrar_andamento_curriculo", map[string]any{"job_id": id, "estado": "nao_deu_certo", "motivo": "O currículo passou de uma página"})
+	itens := e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil)["itens"].([]any)
+	p, _ := itens[0].(map[string]any)["progress"].(map[string]any)
+	if len(p) != 3 || p["state"] != "nao_deu_certo" || p["reason"] != "O currículo passou de uma página" || p["started_at"] == "" {
+		t.Errorf("progress = %v", p)
+	}
+	e.mustCall(t, "registrar_andamento_curriculo", map[string]any{"job_id": id, "estado": "anuncio_fora_do_ar"})
+	if out := e.mustCall(t, "consultar_aprovadas_sem_curriculo", nil); out["total"] != 0.0 {
+		t.Errorf("anúncio fora do ar na lista: %v", out)
 	}
 }
