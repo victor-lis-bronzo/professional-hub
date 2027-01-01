@@ -109,7 +109,7 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'busca' : a.dataset.row ?? a.outerHTML.slice(0, 80) })()`)
   const center = (element) => run(`(() => { (${element}).scrollIntoView({ block: 'center' }); const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
   const tapAt = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
-  const settled = () => sleep(650)
+  const settled = () => run('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => ok(true), 650))))')
   const el = (selector) => `document.querySelector('${selector}')`
 
   for (const [width, height] of [[1440, 900], [390, 844]]) {

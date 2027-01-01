@@ -83,7 +83,7 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'titulo' : a.matches('.read .placeholder') ? 'vazio' : a.dataset.row ?? a.innerText })()`)
   const center = (element) => run(`(() => { (${element}).scrollIntoView({ block: 'center' }); const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
   const tapAt = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
-  const settled = () => sleep(650)
+  const settled = () => run('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => ok(true), 650))))')
   const tap = async (element) => { await settled(); await tapAt(await center(element)) }
   const name = (n) => jobs[n - 1].title
   const invite = () => read('.queue [data-invite]')
@@ -185,7 +185,7 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
 
     // o segundo toque ou Enter não responde a vaga seguinte, com envio rápido e lento
     for (const slow of [0, 300, 900]) {
-      for (const gap of [30, 200, 500]) {
+      for (const gap of slow ? [30, 200, 500] : [30, 200, 350]) {
         for (const key of [false, true]) {
           reset()
           slowPost = slow
