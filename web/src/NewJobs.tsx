@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CollectedJob, type WatchlistOverview } from './api'
+import { call, type CollectedJob, type WatchlistOverview, type WatchlistSource } from './api'
+import { SayPhrase } from './Approved'
 import { DecideViews, loadCollected } from './DecideViews'
 import { AdSummary, contractText } from './FactSheet'
 import { ITEM_TITLE, closeItem, openItem, useCompact, useFirstOpen, useItemFocus, useListScroll } from './nav'
@@ -32,29 +33,44 @@ function foundBy(j: CollectedJob): string {
   return j.facts && j.found_by !== 'claude' ? `O hub achou ${on}, ${hour(j.created_at)}` : `O Claude achou ${on}`
 }
 
-// O que o hub leu (o que o Claude olha não conta): só páginas ativas, de empresa acompanhada e com leitor.
-function emptyText(w: WatchlistOverview | null): string {
-  if (!w) return 'Nenhuma vaga nova.'
-  const read = w.companies.filter((c) => c.watched).flatMap((c) => c.sources)
-    .filter((s) => s.active && s.platform !== 'pagina' && s.collected_at && !Number.isNaN(daysAgo(s.collected_at)))
-  if (!read.length) return 'Nenhuma vaga nova. Nenhuma página lida ainda.'
-  const problems = read.filter((s) => s.status !== 'em_dia').length
-  const state = problems ? `${problems} com problema` : read.length === 1 ? 'em dia' : 'todas em dia'
-  return `Nenhuma vaga nova. ${plural(read.length, 'página lida', 'páginas lidas')}, ${state}.`
+const HOUR = 3600000
+// O dia do hub começa às 6h de São Paulo (9h UTC); a leitura que falhou é tentada de novo às 7h.
+const dayStart = (t: number) => Math.floor((t - 9 * HOUR) / (24 * HOUR)) * 24 * HOUR + 9 * HOUR
+const latest = (times: (string | undefined)[]) => times.filter((t): t is string => !!t).sort().at(-1)
+const when = (t: string) => `${day(t)}, ${hour(t)}`
+
+// Como foi a leitura do hub (o que o Claude olha não conta): só páginas ativas, de empresa
+// acompanhada e com leitor.
+function reading(w: WatchlistOverview) {
+  const read = (s: WatchlistSource) => s.active && s.platform !== 'pagina' && !!s.collected_at && !Number.isNaN(daysAgo(s.collected_at))
+  const watched = w.companies.filter((c) => c.watched)
+  const pages = watched.flatMap((c) => c.sources).filter(read)
+  const start = dayStart(Date.now())
+  const today = pages.filter((s) => Date.parse(s.collected_at!) >= start)
+  const last = latest(today.map((s) => s.collected_at))
+  const failed = today.length > 0 && today.every((s) => s.status === 'com_erro')
+  const retry = !failed ? '' : Date.parse(last!) >= start + HOUR ? 'Vai tentar de novo amanhã cedo.'
+    : Date.now() < start + HOUR ? 'Vai tentar de novo às 7h.' : 'Vai tentar de novo daqui a pouco.'
+  return {
+    follows: watched.length > 0, pages: pages.length, today: today.length, last, failed, retry,
+    before: latest(pages.map((s) => s.collected_at)), good: latest(pages.map((s) => s.last_ok_at)),
+    incomplete: watched.filter((c) => c.sources.some((s) => read(s) && ['com_erro', 'parcial', 'vazia_suspeita'].includes(s.status))).length,
+  }
 }
 
 // De quanto (px) um toque ainda é "no mesmo ponto" do anterior.
 const SAME_SPOT = 40
 
-// Para o "Desfazer": a linha de antes da escolha e as que vinham depois dela.
-type Undo = { row: CollectedJob; after: string[] }
+// Para o "Desfazer": a linha de antes da escolha, as que vinham depois dela e o caminho da volta.
+type Undo = { row: CollectedJob; after: string[]; path: string }
 
 type Choice = 'interest' | 'dismiss' | 'reopen' | 'recover'
-const notices: Partial<Record<Choice, string>> = { interest: 'Marcada com interesse', dismiss: 'Não serve mais' }
+const notices: Partial<Record<Choice, string>> = { interest: 'Marcada com interesse', dismiss: 'Não serve mais', recover: 'Voltou para Novas' }
 
 export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const [items, setItems] = useState<CollectedJob[] | null>(null)
   const [watch, setWatch] = useState<WatchlistOverview | null>(null)
+  const [watchError, setWatchError] = useState<Error | null>(null)
   const [listError, setListError] = useState<Error | null>(null)
   const [detail, setDetail] = useState<CollectedJob | null>(null)
   const [itemError, setItemError] = useState<Error | null>(null)
@@ -91,7 +107,8 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
 
   const load = useCallback(async () => {
     const run = ++round.current
-    call<WatchlistOverview>('GET', '/watchlist').then((w) => { if (run === round.current) setWatch(w) }).catch(() => undefined)
+    call<WatchlistOverview>('GET', '/watchlist').then((w) => { if (run === round.current) { setWatch(w); setWatchError(null) } })
+      .catch((e: Error) => { if (run === round.current) setWatchError(e) })
     try {
       const next = await loadCollected()
       if (run === round.current) { setItems(next); setListError(null) }
@@ -129,6 +146,22 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const following = position >= 0 ? group[position + 1] ?? (position > 0 ? group[0] : undefined) : undefined
 
   const ready = items !== null
+  // o topo: sem número quando o hub não leu, e o que falta saber sobre a leitura e a fila
+  const empty = ready && interested.length + fresh.length + doubt.length + unfit.length === 0
+  const hub = watch && reading(watch)
+  const firstUse = !!hub && !hub.follows && list.length === 0
+  const blank = !ready || !!hub?.failed || (empty && (firstUse || (!watch && !!watchError)))
+  const late = fresh.filter((j) => daysAgo(j.created_at) > 7).length
+  const warnings = [
+    hub?.incomplete ? `${plural(hub.incomplete, 'empresa não foi lida', 'empresas não foram lidas')} por inteiro` : '',
+    late ? `${plural(late, 'espera', 'esperam')} há mais de 7 dias` : '',
+  ].filter(Boolean).join('. ')
+  const readNews = !empty || !hub || firstUse ? ''
+    : hub.today ? `O hub leu ${plural(hub.today, 'página', 'páginas')} hoje, ${hour(hub.last!)}`
+    : hub.before ? `Última leitura: ${when(hub.before)}` : ''
+  const sub = !ready ? (listError ? '' : 'Carregando…')
+    : hub?.failed ? (hub.good ? `Última leitura boa: ${when(hub.good)}` : '')
+    : firstUse ? '' : warnings || readNews || 'Ainda sem nota do Claude'
   useFirstOpen(SECTION, focusId, fresh[0]?.id ?? interested[0]?.id)
   useListScroll(SECTION, focusId, ready)
   const nextFocus = useItemFocus(focusId, !!job, ready)
@@ -157,7 +190,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
     const stays = choice === 'recover' || (choice === 'reopen' && j.state === 'dispensada')
     const next = following ?? (compact ? undefined : [...fresh, ...interested, ...doubt].find((x) => x.id !== j.id))
     const at = list.findIndex((x) => x.id === j.id)
-    const undone = { row: list[at] ?? j, after: list.slice(at + 1).map((x) => x.id) }
+    const undone = { row: list[at] ?? j, after: list.slice(at + 1).map((x) => x.id), path: choice === 'recover' ? 'recover/undo' : 'undo' }
     try {
       const saved = await call<CollectedJob>('POST', `/collected/${j.id}/${choice}`)
       put(saved)
@@ -173,17 +206,15 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   }
   // "Desfazer" devolve a vaga ao lugar de antes e reabre nela. O hub manda a dispensada no fim
   // e sem ordem: a linha volta para onde estava sem esperar a lista nova.
-  async function undo({ row, after }: Undo) {
+  async function undo({ row, after, path }: Undo) {
     if (busy.current) return
     busy.current = true
-    // o aviso some com o botão: o foco vai antes para o título que está na tela
-    document.querySelector<HTMLElement>(document.querySelector(ITEM_TITLE) ? ITEM_TITLE : '.queue h1')?.focus()
     settle()
     say('')
     setError('')
     const { id, title } = row
     try {
-      const saved = await call<CollectedJob>('POST', `/collected/${id}/undo`)
+      const saved = await call<CollectedJob>('POST', `/collected/${id}/${path}`)
       put(saved)
       setItems((l) => {
         if (!l) return l
@@ -242,11 +273,21 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
       if ((e.target as Element).closest('.gh button[aria-expanded="true"]')) settle()
     }}>
       <section className="queue" aria-label="Novas">
-        <Head n={ready ? fresh.length : undefined} title={!ready ? 'Novas' : fresh.length === 1 ? 'vaga nova' : 'vagas novas'}
-          sub={ready ? 'Ainda sem nota do Claude' : listError ? '' : 'Carregando…'} />
+        <Head n={blank ? undefined : fresh.length} title={!ready ? 'Novas' : blank ? 'Vagas novas' : fresh.length === 1 ? 'vaga nova' : 'vagas novas'} sub={sub} />
         <DecideViews view="novas" n={fresh.length} />
-        <LoadFailure error={listError} onRetry={retryList} />
-        {ready && interested.length + fresh.length + doubt.length + unfit.length === 0 && <p className="empty">{emptyText(watch)}</p>}
+        <LoadFailure error={listError} text="Não foi possível carregar as vagas." onRetry={retryList} />
+        {hub?.failed && (
+          <div className="note">
+            <div><b>O hub não conseguiu ler as páginas hoje</b><p>{hub.retry}</p></div>
+            <a className="btn" href="#/buscas">Ver Buscas</a>
+          </div>
+        )}
+        {fresh.length > 25 && <SayPhrase phrase="Busca vagas para mim" sub="Ele lê até 25 por vez e diz quantas faltam." onCopied={() => say('Copiado. Cole no Claude')} />}
+        {empty && !hub?.failed && (
+          firstUse ? <div className="first"><p className="empty">Diga quais empresas você quer acompanhar e o hub procura vagas nelas todo dia.</p><a className="btn dark" href="#/empresas/todas">Escolher empresas</a></div>
+            : !hub ? <LoadFailure error={watchError} text="Não foi possível carregar a leitura do hub." onRetry={retryList} />
+            : <p className="empty">{hub.today && !hub.incomplete ? 'Nada novo hoje. Amanhã cedo o hub procura de novo.' : hub.pages ? 'Nenhuma vaga nova.' : 'Nenhuma vaga nova. Nenhuma página lida ainda.'}</p>
+        )}
         <Group title="Você tem interesse" sub="O Claude começa por estas" count={interested.length}>{interested.map(row)}</Group>
         <Group title="As que mais combinam primeiro" count={fresh.length}>
           {(all ? fresh : fresh.slice(0, FIRST_ROWS)).map(row)}
@@ -296,7 +337,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
           </div>
         )}
       </div>
-      <Toast key={said.n} text={said.text} onEnd={() => say('')} undo={said.undo ? () => undo(said.undo!) : undefined} />
+      <Toast stamp={said.n} text={said.text} onEnd={() => say('')} undo={said.undo ? () => undo(said.undo!) : undefined} />
     </div>
   )
 }

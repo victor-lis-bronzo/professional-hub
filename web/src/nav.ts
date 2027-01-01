@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { holdFocus } from './ui'
 
 // Navegação fila → detalhe. O item aberto fica no endereço (#/vagas/ID), então o
 // "voltar" do aparelho fecha o detalhe. Em telas estreitas (mesmo limite do CSS)
@@ -67,6 +68,18 @@ export function useListScroll(section: string, focusId: string | undefined, read
   }, [section, focusId, ready])
 }
 
+// Aba de uma tela. Cada aba é outra tela, e o link acionado é desenhado de novo: o foco que
+// se perdeu volta para ele.
+let chosenTab = ''
+export const viewTab = (href: string, current: boolean) => ({
+  href,
+  'aria-current': current ? ('page' as const) : undefined,
+  onClick: () => { chosenTab = href },
+  ref: (el: HTMLAnchorElement | null) => {
+    if (el && chosenTab === href && document.activeElement === document.body) { chosenTab = ''; el.focus() }
+  },
+})
+
 // Para onde o foco vai quando a tela troca. No celular, abrir um item leva ao título dele, e
 // voltar, à linha de onde se saiu (`data-row`). `shown`: o item do endereço já está na tela;
 // `ready`: a lista já está. Quem usa pode pedir outro destino em `next`: seletores separados
@@ -82,7 +95,12 @@ export function useItemFocus(id: string | undefined, shown: boolean, ready: bool
   }, [id])
   // Sem lista de dependências: o destino pode aparecer em qualquer atualização da tela.
   useLayoutEffect(() => {
-    if (!next.current || !(id ? shown : ready)) return
+    if (!next.current) return
+    // o destino ainda carrega, e o que tinha o foco saiu da tela
+    if (!(id ? shown : ready)) {
+      if (document.activeElement === document.body) holdFocus()
+      return
+    }
     for (const selector of next.current.split('|')) {
       const el = document.querySelector<HTMLElement>(selector)
       if (el) { el.focus(); next.current = ''; return }

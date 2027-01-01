@@ -388,6 +388,39 @@ await withPage((req, url, send) => {
     }
   }
   check(!wrong.length, 'cada tela vazia, com erro e carregando é conferida no estado pedido', wrong.join('; '))
+  // tela-estados/T6: todas as telas em 390 px, com os grupos abertos: alvos de 44 px e nada passa da largura
+  mode = 'full'
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  const small = new Map() // alvo → a primeira tela em que apareceu
+  const measure = async (where) => {
+    await settle()
+    const { wide, targets } = await run(`(() => {
+      const targets = []
+      for (const e of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
+        // caixa de marcar e de escolher arquivo: quem se toca é o rótulo
+        const box = (e.matches('[type=checkbox], [type=radio], [type=file]') && e.closest('label')) || e
+        const r = box.getBoundingClientRect()
+        if (!e.checkVisibility({ visibilityProperty: true }) || r.width <= 1 || r.height <= 1) continue
+        if (r.width < 43.5 || r.height < 43.5) targets.push(e.tagName + '.' + e.className + ' "' + (e.getAttribute('aria-label') ?? e.textContent.trim().slice(0, 30)) + '" ' + Math.round(r.width) + 'x' + Math.round(r.height))
+      }
+      return { wide: document.documentElement.scrollWidth > 390, targets }
+    })()`)
+    if (wide) small.set('passa da largura: ' + where, where)
+    for (const t of targets) if (!small.has(t)) small.set(t, where)
+  }
+  let measured = 0
+  for (const hash of [...routes, ...items, '#/empresas/sugeridas', '#/empresas/c3', '#/buscas/b0', '#/buscas/b1', '#/vagas/j4', '#/candidaturas/n1', '#/candidaturas/o1', '#/perfil/_duvidas', '#/perfil/_nova']) {
+    await open(hash)
+    await settle()
+    measured++
+    await measure(hash)
+    await run(`document.querySelectorAll('.group .gh button[aria-expanded="false"]').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true })`)
+    await measure(hash + ' (aberto)')
+  }
+  check(!small.size && measured > 25, `tela-estados/T6: nenhum alvo com menos de 44 px e nada passa da largura nas ${measured} telas em 390 px`,
+    [...small].map(([what, where]) => `\n  ${what} em ${where}`).join(''))
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+
   mode = 'full'
   await open('#/mais')
   await run(`sessionStorage.removeItem('hub-token'); location.hash = ''; window.antesDaRecarga = true`)

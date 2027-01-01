@@ -184,17 +184,31 @@ export function DetailBar({ onBack, position, items }: { onBack: () => void; pos
   )
 }
 
-// Aviso curto do que acabou de acontecer (a próxima vaga já abriu).
-// `stamp` recomeça o prazo quando o mesmo texto volta.
+// O que estava com o foco vai sair da tela: ele vai para o título que está à vista ou, enquanto
+// o item carrega no celular, para o "voltar".
+export function holdFocus() {
+  for (const selector of ['.read h1', '.queue h1', '.page h1', '.read .back']) {
+    const el = document.querySelector<HTMLElement>(selector)
+    el?.focus()
+    if (el && document.activeElement === el) return
+  }
+}
+
+// Aviso curto do que acabou de acontecer (a próxima vaga já abriu). A região fica sempre na
+// tela, para o leitor de tela ler o que entra nela.
+// `stamp` recomeça o prazo, e lê de novo, quando o mesmo texto volta.
 export function Toast({ text, onEnd, undo, stamp }: { text: string; onEnd: () => void; undo?: () => void; stamp?: number }) {
   const end = useRef(onEnd)
   end.current = onEnd
   useEffect(() => {
     if (!text) return
-    const t = setTimeout(() => end.current(), 6000)
+    const t = setTimeout(() => {
+      if (document.activeElement?.classList.contains('undo')) holdFocus()
+      end.current()
+    }, 6000)
     return () => clearTimeout(t)
   }, [text, stamp])
-  return <div role="status" className="toast">{text && <span>{text}{undo && <button className="undo" onClick={undo}>Desfazer</button>}</span>}</div>
+  return <div role="status" className="toast">{text && <span key={stamp}>{text}{undo && <button className="undo" onClick={() => { holdFocus(); undo() }}>Desfazer</button>}</span>}</div>
 }
 
 export const Failure = ({ text }: { text: string }) => text ? <div role="alert" className="alert err">{text}</div> : null
@@ -204,5 +218,5 @@ export const Failure = ({ text }: { text: string }) => text ? <div role="alert" 
 export function LoadFailure({ error, text = 'Não foi possível carregar.', onRetry }: { error: Error | null; text?: string; onRetry: () => void }) {
   if (!error) return null
   if ((error as { status?: number }).status === 404) return <Failure text="Este item não existe mais." />
-  return <div role="alert" className="alert err">{text} <button className="link" onClick={onRetry}>Tentar de novo</button></div>
+  return <div role="alert" className="alert err">{text}<div><button className="btn" onClick={onRetry}>Tentar de novo</button></div></div>
 }

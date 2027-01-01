@@ -444,18 +444,18 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
   check(await read('.empty') === 'Nenhuma vaga nova. Nenhuma página lida ainda.' && (await read('.head')).includes('0 vagas novas'), 'vazio diz que não há vaga nova', await read('.empty'))
 
   // o vazio diz como foi a leitura do hub, sem contar o que o Claude olha
-  const page = (id, status, more = {}) => ({ id, company_id: 'c', url: `https://example.com/${id}`, platform: 'greenhouse', active: true, collected_at: today, status, ...more })
+  const page = (id, status, more = {}) => ({ id, company_id: 'c', url: `https://example.com/${id}`, platform: 'greenhouse', active: true, collected_at: new Date().toISOString(), status, ...more })
   sources = [page('s-1', 'em_dia'), page('s-2', 'em_dia'), page('s-3', 'em_dia', { platform: 'pagina', collected_at: undefined }),
     page('s-4', 'em_dia', { platform: 'lever', collected_at: undefined })] // s-4: quem verificou hoje foi o Claude
   await open('#/vagas/novas')
-  await until(`document.querySelector('.empty')?.innerText.includes('2 páginas')`)
+  await until(`document.querySelector('.head p')?.innerText.includes('2 páginas')`)
   await sleep(50)
-  check(await read('.empty') === 'Nenhuma vaga nova. 2 páginas lidas, todas em dia.', 'vazio diz se as páginas estão em dia', await read('.empty'))
+  check(await read('.empty') === 'Nada novo hoje. Amanhã cedo o hub procura de novo.' && (await read('.head')).includes('O hub leu 2 páginas hoje'), 'vazio diz quantas páginas o hub leu hoje', await read('.head'))
   // leitura pela metade ou com erro não aparece como completa (BR-051)
   sources[1].status = 'parcial'
   await open('#/vagas/novas')
-  await until(`document.querySelector('.empty')?.innerText.includes('problema')`)
-  check(await read('.empty') === 'Nenhuma vaga nova. 2 páginas lidas, 1 com problema.', 'vazio não esconde a página com problema', await read('.empty'))
+  await until(`document.querySelector('.head p')?.innerText.includes('por inteiro')`)
+  check(await read('.empty') === 'Nenhuma vaga nova.' && (await read('.head')).includes('1 empresa não foi lida por inteiro'), 'vazio não esconde a leitura pela metade', await read('.head'))
 
   // a ficha na tela da vaga que veio do coletor, em Decidir, com as duas contagens nas abas
   reset(['n1', 'n2', 'i1', 'd1'])

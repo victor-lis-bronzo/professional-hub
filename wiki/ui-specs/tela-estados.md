@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação.
 
-Ainda não construído: peça 3.14 do [[plano-da-busca]].
+Construído na peça 3.14 do [[plano-da-busca]] (#227), menos o que é próprio de Buscas, em `Searches.tsx`.
 
 ## Telas
 - [Estados](../../docs/design/busca/telas/Estados.png), em [HTML](../../docs/design/busca/html/Estados.html)
@@ -26,6 +26,14 @@ A imagem traz o texto exato de cada estado. Regras:
 - Aviso com `role="status"`, 6 segundos, com "Desfazer" quando a ação tem volta.
 - Depois de decidir, o foco vai para o título do item que abriu.
 - Alvo de toque com 44 px ou mais; botões de decisão com 56 px.
+
+## Como está na tela
+- **Novas, leitura de hoje falhou** (todas as páginas que o hub leu hoje deram erro): topo sem número, "Última leitura boa", o aviso "O hub não conseguiu ler as páginas hoje" e "Ver Buscas". Antes das 7h diz "Vai tentar de novo às 7h."; entre 7h e a segunda tentativa, "daqui a pouco"; depois, "amanhã cedo". As vagas de antes continuam na lista.
+- **Topo de Novas:** "N empresas não foram lidas por inteiro" e "N esperam há mais de 7 dias", juntos quando os dois valem. Com mais de 25 vagas, a frase "Busca vagas para mim" aparece para copiar.
+- **Vazio:** com leitura de hoje inteira, "Nada novo hoje. Amanhã cedo o hub procura de novo."; sem isso, "Nenhuma vaga nova.", sem prometer o que não aconteceu. Sem empresa acompanhada, o convite de primeiro uso.
+- **Falha ao carregar:** "Não foi possível carregar" com o nome da lista (vagas, candidaturas, empresas) e o botão "Tentar de novo".
+- **Servidor fora do ar:** o aviso diz que o que estava na tela continua, com "Tentar de novo".
+- **Aviso:** a região fica sempre na tela. Se o foco está no "Desfazer" quando ele é acionado ou quando o prazo acaba, o foco vai para um título.
 
 ## Testes esperados
 - T1: Dado que a leitura de hoje falhou, quando o usuário abre Novas, então não há número, e a tela diz que o hub vai tentar de novo.
