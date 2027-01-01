@@ -1,7 +1,7 @@
 ---
 title: "Terminar Mais e remover as telas substituídas"
 type: task
-status: in_progress
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 226
@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[ui-decidir-abaixo-do-minimo]]", "[[ui-novas]]", "[[ui-acompanhadas-e-todas]]", "[[ui-empresa-minha-nota-no-topo]]", "[[ui-sugeridas]]", "[[ui-buscas]]", "[[ui-cortadas]]", "[[ui-criterios-com-efeito]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-mais]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Terminar Mais e remover as telas substituídas
@@ -20,11 +20,11 @@ Peça 3.13 de [[plano-da-busca]], issue #226. A issue tem o passo a passo e o co
 Especificação: [[tela-mais]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Antes de apagar uma rota, conferir que nenhuma ferramenta do MCP usa a função dela no store.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Antes de apagar uma rota, conferir que nenhuma ferramenta do MCP usa a função dela no store.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

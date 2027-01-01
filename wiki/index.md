@@ -261,8 +261,8 @@ updated: 2026-12-31
 - [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: completed · issue: #223
 - [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: completed · issue: #224
 - [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225
-- [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: in_progress · issue: #226
-- [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: in_progress · issue: #227
+- [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: completed · issue: #226
+- [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: completed · issue: #227
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
 - [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: completed · issue: #238
 - [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239

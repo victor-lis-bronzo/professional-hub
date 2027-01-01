@@ -1,7 +1,7 @@
 ---
 title: "Dizer a verdade quando está vazio, carregando, com erro ou pronto"
 type: task
-status: in_progress
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 227
@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[ui-novas]]", "[[ui-acompanhadas-e-todas]]", "[[ui-sugeridas]]", "[[ui-buscas]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-estados]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Dizer a verdade quando está vazio, carregando, com erro ou pronto
@@ -20,9 +20,9 @@ Peça 3.14 de [[plano-da-busca]], issue #227. A issue tem o passo a passo e o co
 Especificação: [[tela-estados]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
