@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [pipeline-de-vagas, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-21
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Modelo de domínio
@@ -56,9 +56,11 @@ Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fi
 | `filtrada` | O anúncio contraria um critério, ou o agente avaliou e ela ficou abaixo do mínimo; guarda o motivo | coletor ou agente; usuário, ao aplicar as escolhas às já lidas |
 | `reavaliar_empresa` | Barrada só pela nota da empresa | agente, ao registrar |
 | `virou_vaga` | Já está em `jobs`. Com `found_via = coletor`, salvo quando o agente a registrou pelo endereço, com outra origem | agente, ao registrar; usuário, ao liberar em Reavaliar |
-| `dispensada` | Descartada antes de virar vaga | agente, com motivo; usuário |
+| `dispensada` | Encerrada antes de virar vaga. Volta a `nova` quando o usuário quiser, se veio do coletor | usuário (as dispensadas pelo agente antes da migração 0036 continuam assim) |
 
 O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. A mesma vaga em outro endereço também não entra; se a conhecida é de um site de vagas e a nova é da página da empresa, o endereço dela, em `found_jobs` e em `jobs`, passa a ser o da página da empresa ([[br-052-mesma-vaga-aparece-uma-vez]], [[leitura-diaria]]). Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
+
+Migração 0036. `found_jobs` ganha `interest_at` (o usuário marcou interesse) e `unfit_at` (o agente acha que não serve; o motivo fica em `reason`). Nos dois casos o estado gravado continua `nova`; nas respostas, a que tem `unfit_at` aparece como `acha_que_nao_serve` e sai da lista de avaliação do agente, e a com interesse leva `interest: true`. `found_job_events` guarda quem mudou a situação de uma vaga nova (`agente` ou `usuario`), de qual para qual (`nova`, `com_interesse`, `acha_que_nao_serve`, `filtrada`, `reavaliar_empresa`, `dispensada`), o motivo e a data; tem `owner_id`. Entram as escolhas do usuário, a sugestão do agente e o manter barrada; os cortes do hub e o registro da vaga não ([[br-053-agente-nao-encerra-vaga-nova]]).
 
 ## Andamento do currículo (2026-12-31)
 Uma linha por vaga em `resume_progress`: estado (`fazendo`, `nao_deu_certo`, `anuncio_fora_do_ar`), motivo, começo e último aviso. `parou` é calculado. A linha some quando a candidatura é registrada e junto com a vaga apagada de vez ([[br-046-curriculo-que-nao-terminou-aparece-com-motivo]], [[integracoes-e-mcp]]).

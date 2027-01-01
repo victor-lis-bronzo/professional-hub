@@ -6,7 +6,7 @@ tags: [integracoes, mcp]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Integrações e MCP
@@ -31,6 +31,9 @@ Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `regi
 
 **Atualizado em 2026-12-31:** a autenticação existe ([[autenticacao-mcp-e-ui]], [[oauth-no-mcp]]). A interface entra pelo Cognito, e o MCP aceita token de API com escopos e validade, criado em **Mais > Acesso do Claude**, ou OAuth para clientes que pedem ID e segredo. O servidor tem hoje 38 ferramentas, a lista completa está no README. Além das de cima, cobrem empresas (`registrar_empresa`, `consultar_empresa`, `avaliar_empresa`), watchlist e coletor (`consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`), avaliação e edição de vagas e candidaturas, revisão de ATS (`revisar_curriculo_ats`, `ver_pdf_curriculo`) e perfil.
 
+## Interesse e "não serve" nas vagas novas (2027-01-01)
+O agente não encerra vaga nova ([[br-053-agente-nao-encerra-vaga-nova]]). `dispensar_coletada` (escopo `vagas:escrever`) recebe `{"found_id","motivo"}` e só sugere: responde `{"id","estado":"acha_que_nao_serve"}`. A vaga sai de `consultar_coletadas` e continua em `GET /api/collected`, com o estado e o motivo, esperando o usuário. Não há ferramenta que encerre, reabra ou marque interesse. Na tela, para o dono da sessão: `POST /api/collected/{id}/interest` (marca interesse; tira o "não serve"), `/dismiss` (encerra) e `/reopen` (volta a `nova` sem marca, de `dispensada`, de `acha_que_nao_serve` ou do interesse). A com interesse segue na lista do agente, na frente, para receber nota. A tela que mostra esses grupos é a [[tela-novas]], ainda não construída: até lá, a que o agente acha que não serve não aparece na aba Novas.
+
 ## Aprovadas sem currículo (2026-12-31)
 `consultar_aprovadas_sem_curriculo` (somente leitura, escopo `candidaturas:ler`) devolve `{"total", "itens":[{"job_id","titulo","empresa","url"}], "como_fazer"}`: as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova, sem descrição nem pesquisa da empresa. A tela usa `GET /api/applications/waiting-resume`, que responde `{"items":[{"job_id","title","company_name","approved_at"}]}`. Currículo não tem lixeira no hub: o descartado é a candidatura **arquivada**, e a vaga dele volta para a lista. Vaga na lixeira não aparece.
 
@@ -47,11 +50,11 @@ O campo `como_fazer` da lista acima ([[req-010-ter-os-curriculos-das-aprovadas-d
 `ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
 
 A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]], [[coletor-mcp-entrega-para-avaliacao]]):
-1. Chamar `consultar_coletadas` (com `found_id`, quando o usuário pedir uma vaga só), avaliar cada vaga sem abrir o anúncio e registrar (`registrar_vaga` com `found_id`) ou dispensar (`dispensar_coletada`, com motivo). As vagas vêm na ordem do hub, cada uma com `summary` e, na lista, `order` com a posição e o motivo ([[resumo-e-ordem-das-novas]]); `GET /collected` usa a mesma ordem para a tela.
+1. Chamar `consultar_coletadas` (com `found_id`, quando o usuário pedir uma vaga só), avaliar cada vaga sem abrir o anúncio e registrar (`registrar_vaga` com `found_id`) ou dizer que não serve (`dispensar_coletada`, com motivo). As vagas vêm na ordem do hub, cada uma com `summary` e, na lista, `order` com a posição e o motivo ([[resumo-e-ordem-das-novas]]); `GET /collected` usa a mesma ordem para a tela.
 2. Chamar `consultar_watchlist` com `only_due=true`: vêm as fontes que o hub não lê ou não conseguiu ler. Visitar todas, menos `jobs.lever.co`, que proíbe agentes de IA (o problema é contado ao usuário), e registrar cada uma com `registrar_verificacao_fonte` (`result: "ok"` com `count`, ou `result: "erro"` com `error_text`). Bloqueio de site vira `erro`, nunca contorno.
 3. Fazer busca aberta com cota menor (mínimo de 6 consultas em ao menos 3 tipos de fonte) para descobrir novas empresas.
 4. Em toda chamada de `registrar_vaga`, informar `found_id` ou `found_via` (`"watchlist"` ou `"busca_aberta"`).
-5. O relatório final lista coletadas avaliadas, registradas e dispensadas, e fontes vencidas, verificadas, com falha e não verificadas (com o motivo).
+5. O relatório final lista coletadas avaliadas, registradas e as que o agente acha que não servem, e fontes vencidas, verificadas, com falha e não verificadas (com o motivo).
 
 **Exemplo:** a rodada encontra 2 fontes vencidas (`Empresa Aurora` em `https://carreiras.example.com/aurora` com 3 vagas, registrada como `ok` e vagas com `found_via: "watchlist"`; e `Empresa Brisa` em `https://carreiras.example.com/brisa`, bloqueada e registrada como `erro`). Depois, o agente executa 6 consultas em 3 tipos de fonte (ex.: agregador, ATS e quadro de vagas) e registra eventuais vagas novas com `found_via: "busca_aberta"`.
 
