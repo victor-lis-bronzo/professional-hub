@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário cola o endereço, vê exemplos e só então adiciona.
 
-Peça 3.7 do [[plano-da-busca]] (issue #215), construída em `web/src/SourceDialog.tsx`.
+Peça 3.7 do [[plano-da-busca]] (issue #215), construída em `web/src/SourceDialog.tsx`. A mesma caixa serve a "Adicionar empresa" ([[tela-acompanhadas]]).
 
 ## Telas
 | Tela | Onde | Marcação |

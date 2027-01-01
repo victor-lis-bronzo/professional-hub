@@ -25,13 +25,15 @@ Especificação: [[tela-acompanhadas]].
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `tela-acompanhadas/T1`: Dadas 24 empresas lidas pelo hub e 4 só pelo Claude, quando o usuário abre Empresas, então a frase do topo diz isso e as contas dos grupos somam 28.
-- `tela-acompanhadas/T2`: Dada uma página que falhou, quando o usuário abre Empresas, então a empresa está em "Precisam de atenção", com a última leitura boa.
-- `tela-acompanhadas/T3`: Dado um nome novo sem endereço, quando o usuário continua, então a empresa é criada e aparece com "Falta a página de vagas".
-- `tela-acompanhadas/T4`: Dado um nome e um endereço, quando o usuário continua, então o teste roda antes, e a empresa só é criada quando ele confirma.
-- `tela-acompanhadas/T5`: Dado um nome que já existe, quando o usuário continua, então nada é criado e a tela oferece abrir a empresa.
-- `tela-acompanhadas/T6`: Dada uma empresa abaixo do mínimo, quando o usuário abre Todas, então a linha diz qual ponto ficou abaixo, sem número solto.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-acompanhadas/T1` | `web/checks/watchlist.mjs` | green | |
+| `tela-acompanhadas/T2` | `web/checks/watchlist.mjs` | green | |
+| `tela-acompanhadas/T3` | `web/checks/empresas-adicionar.mjs` | green | |
+| `tela-acompanhadas/T4` | `web/checks/empresas-adicionar.mjs` | green | |
+| `tela-acompanhadas/T5` | `web/checks/empresas-adicionar.mjs` | green | |
+| `tela-acompanhadas/T6` | `web/checks/empresas-lista.mjs` | green | |
 
 ## Arquivos previstos
 - `web/src/Companies.tsx`

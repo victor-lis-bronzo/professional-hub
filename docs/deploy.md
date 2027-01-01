@@ -137,6 +137,6 @@ sudo systemctl restart hub
 ```
 
 Desligado, nenhuma fonte é lida, e "verificar agora" e "testar endereço" são recusados. O que já
-foi coletado fica. As fontes passam do prazo e aparecem com problema em Acompanhadas e em Alcance da busca.
+foi coletado fica. As fontes passam do prazo: Acompanhadas diz "Leitura atrasada" na linha, e Alcance da busca as mostra com problema.
 
 Portas e instância: [seguranca/rede.md](seguranca/rede.md).
