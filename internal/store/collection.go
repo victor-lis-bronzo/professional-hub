@@ -288,10 +288,11 @@ func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []
 // (com as que o agente acha que não servem), filtradas e dispensadas. As novas vêm primeiro, na ordem do hub; as outras, a mais
 // recente primeiro. O texto do anúncio não vem.
 func (r *Repo) ListCollectedStates(ctx context.Context, arrange Arrange) (out []FoundJob, err error) {
-	// o texto só é lido para a vaga guardada antes de existir o resumo. facts <> '': uma vaga
-	// de Reavaliar mantida barrada também fica dispensada
+	// o texto só é lido para a vaga guardada antes de existir o resumo. A descartada abaixo do
+	// mínimo também fica dispensada, mas vive em Decidir, e tem nota
 	out, err = r.queryFound(ctx, strings.Replace(foundJobCols, "f.description", "CASE WHEN f.summary = '' THEN f.description ELSE '' END", 1),
-		`f.state IN (?, ?, ?) AND f.facts <> ''`, FoundNew, FoundFiltered, FoundDismissed)
+		`f.state IN (?, ?, ?) AND f.facts <> '' AND NOT (f.state = ? AND f.compat_score IS NOT NULL)`,
+		FoundNew, FoundFiltered, FoundDismissed, FoundDismissed)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +323,7 @@ func (r *Repo) SuggestUnfit(ctx context.Context, id, reason string) (FoundJob, e
 	}
 	return r.moveCollected(ctx, id, ActorAgent, func(cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundNew {
-			return collectedMove{}, refused(cur, "só uma nova pode ser marcada como \"não serve\"")
+			return collectedMove{}, refusedMove(cur, "só uma nova pode ser marcada como \"não serve\"")
 		}
 		return collectedMove{state: FoundNew, reason: reason, interest: cur.Interest, unfit: true}, nil
 	})
@@ -333,7 +334,7 @@ func (r *Repo) SuggestUnfit(ctx context.Context, id, reason string) (FoundJob, e
 func (r *Repo) MarkCollectedInterest(ctx context.Context, id string) (FoundJob, error) {
 	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundUnfit && (cur.State != FoundNew || cur.Interest) {
-			return collectedMove{}, refused(cur, "só uma nova sem interesse pode ser marcada")
+			return collectedMove{}, refusedMove(cur, "só uma nova sem interesse pode ser marcada")
 		}
 		return collectedMove{state: FoundNew, interest: true, broughtBack: cur.State == FoundUnfit}, nil
 	})
@@ -343,7 +344,7 @@ func (r *Repo) MarkCollectedInterest(ctx context.Context, id string) (FoundJob, 
 func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, error) {
 	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundNew && cur.State != FoundUnfit {
-			return collectedMove{}, refused(cur, "só uma nova pode ser dispensada")
+			return collectedMove{}, refusedMove(cur, "só uma nova pode ser dispensada")
 		}
 		return collectedMove{state: FoundDismissed}, nil
 	})
@@ -355,13 +356,14 @@ func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, e
 func (r *Repo) ReopenCollected(ctx context.Context, id string) (FoundJob, error) {
 	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
 		switch {
-		// sem ficha é a barrada pela empresa que o usuário manteve: não veio do coletor
-		case cur.State == FoundDismissed && len(cur.Facts) > 0, cur.State == FoundUnfit:
+		// com nota de compatibilidade é a descartada em Decidir, abaixo do mínimo: ela só volta para
+		// aquele grupo, por RestoreBlocked, nunca para as novas (BR-038)
+		case cur.State == FoundDismissed && cur.CompatScore == nil, cur.State == FoundUnfit:
 			return collectedMove{state: FoundNew, broughtBack: true, unlessRegistered: true}, nil
 		case cur.State == FoundNew && cur.Interest:
 			return collectedMove{state: FoundNew, unlessRegistered: true}, nil
 		}
-		return collectedMove{}, refused(cur, "não há o que desfazer nela")
+		return collectedMove{}, refusedMove(cur, "não há o que desfazer nela")
 	})
 }
 
@@ -370,7 +372,7 @@ func (r *Repo) ReopenCollected(ctx context.Context, id string) (FoundJob, error)
 func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error) {
 	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundFiltered {
-			return collectedMove{}, refused(cur, "só uma cortada pode voltar às novas")
+			return collectedMove{}, refusedMove(cur, "só uma cortada pode voltar às novas")
 		}
 		return collectedMove{state: FoundNew, broughtBack: true}, nil
 	})
@@ -391,7 +393,7 @@ func stateName(s string) string {
 	return "já registrada"
 }
 
-func refused(cur FoundJob, rule string) error {
+func refusedMove(cur FoundJob, rule string) error {
 	name := stateName(cur.State)
 	if cur.State == FoundNew && cur.Interest {
 		name = "com interesse"

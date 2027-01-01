@@ -33,7 +33,7 @@ func TestRefusedJobCompat8SavesFoundJobAndCompanyRatings(t *testing.T) {
 	if !strings.Contains(err.Error(), "horário 3, mínimo 7") {
 		t.Errorf("expected blocking reason in error, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "guardada para você reavaliar") {
+	if !strings.Contains(err.Error(), `guardada em Decidir, no grupo "Empresa abaixo do seu mínimo"`) {
 		t.Errorf("expected saved-for-review message in error, got %v", err)
 	}
 
@@ -85,7 +85,7 @@ func TestRefusedJobCompat6SavesCompanyRatingsOnly(t *testing.T) {
 	if !errors.Is(err, ErrBelowMinimum) {
 		t.Fatalf("expected ErrBelowMinimum, got %v", err)
 	}
-	if strings.Contains(err.Error(), "guardada para você reavaliar") {
+	if strings.Contains(err.Error(), `guardada em Decidir, no grupo "Empresa abaixo do seu mínimo"`) {
 		t.Errorf("did not expect saved-for-review message for compat 6, got %v", err)
 	}
 
@@ -146,7 +146,7 @@ func TestRefusedJobSameURLDoesNotDuplicate(t *testing.T) {
 	}
 }
 
-func TestReleaseAndKeepBlocked(t *testing.T) {
+func TestReleaseAndDiscardBlocked(t *testing.T) {
 	s := newScene(t)
 	_, err := s.r.CreateJob(ctx, JobInput{
 		Title:       "Dev Plataforma",
@@ -201,7 +201,7 @@ func TestReleaseAndKeepBlocked(t *testing.T) {
 		t.Errorf("expected ErrTransition releasing promoted found_job, got %v", err)
 	}
 
-	// Testar KeepBlocked em outra vaga recusada.
+	// Testar DiscardBlocked em outra vaga recusada.
 	_, _ = s.r.CreateJob(ctx, JobInput{
 		Title:       "Dev Mobile",
 		URL:         "https://vagas.example.com/aurora/mobile",
@@ -211,17 +211,17 @@ func TestReleaseAndKeepBlocked(t *testing.T) {
 	})
 	review, err = s.r.ListReview(ctx)
 	if err != nil || len(review) != 1 {
-		t.Fatalf("expected 1 found_job for KeepBlocked, got %d (err=%v)", len(review), err)
+		t.Fatalf("expected 1 found_job for DiscardBlocked, got %d (err=%v)", len(review), err)
 	}
-	kept, err := s.r.KeepBlocked(ctx, review[0].ID)
+	kept, err := s.r.DiscardBlocked(ctx, review[0].ID)
 	if err != nil {
-		t.Fatalf("KeepBlocked: %v", err)
+		t.Fatalf("DiscardBlocked: %v", err)
 	}
 	if kept.State != FoundDismissed {
 		t.Errorf("expected state %q, got %q", FoundDismissed, kept.State)
 	}
 	if review, _ = s.r.ListReview(ctx); len(review) != 0 {
-		t.Errorf("expected empty review list after KeepBlocked, got %d", len(review))
+		t.Errorf("expected empty review list after DiscardBlocked, got %d", len(review))
 	}
 }
 
@@ -248,8 +248,8 @@ func TestFoundJobsOwnerIsolation(t *testing.T) {
 	if otherList, err := other.ListReview(ctx); err != nil || len(otherList) != 0 {
 		t.Errorf("expected 0 found_jobs for u2, got %d (err=%v)", len(otherList), err)
 	}
-	if _, err := other.KeepBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
-		t.Errorf("expected ErrNotFound for cross-owner KeepBlocked, got %v", err)
+	if _, err := other.DiscardBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound for cross-owner DiscardBlocked, got %v", err)
 	}
 	if _, err := other.Release(ctx, u1ID, "tentativa indevida"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("expected ErrNotFound for cross-owner Release, got %v", err)
@@ -430,7 +430,7 @@ func TestReabrirVagaJaRegistrada(t *testing.T) {
 	}
 }
 
-// A que o usuário manteve barrada não veio do coletor: não há o que desfazer.
+// A barrada que o usuário descartou em Decidir não volta por reabrir: não há o que desfazer.
 func TestReabrirBarradaMantida(t *testing.T) {
 	s := newScene(t)
 	if _, err := s.r.CreateJob(ctx, JobInput{Title: "Dev Mobile", URL: "https://vagas.example.com/aurora/mobile", CompanyName: "Empresa Aurora",
@@ -441,11 +441,69 @@ func TestReabrirBarradaMantida(t *testing.T) {
 	if err != nil || len(review) != 1 {
 		t.Fatal(review, err)
 	}
-	if _, err := s.r.KeepBlocked(ctx, review[0].ID); err != nil {
+	if _, err := s.r.DiscardBlocked(ctx, review[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.r.ReopenCollected(ctx, review[0].ID); !errors.Is(err, ErrTransition) {
 		t.Errorf("reabrir a mantida barrada: %v", err)
+	}
+}
+
+// A coletada que o agente registra de empresa abaixo do mínimo, com encaixe bom, passa para o
+// grupo de Decidir: uma entrada só. Descartada dali, ela não volta às novas por reabrir (BR-038),
+// e o histórico guarda para onde foi.
+func TestColetadaBarradaFicaSoEmDecidir(t *testing.T) {
+	s, ids := collectedScene(t, "https://boards.greenhouse.io/aurora/jobs/1")
+	id := ids[0]
+	if _, err := s.r.SuggestUnfit(ctx, id, "exige inglês fluente"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.r.CreateJob(ctx, JobInput{Title: "Dev", URL: "https://boards.greenhouse.io/aurora/jobs/1", CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID, Ratings: ratingsWithCompat(n(3), n(9), n(9), n(9), "combina muito")}); !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("abaixo do mínimo: %v", err)
+	}
+	places := func(wantWaiting, wantDiscarded int) {
+		t.Helper()
+		waiting, discarded, err := s.r.ListReviewItems(ctx)
+		states, err2 := s.r.ListCollectedStates(ctx, unordered)
+		if err != nil || err2 != nil || len(waiting) != wantWaiting || len(discarded) != wantDiscarded || len(states) != 0 {
+			t.Fatalf("grupo %v, descartadas %v, novas %v (%v %v)", found(waiting), found(discarded), states, err, err2)
+		}
+	}
+	places(1, 0)
+	if _, err := s.r.DiscardBlocked(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	places(0, 1)
+	if _, err := s.r.ReopenCollected(ctx, id); !errors.Is(err, ErrTransition) {
+		t.Errorf("reabrir a descartada em Decidir: %v", err)
+	}
+	places(0, 1)
+	if _, err := s.r.RestoreBlocked(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	places(1, 0)
+
+	rows, err := s.r.s.db.QueryContext(ctx, `SELECT from_state, to_state, actor FROM found_job_events WHERE owner_id = ? AND found_id = ? ORDER BY id`, s.r.owner, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var from, to, actor string
+		if err := rows.Scan(&from, &to, &actor); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, from+"|"+to+"|"+actor)
+	}
+	want := []string{
+		"nova|acha_que_nao_serve|agente",
+		"reavaliar_empresa|dispensada|usuario",
+		"dispensada|reavaliar_empresa|usuario",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("histórico = %q", got)
 	}
 }
 

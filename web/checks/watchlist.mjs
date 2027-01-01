@@ -212,9 +212,6 @@ async function api(req, url, send) {
     }
     return send(200, watchlist)
   }
-  if (url.pathname === '/api/review' && req.method === 'GET') {
-    return send(200, { items: [{ id: 'f1', company_id: 'c-aurora', company_name: 'Empresa Aurora', title: 'Vaga X', url: 'https://example.com/x', state: 'barrada_promissora', created_at: now.toISOString(), updated_at: now.toISOString() }] })
-  }
   if (url.pathname === '/api/criteria') return send(200, { criteria: [], rules })
   return send(200, { jobs: [], applications: [], categories: [], items: [], questions: [], imports: [] })
 }
@@ -226,7 +223,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await until(`document.querySelectorAll('.queue .row').length === 5 && document.querySelector('.title h1')?.innerText === 'Empresa Aurora'`)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
-  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']) && await run(`document.querySelector('.filtro a[href="#/empresas/reavaliar"]').innerText.trim()`) === 'Reavaliar 1', 'nav.views está na ordem Acompanhadas, Todas, com a reavaliação à mão', JSON.stringify(views))
+  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']) && await run(`!document.querySelector('a[href="#/empresas/reavaliar"]')`), 'nav.views está na ordem Acompanhadas, Todas, sem o link da antiga reavaliação', JSON.stringify(views))
 
   const headText = await run(`document.querySelector('.head').innerText`)
   check(

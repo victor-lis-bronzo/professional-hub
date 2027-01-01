@@ -11,15 +11,15 @@ import (
 
 // Um teste por exemplo das regras de notas na empresa (wiki/business), com o id no nome.
 func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
-	t.Run("BR-033/E4: vaga abaixo do mínimo com compatibilidade 8 vai para reavaliar e guarda notas da empresa", func(t *testing.T) {
+	t.Run("BR-033/E4: vaga abaixo do mínimo com compatibilidade 8 fica em Empresa abaixo do seu mínimo e guarda notas da empresa", func(t *testing.T) {
 		e, big, _, vaga := regras(t)
 		j, msg := vaga(big, 3, map[string]any{
 			"company_name": "Empresa Aurora",
 			"compat_score": 8,
 			"compat_note":  "aderência alta",
 		})
-		if j != nil || !strings.Contains(msg, "horário 3, mínimo 7") || !strings.Contains(msg, "reavaliar") {
-			t.Fatalf("esperava recusa com aviso de reavaliar, veio job=%v msg=%q", j, msg)
+		if j != nil || !strings.Contains(msg, "horário 3, mínimo 7") || !strings.Contains(msg, "Empresa abaixo do seu mínimo") || strings.Contains(msg, "reavaliar") {
+			t.Fatalf("esperava recusa dizendo o grupo, veio job=%v msg=%q", j, msg)
 		}
 		r := e.st.ForOwner("dono-1")
 		if jobs, err := r.ListJobs(ctx, store.JobFilter{}); err != nil || len(jobs) != 0 {
@@ -27,7 +27,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		}
 		review, err := r.ListReview(ctx)
 		if err != nil || len(review) != 1 || review[0].State != store.FoundReview || *review[0].CompatScore != 8 {
-			t.Fatalf("esperava 1 item em reavaliar com compat 8, veio %+v err=%v", review, err)
+			t.Fatalf("esperava 1 item abaixo do mínimo com compat 8, veio %+v err=%v", review, err)
 		}
 		emp := e.mustCall(t, "consultar_empresa", map[string]any{"company_id": review[0].CompanyID})
 		ratings, _ := emp["ratings"].(map[string]any)
@@ -73,7 +73,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 			Title:       "Dev 3",
 			CompanyName: "Empresa Aurora",
 			URL:         "https://vagas.example.com/aurora/e1-3",
-			Origin:      "candidatura",
+			Origin:      "manual",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -113,7 +113,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 			Title:       "Dev Outro Time",
 			CompanyName: "Empresa Aurora",
 			URL:         "https://vagas.example.com/aurora/e2-other",
-			Origin:      "candidatura",
+			Origin:      "manual",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +184,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		}
 	})
 
-	t.Run("BR-037/E1: crítica de outro setor não barra e entra em Falta confirmar", func(t *testing.T) {
+	t.Run("BR-037/E1: crítica de outro setor não barra e entra em Falta saber algo", func(t *testing.T) {
 		_, big, _, vaga := regras(t)
 		j, msg := vaga(big, 2, map[string]any{
 			"company_name": "Empresa Aurora",
@@ -196,7 +196,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		}
 		fit := j["fit"].(map[string]any)
 		if fit["group"] != store.GroupConfirm || !slices.Contains(fit["missing"].([]any), any("horário")) {
-			t.Errorf("esperava Falta confirmar com horário, veio %v", fit)
+			t.Errorf("esperava Falta saber algo com horário, veio %v", fit)
 		}
 	})
 
@@ -224,7 +224,7 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		r := e.st.ForOwner("dono-1")
 		review, err := r.ListReview(ctx)
 		if err != nil || len(review) != 1 {
-			t.Fatalf("esperava 1 vaga em reavaliar, veio %+v err=%v", review, err)
+			t.Fatalf("esperava 1 vaga abaixo do mínimo, veio %+v err=%v", review, err)
 		}
 		reason := "quero conversar com o time"
 		job, err := r.Release(ctx, review[0].ID, reason)
@@ -246,13 +246,13 @@ func TestExemplosDasRegrasDeNotasNaEmpresa(t *testing.T) {
 		r := e.st.ForOwner("dono-1")
 		review, err := r.ListReview(ctx)
 		if err != nil || len(review) != 1 {
-			t.Fatalf("esperava 1 vaga em reavaliar, veio %+v err=%v", review, err)
+			t.Fatalf("esperava 1 vaga abaixo do mínimo, veio %+v err=%v", review, err)
 		}
 		if _, err := r.Release(ctx, review[0].ID, "   "); !errors.Is(err, store.ErrInvalid) {
 			t.Errorf("esperava ErrInvalid sem motivo, veio %v", err)
 		}
 		if after, err := r.ListReview(ctx); err != nil || len(after) != 1 {
-			t.Errorf("vaga deveria continuar em reavaliar: %+v err=%v", after, err)
+			t.Errorf("vaga deveria continuar abaixo do mínimo: %+v err=%v", after, err)
 		}
 	})
 

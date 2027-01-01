@@ -205,6 +205,12 @@ func TestCriterioAtivo(t *testing.T) {
 			t.Errorf("protocolo de busca sem %q", need)
 		}
 	}
+	// os dois textos citam o grupo pelo nome que o usuário vê em Decidir
+	for _, field := range []string{"como_decidir", "protocolo_de_busca"} {
+		if text := str(out, field); !strings.Contains(text, `entra em "Falta saber algo"`) || strings.Contains(text, "Falta confirmar") {
+			t.Errorf("%s não usa o nome atual do grupo: %s", field, text)
+		}
+	}
 }
 
 // Há clientes que cortam as Instructions perto de 2.000 caracteres: a busca e a

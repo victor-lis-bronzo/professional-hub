@@ -11,7 +11,7 @@ export const goneAd = (w?: WaitingJob) => w?.progress?.state === 'anuncio_fora_d
 export const approvedSince = (s: string) => `aprovada ${/^\d/.test(day(s)) ? 'em ' : ''}${day(s)}`
 
 // Bloco com a frase para copiar. Se o navegador não deixar copiar, mostra o texto.
-export function SayPhrase({ sub, className = '', phrase = PHRASE, onCopied }: { sub: string; className?: string; phrase?: string; onCopied: () => void }) {
+export function SayPhrase({ sub, className = '', phrase = PHRASE, title = 'Peça ao Claude', onCopied }: { sub: string; className?: string; phrase?: string; title?: string; onCopied: () => void }) {
   const [fallback, setFallback] = useState(false)
   async function copy() {
     setFallback(false)
@@ -19,7 +19,7 @@ export function SayPhrase({ sub, className = '', phrase = PHRASE, onCopied }: { 
   }
   return (
     <div className={'say ' + className}>
-      <div><b>Peça ao Claude</b><p className="ph-say">“{phrase}”</p><small>{sub}</small></div>
+      <div><b>{title}</b><p className="ph-say">“{phrase}”</p><small>{sub}</small></div>
       <button className="btn" onClick={copy}><Icon name="copy" />Copiar</button>
       {fallback && <label className="f">O navegador não deixou copiar: selecione o texto e copie.
         <textarea readOnly rows={2} value={phrase} onFocus={(e) => e.currentTarget.select()} /></label>}
@@ -29,8 +29,8 @@ export function SayPhrase({ sub, className = '', phrase = PHRASE, onCopied }: { 
 
 const howMany = (n: number) => `Ele faz ${n === 1 ? 'o currículo, revisa' : `os ${n} de uma vez, revisa cada um`} e põe aqui. Você confere e envia.`
 
-function Ad({ d }: { d: JobDetail }) {
-  const f = d.facts
+// Os dados do anúncio que o hub separou; só os que ele informa.
+export function adRows(f: JobDetail['facts']) {
   const rows: [string, string | undefined][] = !f ? [] : [
     ['Modalidade', f.work_mode && capital(f.work_mode.value)],
     ['Contrato', f.contract && contractText(f.contract.value)],
@@ -39,7 +39,11 @@ function Ad({ d }: { d: JobDetail }) {
     ['Salário', f.salary?.value],
     ['Publicada', f.published_at && published(f.published_at.value)],
   ]
-  const known = rows.filter(([, v]) => v)
+  return rows.filter(([, v]) => v)
+}
+
+function Ad({ d }: { d: JobDetail }) {
+  const known = adRows(d.facts)
   return (
     <section className="pair"><div>
       <h2>A vaga</h2>

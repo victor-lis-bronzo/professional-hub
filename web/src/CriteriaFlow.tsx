@@ -42,7 +42,7 @@ export function CriteriaFlow({ rules }: { rules: Rules }) {
   const noFirst = sized && !rules.first.length
   const unsure = held || sized || !!must
   const note = 'Dentro de cada grupo, a maior compatibilidade vem primeiro. Ela também não barra.' + (sized && rules.later.length ? ' Empresa de outro tamanho também aparece depois.' : '')
-    + (must || sized ? ` Se faltar ${[must && 'um dado da vaga', sized && 'o tamanho da empresa'].filter(Boolean).join(' ou ')}, a vaga também vai para “Falta confirmar”.` : '')
+    + (must || sized ? ` Se faltar ${[must && 'um dado da vaga', sized && 'o tamanho da empresa'].filter(Boolean).join(' ou ')}, a vaga também vai para “Falta saber algo”.` : '')
   const job = must || 'Nada obrigatório'
   return (
     <div className="flow">
@@ -63,7 +63,7 @@ export function CriteriaFlow({ rules }: { rules: Rules }) {
           <Card x={882} y={276} w={200} h={104} look={sized ? 'go' : 'dim'} title="Aparece depois" text={later} />
           <Card x={160} y={480} w={170} look={must ? 'plain' : 'dim'} title="Não entra" text="Falta um obrigatório" />
           <Card x={372} y={480} w={196} look={held ? 'plain' : 'dim'} title="Não entra" text="Alguma nota abaixo do mínimo" />
-          <Card x={654} y={480} w={196} look={unsure ? 'plain' : 'dim'} title="Falta confirmar" text="Grupo próprio, depois das que passaram" />
+          <Card x={654} y={480} w={196} look={unsure ? 'plain' : 'dim'} title="Falta saber algo" text="Grupo próprio, depois das que passaram" />
           <span className="fl" style={{ left: 342, top: 168 }}>sim</span><span className="fl" style={{ left: 638, top: 168 }}>sim</span>
           <span className="fl" style={{ left: 254, top: 330 }}>não</span><span className="fl" style={{ left: 380, top: 378 }}>alguma não</span><span className="fl" style={{ left: 622, top: 358 }}>falta um dado</span>
         </div>
@@ -73,10 +73,10 @@ export function CriteriaFlow({ rules }: { rules: Rules }) {
         <p className="down"><Down />Vaga encontrada na busca</p>
         <ol>
           <Stage look={must ? 'main' : 'dim'} title="A vaga" text={job} next="Cumpre tudo"
-            outs={[{ cond: 'Falta algum', title: 'não entra', off: !must }, { cond: 'Falta um dado', title: 'vai para “Falta confirmar”', off: !must }]} />
+            outs={[{ cond: 'Falta algum', title: 'não entra', off: !must }, { cond: 'Falta um dado', title: 'vai para “Falta saber algo”', off: !must }]} />
           <Stage look={held ? 'main' : 'dim'} title="A empresa" next="Os três pontos passam"
             body={<dl>{points.map((p) => <div key={p.key}><dt>{p.name}</dt><dd>{minText(m[p.key])}</dd></div>)}</dl>}
-            outs={[{ cond: 'Alguma nota abaixo', title: 'não entra', off: !held }, { cond: 'Falta um dado', title: 'vai para “Falta confirmar”', off: !held }]} />
+            outs={[{ cond: 'Alguma nota abaixo', title: 'não entra', off: !held }, { cond: 'Falta um dado', title: 'vai para “Falta saber algo”', off: !held }]} />
           <Stage look={sized ? 'plain' : 'dim'} title="Tamanho" text="Não barra, só ordena"
             outs={sized ? [{ cond: first, title: 'aparece primeiro', off: noFirst }, { cond: later, title: 'aparece depois' }] : [{ cond: first, title: 'entra na fila' }]} />
         </ol>

@@ -249,13 +249,23 @@ export function useCompanyWatch(companyId: string, onChanged: (msg?: string, sav
 }
 
 // A chave "Acompanhar", a mesma na página da empresa, da vaga e da candidatura.
-export function WatchSwitch({ watched, watch }: { watched: boolean; watch: ReturnType<typeof useCompanyWatch> }) {
+export function WatchSwitch({ watched, watch, detail }: { watched: boolean; watch: ReturnType<typeof useCompanyWatch>; detail?: string }) {
+  const input = <input type="checkbox" checked={watched} disabled={watch.busy} onChange={(e) => watch.update(e.target.checked)} />
+  if (detail === undefined) return <label className="switch">{input}Acompanhar</label>
+  // no bloco "A empresa" da vaga: o que a chave faz, e a chave no fim da linha
   return (
-    <label className="switch">
-      <input type="checkbox" checked={watched} disabled={watch.busy} onChange={(e) => watch.update(e.target.checked)} />
-      Acompanhar
+    <label className="switch wide">
+      <span>Acompanhar esta empresa<small>{detail}</small></span>
+      {input}
     </label>
   )
+}
+
+// O que a chave faz nesta empresa: o hub lê a página todo dia, ou o Claude olha a pedido.
+function watchDetail(watched: boolean, sources: WatchlistSource[]) {
+  if (!watched) return 'O hub não procura vagas nela'
+  const read = sources.some((s) => s.active && s.status !== 'sem_adaptador')
+  return read ? 'O hub procura vagas nela todo dia' : sources.some((s) => s.active) ? 'O Claude olha quando você pedir' : 'Falta a página de vagas'
 }
 
 // Aviso de empresa observada sem fonte ativa. Só aparece com as fontes carregadas.
@@ -274,7 +284,7 @@ function NoActiveSource({ sources, elsewhere, children }: { sources: WatchlistSo
 // Na página da vaga e da candidatura: a chave e, se faltar fonte, o aviso com o caminho até
 // "Páginas de vagas". Carrega por conta própria: se falhar, só este bloco mostra o erro. As
 // fontes se editam na página da empresa.
-export function CompanyWatch({ companyId }: { companyId: string }) {
+export function CompanyWatch({ companyId, inCompany }: { companyId: string; inCompany?: boolean }) {
   const [state, setState] = useState<{ id: string; watched: boolean; sources?: WatchlistSource[] } | null>(null)
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -302,7 +312,7 @@ export function CompanyWatch({ companyId }: { companyId: string }) {
 
   return (
     <section className="company-watch" aria-label="Acompanhamento da empresa">
-      {mine ? <WatchSwitch watched={mine.watched} watch={watch} /> : !loadError && <p className="none">Carregando…</p>}
+      {mine ? <WatchSwitch watched={mine.watched} watch={watch} detail={!inCompany ? undefined : watchDetail(mine.watched, mine.sources ?? [])} /> : !loadError && <p className="none">Carregando…</p>}
       <Failure text={watch.error} />
       <LoadFailure error={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       {mine?.watched && mine.sources && !mine.sources.some((s) => s.active) && (

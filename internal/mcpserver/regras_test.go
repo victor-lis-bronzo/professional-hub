@@ -61,7 +61,7 @@ func TestExemplosDasRegrasDeVagas(t *testing.T) {
 			t.Errorf("o contrato exigido não chegou ao agente: %v", c)
 		}
 	})
-	t.Run("BR-007/E3: contrato não informado entra em Falta confirmar", func(t *testing.T) {
+	t.Run("BR-007/E3: contrato não informado entra em Falta saber algo", func(t *testing.T) {
 		if j, msg := vaga(big, 9, map[string]any{"description": "A confirmar: contrato.\nVaga remota."}); group(j) != store.GroupConfirm {
 			t.Errorf("%v %q", j, msg)
 		}
@@ -85,7 +85,7 @@ func TestExemplosDasRegrasDeVagas(t *testing.T) {
 			t.Errorf("%v %q", j, msg)
 		}
 	})
-	t.Run("BR-033/E3: empresa grande sem dado de horário fica em Falta confirmar", func(t *testing.T) {
+	t.Run("BR-033/E3: empresa grande sem dado de horário fica em Falta saber algo", func(t *testing.T) {
 		j, msg := vaga(big, nil, nil)
 		if group(j) != store.GroupConfirm || !slices.Contains(j["fit"].(map[string]any)["missing"].([]any), any("horário")) {
 			t.Errorf("%v %q", j, msg)

@@ -56,7 +56,7 @@ export const place = (s?: string) => s && (/^(remoto|híbrido|presencial)\b/i.te
 /* ---------- confirmação ---------- */
 // Substitui confirm() e prompt() do navegador. Devolve os campos do formulário, ou
 // null se a pessoa desistiu. `danger` (vermelho) é só para o que apaga ou derruba acesso.
-type Question = { title: string; body?: ReactNode; field?: string; confirm: string; danger?: boolean; go?: boolean; cancel?: string }
+type Question = { title: string; body?: ReactNode; field?: string; placeholder?: string; required?: boolean; confirm: string; danger?: boolean; go?: boolean; cancel?: string }
 let show: ((q: Question, done: (f: FormData | null) => void) => void) | null = null
 export const ask = (q: Question) => new Promise<FormData | null>((done) => { if (show) show(q, done); else done(null) })
 export const dialogOpen = () => !!document.querySelector('dialog[open]')
@@ -65,8 +65,9 @@ export const menuOpen = () => !!document.querySelector('.menu [aria-expanded="tr
 export function AskHost() {
   const [now, setNow] = useState<{ q: Question; done: (f: FormData | null) => void } | null>(null)
   const ref = useRef<HTMLDialogElement>(null)
+  const [typed, setTyped] = useState('')
   useEffect(() => {
-    show = (q, done) => setNow((old) => { old?.done(null); return { q, done } })
+    show = (q, done) => { setTyped(''); setNow((old) => { old?.done(null); return { q, done } }) }
     return () => { show = null }
   }, [])
   useEffect(() => { if (now) ref.current?.showModal() }, [now])
@@ -79,10 +80,10 @@ export function AskHost() {
       <form onSubmit={(e) => { e.preventDefault(); end(new FormData(e.currentTarget)) }}>
         <h2 id="ask-title">{q.title}</h2>
         {q.body && <div className="ask-body">{q.body}</div>}
-        {q.field && <label className="f">{q.field}<input name="text" autoComplete="off" autoFocus /></label>}
+        {q.field && <label className="f">{q.field}<input name="text" autoComplete="off" autoFocus placeholder={q.placeholder} onChange={(e) => setTyped(e.target.value)} /></label>}
         <div className="acts end">
           <button type="button" className="btn" onClick={() => end(null)}>{q.cancel ?? 'Cancelar'}</button>
-          <button type="submit" className={'btn ' + (q.danger ? 'danger' : q.go ? 'go' : 'dark')}>{q.confirm}</button>
+          <button type="submit" disabled={q.required && !typed.trim()} className={'btn ' + (q.danger ? 'danger' : q.go ? 'go' : 'dark')}>{q.confirm}</button>
         </div>
       </form>
     </dialog>

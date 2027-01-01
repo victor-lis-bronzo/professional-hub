@@ -71,6 +71,8 @@ export async function withPage(api, body) {
       await press()
       return press
     }
+    // Enter de verdade, em quem tem o foco
+    const enter = async () => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' && { text: '\r' }) }) }
     // abre a rota do zero, já com o acesso guardado
     const open = async (hash) => {
       await cdp('Page.navigate', { url: 'about:blank' })
@@ -83,7 +85,7 @@ export async function withPage(api, body) {
       await until(`!window.antesDaRecarga`)
     }
     const check = (ok, name, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok   ' : 'FALHA'} ${name}${ok || !detail ? '' : ': ' + detail}`) }
-    await body({ cdp, run, until, button, click, key, open, check })
+    await body({ cdp, run, until, button, click, key, enter, open, check })
   } finally {
     browser.removeAllListeners('exit')
     const closed = new Promise((ok) => browser.once('exit', ok))

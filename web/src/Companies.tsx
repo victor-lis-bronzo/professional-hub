@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type FoundJob, type Link, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type Link, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
-import { ReviewDetail, ReviewRow } from './Review'
 import { SourcesSection, WatchlistRow } from './Watchlist'
-import { DetailBar, Failure, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, dayMonth, list, plural, statusText } from './ui'
+import { DetailBar, Failure, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, list, plural, statusText } from './ui'
 
 type Filter = 'todas' | 'observadas' | 'sem_nota'
 const filterOptions: { key: Filter; label: string }[] = [
@@ -14,7 +13,7 @@ const filterOptions: { key: Filter; label: string }[] = [
   { key: 'sem_nota', label: 'sem nota' },
 ]
 
-type Failed = { companies?: Error; review?: Error; watchlist?: Error; criteria?: Error }
+type Failed = { companies?: Error; watchlist?: Error; criteria?: Error }
 const emptyWatchlist: WatchlistOverview = {
   companies: [],
   totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 },
@@ -137,21 +136,9 @@ function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) 
 type Tab = 'acompanhadas' | 'todas'
 let lastTab: Tab | undefined
 
-// Item do endereço que não está na tela: carregando, com falha ou fora da lista. No celular
-// o menu some dentro de um item, então a volta aparece sempre.
-function ItemAway({ section, position, loading, error, onRetry, text }: { section: string; position: string; loading: boolean; error: Error | null; onRetry: () => void; text: string }) {
-  return (
-    <div className="scroll">
-      <DetailBar onBack={() => closeItem(section)} position={position} items={[]} />
-      {error ? <LoadFailure error={error} onRetry={onRetry} /> : <p className="placeholder">{loading ? 'Carregando…' : text}</p>}
-    </div>
-  )
-}
-
-export default function CompaniesPage({ focusId, section, reviewId }: { focusId?: string; section?: string; reviewId?: string }) {
+export default function CompaniesPage({ focusId, section }: { focusId?: string; section?: string }) {
   // null até a primeira carga: falhar não é o mesmo que não ter nada.
   const [companyData, setCompanyData] = useState<CompanySummary[] | null>(null)
-  const [reviewData, setReviewData] = useState<FoundJob[] | null>(null)
   const [watchData, setWatchData] = useState<WatchlistOverview | null>(null)
   const [minimums, setMinimums] = useState<Minimums | undefined>()
   const [filter, setFilter] = useState<Filter>('todas')
@@ -167,19 +154,18 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
   const [researching, setResearching] = useState(false) // envio de link ou anotações em andamento
   const [addError, setAddError] = useState('')
   const draft = useRef({ name: '', website: '' }) // uma falha não apaga o que foi digitado
-  const isReview = focusId === 'reavaliar'
   // "#/empresas" é Acompanhadas e "#/empresas/todas", Todas; o resto é a página de uma empresa.
-  const itemId = isReview || focusId === 'todas' ? undefined : focusId
+  const itemId = focusId === 'todas' ? undefined : focusId
   if (!focusId) lastTab = 'acompanhadas'
   else if (focusId === 'todas') lastTab = 'todas'
   // A aba fica no histórico, para o "voltar" devolver a anterior. Aberta direto pelo endereço, é a da empresa.
   const saved = (focusId && focusId !== 'todas' ? window.history.state?.aba : undefined) as Tab | undefined
   if (saved) lastTab = saved
   const tab: Tab = lastTab ?? (companyData?.some((c) => c.id === itemId && !c.watched) ? 'todas' : 'acompanhadas')
-  const followed = !isReview && tab === 'acompanhadas'
+  const followed = tab === 'acompanhadas'
   const home = tab === 'todas' ? 'empresas/todas' : 'empresas'
-  const hasItem = isReview ? !!reviewId : !!itemId
-  const tabKnown = !isReview && (!!lastTab || !!companyData)
+  const hasItem = !!itemId
+  const tabKnown = !!lastTab || !!companyData
   useLayoutEffect(() => {
     if (tabKnown) window.history.replaceState({ ...window.history.state, aba: tab }, '')
   })
@@ -190,34 +176,26 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
     window.addEventListener('popstate', on)
     return () => window.removeEventListener('popstate', on)
   }, [])
-  const companies = companyData ?? [], reviewItems = reviewData ?? [], watchlist = watchData ?? emptyWatchlist
-  const reviewCount = reviewItems.length
+  const companies = companyData ?? [], watchlist = watchData ?? emptyWatchlist
   // o que a visão aberta precisa para aparecer
-  const known = !!(isReview ? reviewData : followed ? watchData : companyData)
-  const error = (isReview ? failed.review : followed ? failed.watchlist : failed.companies) ?? null
+  const known = !!(followed ? watchData : companyData)
+  const error = (followed ? failed.watchlist : failed.companies) ?? null
   const loading = !known && !error
   const unsure = !known || !!error // sem carga boa agora, a tela não afirma nem zero nem vazio
   const openId = useRef(focusId)
   openId.current = focusId
-  const openReview = useRef(reviewId)
-  openReview.current = reviewId
-  const advanced = useRef(false) // a vaga de Reavaliar abriu sozinha depois de uma decisão
-  const shownAt = useRef(-SETTLE) // quando ela apareceu
-
   // Cada parte carrega por si. A que falhar mantém o que já estava na tela e avisa.
   const refreshList = useCallback(async () => {
     const run = ++round.current
     const failures: Failed = {}
     const get = <T,>(key: keyof Failed, path: string) => call<T>('GET', path).catch((e: Error) => { failures[key] = e; return null })
-    const [comp, rev, watch, crit] = await Promise.all([
+    const [comp, watch, crit] = await Promise.all([
       get<{ companies: CompanySummary[] }>('companies', '/companies'),
-      get<{ items: FoundJob[] }>('review', '/review'),
       get<WatchlistOverview>('watchlist', '/watchlist'),
       get<{ rules: Rules }>('criteria', '/criteria'),
     ])
     if (run !== round.current) return
     if (comp) setCompanyData(comp.companies ?? [])
-    if (rev) setReviewData(rev.items ?? [])
     if (watch) setWatchData({ companies: watch.companies ?? [], totals: watch.totals ?? emptyWatchlist.totals })
     if (crit) setMinimums(crit.rules?.minimums)
     setFailed(failures)
@@ -225,10 +203,7 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
   const retry = () => { setFailed({}); refreshList() }
 
   useEffect(() => { refreshList() }, [refreshList])
-  const scrollSection = isReview ? 'empresas/reavaliar' : 'empresas'
-  const scrollId = isReview ? reviewId : itemId
-  useListScroll(scrollSection, scrollId, !loading)
-  useFirstOpen('empresas/reavaliar', isReview ? reviewId : 'skip', isReview ? reviewItems[0]?.id : undefined)
+  useListScroll('empresas', itemId, !loading)
 
   const watchedCompanies = watchlist.companies.filter((c) => c.watched)
 
@@ -347,7 +322,7 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
     if (filter === 'sem_nota') return rowScore(c, minimums) == null
     return true
   })
-  useFirstOpen('empresas', isReview ? 'skip' : itemId, tab === 'todas' ? visible[0]?.id : watchedCompanies[0]?.id)
+  useFirstOpen('empresas', itemId, tab === 'todas' ? visible[0]?.id : watchedCompanies[0]?.id)
 
   const renderRow = (c: CompanySummary) => {
     const score = rowScore(c, minimums)
@@ -385,51 +360,22 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
   const unappliedJobs = (currentDetail?.jobs ?? []).filter((j) => !appJobIds.has(j.id))
   const otherComments = currentDetail ? otherSectorNotes(currentDetail) : []
   const meta = currentDetail ? headerMeta(currentDetail) : ''
-  const companyMap = new Map(companies.map((c) => [c.id, c]))
-  const currentReviewIndex = isReview ? reviewItems.findIndex((i) => i.id === reviewId) : -1
-  const currentReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex] : null
-  const nextReview = currentReviewIndex >= 0 ? reviewItems[currentReviewIndex + 1] : undefined
-
-  const nextFocus = useItemFocus(scrollId, !!(currentReview ?? currentDetail), known)
-
-  // Tira da lista a vaga decidida e abre a anunciada na barra ou, sem próxima, a primeira.
-  // Sem nenhuma, a tela volta para a lista (efeito abaixo).
-  const handleReviewDone = (id: string, msg: string) => {
-    const at = reviewItems.findIndex((i) => i.id === id)
-    const remaining = reviewItems.filter((i) => i.id !== id)
-    setReviewData(remaining)
-    setToast(msg)
-    const following = remaining[at] ?? remaining[0]
-    if (following && openReview.current === id) {
-      advanced.current = true
-      nextFocus.current = ITEM_TITLE
-      openItem('empresas/reavaliar', following.id, id)
-    }
-    refreshList()
-  }
-  // A vaga abriu sozinha: por um instante a barra não responde.
-  const currentReviewId = currentReview?.id
-  useLayoutEffect(() => {
-    if (!currentReviewId || !advanced.current) return
-    advanced.current = false
-    shownAt.current = performance.now()
-  }, [currentReviewId])
-
+  const nextFocus = useItemFocus(itemId, !!currentDetail, known)
 
   // O item aberto saiu da lista: volta para ela. Um endereço antigo, que nunca esteve
   // na lista, fica como está, com o aviso e o botão de voltar.
-  const listItem = isReview ? reviewId : followed ? itemId : undefined
-  const listed = isReview ? !!currentReview : watchlist.companies.some((c) => c.id === itemId)
+  const listItem = followed ? itemId : undefined
+  const listed = watchlist.companies.some((c) => c.id === itemId)
   const seen = useRef('')
   useEffect(() => {
     if (listItem && listed) seen.current = listItem
-    else if (listItem && seen.current === listItem) { seen.current = ''; closeItem(scrollSection) }
-  }, [listItem, listed, scrollSection])
+    else if (listItem && seen.current === listItem) { seen.current = ''; closeItem('empresas') }
+  }, [listItem, listed])
   const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
   // Sem os critérios ou as empresas, faltam as linhas "abaixo do mínimo": diz por quê.
-  const partial = followed && !itemId ? null : failed.criteria ?? (isReview ? failed.companies : null) ?? null
+  const partial = followed && !itemId ? null : failed.criteria ?? null
   const failure = error ? <LoadFailure error={error} onRetry={retry} /> : partial && <LoadFailure error={partial} onRetry={retry}
-    text={failed.criteria ? 'Não foi possível carregar as notas mínimas dos critérios.' : 'Não foi possível carregar as notas das empresas.'} />
+    text="Não foi possível carregar as notas mínimas dos critérios." />
   // no celular, dentro de um item, a fila some: o aviso aparece no item
   const itemFailure = failure && <div className="only-compact">{failure}</div>
   const watchTotals = watchlist.totals
@@ -479,14 +425,8 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
 
   return (
     <div className={hasItem ? 'split has-item' : 'split'}>
-      <section className="queue" aria-label={isReview ? 'Reavaliar' : followed ? 'Empresas acompanhadas' : 'Empresas'}>
-        {isReview ? (
-          <Head
-            n={unsure ? undefined : reviewCount}
-            title={unsure ? 'Reavaliar' : 'para reavaliar'}
-            sub={unsure ? '' : 'Boas vagas em empresas barradas'}
-          />
-        ) : followed ? (
+      <section className="queue" aria-label={followed ? 'Empresas acompanhadas' : 'Empresas'}>
+        {followed ? (
           <Head
             n={unsure ? undefined : watchTotals.problems}
             title={unsure ? 'Acompanhadas' : watchTotals.problems === 1 ? 'página com problema' : 'páginas com problema'}
@@ -501,23 +441,22 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
         )}
         <nav className="views" aria-label="Visões">
           <a href="#/empresas" aria-current={followed ? 'page' : undefined}>Acompanhadas</a>
-          <a href="#/empresas/todas" aria-current={!isReview && !followed ? 'page' : undefined}>Todas</a>
+          <a href="#/empresas/todas" aria-current={!followed ? 'page' : undefined}>Todas</a>
         </nav>
-        {/* até as telas novas existirem, o alcance e a reavaliação ficam a um toque daqui */}
+        {/* até a tela nova existir, o alcance fica a um toque daqui */}
         {followed && (
           <div className="filtro">
             <a className="ghost" href="#/empresas/cobertura">Ver o alcance da busca</a>
-            <a className="ghost" href="#/empresas/reavaliar">{reviewCount > 0 ? `Reavaliar ${reviewCount}` : 'Reavaliar'}</a>
           </div>
         )}
-        {!isReview && !followed && (<>
+        {!followed && (<>
           <div className="adicionar"><button className="ghost" disabled={adding} onClick={() => { void addCompany() }}><Icon name="plus" size={18} />Adicionar empresa</button></div>
           <Failure text={addError} />
           <FilterMenu value={filter} onChange={setFilter} />
         </>)}
         {loading && <p className="empty">Carregando…</p>}
         {failure}
-        {known && !isReview && !followed && (
+        {known && !followed && (
           <>
             {companies.length === 0 ? !unsure && (
               <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga ou quando você adiciona uma.</p>
@@ -544,49 +483,9 @@ export default function CompaniesPage({ focusId, section, reviewId }: { focusId?
             </section>
           )
         )}
-        {known && isReview && (
-          reviewCount === 0 ? !unsure && (
-            <p className="empty">Nada a rever.</p>
-          ) : (
-            <section className="group">
-              <div className="gh"><div><h2>Compatibilidade 7 ou mais</h2></div></div>
-              {reviewItems.map((item) => (
-                <ReviewRow
-                  key={item.id}
-                  item={item}
-                  company={companyMap.get(item.company_id)}
-                  minimums={minimums}
-                  selected={reviewId === item.id}
-                  onOpen={() => openItem('empresas/reavaliar', item.id, reviewId)}
-                />
-              ))}
-            </section>
-          )
-        )}
       </section>
       <div className="read">
-        {isReview ? (
-          currentReview ? (
-            <ReviewDetail
-              notice={itemFailure}
-              key={currentReview.id}
-              item={currentReview}
-              company={companyMap.get(currentReview.company_id)}
-              minimums={minimums}
-              position={`${currentReviewIndex + 1} de ${reviewItems.length}`}
-              nextItem={nextReview}
-              settling={() => performance.now() - shownAt.current < SETTLE}
-              onChanged={refreshList}
-              onDone={(msg) => handleReviewDone(currentReview.id, msg)}
-            />
-          ) : reviewId ? (
-            <ItemAway section="empresas/reavaliar" position="Reavaliar" loading={loading} error={error} onRetry={retry} text="Esta vaga não está mais em Reavaliar." />
-          ) : unsure ? null : reviewCount === 0 ? (
-            <p className="placeholder">Nada a rever.</p>
-          ) : (
-            <p className="placeholder">Escolha uma vaga para reavaliar.</p>
-          )
-        ) : currentDetail ? (
+        {currentDetail ? (
           <article className="scroll" key={currentDetail.id}>
             <DetailBar
               onBack={() => closeItem(home)}

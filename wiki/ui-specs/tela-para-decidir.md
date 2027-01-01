@@ -1,7 +1,7 @@
 ---
 title: "Decidir: para decidir"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário lê a opinião e as notas, e aprova ou descarta.
 
-Ainda não construído: peça 3.2 do [[plano-da-busca]].
+Construída na peça 3.2 do [[plano-da-busca]] ([[ui-decidir-opiniao-primeiro]]). Código: `web/src/Jobs.tsx`, `web/src/queue.ts` (grupos, soma da aba e título da opinião) e `web/src/Ratings.tsx`.
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -45,7 +45,14 @@ Ordem na vaga: opinião do Claude, A empresa (com a chave "Acompanhar esta empre
 | Links do anúncio | `Abrir no site da empresa` e `Ver o texto do anúncio` |
 | Ponto sem nota | `sem nota`, com o que se sabe |
 | Descarte sugerido | `O Claude sugere descartar`, o motivo, `Manter na lista` e `Descartar` |
+| Vaga que parece repetida | `Possível repetição`, a outra vaga com link e a situação, `A vaga foi registrada mesmo assim.`, antes de "A vaga" |
 | Aviso ao aprovar | `Aprovada. Está em Candidaturas` com `Desfazer` |
+
+A nota de compatibilidade é um número inteiro; a faixa do título é pelo valor, sem arredondar. Aprovadas e candidatadas saem desta lista e vivem em Candidaturas, com uma exceção: a aprovada em que o Claude sugere o descarte aparece em "O Claude sugere descartar" até o usuário responder (BR-011). "Descartar" a leva para Descartadas; "Manter na lista" a devolve para decidir. A vaga que entrou junto com uma candidatura não é barrada pela nota mínima (BR-033): fica em "Já tem currículo", com "Aprovar", mesmo com a empresa abaixo.
+
+O que a tela ainda não mostra, porque o hub não guarda o dado: a data da opinião e o "Você tem" de cada exigência. "O que a vaga pede" lista as tecnologias que o hub separou do anúncio, e some quando não há nenhuma. "Por que entrou?", "Editar vaga", as notas só desta vaga e "Anotar motivo" (vaga descartada) ficam no menu "⋯"; histórico, minha nota, anexos e candidaturas, num bloco fechado no fim.
+
+Quando a ação deixa a vaga na tela e troca a barra ("Manter na lista", "Voltar para decidir", "Descartar" uma aprovada sem sugestão), o foco vai para o título e os botões novos são outros elementos. Assim como quando a próxima vaga abre, por 0,6 segundo depois da troca um segundo toque ou tecla não decide nada.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

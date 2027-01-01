@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -171,18 +172,30 @@ func (a *API) mergeCompanies(w http.ResponseWriter, r *http.Request, repo *store
 }
 
 func (a *API) listReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	items, err := repo.ListReview(r.Context())
+	items, discarded, err := repo.ListReviewItems(r.Context())
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	if items == nil {
-		items = []store.FoundJob{}
+		items = []store.ReviewItem{}
 	}
-	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	if discarded == nil {
+		discarded = []store.ReviewItem{}
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "discarded": discarded})
 }
 
 func (a *API) releaseReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	release(w, r, repo.Release)
+}
+
+func (a *API) releaseJob(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	release(w, r, repo.ReleaseJob)
+}
+
+// release lê o motivo, obrigatório, e libera a vaga (BR-038).
+func release(w http.ResponseWriter, r *http.Request, do func(context.Context, string, string) (store.Job, error)) {
 	var b struct {
 		Reason string `json:"reason"`
 	}
@@ -190,21 +203,12 @@ func (a *API) releaseReview(w http.ResponseWriter, r *http.Request, repo *store.
 		httpserver.WriteError(w, http.StatusBadRequest, "informe o motivo para liberar a vaga")
 		return
 	}
-	j, err := repo.Release(r.Context(), r.PathValue("id"), b.Reason)
+	j, err := do(r.Context(), r.PathValue("id"), b.Reason)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, j)
-}
-
-func (a *API) keepReview(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	f, err := repo.KeepBlocked(r.Context(), r.PathValue("id"))
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, f)
 }
 
 // setCompanyNotes troca as anotações de pesquisa da empresa. Texto vazio apaga.

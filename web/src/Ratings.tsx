@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type Job, type Minimums, type Point, type PointKey, type RatingScope } from './api'
 import { Failure, Icon, ask, dayMonth, plural } from './ui'
 import { isBelow, pointName } from './Why'
+import { opinionTitle } from './queue'
 
 export type RatingKind = 'compatibilidade' | PointKey | 'minha'
 const info: Record<RatingKind, { title: string; ph: string }> = {
@@ -61,6 +62,17 @@ export function RatingForm({ path, kind, score, note, onDone, onCancel }: { path
 
 type Props = { job: Job; editing: RatingKind | null; onEdit: (k: RatingKind | null) => void; onChange: () => void }
 
+// Resumo do bloco "A empresa" na página da vaga, pela regra de hoje.
+function jobSummary(points: Point[]) {
+  const held = points.filter((p) => p.min != null)
+  const low = held.filter(isBelow).length, blank = points.filter((p) => p.score == null).length
+  const some = (n: number) => n === 1 ? 'um ponto' : `${n} pontos`
+  if (low) return `Abaixo em ${some(low)}`
+  if (blank) return `Falta saber ${some(blank)}`
+  if (!held.length) return ''
+  return held.length === 3 ? 'Acima do seu mínimo nos três' : 'Acima do seu mínimo'
+}
+
 // Resumo do cartão da empresa, pela regra de hoje.
 function summaryPoints(points: Point[]) {
   const held = points.filter((p) => p.min != null)
@@ -84,14 +96,16 @@ type CompanyCardProps = {
   editing: RatingKind | null
   onEdit: (k: RatingKind | null) => void
   onChange: () => void
-  why?: boolean
-  onWhy?: () => void
   extraActions?: ReactNode
+  // página da vaga: a chave "Acompanhar esta empresa" e de onde vieram as notas
+  watch?: ReactNode
+  research?: ReactNode
 }
 
 // A empresa no topo da vaga ou na página da empresa: as três notas sempre, com o texto, inclusive quando são 10.
-export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, why, onWhy, extraActions }: CompanyCardProps) {
+export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, extraActions, watch, research }: CompanyCardProps) {
   const [revertError, setRevertError] = useState('')
+  const [sources, setSources] = useState(false)
   const fixing = companyKinds.find((k) => k === editing)
   const ratings = companyRatings ?? company?.ratings
   const base = saveBase ?? (job ? `/jobs/${job.id}` : company ? `/companies/${company.id}` : '')
@@ -133,17 +147,17 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
   }
   return (
     <section className="company" aria-labelledby="company-title">
-      <div className="sum"><h2 id="company-title">A empresa</h2><span>{summaryPoints(cardPoints)}</span></div>
+      <div className="sum"><h2 id="company-title">A empresa</h2><span>{job ? jobSummary(resolved.map((r) => r.p ?? { key: r.k, score: r.score ?? null, min: null })) : summaryPoints(cardPoints)}</span></div>
       <Failure text={revertError} />
-      <dl>{resolved.map(({ k, p, score, note, meta }) => (
+      <dl>{resolved.map(({ k, p, isException, score, note, meta }) => (
         <div key={k}>
           <dt>{info[k].title}</dt>
           <dd>
-            <b className={score == null ? 'grade none' : score >= HIGH ? 'grade high' : 'grade'}>{score ?? 'Sem dado'}</b>
+            <b className={score == null ? 'grade none' : score >= HIGH ? 'grade high' : 'grade'}>{score ?? (job ? 'sem nota' : 'Sem dado')}</b>
             <span>{note || 'O Claude ainda não avaliou.'}</span>
-            {p && isBelow(p) && <b className="flag">Abaixo do mínimo de hoje, {p.min}</b>}
-            {p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
-            {meta && <small>{meta}</small>}
+            {p && isBelow(p) && <b className="flag">{job ? `Seu mínimo é ${p.min}` : `Abaixo do mínimo de hoje, ${p.min}`}</b>}
+            {!job && p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
+            {meta && (!job || isException || sources) && <small>{meta}</small>}
           </dd>
         </div>
       ))}</dl>
@@ -154,24 +168,25 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
             key={fixing}
             path={`${base}/ratings/${fixing}`}
             kind={fixing}
-            score={job && !fixingItem?.isException ? undefined : fixingItem?.score}
-            note={job && !fixingItem?.isException ? '' : fixingItem?.note}
+            score={job && !saveBase && !fixingItem?.isException ? undefined : fixingItem?.score}
+            note={job && !saveBase && !fixingItem?.isException ? '' : fixingItem?.note}
             onDone={onChange}
             onCancel={() => onEdit(null)}
           />
         </div>
-      ) : job ? (
+      ) : job ? (<>
+        {watch}
         <div className="links-row">
           {exceptions.map(({ k }) => (
             <button key={k} className="ghost flush" onClick={() => revert(k)}>
               {exceptions.length === 1 ? 'Voltar à nota da empresa' : `Voltar à nota da empresa (${pointName[k]})`}
             </button>
           ))}
-          <a className="ghost flush" href={`#/empresas/${job.company_id}`}>Abrir empresa</a>
-          {onWhy && <button className="ghost flush" aria-expanded={why} aria-controls={why ? 'por-que-entrou' : undefined} onClick={onWhy}>{why ? 'Fechar explicação' : 'Por que entrou?'}</button>}
-          <button className="ghost flush" onClick={() => onEdit('horario')}>Nota só para esta vaga</button>
+          <a className="ghost flush" href={`#/empresas/${job.company_id}`}>Abrir a empresa</a>
+          <button className="ghost flush" aria-expanded={sources} onClick={() => setSources(!sources)}>Ver de onde vieram as notas</button>
         </div>
-      ) : (
+        {sources && research}
+      </>) : (
         <div className="links-row">
           <button className="ghost flush" onClick={() => onEdit('horario')}>Corrigir uma nota</button>
           {extraActions}
@@ -181,16 +196,16 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
   )
 }
 
-// Parecer do Claude: o número grande e a frase que o justifica.
+// A opinião do Claude: o número grande, o título pela nota e a frase que o justifica.
 export function Compat({ job, editing, onEdit, onChange }: Props) {
   const { score, note, origin } = values(job, 'compatibilidade')
   return (
-    <section className="rating">
+    <section className="rating opinion">
       <div className={score == null ? 'big none' : score >= HIGH ? 'big high' : 'big'}>{score ?? 'sem nota'}</div>
       <div className="why">
-        <h2>Compatibilidade</h2>
+        <h2>{score == null ? 'Sem nota' : opinionTitle(score)}</h2>
         {editing === 'compatibilidade' ? <RatingForm path={`/jobs/${job.id}/ratings/compatibilidade`} kind="compatibilidade" score={score} note={note} onDone={onChange} onCancel={() => onEdit(null)} />
-          : score != null ? <><p>{note}</p>{origin !== 'agente' && <small>Ajustada por você</small>}</>
+          : score != null ? <><p>{note}</p><small>{origin === 'usuario' ? 'Nota ajustada por você' : 'Opinião do Claude'}</small></>
           : <><p className="help">O quanto a vaga bate com o seu perfil e os seus critérios. O Claude ainda não avaliou.</p><button className="ghost flush" onClick={() => onEdit('compatibilidade')}><Icon name="plus" size={18} />Dar esta nota</button></>}
       </div>
     </section>
