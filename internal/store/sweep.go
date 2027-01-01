@@ -163,8 +163,8 @@ func (k *knownCompany) pending() bool {
 
 // citedCompany confere o pedido de adicionar a empresa que o usuário citou e escolhe de quem
 // se fala; nil é empresa nova. A página que já é de uma empresa com outro nome é recusada.
-// Entre as de mesmo nome vale a dona da página enviada e, depois, a única que espera o
-// usuário; sem página para decidir, o pedido é recusado.
+// Entre as de mesmo nome vale a dona da página enviada; sem dona, a do site da página; depois
+// a única que espera o usuário. Sem como decidir, o pedido é recusado.
 func (r *Repo) citedCompany(ctx context.Context, q querier, name, page string) (*knownCompany, error) {
 	key := norm.NameKey(name)
 	if key == "" {
@@ -199,9 +199,22 @@ func (r *Repo) citedCompany(ctx context.Context, q querier, name, page string) (
 		named = owners
 	case other != "":
 		return nil, fmt.Errorf("%w: esta página já está na %s; nada foi alterado", ErrTransition, other)
+	case page != "":
+		site, onSite := norm.CompanySite(page), []*knownCompany{}
+		for _, k := range named {
+			if site != "" && k.domain == site {
+				onSite = append(onSite, k)
+			}
+		}
+		if len(onSite) > 0 {
+			named = onSite
+		}
 	}
-	if len(named) == 0 {
+	switch len(named) {
+	case 0:
 		return nil, nil
+	case 1:
+		return named[0], nil
 	}
 	var waiting []*knownCompany
 	for _, k := range named {
@@ -212,10 +225,10 @@ func (r *Repo) citedCompany(ctx context.Context, q querier, name, page string) (
 	switch {
 	case len(waiting) == 1:
 		return waiting[0], nil
-	case len(named) > 1 && page == "":
+	case page == "":
 		return nil, invalid("há mais de uma empresa chamada %s: envie pagina_de_vagas para dizer qual é", named[0].name)
 	}
-	return named[0], nil
+	return nil, invalid("há mais de uma empresa chamada %s e a página não diz qual é: cadastre a página de vagas só na empresa certa no hub; nada foi alterado", named[0].name)
 }
 
 // CitedCompanyPage recusa, antes de abrir qualquer endereço, o pedido que não pode ser

@@ -675,12 +675,16 @@ func TestAdicionarEmpresaHomonimas(t *testing.T) {
 	for _, c := range []struct {
 		name      string
 		suggested bool // a do site B está sugerida, com a página
+		owned     bool // a do site B tem a página, sem estar sugerida
 		send      string
-		ambiguous bool
+		refusal   string // vazio: vale a do site B
 	}{
-		{"sem página, vale a sugerida cuja página foi testada", true, "", false},
-		{"com a página, vale a dona dela", true, page, false},
-		{"sem página e sem sugestão, pede a página", false, "", true},
+		{name: "sem página, vale a sugerida cuja página foi testada", suggested: true},
+		{name: "com a página, vale a dona dela", suggested: true, send: page},
+		{name: "sem sugestão, vale a dona da página", owned: true, send: page},
+		{name: "sem dona da página, vale a do site dela", send: "https://b.example/vagas"},
+		{name: "sem página e sem sugestão, pede a página", refusal: "envie pagina_de_vagas"},
+		{name: "página que não diz qual é não é aberta", send: page, refusal: "só na empresa certa no hub"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var opened []string
@@ -698,6 +702,11 @@ func TestAdicionarEmpresaHomonimas(t *testing.T) {
 					t.Fatalf("sugerida = %v", item)
 				}
 			}
+			if c.owned {
+				if _, err := r.SuggestCompanySource(ctx, b.ID, page); err != nil {
+					t.Fatal(err)
+				}
+			}
 			args := map[string]any{"nome": "Empresa Exemplo"}
 			if c.send != "" {
 				args["pagina_de_vagas"] = c.send
@@ -710,9 +719,9 @@ func TestAdicionarEmpresaHomonimas(t *testing.T) {
 			if err != nil || err2 != nil || err3 != nil || err4 != nil || gotA.Watched || len(listA) != 0 {
 				t.Fatalf("a do site A não muda: %+v %v", gotA, listA)
 			}
-			if c.ambiguous {
-				if !strings.Contains(msg, "pagina_de_vagas") || gotB.Watched || len(opened) != 0 {
-					t.Errorf("ambígua = %v %q %v", out, msg, opened)
+			if c.refusal != "" {
+				if !strings.Contains(msg, c.refusal) || gotB.Watched || len(listB) != 0 || len(opened) != 0 {
+					t.Errorf("ambígua = %v %q %+v %v", out, msg, listB, opened)
 				}
 				return
 			}
