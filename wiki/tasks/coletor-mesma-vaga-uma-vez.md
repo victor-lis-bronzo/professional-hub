@@ -1,7 +1,7 @@
 ---
 title: "Contar a mesma vaga uma vez só"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: medium
 github_issue: 210
@@ -20,8 +20,8 @@ Peça 2.11 de [[plano-da-busca]], issue #210. A issue tem o passo a passo e o co
 Especificação: [[br-052-mesma-vaga-aparece-uma-vez]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

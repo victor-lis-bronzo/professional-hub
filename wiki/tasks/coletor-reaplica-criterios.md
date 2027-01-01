@@ -1,7 +1,7 @@
 ---
 title: "Aplicar a mudança das escolhas nas vagas já lidas"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: medium
 github_issue: 204
@@ -20,8 +20,8 @@ Peça 2.5 de [[plano-da-busca]], issue #204. A issue tem o passo a passo e o con
 Especificação: [[br-050-mudanca-de-criterio-nao-desfaz-decisao]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
