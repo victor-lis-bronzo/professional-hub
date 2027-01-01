@@ -225,27 +225,10 @@ func scopeOrDefault(scopes map[string]string, kind string) string {
 }
 
 // GetCompanyDetail devolve os dados da empresa, notas atuais (com escopo, origem e data),
-// vagas passadas e candidaturas com status. Busca por company_id ou company_name.
-func (r *Repo) GetCompanyDetail(ctx context.Context, id, name string) (d CompanyDetail, err error) {
+// vagas passadas e candidaturas com status.
+func (r *Repo) GetCompanyDetail(ctx context.Context, id string) (d CompanyDetail, err error) {
 	err = r.read(ctx, func(q querier) error {
-		var companyID string
-		switch {
-		case strings.TrimSpace(id) != "":
-			companyID = strings.TrimSpace(id)
-		case !norm.IsEmpty(name):
-			key := norm.NameKey(name)
-			err := q.QueryRowContext(ctx, `SELECT id FROM companies WHERE owner_id = ? AND name_key = ? ORDER BY id LIMIT 1`,
-				r.owner, key).Scan(&companyID)
-			if errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("%w: empresa %q", ErrNotFound, norm.Text(name))
-			}
-			if err != nil {
-				return err
-			}
-		default:
-			return invalid("informe company_id ou company_name")
-		}
-		return r.loadCompanyDetail(ctx, q, companyID, &d)
+		return r.loadCompanyDetail(ctx, q, strings.TrimSpace(id), &d)
 	})
 	return
 }

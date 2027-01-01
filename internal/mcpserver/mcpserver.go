@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -497,9 +498,25 @@ func (s *Server) register(m *mcp.Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_empresa", Annotations: ro("Consultar empresa"),
-		Description: "Devolve o que o hub já sabe sobre uma empresa (por company_id ou company_name): notas atuais com escopo, origem e data, tamanho, se é observada, vagas passadas, candidaturas com situação e fontes de vagas, inclusive as inativas (sources). Chame antes de pesquisar a empresa de novo."},
+		Description: "Devolve o que o hub já sabe sobre uma empresa (por company_id ou company_name): notas atuais com escopo, origem e data, tamanho, se é observada, vagas passadas, candidaturas com situação e fontes de vagas, inclusive as inativas (sources). Chame antes de pesquisar a empresa de novo. Por nome, sem nenhum igual, vale o parecido (inclusive um nome dentro do outro), com o aviso empresa_parecida em warnings; se mais de uma puder ser, vêm só candidates (id, name, website): escolha pelo site e consulte pelo company_id."},
 		handle(s, func(ctx context.Context, r *store.Repo, in consultarEmpresaIn) (any, error) {
-			d, err := r.GetCompanyDetail(ctx, in.CompanyID, in.CompanyName)
+			id, warns := strings.TrimSpace(in.CompanyID), []store.Warning(nil)
+			if id == "" {
+				found, exact, err := r.MatchCompaniesByName(ctx, in.CompanyName)
+				if err != nil {
+					return nil, err
+				}
+				if len(found) > 1 {
+					return map[string]any{"candidates": found, "warnings": []store.Warning{{Code: "empresa_parecida",
+						Message: "mais de uma empresa no hub pode ser esta: confira o site e consulte de novo com o company_id; se não der para saber, pergunte ao usuário"}}}, nil
+				}
+				id = found[0].ID
+				if !exact {
+					warns = []store.Warning{{Code: "empresa_parecida", RelatedID: id,
+						Message: fmt.Sprintf("não há empresa com o nome %q; esta é %q, de nome parecido: confira pelo site se é a mesma", in.CompanyName, found[0].Name)}}
+				}
+			}
+			d, err := r.GetCompanyDetail(ctx, id)
 			if err != nil {
 				return nil, err
 			}
@@ -509,8 +526,9 @@ func (s *Server) register(m *mcp.Server) {
 			}
 			return struct {
 				store.CompanyDetail
-				Sources []store.CompanySource `json:"sources"`
-			}{d, sources}, nil
+				Sources  []store.CompanySource `json:"sources"`
+				Warnings []store.Warning       `json:"warnings,omitempty"`
+			}{d, sources, warns}, nil
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "registrar_empresa", Annotations: write("Registrar empresa"),

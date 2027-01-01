@@ -148,6 +148,18 @@ Rotas da sessão do usuário, sem ferramenta MCP ([[criterios-de-corte]]).
 - `POST /api/companies/{id}/suggestion/accept` e `refuse` respondem `{"choice_id","company"}`. `undo` recebe `{"choice_id"}` e responde 422 se a empresa mudou depois daquela escolha.
 - `POST /api/companies` com uma sugerida ou recusada a põe nas acompanhadas, com a página da sugestão (`job_page`) e `created: true`; `POST /api/companies/match` responde `null` para elas, e `POST /api/sources/test` não trata as páginas delas como `repetida`.
 
+#### Consulta de empresa por nome (2027-01-01)
+`consultar_empresa` com `company_name` segue a [[br-005-empresa-igual-por-nome-site-links]] sem juntar nem mudar nada:
+
+| Achado | Resposta |
+|---|---|
+| Uma empresa de nome igual (sem acento, pontuação ou "Ltda") | Os dados dela |
+| Nenhuma igual e uma parecida (distância de edição, ou um nome dentro do outro em palavras inteiras, como "Acme" e "Acme Brasil") | Os dados dela, com `empresa_parecida` em `warnings` |
+| Mais de uma, iguais ou parecidas | Só `candidates` (`id`, `name`, `website`) e o aviso; o agente escolhe pelo site e consulta por `company_id` |
+| Nenhuma | Erro "não encontrado" |
+
+O "nome dentro do outro" vale só na consulta: o registro continua juntando apenas pelos critérios da BR-005.
+
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |
 |---|---|---|
