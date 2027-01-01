@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
 	"github.com/victor-lis-bronzo/professional-hub/internal/render"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -58,12 +59,13 @@ Perfil: para importar ("joga meu dossiê no hub"), editar ou exportar, comece po
 type Server struct {
 	store *store.Store
 	pdf   *render.Renderer
+	col   *collector.Runner // nulo: a leitura automática está desligada
 }
 
 // New cria o servidor MCP e devolve o handler HTTP (transporte streamable).
 // O dono dos dados vem do contexto autenticado de cada chamada (auth.Owner).
-func New(version string, s *store.Store, pdf *render.Renderer, aud ToolAuditor) http.Handler {
-	m := NewMCP(version, s, pdf)
+func New(version string, s *store.Store, pdf *render.Renderer, col *collector.Runner, aud ToolAuditor) http.Handler {
+	m := NewMCP(version, s, pdf, col)
 	m.AddReceivingMiddleware(requireScope)
 	if aud != nil {
 		m.AddReceivingMiddleware(auditTools(aud))
@@ -88,7 +90,8 @@ var toolScopes = map[string]string{
 	"registrar_empresa": auth.ScopeVagasWrite, "avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
 	"observar_empresa": auth.ScopeVagasWrite, "ativar_fonte": auth.ScopeVagasWrite,
-	"sugerir_empresas":       auth.ScopeVagasWrite,
+	"sugerir_empresas":    auth.ScopeVagasWrite,
+	"paginas_para_varrer": auth.ScopeVagasRead, "registrar_varrida": auth.ScopeVagasWrite, "adicionar_empresa": auth.ScopeVagasWrite,
 	"consultar_candidaturas": auth.ScopeCandRead, "consultar_candidatura": auth.ScopeCandRead, "consultar_aprovadas_sem_curriculo": auth.ScopeCandRead,
 	"obter_template_cv": auth.ScopeCandRead, "validar_curriculo": auth.ScopeCandRead,
 	"registrar_candidatura": auth.ScopeCandWrite, "editar_candidatura": auth.ScopeCandWrite, "marcar_candidatura_enviada": auth.ScopeCandWrite,
@@ -146,10 +149,10 @@ func auditTools(aud ToolAuditor) mcp.Middleware {
 
 // NewMCP cria o *mcp.Server com todas as ferramentas (também usado nos testes,
 // com transporte em memória).
-func NewMCP(version string, s *store.Store, pdf *render.Renderer) *mcp.Server {
+func NewMCP(version string, s *store.Store, pdf *render.Renderer, col *collector.Runner) *mcp.Server {
 	m := mcp.NewServer(&mcp.Implementation{Name: "professional-hub", Version: version},
 		&mcp.ServerOptions{Instructions: Instructions})
-	(&Server{store: s, pdf: pdf}).register(m)
+	(&Server{store: s, pdf: pdf, col: col}).register(m)
 	return m
 }
 

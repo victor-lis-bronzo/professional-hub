@@ -2,6 +2,10 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -338,5 +343,324 @@ func TestRegistrarVagaFoundVia(t *testing.T) {
 		"found_via":    "palpite",
 	}); !strings.Contains(msg, "found_via") {
 		t.Errorf("esperava erro de found_via inválido: %q", msg)
+	}
+}
+
+// A varrida (REQ-012) e a empresa citada. O leitor é de mentira: nada sai para a rede.
+
+// sweepReader lê as páginas inventadas: as que têm "sem-padrao" no endereço ele não consegue.
+func sweepReader(opened *[]string) *collector.Runner {
+	return collector.NewRunner(func(_ context.Context, s collector.Source) (collector.Reading, error) {
+		address := s.URL + s.Identifier
+		*opened = append(*opened, address)
+		if strings.Contains(address, "sem-padrao") {
+			return collector.Reading{}, errors.New("o hub não consegue ler esta página")
+		}
+		return collector.Reading{Complete: true, Postings: []collector.Posting{{ID: "1", Title: "Desenvolvedora Go", URL: "https://example.com/v/1"}}}, nil
+	})
+}
+
+// watchedPage cria uma empresa acompanhada com uma página de vagas.
+func watchedPage(t *testing.T, r *store.Repo, name, url string) (store.Company, store.CompanySource) {
+	t.Helper()
+	c, _, _, err := r.CreateCompany(ctx, name, "")
+	if err == nil {
+		c, err = r.SetCompanyWatch(ctx, c.ID, true, store.ActorUser)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := r.AddCompanySource(ctx, c.ID, url, store.ActorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, src
+}
+
+func sweepList(t *testing.T, e *env) (ids, urls []string) {
+	t.Helper()
+	for _, p := range e.mustCall(t, "paginas_para_varrer", map[string]any{})["paginas"].([]any) {
+		m := p.(map[string]any)
+		if str(m, "empresa") == "" || str(m, "motivo") == "" {
+			t.Errorf("página sem empresa ou motivo: %v", m)
+		}
+		ids, urls = append(ids, str(m, "id")), append(urls, str(m, "url"))
+	}
+	return
+}
+
+func sweepSend(t *testing.T, e *env, pages ...map[string]any) (out []map[string]any) {
+	t.Helper()
+	for _, item := range e.mustCall(t, "registrar_varrida", map[string]any{"paginas": pages})["itens"].([]any) {
+		out = append(out, item.(map[string]any))
+	}
+	if len(out) != len(pages) {
+		t.Fatalf("itens = %v", out)
+	}
+	return
+}
+
+func seen(id string, titles ...string) map[string]any {
+	jobs := []any{}
+	for _, title := range titles {
+		jobs = append(jobs, map[string]any{"titulo": title, "url": "https://example.com/vagas/" + id + "/" + url.PathEscape(title), "local": "Brasil", "descricao": "Trabalho remoto com Go."})
+	}
+	return map[string]any{"id": id, "vagas": jobs}
+}
+
+func sweeps(t *testing.T, r *store.Repo) (out []store.Search) {
+	t.Helper()
+	items, _, err := r.ListSearches(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.Kind != store.SearchSweep {
+			continue
+		}
+		s, err := r.GetSearch(ctx, item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, s)
+	}
+	return
+}
+
+func source(t *testing.T, r *store.Repo, id string) store.CompanySource {
+	t.Helper()
+	src, err := r.GetCompanySource(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
+
+func TestVarrida(t *testing.T) {
+	t.Run("REQ-012/C1 o agente olha as 4 páginas que o hub não lê, e as vagas ficam entre as novas", func(t *testing.T) {
+		e := setup(t)
+		r := e.st.ForOwner("dono-1")
+		var want []string
+		for _, n := range []string{"aurora", "brisa", "mirante", "horizonte"} {
+			_, src := watchedPage(t, r, "Empresa "+n, "https://example.com/"+n)
+			want = append(want, src.ID)
+		}
+		// fora da lista: a que o hub lê, a não acompanhada, a sugerida, a recusada, a desligada e a de outro dono
+		watchedPage(t, r, "Empresa Solis", "https://boards.greenhouse.io/solis")
+		left, _ := watchedPage(t, r, "Empresa Vale", "https://example.com/vale")
+		if _, err := r.SetCompanyWatch(ctx, left.ID, false, store.ActorUser); err != nil {
+			t.Fatal(err)
+		}
+		suggestItems(e, t, suggestionArgs("Oficina Exemplo"))
+		no := suggestionArgs("Casa Recusada")
+		no["site"], no["pagina_de_vagas"] = "https://recusada.example", "https://example.com/recusada"
+		if _, err := r.RefuseSuggestion(ctx, str(suggestItems(e, t, no)[0].(map[string]any), "company_id")); err != nil {
+			t.Fatal(err)
+		}
+		_, off := watchedPage(t, r, "Empresa Pausa", "https://example.com/pausa")
+		if _, err := r.SetCompanySourceActive(ctx, off.ID, false, store.ActorUser); err != nil {
+			t.Fatal(err)
+		}
+		_, foreign := watchedPage(t, e.st.ForOwner("dono-2"), "Empresa Alheia", "https://example.com/alheia")
+
+		ids, _ := sweepList(t, e)
+		slices.Sort(ids)
+		slices.Sort(want)
+		if !slices.Equal(ids, want) {
+			t.Fatalf("páginas = %v, quer %v", ids, want)
+		}
+
+		var pages []map[string]any
+		for _, id := range want {
+			pages = append(pages, seen(id, "Desenvolvedora Go Júnior "+id))
+		}
+		for range 2 { // repetir o pedido não duplica vaga nem busca
+			for _, item := range sweepSend(t, e, pages...) {
+				if item["estado"] != "lida" {
+					t.Fatalf("item = %v", item)
+				}
+			}
+		}
+		found, err := r.ListCollectedStates(ctx, collector.Arrange)
+		if err != nil || len(found) != 4 {
+			t.Fatalf("novas = %v %v", found, err)
+		}
+		for _, f := range found {
+			if f.State != store.FoundNew || f.FoundBy != store.FoundByClaude || f.CompatScore != nil || !slices.Contains(want, f.SourceID) {
+				t.Errorf("vaga = %+v", f)
+			}
+		}
+		for _, id := range want {
+			if src := source(t, r, id); src.LastCheckedAt == "" || src.LastResult != store.SourceResultOK || src.LastCount != 1 {
+				t.Errorf("O Claude viu em = %+v", src)
+			}
+		}
+		s := sweeps(t, r)
+		if len(s) != 1 || s[0].Phrase != "Dá uma varrida nas empresas" || s[0].Read != 4 || s[0].Kept != 4 || s[0].New+s[0].InDoubt != 4 || s[0].Problem != nil {
+			t.Fatalf("busca = %+v", s)
+		}
+		// a página de outro dono é recusada, e nada muda nela
+		item := sweepSend(t, e, seen(foreign.ID, "Desenvolvedora"))[0]
+		if item["estado"] != "erro" || source(t, e.st.ForOwner("dono-2"), foreign.ID).LastCheckedAt != "" || len(sweeps(t, e.st.ForOwner("dono-2"))) != 0 {
+			t.Errorf("outro dono: %v", item)
+		}
+	})
+
+	t.Run("REQ-012/C2 as 3 empresas achadas aparecem como sugeridas, e a varrida as conta", func(t *testing.T) {
+		e := setup(t)
+		r := e.st.ForOwner("dono-1")
+		var items []map[string]any
+		for i, page := range []string{"https://boards.greenhouse.io/aurora", "https://example.com/brisa", "https://example.com/mirante"} {
+			args := suggestionArgs([]string{"Empresa Aurora", "Empresa Brisa", "Empresa Mirante"}[i])
+			args["site"], args["pagina_de_vagas"] = "", page
+			items = append(items, args)
+		}
+		suggestItems(e, t, items...)
+		suggestItems(e, t, items...) // repetidas não contam de novo
+		got, err := r.SuggestedCompanies(ctx)
+		if err != nil || len(got) != 3 {
+			t.Fatalf("sugeridas = %v %v", got, err)
+		}
+		for i, c := range got {
+			if c.Reason == "" || len(c.Ratings) != 3 || c.JobPage == "" || c.Daily != (i == 0) {
+				t.Errorf("sugerida = %+v", c)
+			}
+		}
+		s := sweeps(t, r)
+		// só com sugestões não há leitura: não é "bem menos que o normal"
+		if len(s) != 1 || s[0].SuggestedCompanies != 3 || s[0].Problem != nil {
+			t.Fatalf("busca = %+v", s)
+		}
+		if len(sweeps(t, e.st.ForOwner("dono-2"))) != 0 {
+			t.Error("a varrida é só do dono")
+		}
+	})
+
+	t.Run("REQ-012/C3 a empresa citada entra acompanhada, com a página testada", func(t *testing.T) {
+		var opened []string
+		e := setupWith(t, sweepReader(&opened))
+		r := e.st.ForOwner("dono-1")
+		args := map[string]any{"nome": "Empresa Exemplo", "pagina_de_vagas": "https://boards.greenhouse.io/exemplo"}
+		out := e.mustCall(t, "adicionar_empresa", args)
+		id := str(out, "company_id")
+		test, _ := out["teste"].(map[string]any)
+		if id == "" || test["result"] != "ok" || test["count"] != float64(1) || test["daily"] != true || len(opened) != 1 {
+			t.Fatalf("adicionar = %v %v", out, opened)
+		}
+		check := func(name string, sources int) {
+			t.Helper()
+			d, err := r.GetCompany(ctx, id)
+			list, err2 := r.ListCompanySources(ctx, id)
+			if err != nil || err2 != nil || d.Name != name || !d.Watched || d.Suggestion != "" || len(list) != sources || !list[0].Active {
+				t.Fatalf("empresa = %+v %+v %v %v", d, list, err, err2)
+			}
+		}
+		check("Empresa Exemplo", 1)
+		if again := e.mustCall(t, "adicionar_empresa", args); str(again, "company_id") != id {
+			t.Errorf("não duplica: %v", again)
+		}
+		check("Empresa Exemplo", 1)
+
+		// a que o hub não lê entra como "só com o Claude"
+		only := e.mustCall(t, "adicionar_empresa", map[string]any{"nome": "Casa Brisa", "pagina_de_vagas": "https://example.com/sem-padrao"})
+		test = only["teste"].(map[string]any)
+		ids, urls := sweepList(t, e)
+		if test["result"] != "nao_le" || test["reason"] == "" || test["daily"] != false || len(ids) != 1 || urls[0] != "https://example.com/sem-padrao" {
+			t.Fatalf("só com o Claude = %v %v", only, urls)
+		}
+		if plain := e.mustCall(t, "adicionar_empresa", map[string]any{"nome": "Casa Mirante"}); str(plain, "teste", "result") != "sem_pagina" {
+			t.Errorf("sem página = %v", plain)
+		}
+
+		// a página de outra empresa não muda de dona, e não é aberta
+		before := len(opened)
+		if _, msg := e.call(t, "adicionar_empresa", map[string]any{"nome": "Outro Nome", "pagina_de_vagas": "https://boards.greenhouse.io/exemplo"}); !strings.Contains(msg, "já está na Empresa Exemplo") || len(opened) != before {
+			t.Errorf("página repetida: %q %v", msg, opened)
+		}
+
+		// a recusada volta porque o usuário citou o nome, com a página da sugestão testada
+		no := suggestionArgs("Oficina Exemplo")
+		no["pagina_de_vagas"] = "https://boards.greenhouse.io/oficina"
+		refused := str(suggestItems(e, t, no)[0].(map[string]any), "company_id")
+		if _, err := r.RefuseSuggestion(ctx, refused); err != nil {
+			t.Fatal(err)
+		}
+		back := e.mustCall(t, "adicionar_empresa", map[string]any{"nome": "oficina exemplo"})
+		if id = str(back, "company_id"); id != refused || str(back, "teste", "result") != "ok" {
+			t.Fatalf("recusada = %v", back)
+		}
+		check("Oficina Exemplo", 1)
+		if item := suggestItems(e, t, no)[0].(map[string]any); item["estado"] != "recusada_pelo_usuario" {
+			t.Errorf("continua sem voltar a ser sugerida: %v", item)
+		}
+		if other, err := e.st.ForOwner("dono-2").FindCompanyByName(ctx, "Empresa Exemplo"); err != nil || other != nil {
+			t.Errorf("outro dono: %v %v", other, err)
+		}
+	})
+}
+
+// Uma página ruim não derruba as outras, a falha não finge leitura, e o corte é o da leitura diária.
+func TestRegistrarVarridaItemPorItem(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	_, good := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
+	_, down := watchedPage(t, r, "Empresa Brisa", "https://example.com/brisa")
+	_, broken := watchedPage(t, r, "Empresa Mirante", "https://boards.greenhouse.io/mirante")
+	if _, err := r.RecordSourceCheck(ctx, broken.ID, false, 0, "o site não respondeu"); err != nil {
+		t.Fatal(err)
+	}
+	items := sweepSend(t, e,
+		seen(good.ID, "Desenvolvedora Go Júnior", "Desenvolvedora Go Sênior"),
+		map[string]any{"id": down.ID, "falha": "a página pede login"},
+		map[string]any{"id": "nada", "vagas": []any{}},
+		map[string]any{"id": broken.ID, "vagas": []any{map[string]any{"titulo": "Sem endereço"}}},
+		map[string]any{"id": good.ID},
+	)
+	states := []string{}
+	for _, item := range items {
+		states = append(states, str(item, "estado"))
+	}
+	if !slices.Equal(states, []string{"lida", "falhou", "erro", "erro", "erro"}) || items[0]["novas"] != float64(1) || items[0]["cortadas"] != float64(1) {
+		t.Fatalf("itens = %v", items)
+	}
+	if src := source(t, r, down.ID); src.LastCheckedAt != "" {
+		t.Errorf("a falha não é leitura: %+v", src)
+	}
+	s := sweeps(t, r)
+	if len(s) != 1 || s[0].Read != 2 || s[0].Cuts["nivel"] != 1 || len(s[0].PagesWithProblem) != 1 || s[0].PagesWithProblem[0].Reason != "a página pede login" {
+		t.Fatalf("busca = %+v", s)
+	}
+	// na página que o hub lê, a falha dele continua à vista mesmo depois de o agente olhar
+	before := source(t, r, broken.ID)
+	if item := sweepSend(t, e, seen(broken.ID, "Desenvolvedora Python Júnior"))[0]; item["novas"] != float64(1) {
+		t.Fatalf("item = %v", item)
+	}
+	if after := source(t, r, broken.ID); after.LastResult != store.SourceResultError || after.LastCheckedAt != before.LastCheckedAt {
+		t.Errorf("página do hub = %+v", after)
+	}
+	// ao virar vaga, é uma achada pelo Claude, e não pelo hub
+	found := foundIn(t, e, store.FoundNew)[0]
+	job, err := r.CreateJob(ctx, store.JobInput{FoundID: found.ID, Origin: store.OriginManual})
+	if err != nil || job.Job.FoundVia != store.FoundViaWatchlist {
+		t.Errorf("found_via = %q %v", job.Job.FoundVia, err)
+	}
+}
+
+// As páginas de sites que proíbem agentes nunca são entregues a ele.
+func TestPaginasParaVarrerRespeitaRobots(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	for i, url := range []string{"https://jobs.lever.co/oficina-exemplo", "https://www.jobs.lever.co/oficina-exemplo", "https://JOBS.Lever.CO/oficina-exemplo",
+		"https://carreiras.jobs.lever.co/oficina-exemplo", "https://inhire.app/exemplo", "https://www.inhire.app/exemplo", "https://exemplo.InHire.App/vagas"} {
+		_, src := watchedPage(t, r, fmt.Sprintf("Empresa %d", i), url)
+		if _, err := r.RecordSourceCheck(ctx, src.ID, false, 0, "sem resposta"); err != nil {
+			t.Fatal(err)
+		}
+		if item := sweepSend(t, e, seen(src.ID, "Desenvolvedora"))[0]; item["estado"] != "erro" {
+			t.Errorf("%s: %v", url, item)
+		}
+	}
+	if ids, urls := sweepList(t, e); len(ids) != 0 {
+		t.Errorf("entregues = %v", urls)
 	}
 }

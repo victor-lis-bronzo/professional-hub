@@ -25,6 +25,17 @@ const (
 // foundState é a situação como as respostas a mostram.
 const foundState = `(CASE WHEN f.state = 'nova' AND f.unfit_at <> '' THEN '` + FoundUnfit + `' ELSE f.state END)`
 
+// FoundByClaude marca a vaga que o agente achou em uma varrida.
+const FoundByClaude = "claude"
+
+// foundVia é como a vaga lida foi achada, ao virar vaga.
+func foundVia(f FoundJob) string {
+	if f.FoundBy == FoundByClaude {
+		return FoundViaWatchlist
+	}
+	return FoundViaCollector
+}
+
 // FoundJob é uma vaga guardada fora da fila para revisão ou triagem.
 type FoundJob struct {
 	ID          string `json:"id"`
@@ -46,9 +57,11 @@ type FoundJob struct {
 	CompatNote  string `json:"compat_note,omitempty"`
 	JobID       string `json:"job_id,omitempty"`
 	// SourceID, Platform e Facts só existem nas vagas lidas pelo coletor.
-	SourceID string          `json:"source_id,omitempty"`
-	Platform string          `json:"platform,omitempty"`
-	Facts    json.RawMessage `json:"facts,omitempty"`
+	SourceID string `json:"source_id,omitempty"`
+	Platform string `json:"platform,omitempty"`
+	// FoundBy é FoundByClaude na vaga que o agente achou em uma varrida; vazio nas do hub.
+	FoundBy string          `json:"found_by,omitempty"`
+	Facts   json.RawMessage `json:"facts,omitempty"`
 	// Summary é o resumo montado pelo coletor; Order, o lugar da vaga nova na lista.
 	Summary   json.RawMessage `json:"summary,omitempty"`
 	Order     *Order          `json:"order,omitempty"`
@@ -57,7 +70,7 @@ type FoundJob struct {
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	` + foundState + `, f.interest_at <> '', f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.summary, f.created_at, f.updated_at`
+	` + foundState + `, f.interest_at <> '', f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.summary, f.created_at, f.updated_at, f.found_by`
 const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
 	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id `
 
@@ -65,7 +78,7 @@ func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
 	var facts, summary string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Interest, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &summary, &f.CreatedAt, &f.UpdatedAt)
+		&f.State, &f.Interest, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &summary, &f.CreatedAt, &f.UpdatedAt, &f.FoundBy)
 	f.Facts, f.Summary = json.RawMessage(facts), json.RawMessage(summary)
 	return f, err
 }
@@ -282,7 +295,7 @@ func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error
 
 		via := FoundViaNone // quem foi barrada sem vir do coletor não guardou como foi achada
 		if len(cur.Facts) > 0 {
-			via = FoundViaCollector
+			via = foundVia(cur)
 		}
 		res, e := r.createJob(ctx, q, JobInput{
 			Title:       cur.Title,

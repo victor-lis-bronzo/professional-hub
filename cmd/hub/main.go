@@ -101,7 +101,7 @@ func run() error {
 			PublicURL:    publicURL,
 			LoginLimiter: ratelimit.New(30, 0, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
-			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), aud),
+			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), col, aud),
 			API:          api.New(st, files, col),
 			Static:       static,
 			Audit:        aud,

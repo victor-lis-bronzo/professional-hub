@@ -152,6 +152,7 @@ export type FoundJob = {
   id: string; company_id: string; company_name: string; title: string; url: string
   location?: string; description?: string; state: string; reason?: string
   compat_score?: number; compat_note?: string; job_id?: string; source_id?: string; created_at: string; updated_at: string
+  found_by?: 'claude' // achada em uma varrida; ausente, pelo hub
   facts?: Facts
 }
 

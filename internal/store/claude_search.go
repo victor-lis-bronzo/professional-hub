@@ -46,7 +46,7 @@ func (r *Repo) OfferJobs(ctx context.Context, limit int, fresh bool, arrange Arr
 	var picked []FoundJob
 	err = r.tx(ctx, func(q querier) error {
 		picked = nil
-		id, open, e := r.openRequest(ctx, q)
+		id, open, e := r.openRequest(ctx, q, SearchClaude)
 		if e != nil {
 			return e
 		}
@@ -99,11 +99,11 @@ func (r *Repo) OfferJobs(ctx context.Context, limit int, fresh bool, arrange Arr
 	return out, err
 }
 
-// openRequest devolve o pedido mais novo e diz se ele ainda está em andamento.
-func (r *Repo) openRequest(ctx context.Context, q querier) (id string, open bool, err error) {
+// openRequest devolve o pedido mais novo deste tipo e diz se ele ainda está em andamento.
+func (r *Repo) openRequest(ctx context.Context, q querier, kind string) (id string, open bool, err error) {
 	var last string
 	err = q.QueryRowContext(ctx, `SELECT id, ended_at FROM searches WHERE owner_id = ? AND kind = ? ORDER BY id DESC LIMIT 1`,
-		r.owner, SearchClaude).Scan(&id, &last)
+		r.owner, kind).Scan(&id, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -135,7 +135,7 @@ func (r *Repo) CheckRequest(ctx context.Context, id string) error {
 		if s.Kind != SearchClaude {
 			return fmt.Errorf("%w: busca %s", ErrNotFound, id)
 		}
-		newest, open, err := r.openRequest(ctx, q)
+		newest, open, err := r.openRequest(ctx, q, SearchClaude)
 		if err != nil {
 			return err
 		}

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Tipos de busca. A varrida ainda não é registrada.
+// Tipos de busca.
 const (
 	SearchHub    = "hub"
 	SearchClaude = "claude"
@@ -53,6 +53,8 @@ type Search struct {
 	BroughtBack      map[string]int `json:"brought_back"` // contadas à parte: Cuts não muda
 	PagesWithProblem []SearchPage   `json:"pages_with_problem"`
 	Claude           *ClaudeResult  `json:"claude,omitempty"`
+	// SuggestedCompanies é quantas empresas a varrida sugeriu.
+	SuggestedCompanies int `json:"suggested_companies,omitempty"`
 }
 
 // ClaudeResult é o que o Claude fez com as vagas de um pedido.
@@ -159,6 +161,8 @@ func scanSearch(s rowScanner) (out searchRow, err error) {
 func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*string, error) {
 	problem := func(p string) (*string, error) { return &p, nil }
 	switch {
+	case s.Kind == SearchSweep && s.pages == 0: // só sugeriu empresas: não havia o que ler
+		return nil, nil
 	case s.Read == 0 && s.failed > 0 && s.failed == s.pages:
 		return problem(ProblemFailed)
 	case s.Read == 0:
@@ -245,6 +249,12 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 				(SELECT COUNT(*) FROM search_offers WHERE owner_id = ?1 AND search_id = ?2 AND outcome = 'sugerida'),
 				(SELECT COUNT(*) FROM search_offers WHERE owner_id = ?1 AND search_id = ?2 AND outcome = 'nao_serve')
 				FROM searches WHERE owner_id = ?1 AND id = ?2`, r.owner, id).Scan(&out.Claude.LeftForLater, &out.Claude.Suggested, &out.Claude.Unfit)
+		}
+		if s.Kind == SearchSweep {
+			if e := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM search_companies WHERE owner_id = ? AND search_id = ?`,
+				r.owner, id).Scan(&out.SuggestedCompanies); e != nil {
+				return e
+			}
 		}
 		rows, e := q.QueryContext(ctx, `SELECT cut_kind, in_doubt, COUNT(*), SUM(brought_back_at <> '') FROM search_jobs
 			WHERE owner_id = ? AND search_id = ? GROUP BY cut_kind, in_doubt`, r.owner, id)
