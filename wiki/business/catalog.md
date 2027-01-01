@@ -118,7 +118,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-008 | [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora | must | BR-017, BR-025, BR-026, BR-027, BR-028 | active |
 | REQ-009 | [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou por uma revisão de triagem automática | must | BR-029, BR-030, BR-031 | active |
 | REQ-010 | [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei | must | BR-017, BR-029, BR-030, BR-044, BR-045, BR-046 | active |
-| REQ-011 | [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião | must | BR-039, BR-047, BR-048, BR-052, BR-053 | draft |
+| REQ-011 | [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião | must | BR-039, BR-047, BR-048, BR-052, BR-053 | active |
 | REQ-012 | [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas | must | BR-043, BR-051, BR-054, BR-055 | draft |
 
 ## Perguntas em aberto

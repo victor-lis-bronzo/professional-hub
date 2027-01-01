@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Tipos de busca. Só a do hub é registrada por enquanto.
+// Tipos de busca. A varrida ainda não é registrada.
 const (
 	SearchHub    = "hub"
 	SearchClaude = "claude"
@@ -41,7 +41,8 @@ type SearchItem struct {
 	Problem   *string `json:"problem"`
 }
 
-// Search é uma busca aberta: lidas − já vistas − cortadas = novas + em dúvida (BR-049).
+// Search é uma busca aberta: lidas − já vistas − cortadas = novas + em dúvida (BR-049). A do
+// Claude não tem cortes: o resultado dela vem em Claude.
 type Search struct {
 	SearchItem
 	EndedAt          string         `json:"ended_at"`
@@ -51,6 +52,14 @@ type Search struct {
 	InDoubt          int            `json:"in_doubt"`
 	BroughtBack      map[string]int `json:"brought_back"` // contadas à parte: Cuts não muda
 	PagesWithProblem []SearchPage   `json:"pages_with_problem"`
+	Claude           *ClaudeResult  `json:"claude,omitempty"`
+}
+
+// ClaudeResult é o que o Claude fez com as vagas de um pedido.
+type ClaudeResult struct {
+	Suggested    int `json:"suggested"`      // foram para decidir
+	Unfit        int `json:"unfit"`          // não servem
+	LeftForLater int `json:"left_for_later"` // ficaram para depois
 }
 
 // SearchPage é uma página de vagas que a busca não leu, ou leu pela metade.
@@ -123,9 +132,14 @@ func (r *Repo) recordSearch(ctx context.Context, q querier, src CompanySource, p
 	return nil
 }
 
+// readCount é quantas vagas a busca leu: as das páginas (hub) ou as entregues ao Claude.
+const readCount = `(SELECT COALESCE(SUM(read_count), 0) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id)
+	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id)`
+
 const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
-	(SELECT COALESCE(SUM(read_count), 0) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
-	(SELECT COUNT(*) FROM search_jobs j WHERE j.owner_id = s.owner_id AND j.search_id = s.id AND j.cut_kind = ''),
+	` + readCount + `,
+	(SELECT COUNT(*) FROM search_jobs j WHERE j.owner_id = s.owner_id AND j.search_id = s.id AND j.cut_kind = '')
+	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id AND o.outcome = 'sugerida'),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id AND p.problem = 'failed')`
 
@@ -152,7 +166,8 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 	}
 	var average sql.NullFloat64
 	if err := q.QueryRowContext(ctx, `SELECT AVG(n) FROM (
-		SELECT COALESCE(SUM(p.read_count), 0) AS n FROM searches s
+		SELECT COALESCE(SUM(p.read_count), 0)
+			+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id) AS n FROM searches s
 		LEFT JOIN search_pages p ON p.owner_id = s.owner_id AND p.search_id = s.id
 		WHERE s.owner_id = ? AND s.kind = ? AND s.id < ?
 		GROUP BY s.id
@@ -224,6 +239,13 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 		}
 		out = Search{SearchItem: s.SearchItem, EndedAt: s.ended, Seen: s.Read, BroughtBack: map[string]int{}, PagesWithProblem: []SearchPage{},
 			Cuts: map[string]int{"area": 0, "nivel": 0, "contrato": 0, "lugar": 0}}
+		if s.Kind == SearchClaude {
+			out.Seen, out.Claude = 0, &ClaudeResult{}
+			return q.QueryRowContext(ctx, `SELECT left_count,
+				(SELECT COUNT(*) FROM search_offers WHERE owner_id = ?1 AND search_id = ?2 AND outcome = 'sugerida'),
+				(SELECT COUNT(*) FROM search_offers WHERE owner_id = ?1 AND search_id = ?2 AND outcome = 'nao_serve')
+				FROM searches WHERE owner_id = ?1 AND id = ?2`, r.owner, id).Scan(&out.Claude.LeftForLater, &out.Claude.Suggested, &out.Claude.Unfit)
+		}
 		rows, e := q.QueryContext(ctx, `SELECT cut_kind, in_doubt, COUNT(*), SUM(brought_back_at <> '') FROM search_jobs
 			WHERE owner_id = ? AND search_id = ? GROUP BY cut_kind, in_doubt`, r.owner, id)
 		if e != nil {

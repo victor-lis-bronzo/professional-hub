@@ -89,7 +89,7 @@ updated: 2026-12-31
 - [[req-008-manter-meu-perfil-no-hub]] — Manter meu perfil profissional no hub e poder levá-lo embora · REQ-008 · prioridade: must · status: active
 - [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou pela revisão de ATS · REQ-009 · prioridade: must · status: active
 - [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei · REQ-010 · prioridade: must · status: active
-- [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião · REQ-011 · prioridade: must · status: draft
+- [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião · REQ-011 · prioridade: must · status: active
 - [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas · REQ-012 · prioridade: must · status: draft
 
 ## Entidades
@@ -255,7 +255,7 @@ updated: 2026-12-31
 - [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: planned · issue: #217
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
 - [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: planned · issue: #219
-- [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: planned · issue: #220
+- [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: completed · issue: #220
 - [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: planned · issue: #221
 - [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: planned · issue: #222
 - [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
