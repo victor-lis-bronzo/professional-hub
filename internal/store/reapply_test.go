@@ -413,3 +413,93 @@ func TestAplicarEmVagaLidaAntesDosCamposGuardados(t *testing.T) {
 		t.Errorf("fora do Brasil voltou: %+v", f)
 	}
 }
+
+// Cortada antes de os campos serem guardados: se o hub não tem certeza, o corte e o motivo
+// ficam como estão.
+func TestAplicarComCorteIncertoEmVagaSemCamposGuardados(t *testing.T) {
+	job := func(contract, country, mode, place, text string) collector.Posting {
+		p := collector.Posting{ID: "0", Title: "Desenvolvedor Pleno", URL: "https://jobs.lever.co/aurora/0",
+			Contract: contract, Country: country, WorkMode: mode, Text: text}
+		if place != "" {
+			p.Locations = []string{place}
+		}
+		return p
+	}
+	for name, tc := range map[string]struct {
+		posting collector.Posting
+		back    bool
+	}{
+		"país BR e local Remote - USA não ganha fora do Brasil": {job("", "BR", "", "Remote - USA", "Remote."), false},
+		"CLT / PJ no campo não passa a cortada por contrato":    {job("CLT / PJ", "", "", "", "Contratação PJ."), false},
+		"país US e local Austin não volta às novas":             {job("", "US", "", "Austin", "Remote."), false},
+		"cidade brasileira volta":                               {job("", "BR", "", "Joinville", "Remote."), true},
+		"local que diz o Brasil volta":                          {job("", "BR", "", "Remote - Brazil", ""), true},
+		"só o país BR volta":                                    {job("", "BR", "", "", "Remote."), true},
+		"sem local volta":                                       {job("", "", "Remote", "", ""), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newSearchHub(t)
+			h.page("aurora")
+			h.b.jobs["aurora"] = []collector.Posting{tc.posting}
+			h.read(at(1, 6, 0))
+			if _, err := h.db.Exec(`UPDATE found_jobs SET posting = ''`); err != nil {
+				t.Fatal(err)
+			}
+			if f := h.byURL(0); f.CutKind != "nivel" || f.Reason != levelReason {
+				t.Fatalf("cenário: %+v", f)
+			}
+			in := wanted("junior", "pleno")
+			// o texto vazio só deixa voltar quando o grupo que cortou mudou: aqui mudou
+			e := h.apply(in)
+			f := h.byURL(0)
+			if tc.back {
+				if e.Back != 1 || f.State != store.FoundNew || f.Reason != "" {
+					t.Errorf("devia voltar: %+v %+v", e, f)
+				}
+			} else if e.Back != 0 || f.State != store.FoundFiltered || f.CutKind != "nivel" || f.Reason != levelReason {
+				t.Errorf("devia ficar como estava: %+v %+v", e, f)
+			}
+		})
+	}
+
+	// a que já passou pela leitura e saiu depois, por uma mudança, sabidamente não é de fora
+	t.Run("a nova que saiu por uma mudança volta", func(t *testing.T) {
+		for _, p := range []collector.Posting{job("", "BR", "", "Austin", "Remote."), job("", "BR", "", "Remote - USA", "Remote.")} {
+			h := newSearchHub(t)
+			h.page("aurora")
+			p.Title = "Desenvolvedor Júnior"
+			h.b.jobs["aurora"] = []collector.Posting{p}
+			h.read(at(1, 6, 0))
+			if _, err := h.db.Exec(`UPDATE found_jobs SET posting = ''`); err != nil {
+				t.Fatal(err)
+			}
+			if e := h.apply(wanted("pleno")); e.Leave != 1 {
+				t.Fatalf("%v: sair: %+v", p.Locations, e)
+			}
+			if e := h.apply(wanted("junior")); e.Back != 1 || h.byURL(0).State != store.FoundNew {
+				t.Errorf("%v: voltar: %+v %+v", p.Locations, e, h.byURL(0))
+			}
+		}
+	})
+
+	// o corte por lugar que não é o de fora do Brasil já passou por essa conferência
+	t.Run("a cortada pela forma de trabalho volta", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		p := job("", "BR", "Hybrid", "Austin", "Vaga.")
+		p.Title = "Desenvolvedor Júnior"
+		h.b.jobs["aurora"] = []collector.Posting{p}
+		h.read(at(1, 6, 0))
+		if _, err := h.db.Exec(`UPDATE found_jobs SET posting = ''`); err != nil {
+			t.Fatal(err)
+		}
+		if f := h.byURL(0); f.CutKind != "lugar" {
+			t.Fatalf("cenário: %+v", f)
+		}
+		in := wanted("junior")
+		in.Modes = []string{"remoto", "hibrido"}
+		if e := h.apply(in); e.Back != 1 || h.byURL(0).State != store.FoundNew {
+			t.Errorf("voltar: %+v %+v", e, h.byURL(0))
+		}
+	})
+}

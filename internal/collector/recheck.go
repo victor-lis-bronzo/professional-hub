@@ -20,7 +20,8 @@ type platformFields struct {
 
 // Recheck passa o mesmo Filter da coleta sobre o que o hub guardou de uma vaga lida. A vaga
 // lida antes de os campos serem guardados os tira da ficha, e, sem o texto, a ficha vale no
-// lugar dele. Fora do Brasil não depende das escolhas: o corte fica como está.
+// lugar dele. Fora do Brasil não depende das escolhas: o corte fica como está. Sem os campos
+// guardados, o corte de uma já cortada também fica quando o filtro não tem certeza.
 func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 	if strings.HasPrefix(j.Reason, abroadReason) {
 		return store.Verdict{CutKind: j.CutKind, Reason: j.Reason}, nil
@@ -51,12 +52,38 @@ func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 	}
 	p := Posting{Title: j.Title, Text: j.Description, Locations: seen.Locations, Country: seen.Country,
 		WorkMode: seen.WorkMode, Contract: seen.Contract}
+	// quem passou pela leitura não é de fora, mesmo que o país não tenha sido guardado
+	if j.Posting == "" && (j.CutKind == "" || j.CutLater) && len(p.Locations) > 0 {
+		p.Country = "BR"
+	}
 	cut, inDoubt := Filter(p, f, prefs)
-	// sem os campos guardados, a nova só sai pelo que o hub consegue ler igual à ficha
-	if j.Posting == "" && j.CutKind == "" && unsure(cut, p, f) {
-		cut = Cut{}
+	if j.Posting == "" {
+		switch {
+		case j.CutKind == "":
+			// sem os campos guardados, a nova só sai pelo que o hub consegue ler igual à ficha
+			if unsure(cut, p, f) {
+				cut = Cut{}
+			}
+		case unsure(cut, p, f), cut.Kind == "" && mayBeAbroad(j, p):
+			return store.Verdict{CutKind: j.CutKind, Reason: j.Reason}, nil
+		}
 	}
 	return store.Verdict{CutKind: cut.Kind, Reason: cut.Reason, InDoubt: inDoubt}, nil
+}
+
+// mayBeAbroad diz se o país, que não foi guardado, pode tirar do Brasil uma cortada que o
+// filtro deixaria passar. A que passou pela leitura, ou foi cortada pelo lugar, já teve essa
+// conferência com o país à mão.
+func mayBeAbroad(j store.ReadJob, p Posting) bool {
+	if j.CutLater || j.CutKind == CutPlace || len(p.Locations) == 0 {
+		return false
+	}
+	// o país da plataforma é o do primeiro local
+	if first := p.Locations[0]; first == "BR" || cityIn(first) != "" {
+		return false
+	}
+	p.Country = "US" // um país qualquer de fora
+	return abroad(p) != ""
 }
 
 // unsure diz se o corte pode vir de um campo que não foi guardado: o país, ou um contrato ou

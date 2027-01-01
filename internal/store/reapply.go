@@ -9,9 +9,11 @@ import (
 )
 
 // ReadJob é o que o hub guardou de uma vaga lida, para o filtro ler de novo. Description
-// vazia: o anúncio não tinha texto, ou ele já foi apagado.
+// vazia: o anúncio não tinha texto, ou ele já foi apagado. CutLater: passou pela leitura e só
+// saiu depois, por uma mudança nas escolhas.
 type ReadJob struct {
 	Title, Description, Facts, Posting, CutKind, Reason string
+	CutLater                                            bool
 }
 
 // Verdict é o que o filtro diz hoje de uma vaga já lida; CutKind vazio, ela passa.
@@ -78,7 +80,7 @@ func cutGroupChanged(kind string, a, b Preferences) bool {
 // cortadas pelo hub e as novas que o usuário não trouxe de volta, sem nota e ainda não
 // registradas. Qualquer outro estado fica fora.
 func (r *Repo) effect(ctx context.Context, q querier, before, after Preferences, judge Judge) (out Effect, changes []transition, err error) {
-	rows, err := q.QueryContext(ctx, `SELECT f.id, f.state, f.title, f.description, f.facts, f.posting, f.cut_kind, f.reason, f.in_doubt
+	rows, err := q.QueryContext(ctx, `SELECT f.id, f.state, f.title, f.description, f.facts, f.posting, f.cut_kind, f.reason, f.cut_at <> '', f.in_doubt
 		FROM found_jobs f
 		WHERE f.owner_id = ? AND (f.state = ? AND f.cut_kind <> '' OR f.state = ? AND f.cut_kind = '')
 		  AND f.facts <> '' AND f.brought_back_at = '' AND f.compat_score IS NULL
@@ -91,7 +93,7 @@ func (r *Repo) effect(ctx context.Context, q querier, before, after Preferences,
 	for rows.Next() {
 		var t transition
 		var j ReadJob
-		if err := rows.Scan(&t.ID, &t.State, &j.Title, &j.Description, &j.Facts, &j.Posting, &j.CutKind, &j.Reason, &t.InDoubt); err != nil {
+		if err := rows.Scan(&t.ID, &t.State, &j.Title, &j.Description, &j.Facts, &j.Posting, &j.CutKind, &j.Reason, &j.CutLater, &t.InDoubt); err != nil {
 			return out, nil, err
 		}
 		v, err := judge(j, after)
