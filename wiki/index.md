@@ -256,8 +256,8 @@ updated: 2026-12-31
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
 - [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: completed · issue: #219
 - [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: completed · issue: #220
-- [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: in_progress · issue: #221
-- [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: in_progress · issue: #222
+- [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: completed · issue: #221
+- [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: completed · issue: #222
 - [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
 - [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: completed · issue: #224
 - [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225

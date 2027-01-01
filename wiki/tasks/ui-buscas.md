@@ -1,7 +1,7 @@
 ---
 title: "Buscas mostra o que foi lido e por que o resto saiu"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 221
@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[coletor-registro-de-cada-busca]]", "[[ui-nomes-e-enderecos]]", "[[mcp-busca-vagas-para-mim]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-buscas]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Buscas mostra o que foi lido e por que o resto saiu
@@ -20,9 +20,9 @@ Peça 3.9 de [[plano-da-busca]], issue #221. A issue tem o passo a passo e o con
 Especificação: [[tela-buscas]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
