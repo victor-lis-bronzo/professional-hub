@@ -376,11 +376,19 @@ await withPage((req, url, send) => {
     for (const hash of [...routes, ...(state === 'empty' ? [] : items)]) {
       await open(hash)
       await read(`${hash} (${state})`)
-      // solta o que ficou esperando, para não prender as conexões do Chrome
-      held.splice(0).forEach((send) => send(500, { error: 'falha no servidor' }))
+      // Solta o que ficou esperando e sai da página: pedido preso ocupa uma das 6 conexões do
+      // Chrome, e com as 6 ocupadas a próxima página não abre. Os que ainda estavam a caminho
+      // chegam depois, e por isso passam a ser respondidos na hora.
+      if (state === 'loading') {
+        mode = 'error'
+        held.splice(0).forEach((send) => send(500, { error: 'falha no servidor' }))
+        await cdp('Page.navigate', { url: 'about:blank' })
+        await settle()
+      }
     }
   }
   mode = 'full'
+  await open('#/mais')
   await run(`sessionStorage.removeItem('hub-token'); location.hash = ''; window.antesDaRecarga = true`)
   await cdp('Page.reload')
   await until(`!window.antesDaRecarga && !!document.querySelector('.login')`)
