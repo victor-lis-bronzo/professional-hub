@@ -40,8 +40,9 @@ Grupos, na ordem: Você tem interesse; As que mais combinam primeiro; O título 
 
 ## Como está na tela
 - **Grupos:** interesse e "As que mais combinam primeiro" ficam abertos; este mostra 5 linhas e "Mostrar mais N". Os outros começam fechados. Depois dos cinco grupos há um grupo "Cortadas", com "Trazer de volta" ([[br-042-vaga-filtrada-pode-ser-recuperada]]), enquanto a tela [[tela-cortadas]] não existe.
-- **Depois de escolher:** abre a próxima do mesmo grupo; no fim dele, a anterior que sobrou. Grupo vazio: no computador abre a primeira que espera; no celular volta à lista. "Voltar para Novas" e "Trazer de volta" mantêm a vaga aberta.
-- **Desfazer:** `POST /api/collected/{id}/undo` devolve a vaga como estava antes, também com a marca e o motivo do Claude. "Tirar da lista" não tem aviso.
+- **Depois de escolher:** abre a próxima do mesmo grupo; depois da última, a primeira do grupo. Grupo vazio: no computador abre a primeira que espera; no celular volta à lista. "Voltar para Novas" e "Trazer de volta" mantêm a vaga aberta.
+- **Desfazer:** `POST /api/collected/{id}/undo` devolve a vaga como estava antes, também com a marca e o motivo do Claude. "Tirar da lista" não tem aviso. A linha volta para a mesma posição sem esperar a lista nova, e uma segunda volta da mesma escolha é recusada.
+- **Toque repetido:** quando o botão acionado some ou muda de lugar (fechar a vaga, "Mostrar mais", "Ocultar", "Desfazer", "Tentar de novo" e, no celular, abrir uma linha), por 0,6 s o segundo toque no mesmo ponto e o segundo Enter não valem.
 - **Falha no envio:** a mensagem fica na barra, à vista, e a vaga continua.
 - **Vazio:** "Nenhuma vaga nova." com quantas páginas o hub leu e quantas têm problema.
 
