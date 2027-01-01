@@ -1,7 +1,7 @@
 ---
 title: "Buscas mostra o que foi lido e por que o resto saiu"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 221

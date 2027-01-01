@@ -1,7 +1,7 @@
 ---
 title: "Ver as vagas cortadas e trazer uma de volta"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 222
