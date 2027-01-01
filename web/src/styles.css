@@ -287,13 +287,11 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
   .rail { position: sticky; top: 0; height: 100vh; height: 100dvh; }
   .split { flex-direction: column; }
   .queue, .wide .queue, .criteria .queue { width: auto; flex: 1; overflow: visible; border: 0; }
-  .criteria .queue { flex: none; }
-  .split:not(.criteria) .read { display: none; }
+  .split .read { display: none; }
   .has-item .queue { display: none; }
   .split.has-item .read { display: flex; }
   .page { overflow: visible; }
   .scroll { overflow: visible; }
-  .criteria .read { scroll-margin-top: 0; }
 
   .head, .page .head { max-width: none; background: var(--espresso); color: var(--on-dark); padding: calc(24px + env(safe-area-inset-top)) 20px 20px; }
   .head h1, .page .head h1 { font-size: 22px; line-height: 1.3; letter-spacing: 0; }
@@ -589,3 +587,31 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .adtext > p { margin-top: 8px; }
 .more.extras > div { display: flex; flex-direction: column; gap: 24px; padding-top: 8px; }
 .queue > .say { display: flex; }
+/* ---------- critérios: o que eu quero ver (tela-criterios) ---------- */
+.criteria .under { padding: 20px 20px 0; }
+.criterion > div > span:empty { min-height: 44px; }
+form.read { margin: 0; }
+.crits { display: grid; gap: 28px; }
+.crits fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.crits legend { padding: 0; margin-bottom: 4px; }
+.opts { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.f.cities { margin-top: 10px; max-width: 420px; }
+.f.cities + .help { margin: 6px 0 0; }
+.ask.effect[open] { display: grid; gap: 16px; }
+.effect h2:focus { outline: none; }
+.effect .sample { background: var(--paper); border-radius: 12px; padding: 12px 18px; }
+.effect .sample li { padding: 10px 0; }
+.effect .sample li + li { border-top: 1px solid var(--line); }
+.effect .stale { margin-bottom: 12px; font-weight: 600; color: var(--caramel); }
+.effect .choose { display: grid; gap: 10px; }
+.flow-cuts { margin-bottom: 24px; }
+.flow-cuts > p { color: var(--muted); }
+.flow-cuts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.flow-cuts dl > div { background: var(--paper); border-radius: 12px; padding: 14px 16px; }
+.flow-cuts dt { font-size: 14px; color: var(--muted); }
+.flow-cuts dd { font-weight: 600; }
+.flow-cuts dd.help { margin: 2px 0 0; }
+@media (max-width: 760px) {
+  .wanted .bar .then { display: none; }
+  .criteria .criterion[aria-current] { background: transparent; box-shadow: none; }
+}

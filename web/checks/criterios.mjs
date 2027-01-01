@@ -27,6 +27,17 @@ const later = { ...other, id: 'v4', title: 'Vaga 4', compat_score: 9, fit: { ...
 const decided = { ...job, id: 'v3', title: 'Vaga 3', status: 'aprovada' }
 let rules = { must: [], minimums: min(6, 7, 7), by_size: false, first: [], later: [] }
 
+// as escolhas ("O que eu quero ver"): a prévia devolve os números de `effect`, e o PUT registra o que chegou
+let prefs, effect, puts, stale
+const wanted = (over = {}) => {
+  prefs = { areas: ['desenvolvimento', 'dados', 'testes'], levels: ['estagio', 'junior'], contracts: ['clt', 'estagio'], modes: ['remoto', 'hibrido', 'presencial'],
+    cities: ['São Paulo', 'Osasco'], saved: true, updated_at: '2025-12-12T12:00:00Z', updated_by: 'usuario', ...over }
+  effect = () => ({ back: 0, leave: 0 }); puts = []; stale = null
+}
+wanted()
+let saves = [] // corpos recebidos ao salvar um critério
+let listDelay = 0
+
 async function api(req, url, send) {
   const [, id, action] = url.pathname.match(/^\/api\/criteria\/(\w+)(?:\/(.+))?$/) ?? []
   let text = ''
@@ -35,8 +46,24 @@ async function api(req, url, send) {
     await sleep(id === 'c1' ? LATENCY * 2 : 20)
     return send(200, { history: [{ ...get(id), id: 'h' + id, action: 'editado', actor: 'agente', reason: 'motivo ' + id, at: job.created_at, can_undo: true }] })
   }
+  if (url.pathname.startsWith('/api/preferences')) {
+    await sleep(50)
+    if (url.pathname.endsWith('/preview')) {
+      const body = JSON.parse(text)
+      if (!body.areas.length) return send(422, { error: 'dados inválidos: Marque ao menos uma área' })
+      return send(200, { ...effect(body), token: 'p1' })
+    }
+    if (req.method === 'PUT') {
+      const { apply_to_read, token, ...choices } = JSON.parse(text)
+      puts.push({ apply_to_read, token, ...choices })
+      if (stale) { const now = stale; stale = null; return send(409, { error: 'a prévia não vale mais: confira os números e confirme de novo', ...now }) }
+      prefs = { ...prefs, ...choices, saved: true, updated_at: new Date().toISOString() }
+    }
+    return send(200, prefs)
+  }
   await sleep(LATENCY)
   if (id && req.method === 'PUT') {
+    saves.push(JSON.parse(text))
     const { seen, name, minimums } = JSON.parse(text)
     if (seen !== get(id).updated_at) return send(422, { error: 'versão velha' })
     return send(200, { ...change(id, { name, minimums }) })
@@ -45,10 +72,11 @@ async function api(req, url, send) {
   if (url.pathname === '/api/criteria') return send(200, { criteria: crits, rules })
   if (url.pathname === '/api/jobs/v1') return send(200, { job, entry, company: { id: 'e', name: 'Empresa Exemplo' }, events: [] })
   if (url.pathname === '/api/jobs/v3') return send(200, { job: decided, entry, company: { id: 'e', name: 'Empresa Exemplo' }, events: [] })
+  if (url.pathname === '/api/jobs') await sleep(listDelay)
   return send(200, { jobs: url.searchParams.get('status') === 'para_revisar' ? [job, later, other] : url.searchParams.get('status') === 'aprovada' ? [decided] : [] })
 }
 
-await withPage(api, async ({ cdp, run, until, button, open, check }) => {
+await withPage(api, async ({ cdp, run, until, button, enter, open, check }) => {
   const press = (text) => run(`${button(text)}.click()`)
   const editButton = (id) => `document.querySelector('[aria-label="Editar ${names[id]}"]')`
   const edit = (id) => run(`${editButton(id)}.click()`)
@@ -68,7 +96,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await start('c1')
   await toggle('c1'); await settle()
   await run(`document.querySelector('[aria-label="Aumentar o mínimo de horário"]').click()`)
-  await press('Só salvar'); await until(`${heading} === 'Novo critério'`)
+  await press('Só salvar'); await until(`${heading} === 'O que eu quero ver'`)
   check(get('c1').minimums.hours === 7 && !get('c1').active, 'sem mudança de fora, ocultar e salvar funciona')
 
   await start('c1')
@@ -79,7 +107,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   await start('c1')
   await toggle('c1'); await sleep(50); await press('Cancelar'); await settle()
-  check(await run(heading) === 'Novo critério', 'cancelar enquanto o interruptor responde não reabre o critério')
+  check(await run(heading) === 'O que eu quero ver', 'cancelar enquanto o interruptor responde não reabre o critério')
 
   await start('c1')
   await press('Só salvar'); await sleep(50); await edit('c2'); await settle()
@@ -124,7 +152,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   for (const [where, width, height, mobile] of [['notebook', 1366, 768, false], ['celular pequeno', 360, 640, true]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
-    await open('#/vagas/v1'); await until(`${heading} === 'Vaga 1' && !!document.querySelector('.dhead .menu > button')`)
+    // quando a fila chega, a tela volta ao topo: medir antes disso deixa o botão fora da vista
+    await open('#/vagas/v1'); await until(`${heading} === 'Vaga 1' && !!document.querySelector('.dhead .menu > button') && !!document.querySelector('.queue .row')`)
     await run(`document.querySelector('.dhead .menu > button').click()`); await until(`!!${button('Por que entrou?')}`)
     await press('Por que entrou?'); await until(`!!document.querySelector('.why-in .today')`); await sleep(100)
     const why = await run(`document.querySelector('.why-in').innerText`)
@@ -133,4 +162,116 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     await press('Fechar explicação')
     check(seen && await run(`!document.querySelector('.why-in')`), `no ${where}, o botão de fechar a explicação fica à vista e fecha`)
   }
+
+  /* ---------- o que eu quero ver (tela-criterios) ---------- */
+  const title = 'O que eu quero ver'
+  const box = `document.querySelector('dialog[open]')`
+  const toast = `document.querySelector('.toast').innerText`
+  const opt = (group, label) => `[...document.querySelectorAll('fieldset[data-group="${group}"] label')].find((l) => l.innerText.trim() === '${label}').querySelector('input')`
+  const marks = `[...document.querySelectorAll('.wanted input[type=checkbox]:checked')].map((i) => i.parentElement.innerText.trim()).join()`
+  const seeWanted = async (over, width = 1440) => {
+    reset(); wanted(over)
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 761 })
+    await open('#/criterio/quero-ver'); await until(`!!document.querySelector('.wanted fieldset') && !!document.querySelector('[data-row="c1"]')`)
+  }
+  const focused = `document.activeElement?.innerText?.trim() || document.activeElement?.tagName`
+  const seen = (selector) => `(document.querySelector('${selector}')?.getClientRects().length ?? 0) > 0`
+
+  reset(); wanted()
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await open('#/mais'); await until(`!!document.querySelector('.menu-list a[href="#/criterio"]')`)
+  await run(`document.querySelector('.menu-list a[href="#/criterio"]').click()`); await until(`!!document.querySelector('[data-row="c1"]')`)
+  const groups = await run(`[...document.querySelectorAll('.queue h2')].map((h) => h.innerText).join('|')`)
+  const listOnly = await run(`location.hash === '#/criterio' && ${seen('.queue')} && !${seen('.read')}`)
+  check(listOnly && groups === 'O hub corta sozinho|O Claude confere em cada vaga' && await run(`document.querySelector('.head .num').innerText`) === '3',
+    'tela-criterios/T1: no celular, Mais › Critérios abre a lista, com o cartão fixo no topo, e não direto o cartão', `${groups}; só a lista: ${listOnly}`)
+  await run(`document.querySelector('[data-row="quero-ver"]').click()`); await until(`!!document.querySelector('.wanted fieldset')`)
+  const alone = await run(`${seen('.read')} && !${seen('.queue')} && ${heading} === '${title}' && document.activeElement === document.querySelector('.read h1')`)
+  await run(`document.querySelector('.dhead .back').click()`); await until(`location.hash === '#/criterio' && ${seen('.queue')}`); await sleep(50)
+  check(alone && await run(`document.activeElement === document.querySelector('[data-row="quero-ver"]')`), 'no celular, Editar abre só o cartão e Voltar devolve a lista, com o foco na linha de onde se saiu', await run(focused))
+  check(await run(`!${seen('.queue [role=switch][aria-label*="quero ver"]')} && document.documentElement.scrollWidth <= innerWidth`), 'o cartão fixo não tem interruptor e a lista não vaza para o lado')
+
+  await seeWanted()
+  effect = (b) => ({ back: b.levels.includes('pleno') ? 18 : 0, leave: 0 })
+  await run(`${opt('levels', 'Pleno')}.click()`)
+  await run(`${button('Salvar')}.focus()`); await enter(); await until(`!!${box}`)
+  let text = await run(`${box}.innerText`)
+  const onTitle = await run(`document.activeElement === ${box}.querySelector('h2')`)
+  await enter(); await sleep(700); await enter(); await sleep(200) // Enter repetido não confirma nada
+  check(['Aplicar às vagas que o hub já leu?', 'Você marcou Pleno.', '18 vagas cortadas voltam para Novas', 'Nenhuma sai de Novas', 'Aplicar também às já lidas', 'Só daqui em diante', 'Cancelar e não salvar'].every((x) => text.includes(x)) && puts.length === 0,
+    'tela-criterios/T2: marcar Pleno e salvar mostra que 18 voltam para Novas antes de aplicar', `${text} | envios: ${puts.length}`)
+  check(onTitle, 'a caixa abre com o foco no título, e não em um botão que aplica')
+  await press('Aplicar também às já lidas'); await until(`!${box}`); await sleep(100)
+  check(puts.length === 1 && puts[0].apply_to_read === true && puts[0].token === 'p1' && puts[0].levels.includes('pleno') && (await run(toast)).trim() === 'Salvo'
+    && await run(focused) === 'Salvar', 'aplicar manda o token da prévia, avisa "Salvo" e devolve o foco a Salvar', JSON.stringify(puts))
+
+  await seeWanted()
+  effect = () => ({ back: 2, leave: 1 })
+  await press('Salvar'); await until(`!!${box}`); await sleep(700)
+  stale = { back: 1, leave: 3, token: 'p2' }
+  await run(`${button('Aplicar também')}.focus()`); await enter(); await until(`${box}.innerText.includes('3 vagas saem')`)
+  await enter(); await sleep(700) // o segundo Enter não confirma os números novos
+  text = await run(`${box}.innerText`)
+  check(puts.length === 1 && text.includes('1 vaga cortada volta para Novas') && text.includes('A prévia não vale mais'), 'se as vagas mudaram, a caixa mostra os números novos e espera outro pedido', `${text} | envios: ${puts.length}`)
+  await press('Aplicar também'); await until(`!${box}`)
+  check(puts[1]?.token === 'p2' && puts[1]?.apply_to_read === true, 'o novo pedido usa o token novo', JSON.stringify(puts[1]))
+
+  await seeWanted()
+  effect = () => ({ back: 4, leave: 0 })
+  await run(`${opt('contracts', 'PJ')}.click()`); await press('Salvar'); await until(`!!${box}`); await sleep(700)
+  await press('Só daqui em diante'); await until(`!${box}`); await sleep(100)
+  check(puts.length === 1 && !puts[0].apply_to_read && puts[0].contracts.includes('pj') && (await run(toast)).startsWith('Salvo'), '"Só daqui em diante" salva sem aplicar às já lidas', JSON.stringify(puts))
+
+  await seeWanted()
+  await run(`${opt('areas', 'Suporte')}.click()`); await press('Salvar'); await until(`${toast}.startsWith('Salvo')`); await sleep(100)
+  check(!await run(`!!${box}`) && puts.length === 1 && !puts[0].apply_to_read && puts[0].areas.includes('suporte') && puts[0].cities.join() === 'São Paulo,Osasco',
+    'tela-criterios/T3: sem efeito nas já lidas, não abre caixa e o aviso diz "Salvo"', JSON.stringify(puts))
+
+  await seeWanted({ modes: ['remoto'] })
+  const city = `!!document.querySelector('.wanted input[type=text]')`
+  const without = !await run(city) && !await run(`document.querySelector('.wanted').innerText.includes('Cidades aceitas')`)
+  await run(`${opt('modes', 'Híbrido')}.click()`); await until(city)
+  const kept = await run(`document.querySelector('.wanted input[type=text]').value`)
+  const warned = await run(`document.querySelector('.wanted').innerText.includes('não corta nenhuma vaga por cidade')`)
+  await run(`${opt('modes', 'Híbrido')}.click()`)
+  check(without && !await run(city), 'tela-criterios/T4: só com Remoto marcado, o campo de cidades não aparece')
+  check(kept === 'São Paulo, Osasco' && warned, 'as cidades guardadas voltam, com o aviso de cidade que o hub não reconhece', kept)
+
+  await seeWanted()
+  for (const label of ['Desenvolvimento', 'Dados', 'Testes e automação']) await run(`${opt('areas', label)}.click()`)
+  await press('Salvar'); await until(`!!document.querySelector('.wanted [role=alert]')`)
+  check(await run(`document.querySelector('.wanted [role=alert]').innerText`) === 'Marque ao menos uma área' && puts.length === 0 && !await run(`!!${box}`) && prefs.areas.length === 3,
+    'tela-criterios/T5: sem nenhuma área, a mensagem é "Marque ao menos uma área" e nada é salvo', JSON.stringify(puts))
+
+  await seeWanted({}, 390)
+  effect = () => ({ back: 18, leave: 0 })
+  const before = await run(marks)
+  await run(`${opt('levels', 'Pleno')}.click()`); await press('Salvar'); await until(`!!${box}`); await sleep(700)
+  check(await run(`document.documentElement.scrollWidth <= innerWidth && ${box}.scrollWidth <= ${box}.clientWidth`), 'no celular, a caixa não vaza para o lado')
+  await press('Cancelar e não salvar'); await until(`!${box}`); await sleep(100)
+  const after = await run(marks)
+  const back = await run(focused)
+  await open('#/criterio/quero-ver'); await until(`!!document.querySelector('.wanted fieldset')`)
+  check(puts.length === 0 && after === before && await run(marks) === before && back === 'Salvar',
+    'tela-criterios/T6: "Cancelar e não salvar" mantém as escolhas anteriores', `${before} -> ${after}; foco: ${back}; envios: ${puts.length}`)
+
+  await seeWanted({ saved: false, updated_at: '', updated_by: '' })
+  check(await run(`document.querySelector('.wanted').innerText.includes('Confira e salve')`), 'antes do primeiro salvamento, a tela pede "Confira e salve"')
+
+  // salvar um critério da vaga não apaga contrato, nível nem home office guardados
+  reset(); saves = []
+  get('c2').params = { contrato: 'PJ', nivel: 'pleno', remoto: true, stack: ['Go'] }
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+  await open('#/criterio'); await until(`!!${editButton('c2')}`); await edit('c2'); await until(`${name} === '${names.c2}'`)
+  const fields = await run(`document.querySelector('form.form').innerText`)
+  await press('Só salvar'); await until(`${heading} === '${title}'`); await sleep(100)
+  check(!/Contrato|Nível|Home office/.test(fields) && JSON.stringify(saves[0]?.params) === JSON.stringify({ contrato: 'PJ', nivel: 'pleno', remoto: true, stack: ['Go'], outros: '' }),
+    'o formulário não pede contrato, nível nem home office, e salvar preserva o que havia', `${fields} | ${JSON.stringify(saves[0]?.params)}`)
+  check(await run(`document.activeElement === document.querySelector('[data-row="c2"]')`), 'depois de salvar, o foco fica na linha do critério', await run(focused))
+
+  wanted({ modes: ['remoto', 'hibrido'] })
+  await open('#/criterio/fluxo'); await until(`!!document.querySelector('.flow-cuts')`)
+  const cuts = await run(`document.querySelector('.flow-cuts').innerText.replace(/\\s+/g, ' ')`)
+  check(['O hub corta sozinho', 'Área Desenvolvimento, Dados e Testes e automação', 'Nível Estágio e Júnior', 'Contrato CLT e Estágio', 'Onde Remoto e Híbrido', 'São Paulo e Osasco'].every((x) => cuts.includes(x)),
+    'o fluxo mostra os quatro cortes do hub', cuts)
 })

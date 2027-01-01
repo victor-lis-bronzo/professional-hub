@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[criterios-do-que-quero-ver]]", "[[coletor-reaplica-criterios]]", "[[ui-nomes-e-enderecos]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-criterios]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Escolher o que quero ver, com o efeito antes de salvar
@@ -24,13 +24,15 @@ Especificação: [[tela-criterios]].
 - [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
-## Testes esperados
-- `tela-criterios/T1`: Dado o celular em Mais, quando o usuário toca em Critérios, então a lista abre, e não direto o cartão.
-- `tela-criterios/T2`: Dado Pleno desmarcado e 18 cortadas por isso, quando o usuário marca Pleno e salva, então a caixa diz que 18 voltam para Novas antes de aplicar.
-- `tela-criterios/T3`: Dada uma mudança sem efeito nas já lidas, quando o usuário salva, então não abre caixa e o aviso diz "Salvo".
-- `tela-criterios/T4`: Dado que só Remoto está marcado, quando o usuário olha a tela, então o campo de cidades não aparece.
-- `tela-criterios/T5`: Dado nenhuma área marcada, quando o usuário salva, então a mensagem é "Marque ao menos uma área" e nada é salvo.
-- `tela-criterios/T6`: Dada a caixa de efeito aberta, quando o usuário escolhe "Cancelar e não salvar", então as escolhas anteriores continuam valendo.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-criterios/T1` | web/checks/criterios.mjs | green | |
+| `tela-criterios/T2` | web/checks/criterios.mjs | green | |
+| `tela-criterios/T3` | web/checks/criterios.mjs | green | |
+| `tela-criterios/T4` | web/checks/criterios.mjs | green | |
+| `tela-criterios/T5` | web/checks/criterios.mjs | green | |
+| `tela-criterios/T6` | web/checks/criterios.mjs | green | |
 
 ## Arquivos previstos
 - `web/src/Criteria.tsx`

@@ -13,7 +13,7 @@ updated: 2027-01-01
 
 As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde.
 
-Guardado pelo hub desde a peça 2.2 do [[plano-da-busca]] (issue #201). Desde a peça 2.3 (#202) o coletor corta por elas; a tela é a #217.
+Guardado pelo hub desde a peça 2.2 do [[plano-da-busca]] (issue #201). Desde a peça 2.3 (#202) o coletor corta por elas. A tela é a [[tela-criterios]] (#217).
 
 ## Regras
 | Escolha | Opções, nesta ordem | Valor no hub |
@@ -40,7 +40,7 @@ Guardado pelo hub desde a peça 2.2 do [[plano-da-busca]] (issue #201). Desde a 
 - Na leitura, só a vaga lida pela primeira vez passa pelos cortes. As já lidas só passam de novo quando o usuário aplica a mudança a elas.
 
 ## Aplicar às vagas já lidas
-Construído na peça 2.5 do [[plano-da-busca]] (issue #204, [[br-050-mudanca-de-criterio-nao-desfaz-decisao]]). A caixa da tela é a #217.
+Construído na peça 2.5 do [[plano-da-busca]] (issue #204, [[br-050-mudanca-de-criterio-nao-desfaz-decisao]]). A caixa da tela está em [[tela-criterios]].
 
 - `POST /api/preferences/preview` recebe as escolhas, como o `PUT`, e responde `{"back","leave","token"}` sem mudar nada: `back` são as cortadas que voltam às novas, e `leave`, as novas que saem.
 - `PUT /api/preferences` com `apply_to_read: true` e o `token` salva e aplica em uma transação. Se as escolhas, o dono ou as mudanças nas vagas já não forem os da prévia, responde 409 com `error` e os novos `back`, `leave` e `token`, e não grava nada. Sem `apply_to_read`, as vagas já lidas não mudam.
