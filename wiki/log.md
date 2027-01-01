@@ -577,3 +577,6 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-acompanhadas-e-todas
 - Entregue [[ui-acompanhadas-e-todas]] (#216, PR #262, cycle 2, ci_retries 0): Acompanhadas, Todas e adicionar empresa. Wiki delta: [[tela-acompanhadas]] [[tela-adicionar-pagina]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-novas
+- Entregue [[ui-novas]] (#219, PR #263, cycle 1, ci_retries 0): Novas: o que chegou e ainda não tem nota. Wiki delta: [[tela-novas]] [[resumo-e-ordem-das-novas]] [[integracoes-e-mcp]]. UI: pass.

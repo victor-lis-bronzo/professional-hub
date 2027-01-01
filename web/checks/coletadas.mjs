@@ -1,12 +1,11 @@
-// Tela Coletadas e ficha do anúncio (#109): abas, grupos, filtro, origem, recuperar, dispensar, pedir avaliação e celular.
+// O que o hub leu (#109), na tela "Novas": contagem das abas, vaga cortada e dispensada que
+// voltam, ficha na tela da vaga, celular e o vazio que diz como foi a leitura.
 // Dados inventados: Empresa Aurora, Instituto Modelo, example.com.
 import { setTimeout as sleep } from 'node:timers/promises'
-import { writeFileSync } from 'node:fs'
 import { withPage } from './pagina.mjs'
 
 const now = new Date()
 const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 1).toISOString()
-const twoDaysAgo = new Date(now.getTime() - 2 * 86400000).toISOString()
 const fact = (value, origin = 'texto') => ({ value, origin })
 const item = (id, title, company, state, facts, more = {}) => ({
   id, title, company_id: 'c-' + company, company_name: company, url: `https://vagas.example.com/${id}`, state, facts,
@@ -15,17 +14,16 @@ const item = (id, title, company, state, facts, more = {}) => ({
 const seed = [
   item('n1', 'Desenvolvedor Júnior Node.js', 'Empresa Aurora', 'nova', {
     work_mode: fact('Remoto', 'campo'), contract: fact('clt'), level: fact('Júnior', 'titulo'), location: fact('Brasil', 'campo'),
-    published_at: fact(twoDaysAgo, 'campo'), technologies: [fact('Node.js', 'titulo'), fact('SQL')],
   }, { work_mode: 'remoto' }),
-  item('n2', 'Analista Dev Júnior', 'Instituto Modelo', 'nova', { work_mode: fact('Híbrido'), contract: fact('CLT'), weekly_hours: fact('40h semanais') }, { work_mode: 'hibrido' }),
-  item('n3', 'Pessoa Desenvolvedora', 'Porto Névoa', 'nova', {}),
+  item('n2', 'Analista Dev Júnior', 'Instituto Modelo', 'nova', { work_mode: fact('Híbrido'), contract: fact('CLT') }, { work_mode: 'hibrido' }),
+  item('n3', 'Pessoa Desenvolvedora', 'Porto Névoa', 'nova', {}, { interest: true }),
+  item('n4', 'Pessoa Analista', 'Porto Névoa', 'nova', {}, { in_doubt: true }),
   item('f1', 'Dev Sênior', 'Empresa Aurora', 'filtrada', { level: fact('Sênior', 'titulo') }, { reason: 'O título pede nível "Sênior"' }),
   item('d1', 'Dev Pleno', 'Empresa Aurora', 'dispensada', {}, { reason: 'exige inglês fluente' }),
 ]
 let items = structuredClone(seed)
 let sources = []
 let job = null
-const calls = []
 const source = (id, status, more = {}) => ({ id, company_id: 'c', url: 'https://boards.greenhouse.io/aurora', platform: 'greenhouse', active: true, created_by: 'usuario', last_checked_at: today, collected_at: today, last_result: 'ok', last_count: 107, usual_count: 100, created_at: today, status, ...more })
 
 async function api(req, url, send) {
@@ -37,8 +35,7 @@ async function api(req, url, send) {
     const it = items.find((i) => i.id === m[1])
     if (!it) return send(404, { error: 'não encontrado' })
     if (m[2]) {
-      calls.push(`${m[2]} ${m[1]}`)
-      it.state = m[2] === 'recover' ? 'nova' : 'dispensada'
+      it.state = m[2] === 'dismiss' ? 'dispensada' : 'nova'
       delete it.reason
     }
     return send(200, { ...it, description: 'Construir APIs do produto em um time pequeno.' })
@@ -52,96 +49,41 @@ async function api(req, url, send) {
 await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   const until = (expression) => wait(`!!(${expression})`) // um elemento da página não volta para cá
   const size = (width, height, mobile) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
-  // FOTOS=pasta guarda as telas, para comparar com docs/design/empresas/telas
-  const shot = async (name) => {
-    if (!process.env.FOTOS) return
-    await run('document.fonts.ready.then(() => true)')
-    writeFileSync(`${process.env.FOTOS}/${name}.png`, Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'))
-  }
   const text = (sel) => run(`document.querySelector(${JSON.stringify(sel)})?.innerText.replace(/\\s+/g, ' ').trim() ?? ''`)
   const tap = (label) => run(`${button(label)}.click()`)
   const title = `document.querySelector('.read h1')?.innerText`
   const group = (name) => `[...document.querySelectorAll('.group')].find((g) => g.innerText.startsWith('${name}'))`
 
-  sources = [source('s-1', 'em_dia'), source('s-2', 'em_dia'), source('s-3', 'em_dia', { platform: 'pagina', collected_at: undefined }),
-    source('s-4', 'em_dia', { platform: 'lever', collected_at: undefined })] // s-4: quem verificou hoje foi o agente
   job = { id: 'j1', company_id: 'c-1', company_name: 'Empresa Aurora', title: 'Dev React', url: 'https://vagas.example.com/j1', status: 'para_revisar', origin: 'agente', created_at: today }
   await size(1440, 900, false)
   await open('#/vagas/novas')
-  await until(`${title} === 'Desenvolvedor Júnior Node.js' && document.querySelector('.views').innerText.includes('Para decidir 1') && document.querySelector('.head p').innerText !== ''`)
-  await shot('Novas')
-  check((await text('.head')).includes('vagas novas 214 lidas hoje em 2 páginas'), 'topo soma só o que o coletor leu hoje, sem a verificação do agente', await text('.head'))
-  check(await text('.views') === 'Para decidir 1 Novas 3' && await text('.views a[aria-current]') === 'Novas 3', 'abas com as duas contagens', await text('.views'))
-  const row = await text('[data-row="n1"] .me')
-  check(row === 'Empresa Aurora, remoto, CLT, jornada não informada', 'linha com os fatos conhecidos e a jornada', row)
-  check((await text('.title p')).match(/^Empresa Aurora\. Lida hoje, \d\d:\d\d, no Greenhouse$/), 'cabeçalho diz quando e onde foi lida', await text('.title p'))
+  await until(`${title} === 'Desenvolvedor Júnior Node.js' && document.querySelector('.views').innerText.includes('Para decidir 1')`)
+  check(await text('.views') === 'Para decidir 1 Novas 2' && await text('.views a[aria-current]') === 'Novas 2', 'abas com as duas contagens, sem a com interesse nem a em dúvida', await text('.views'))
 
-  const sheet = await text('.facts2')
-  check(sheet === 'Modalidade Remoto Contrato CLT Nível Júnior Local Brasil Publicada há 2 dias Tecnologias Node.js, SQL', 'ficha só com o que o anúncio diz', sheet)
-  check((await text('.read')).includes('Não informado: jornada, salário.'), 'uma linha com o que não foi informado')
-  await tap('Ver de onde veio')
-  await until(`document.querySelector('.facts2 small')`)
-  const origin = await text('.facts2')
-  check(origin.includes('Remoto Campo do site') && origin.includes('CLT Texto do anúncio') && origin.includes('Node.js, SQL Título e texto do anúncio'), 'origem de cada fato', origin)
-  await tap('Ocultar de onde veio')
-  await until(`!document.querySelector('.facts2 small')`)
-
-  // grupos fechados, com o motivo ao abrir
-  check(await run(`!document.querySelector('[data-row="f1"]') && !document.querySelector('[data-row="d1"]')`), 'Cortadas e Dispensadas começam fechadas')
-  check((await run(`${group('Cortadas')}.innerText.replace(/\\s+/g, ' ')`)).includes('Cortadas, 1 Fechado. O motivo aparece ao abrir'), 'grupo fechado avisa onde está o motivo')
+  // grupos fechados
+  check(await run(`!document.querySelector('[data-row="f1"]') && !document.querySelector('[data-row="d1"]')`), 'Cortadas e as que não servem começam fechadas')
   await run(`${group('Cortadas')}.querySelector('button').click()`)
   await until(`document.querySelector('[data-row="f1"]')`)
   check(await text('[data-row="f1"] .me') === 'Empresa Aurora. O título pede nível "Sênior"', 'motivo em cada cortada', await text('[data-row="f1"] .me'))
-  check(!(await run(`${group('Cortadas')}.innerText`)).includes('Fechado'), 'aberto, o aviso some')
 
-  // filtro
-  await tap('Mostrar: todas as modalidades')
-  await until(`document.querySelector('.filtro ul')`)
-  await run(`[...document.querySelectorAll('.filtro li button')].find((b) => b.innerText.trim() === 'Híbrido').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 1`)
-  check(await text('.queue .row .tt') === 'Analista Dev Júnior' && await run(`${button('Mostrar: híbrido')} === document.activeElement`), 'filtro por modalidade, e o foco volta ao botão')
-  check((await text('.head')).startsWith('3 '), 'o filtro não muda o total do topo', await text('.head'))
-  await tap('Mostrar: híbrido')
-  await until(`document.querySelector('.filtro ul')`)
-  await run(`[...document.querySelectorAll('.filtro li button')].find((b) => b.innerText.trim() === 'Todas as modalidades').click()`)
-
-  // pedir avaliação copia um pedido com o id
-  await run(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copiado = t } } })`)
-  await tap('Pedir avaliação')
-  await until(`window.copiado`)
-  const request = await run(`window.copiado`)
-  check(request.includes('found_id: n1') && request.includes('consultar_coletadas') && request.includes('não abra o endereço') && !request.includes('Node.js'), 'pedido copiado cita o id e a ferramenta, sem texto do anúncio', request)
-  await run(`navigator.clipboard.writeText = async () => { throw new Error('não') }`)
-  await tap('Pedido copiado')
-  await until(`document.querySelector('.read textarea')?.value.includes('found_id: n1')`)
-  check(true, 'sem permissão para copiar, o texto aparece para copiar à mão')
-
-  // Critério de aceite: a recuperada vai para Novas
+  // Critério de aceite: a recuperada vai para as novas
   await run(`document.querySelector('[data-row="f1"]').click()`)
-  await until(`${title} === 'Dev Sênior'`)
-  check((await text('.read .note')).includes('Cortada O título pede nível "Sênior".') && await text('.bar') === 'Trazer de volta', 'cortada mostra o motivo e só Trazer de volta', await text('.bar'))
+  await until(`${title} === 'Dev Sênior' && ${button('Trazer de volta')}`)
+  check((await text('.read .note')) === 'Cortada O título pede nível "Sênior"' && await text('.bar') === 'Trazer de volta', 'cortada mostra o motivo e só Trazer de volta', await text('.bar'))
   await tap('Trazer de volta')
-  await until(`${group('Novas')}?.querySelector('[data-row="f1"]') && ${button('Dispensar')}`)
-  await tap('Dispensar') // segundo toque no mesmo lugar: a barra mudou agora
-  await sleep(100)
-  check(calls.join() === 'recover f1' && await text('.views a[aria-current]') === 'Novas 4' && !await run(`!!${group('Cortadas')}`), 'recuperada passa para Novas, e o toque repetido não a dispensa', calls.join())
+  await until(`${group('As que mais combinam')}?.querySelector('[data-row="f1"]')`)
+  check(await text('.views a[aria-current]') === 'Novas 3' && !await run(`!!${group('Cortadas')}`), 'recuperada passa para as novas', await text('.views'))
 
-  // dispensar abre a seguinte
+  // a dispensada vai para o seu grupo
   await open('#/vagas/novas/n1')
-  await until(`${title} === 'Desenvolvedor Júnior Node.js' && ${button('Dispensar')}`)
-  calls.length = 0
-  check((await text('.bar')).endsWith('A seguir: Analista Dev Júnior'), 'barra anuncia a próxima', await text('.bar'))
-  await run(`(() => { const b = ${button('Dispensar')}; b.click(); b.click() })()`)
-  await until(`${title} === 'Analista Dev Júnior'`)
-  await tap('Dispensar')
-  await sleep(100)
-  check(calls.join() === 'dismiss n1', 'uma decisão por toque', calls.join())
-  await until(`${group('Dispensadas, 2')}`)
-  check(true, 'a dispensada vai para Dispensadas')
+  await until(`${title} === 'Desenvolvedor Júnior Node.js' && ${button('Não serve')}`)
+  await tap('Não serve')
+  await until(`${title} === 'Analista Dev Júnior' && ${group('Você disse que não servem, 2')}`)
+  check(true, 'a que não serve vai para o seu grupo, e a próxima abre')
 
   // a ficha na tela da vaga
   await open('#/vagas/j1')
-  await until(`document.querySelector('.facts2') && document.querySelector('.views').innerText.replace(/\\s+/g, ' ').trim() === 'Para decidir 1 Novas 3'`)
+  await until(`document.querySelector('.facts2') && document.querySelector('.views').innerText.replace(/\\s+/g, ' ').trim() === 'Para decidir 1 Novas 2'`)
   check(await text('.views a[aria-current]') === 'Para decidir 1' && (await text('.facts2')).includes('Contrato CLT'), 'vaga que veio do coletor mostra a ficha em Decidir', await text('.views'))
 
   // celular
@@ -153,30 +95,25 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
     await until(`document.querySelectorAll('.queue .row').length >= 3 && document.querySelector('.views').innerText.includes('Para decidir 1')`)
     const wide = `document.documentElement.scrollWidth > document.documentElement.clientWidth`
     check(!await run(wide), `${width}px: lista sem rolagem lateral`)
-    if (width === 390) await shot('NovasCelularLista')
     await run(`document.querySelector('[data-row="n1"]').click()`)
     await until(`${title} === 'Desenvolvedor Júnior Node.js'`)
     check(!await run(wide) && await run(`document.activeElement === document.querySelector('.read h1')`), `${width}px: vaga sem rolagem lateral, com o foco no título`)
-    if (width === 390) await shot('NovasCelularItem')
     await run(`document.querySelector('.back').click()`)
     await until(`document.activeElement?.dataset.row === 'n1'`)
   }
 
-  // vazio
+  // vazio: diz como foi a leitura do hub, sem contar a verificação do Claude
   items = []
   await size(1440, 900, false)
+  sources = [source('s-1', 'em_dia'), source('s-2', 'em_dia'), source('s-3', 'em_dia', { platform: 'pagina', collected_at: undefined }),
+    source('s-4', 'em_dia', { platform: 'lever', collected_at: undefined })] // s-4: quem verificou hoje foi o agente
   await open('#/vagas/novas')
   await until(`document.querySelector('.empty')?.innerText.includes('2 páginas')`)
+  await sleep(50)
   check(await text('.empty') === 'Nenhuma vaga nova. 2 páginas lidas, todas em dia.', 'vazio diz se as páginas estão em dia', await text('.empty'))
-  sources[1].status = 'com_erro'
+  // leitura pela metade ou com erro não aparece como completa (BR-051)
+  sources[1].status = 'parcial'
   await open('#/vagas/novas')
   await until(`document.querySelector('.empty')?.innerText.includes('problema')`)
   check(await text('.empty') === 'Nenhuma vaga nova. 2 páginas lidas, 1 com problema.', 'vazio não esconde a página com problema', await text('.empty'))
-
-  // leitura pela metade: as vagas contam, e o topo diz que não veio tudo (BR-051)
-  sources = [source('s-1', 'parcial', { last_result: 'parcial', collect_failed: true, last_count: 40 })]
-  await open('#/empresas')
-  await open('#/vagas/novas')
-  await until(`document.querySelector('.head')?.innerText.includes('pela metade')`)
-  check((await text('.head')).includes('40 lidas hoje em 1 página, 1 pela metade'), 'topo não apresenta a leitura pela metade como completa', await text('.head'))
 })

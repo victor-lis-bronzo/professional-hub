@@ -62,7 +62,7 @@ O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o cu
 | **Páginas de vagas e a chave Acompanhar** | **Acompanhadas, com a página que deu erro** |
 | ![Páginas de vagas de uma empresa e a chave Acompanhar](docs/ui/25-empresa.png) | ![Empresas acompanhadas, com uma página com erro](docs/ui/27-watchlist.png) |
 | **Novas: vagas que o hub leu** | **Alcance da busca** |
-| ![Vaga nova ainda sem nota, com os botões Dispensar e Pedir avaliação](docs/ui/29-coletadas.png) | ![De onde vieram as vagas registradas e aprovadas nos últimos 30 dias](docs/ui/30-cobertura.png) |
+| ![Vaga nova ainda sem nota, com os botões Não serve e Tenho interesse](docs/ui/29-coletadas.png) | ![De onde vieram as vagas registradas e aprovadas nos últimos 30 dias](docs/ui/30-cobertura.png) |
 
 | Currículo pronto, falta enviar |
 |---|
