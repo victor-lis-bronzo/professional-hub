@@ -43,6 +43,12 @@ function emptyText(w: WatchlistOverview | null): string {
   return `Nenhuma vaga nova. ${plural(read.length, 'página lida', 'páginas lidas')}, ${state}.`
 }
 
+// De quanto (px) um toque ainda é "no mesmo ponto" do anterior.
+const SAME_SPOT = 40
+
+// Para o "Desfazer": a linha de antes da escolha e as que vinham depois dela.
+type Undo = { row: CollectedJob; after: string[] }
+
 type Choice = 'interest' | 'dismiss' | 'reopen' | 'recover'
 const notices: Partial<Record<Choice, string>> = { interest: 'Marcada com interesse', dismiss: 'Não serve mais' }
 
@@ -54,9 +60,9 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const [itemError, setItemError] = useState<Error | null>(null)
   const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a vaga outra vez
   const [error, setError] = useState('')
-  // cada aviso é um novo, para o prazo de 6 segundos recomeçar; `undo` é a vaga escolhida
-  const [said, setSaid] = useState<{ text: string; undo?: string; n: number }>({ text: '', n: 0 })
-  const say = (text: string, undo?: string) => setSaid((s) => ({ text, undo, n: s.n + 1 }))
+  // cada aviso é um novo, para o prazo de 6 segundos recomeçar
+  const [said, setSaid] = useState<{ text: string; undo?: Undo; n: number }>({ text: '', n: 0 })
+  const say = (text: string, undo?: Undo) => setSaid((s) => ({ text, undo, n: s.n + 1 }))
   const [all, setAll] = useState(false) // "Mostrar mais"
   const compact = useCompact()
   const busy = useRef(false) // vale já no segundo toque, antes de a tela redesenhar
@@ -66,6 +72,22 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const chosen = useRef(0) // quantas escolhas o hub já gravou
   const openId = useRef(focusId)
   openId.current = focusId
+  const tap = useRef({ x: 0, y: 0 }) // onde foi o último toque
+
+  // O botão acionado some ou muda de lugar: por um tempo, o segundo toque no mesmo ponto, ou o
+  // segundo Enter, não aciona o que ficou ali.
+  const settle = () => {
+    const { x, y } = tap.current
+    const stop = (e: Event) => {
+      const again = e instanceof KeyboardEvent ? e.key === 'Enter' || e.key === ' '
+        : e instanceof MouseEvent && e.detail > 0 && Math.hypot(e.clientX - x, e.clientY - y) < SAME_SPOT
+      if (again) { e.preventDefault(); e.stopPropagation() }
+    }
+    const events = ['mousedown', 'click', 'keydown']
+    events.forEach((type) => window.addEventListener(type, stop, true))
+    setTimeout(() => events.forEach((type) => window.removeEventListener(type, stop, true)), SETTLE)
+  }
+  const close = () => { settle(); closeItem(SECTION) }
 
   const load = useCallback(async () => {
     const run = ++round.current
@@ -134,29 +156,42 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
     // quem volta às novas fica aberta; as outras escolhas passam para a próxima do grupo
     const stays = choice === 'recover' || (choice === 'reopen' && j.state === 'dispensada')
     const next = following ?? (compact ? undefined : [...fresh, ...interested, ...doubt].find((x) => x.id !== j.id))
+    const at = list.findIndex((x) => x.id === j.id)
+    const undone = { row: list[at] ?? j, after: list.slice(at + 1).map((x) => x.id) }
     try {
       const saved = await call<CollectedJob>('POST', `/collected/${j.id}/${choice}`)
       put(saved)
-      if (notices[choice]) say(notices[choice], j.id)
+      if (notices[choice]) say(notices[choice], undone)
       if (openId.current === j.id) {
         advanced.current = true
         if (stays) { nextFocus.current = ITEM_TITLE; setDetail(saved) }
         else if (next) { nextFocus.current = ITEM_TITLE; openItem(SECTION, next.id, j.id) }
-        else { if (!compact) nextFocus.current = '.queue h1'; closeItem(SECTION) }
+        else { if (!compact) nextFocus.current = '.queue h1'; close() }
       }
       load() // sem esperar: "Desfazer" e a próxima escolha valem já
     } catch (e) { failed(j.id, j.title, e) } finally { busy.current = false }
   }
-  // "Desfazer" devolve a vaga ao lugar de antes e reabre nela.
-  async function undo(id: string) {
+  // "Desfazer" devolve a vaga ao lugar de antes e reabre nela. O hub manda a dispensada no fim
+  // e sem ordem: a linha volta para onde estava sem esperar a lista nova.
+  async function undo({ row, after }: Undo) {
     if (busy.current) return
     busy.current = true
+    // o aviso some com o botão: o foco vai antes para o título que está na tela
+    document.querySelector<HTMLElement>(document.querySelector(ITEM_TITLE) ? ITEM_TITLE : '.queue h1')?.focus()
+    settle()
     say('')
     setError('')
-    const title = list.find((j) => j.id === id)?.title ?? ''
+    const { id, title } = row
     try {
       const saved = await call<CollectedJob>('POST', `/collected/${id}/undo`)
       put(saved)
+      setItems((l) => {
+        if (!l) return l
+        const rest = l.filter((x) => x.id !== id)
+        const next = rest.findIndex((x) => after.includes(x.id))
+        rest.splice(next < 0 ? rest.length : next, 0, { ...saved, order: row.order })
+        return rest
+      })
       advanced.current = true
       nextFocus.current = ITEM_TITLE
       setDetail(saved)
@@ -166,14 +201,31 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   }
 
   const row = (j: CollectedJob) => (
-    <button key={j.id} data-row={j.id} className="row" onClick={() => openItem(SECTION, j.id, focusId)} aria-current={focusId === j.id || undefined}>
+    <button key={j.id} data-row={j.id} className="row" onClick={() => { if (compact) settle(); openItem(SECTION, j.id, focusId) }} aria-current={focusId === j.id || undefined}>
       <span className="tt">{j.title}</span>
       <span className="me">{rowText(j)}{j.state === 'nova' && !j.interest && j.order?.reason && <> <b>{j.order.reason}</b></>}</span>
     </button>
   )
   // aberta uma vaga além das primeiras, o grupo continua aberto quando se volta à lista
   if (!all && fresh.findIndex((j) => j.id === focusId) >= FIRST_ROWS) setAll(true)
-  const more = () => { nextFocus.current = `[data-row="${fresh[FIRST_ROWS].id}"]`; setAll(true) }
+  const more = () => { settle(); nextFocus.current = `[data-row="${fresh[FIRST_ROWS].id}"]`; setAll(true) }
+
+  // "Tentar de novo" some: o foco fica num título, ou no voltar enquanto a vaga carrega
+  const retryList = () => {
+    settle()
+    document.querySelector<HTMLElement>('.queue h1')?.focus()
+    setListError(null)
+    load()
+  }
+  const retryItem = () => {
+    settle()
+    for (const el of document.querySelectorAll<HTMLElement>('.read .back, .queue h1')) {
+      el.focus()
+      if (document.activeElement === el) break
+    }
+    nextFocus.current = ITEM_TITLE
+    setAttempt((n) => n + 1)
+  }
 
   const decidable = job && (job.state === 'acha_que_nao_serve' || (job.state === 'nova' && !job.interest))
   const note = !job ? null
@@ -184,12 +236,16 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
     : null
 
   return (
-    <div className={focusId ? 'split has-item' : 'split'}>
+    <div className={focusId ? 'split has-item' : 'split'} onClickCapture={(e) => {
+      tap.current = { x: e.clientX, y: e.clientY }
+      // "Ocultar" encolhe a página, e o que está em cima desce até o dedo
+      if ((e.target as Element).closest('.gh button[aria-expanded="true"]')) settle()
+    }}>
       <section className="queue" aria-label="Novas">
         <Head n={ready ? fresh.length : undefined} title={!ready ? 'Novas' : fresh.length === 1 ? 'vaga nova' : 'vagas novas'}
           sub={ready ? 'Ainda sem nota do Claude' : listError ? '' : 'Carregando…'} />
         <DecideViews view="novas" n={fresh.length} />
-        <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
+        <LoadFailure error={listError} onRetry={retryList} />
         {ready && interested.length + fresh.length + doubt.length + unfit.length === 0 && <p className="empty">{emptyText(watch)}</p>}
         <Group title="Você tem interesse" sub="O Claude começa por estas" count={interested.length}>{interested.map(row)}</Group>
         <Group title="As que mais combinam primeiro" count={fresh.length}>
@@ -206,7 +262,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
       <div className="read">
         {job ? (<>
           <article className="scroll" key={job.id}>
-            <DetailBar onBack={() => closeItem(SECTION)} position={position >= 0 ? `${position + 1} de ${group.length}` : ''} items={[]} />
+            <DetailBar onBack={close} position={position >= 0 ? `${position + 1} de ${group.length}` : ''} items={[]} />
             <header className="title">
               <p>{job.company_name}. {foundBy(job)}</p>
               <h1 tabIndex={-1}>{job.title}</h1>
@@ -232,9 +288,9 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
           ) : <Failure text={error} />}
         </>) : (
           <div className="scroll">
-            {focusId && <DetailBar onBack={() => closeItem(SECTION)} items={[]} />}
+            {focusId && <DetailBar onBack={close} items={[]} />}
             <Failure text={error} />
-            {itemError ? <LoadFailure error={itemError} onRetry={() => setAttempt((n) => n + 1)} />
+            {itemError ? <LoadFailure error={itemError} onRetry={retryItem} />
               : (focusId || ready || !listError) && <p className="placeholder">{focusId || !ready ? 'Carregando…' : 'Escolha uma vaga da lista.'}</p>}
           </div>
         )}

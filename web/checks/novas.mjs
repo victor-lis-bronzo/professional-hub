@@ -18,12 +18,14 @@ const job = (id, title, company, more = {}) => ({
   id, title, company_id: 'c', company_name: company, url: `https://example.com/${id}`, state: 'nova', source_id: 's-1', platform: 'greenhouse',
   facts, summary: summary(), work_mode: 'remoto', order: { position: 1, reason: 'Júnior e remoto' }, created_at: today, updated_at: today, ...more,
 })
+const old = (n) => new Date(now.getTime() - n * 86400000).toISOString()
 const common = Array.from({ length: 14 }, (_, i) => job(`n${i + 1}`, `Vaga ${i + 1}`, 'Porto Névoa'))
 common[1] = job('n2', 'Vaga 2', 'Livraria Mirim Exemplo', { summary: unsplit, facts: unsplit.facts, order: { position: 2, reason: 'Usa Go' } })
 common[2] = job('n3', 'Vaga 3', 'Empresa Aurora', {
   facts: { work_mode: fact('Híbrido'), contract: fact('CLT'), location: fact('São Paulo, SP') }, work_mode: 'hibrido', order: { position: 3, reason: 'Esperando há 8 dias' },
 })
-const old = (n) => new Date(now.getTime() - n * 86400000).toISOString()
+const published = { ...facts, published_at: fact(old(2), 'campo') }
+common[0] = job('n1', 'Vaga 1', 'Porto Névoa', { summary: summary({ facts: published }), facts: published })
 const seed = [
   job('i1', 'Vaga com interesse 1', 'Loja Pitanga', { interest: true }), job('i2', 'Vaga com interesse 2', 'Oficina Lume', { interest: true }),
   ...common,
@@ -33,16 +35,22 @@ const seed = [
   job('x1', 'Vaga dispensada', 'Empresa Aurora', { state: 'dispensada', order: undefined }),
   job('f1', 'Vaga cortada', 'Empresa Aurora', { state: 'filtrada', reason: 'O título pede nível "Sênior"', order: undefined }),
 ]
-let items, calls, before, slow = 0, slowPost = 0, fail = false
-const reset = () => { items = structuredClone(seed); calls = []; before = {}; slow = 0; slowPost = 0; fail = false }
+let items, calls, before, slow = 0, slowPost = 0, slowItem = 0, fail = false, listFail = false, itemFail = false
+const reset = (only) => {
+  items = structuredClone(only ? seed.filter((j) => only.includes(j.id)) : seed)
+  calls = []; before = {}; slow = 0; slowPost = 0; slowItem = 0; fail = false; listFail = false; itemFail = false
+}
 reset()
 
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (req.method !== 'GET') calls.push(`${req.method} ${path}`)
   if (path === '/collected') {
-    const answer = structuredClone(items) // a resposta lenta leva o que havia quando foi pedida
+    // como o hub: as novas primeiro, na ordem dele; as outras depois, sem ordem
+    const waiting = (j) => j.state === 'nova' || j.state === 'acha_que_nao_serve'
+    const answer = structuredClone([...items.filter(waiting), ...items.filter((j) => !waiting(j)).map(({ order, ...j }) => j)]) // a resposta lenta leva o que havia quando foi pedida
     await sleep(slow)
+    if (listFail) { listFail = false; return send(500, { error: 'falhou' }) }
     return send(200, { items: answer.map(({ description, ...j }) => j) })
   }
   const [, id, action] = path.match(/^\/collected\/(\w+)(?:\/(\w+))?$/) ?? []
@@ -58,8 +66,12 @@ async function api(req, url, send) {
         if (action === 'dismiss') Object.assign(one, { state: 'dispensada', interest: false, reason: '' })
         if (action === 'reopen' || action === 'recover') Object.assign(one, { state: 'nova', interest: false, reason: '' })
       }
+    } else {
+      await sleep(slowItem)
+      if (itemFail) { itemFail = false; return send(500, { error: 'falhou' }) }
     }
-    return send(200, { ...one, description: text })
+    const { order, ...alone } = one // a vaga sozinha vem sem ordem
+    return send(200, { ...alone, description: text })
   }
   if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources: [] }], totals: {} })
   if (path === '/jobs') return send(200, { jobs: [] })
@@ -89,6 +101,14 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
   const fits = () => run(`document.documentElement.scrollWidth <= innerWidth`)
   const banned = /\b(fontes?|watchlist|adaptador|plataforma|coletor|coletada|filtrada|lote|funil|triagem|ficha|cobertura|prioridade|foco|reconhecer|lacunas?|MCP|Groq|token)\b|verificada pelo agente/i
   const FIRST = 'As que mais combinam primeiro'
+  const where = () => run(`location.hash`)
+  const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'vaga' : a.outerHTML.slice(0, 80) })()`)
+  const center = (element) => run(`(() => { const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  const tapAt = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
+  // dois toques no mesmo ponto, e dois Enter, com 80 ms entre eles
+  const twice = async (element) => { const at = await center(element); await tapAt(at); await sleep(80); await tapAt(at); await sleep(100) }
+  const enterTwice = async (element) => { await run(`(${element}).focus()`); await enter(); await sleep(80); await enter(); await sleep(100) }
+  const el = (selector) => `document.querySelector('${selector}')`
 
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await size(width, height)
@@ -122,7 +142,7 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
     await show('n1')
     await shot(`Nova-${width}`)
     const page = await read('.read')
-    check(page.includes('Porto Névoa. O hub achou hoje, 6h10') && page.includes('Abrir no site da empresa') && page.includes('Modalidade Remoto Contrato CLT Nível Júnior Local Brasil')
+    check(page.includes('Porto Névoa. O hub achou hoje, 6h10') && page.includes('Abrir no site da empresa') && page.includes('Modalidade Remoto Contrato CLT Nível Júnior Local Brasil Publicada há 2 dias')
       && page.includes('O anúncio não informa: jornada e salário.') && page.includes('O que a vaga pede Node.js e TypeScript') && page.includes('O que oferece Plano de saúde e odontológico')
       && page.includes('Resumo tirado do anúncio, com as palavras dele. O texto foi encurtado.') && !page.includes('Fim do anúncio'), `${at}: a vaga mostra o resumo do anúncio`, page)
     check(await bar().then((b) => b === 'Não serve|Tenho interesse') && (!wide || (await read('.bar .then')) === 'A seguir: Vaga 2'), `${at}: barra com os dois botões`, await bar())
@@ -166,21 +186,137 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
     await opened('Vaga com interesse 2')
     check(calls.at(-1) === 'POST /collected/i1/reopen' && await onTitle(), `${at}: "Tirar da lista" passa para a próxima`, calls.join())
 
-    // T3
+    // T3: com a lista na hora e com a lista que demora a voltar
+    for (const delay of [0, 1500]) {
+      reset()
+      await show('n3')
+      await settled()
+      await press('Não serve')
+      await opened('Vaga 4')
+      await until(`document.querySelector('.toast .undo') && document.querySelector('.queue').textContent.includes('Você disse que não servem, 2')`)
+      check((await read('.toast')).startsWith('Não serve mais') && await tab().then((t) => !wide || t === 'Novas 13'), `${at}: aviso "Não serve mais"`, await read('.toast'))
+      slow = delay
+      await press('Desfazer')
+      await opened('Vaga 3')
+      await until(`document.activeElement === document.querySelector('.read h1')`)
+      const seen = await run(`[document.querySelector('.dhead .pos').textContent, document.querySelector('[data-row="n3"] .me b')?.textContent, document.querySelector('.bar .then')?.textContent].join('|')`)
+      const shown = (await groupRows(FIRST)).join()
+      if (!wide) { await settled(); await run(`document.querySelector('.back').click()`); await until(`document.querySelector('[data-row="n3"]')`) }
+      check(shown === 'n1,n2,n3,n4,n5' && seen === '3 de 14|Esperando há 8 dias|A seguir: Vaga 4' && await tab() === 'Novas 14'
+        && calls.join() === 'POST /collected/n3/dismiss,POST /collected/n3/undo',
+      `tela-novas/T3 ${at}: "Desfazer" devolve a vaga à mesma posição${delay ? ', antes de a lista voltar' : ''}`, `${shown} | ${seen} | ${await tab()} | ${calls.join()}`)
+      slow = 0
+    }
+
+    // "Desfazer" que falha: o foco não cai no body, com a vaga aberta ou só com a lista
+    for (const closed of [false, true]) {
+      if (closed && wide) continue
+      reset()
+      await show('n1')
+      await settled()
+      await press('Não serve')
+      await opened('Vaga 2')
+      await until(`document.querySelector('.toast .undo')`)
+      if (closed) { await run(`document.querySelector('.back').click()`); await until(`document.querySelector('.queue .row')`); await settled() } // o Enter repetido do voltar não vale
+      slowPost = 300
+      fail = true
+      await run(`document.querySelector('.toast .undo').focus()`)
+      await enter()
+      const during = await focus()
+      await until(`document.body.innerText.includes('o hub não conseguiu gravar')`)
+      const after = await focus()
+      const expected = closed ? 'lista' : 'vaga'
+      check(during === expected && after === expected, `${at}: "Desfazer" que falha deixa o foco ${closed ? 'no título da lista' : 'no título da vaga'}`, `${during} | ${after}`)
+    }
+
+    // o botão que some ou muda de lugar: o segundo toque ou Enter não faz outra coisa
+    const repeated = async (label, ids, prepare, element, expected) => {
+      for (const again of [twice, enterTwice]) {
+        reset(ids)
+        await run(`sessionStorage.removeItem('hub-grupo-novas-dispensadas'); sessionStorage.removeItem('hub-grupo-novas-cortadas')`)
+        await prepare()
+        await again(element)
+        const got = `${await where()} | ${calls.join()}`
+        check(got === expected, `${at}: ${again === twice ? 'o segundo toque' : 'o segundo Enter'} depois de ${label} não faz outra coisa`, got)
+      }
+    }
+    await repeated('"Mostrar mais"', undefined, () => show('n1'), button('Mostrar mais'), '#/vagas/novas/n1 | ')
+      .catch((e) => { if (wide) throw e }) // no celular a lista fica escondida com a vaga aberta
+    if (!wide) {
+      await repeated('"Mostrar mais"', undefined, async () => { await open('#/vagas/novas'); await until(`document.querySelector('[data-row="n5"]')`) }, button('Mostrar mais'), '#/vagas/novas | ')
+      await repeated('"Não serve" na única do grupo', ['i1', 'n1'], async () => { await show('n1'); await settled() }, button('Não serve'), '#/vagas/novas | POST /collected/n1/dismiss')
+      await repeated('"Tirar da lista" na única do grupo', ['i1', 'n1'], async () => { await show('i1'); await settled() }, button('Tirar da lista'), '#/vagas/novas | POST /collected/i1/reopen')
+      await repeated('voltar para a fila', undefined, () => show('n1'), el('.back'), '#/vagas/novas | ')
+
+      // a linha tocada some: o segundo toque cairia no voltar da vaga
+      reset()
+      await show('n1')
+      const top = await center(el('.back'))
+      await open('#/vagas/novas')
+      await until(`document.querySelector('[data-row="n5"]')`)
+      await press('Mostrar mais') // a lista precisa ser comprida para a linha subir até o alto
+      await until(`document.querySelector('[data-row="n14"]')`)
+      await run(`scrollBy(0, ${(await center(el('[data-row="n3"]'))).y} - ${top.y})`)
+      await tapAt(top)
+      await opened('Vaga 3')
+      await tapAt(top)
+      await sleep(100)
+      check(await where() === '#/vagas/novas/n3', `${at}: o segundo toque depois de abrir a linha não volta para a lista`, await where())
+
+      // "Desfazer" some: o segundo toque cairia na linha de baixo
+      reset()
+      await show('n1')
+      await settled()
+      await press('Não serve')
+      await opened('Vaga 2')
+      await until(`document.querySelector('.toast .undo')`)
+      await run(`document.querySelector('.back').click()`)
+      await until(`document.querySelector('.queue .row')`)
+      slowPost = 500
+      await twice(el('.toast .undo'))
+      const under = await where()
+      await opened('Vaga 1')
+      check(under === '#/vagas/novas', `${at}: o segundo toque depois de "Desfazer" não abre a linha de baixo`, under)
+
+      // "Ocultar" no fim da lista: a página encolhe, e o segundo toque cairia no grupo de cima
+      reset()
+      await run(`sessionStorage.removeItem('hub-grupo-novas-dispensadas'); sessionStorage.setItem('hub-grupo-novas-cortadas', '1')`)
+      await open('#/vagas/novas')
+      await until(`document.querySelector('[data-row="f1"]')`)
+      await run(`scrollTo(0, document.body.scrollHeight)`)
+      await twice(`[...document.querySelectorAll('.queue .gh button')].at(-1)`)
+      check((await groupRows('Cortadas')).length === 0 && (await groupRows('Você disse')).length === 0, `${at}: o segundo toque depois de "Ocultar" não abre o grupo de cima`,
+        `${await groupRows('Cortadas')} | ${await groupRows('Você disse')}`)
+    }
+
+    // "Tentar de novo" da lista some: o foco vai para o título dela
+    for (const again of [twice, enterTwice]) {
+      reset()
+      listFail = true
+      await open('#/vagas/novas')
+      await until(`document.querySelector('.queue [role="alert"] button')`)
+      slow = 300
+      await again(el('.queue [role="alert"] button'))
+      const during = await focus()
+      await until(`document.querySelectorAll('.queue .group').length === 6`)
+      await sleep(100)
+      const after = await focus()
+      check(during === 'lista' && after === 'lista' && (await where()) === (wide ? '#/vagas/novas/n1' : '#/vagas/novas'),
+        `${at}: "Tentar de novo" da lista leva o foco ao título dela`, `${during} | ${after} | ${await where()}`)
+    }
+
+    // "Tentar de novo" da vaga some: o foco não cai no body e vai para o título dela
     reset()
-    await show('n3')
-    await settled()
-    await press('Não serve')
-    await opened('Vaga 4')
-    await until(`document.querySelector('.toast .undo')`)
-    check((await read('.toast')).startsWith('Não serve mais') && await tab().then((t) => !wide || t === 'Novas 13'), `${at}: aviso "Não serve mais"`, await read('.toast'))
-    await press('Desfazer')
-    await opened('Vaga 3')
-    await until(`document.activeElement === document.querySelector('.read h1')`)
-    const where = wide ? '' : await read('.dhead .pos')
-    if (!wide) { await run(`document.querySelector('.back').click()`); await until(`document.querySelector('[data-row="n3"]')`) }
-    check((await groupRows(FIRST)).slice(0, 5).join() === 'n1,n2,n3,n4,n5' && await tab() === 'Novas 14' && (wide || where === '3 de 14')
-      && calls.join() === 'POST /collected/n3/dismiss,POST /collected/n3/undo', `tela-novas/T3 ${at}: "Desfazer" devolve a vaga à mesma posição`, `${(await groupRows(FIRST)).join()} | ${where} | ${calls.join()}`)
+    itemFail = true
+    await open('#/vagas/novas/n1')
+    await until(`document.querySelector('.read [role="alert"] button')`)
+    slowItem = 300
+    await twice(el('.read [role="alert"] button'))
+    const pending = await focus()
+    await opened('Vaga 1')
+    await sleep(100)
+    check(pending !== 'body' && await focus() === 'vaga' && calls.length === 0 && await where() === '#/vagas/novas/n1',
+      `${at}: "Tentar de novo" da vaga leva o foco ao título dela`, `${pending} | ${await focus()} | ${await where()}`)
 
     // T4
     reset()
