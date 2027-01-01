@@ -72,6 +72,7 @@ async function api(req, url, send) {
     // como o hub: apagar pede login de menos de 10 minutos; desativar, não
     if (oldLogin && req.method === 'DELETE') return send(403, { error: 'entre de novo para confirmar esta ação', code: 'mfa_recente' })
     if (refuse) return send(500, { error: 'não deu para mudar a página' })
+    if (!sources.some((s) => s.id === id)) return send(404, { error: 'não encontrada' })
     if (req.method === 'DELETE') {
       sources = sources.filter((s) => s.id !== id)
       return send(200, {})
@@ -383,6 +384,19 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await swap()
     check((await toast()) === 'A página nova foi salva, mas a antiga continua ativa: use “Remover” no menu dela.' && (await text('aurora-um')).includes('Lida hoje') && await run(`!${box}`),
       `${size}: se nem desativar der, a tela diz que a antiga continua e como resolver`, await toast())
+
+    // a antiga já tinha saído por outro lado: não há o que continue ativo
+    reset()
+    await open('#/empresas/c-aurora')
+    await until(`!!${line('aurora-um')}`)
+    calls = []
+    await press('aurora-um', 'Trocar o endereço')
+    await until(`!!${box}`)
+    await test('https://example.com/ok', 'Achei 12 vagas')
+    sources = sources.filter((s) => s.id !== 'aurora-um')
+    await tap('Adicionar')
+    await until(`!!document.querySelector('.toast').innerText`)
+    check((await toast()) === 'Endereço trocado.', `${size}: se a antiga já não existe, a troca está feita`, await toast())
 
     // endereço que falhou no teste: só promete nova leitura de empresa acompanhada
     reset()

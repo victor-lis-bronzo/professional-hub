@@ -151,7 +151,8 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
       try {
         await call('PATCH', `/sources/${id}`, { active: false })
         return 'Endereço trocado: a página antiga ficou desativada, e dá para apagá-la em “Remover”.'
-      } catch {
+      } catch (e) {
+        if ((e as { status?: number }).status === 404) return 'Endereço trocado.' // já tinha saído
         return 'A página nova foi salva, mas a antiga continua ativa: use “Remover” no menu dela.'
       }
     }
