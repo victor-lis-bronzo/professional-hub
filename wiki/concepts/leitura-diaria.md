@@ -27,10 +27,20 @@ Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
 - As leituras de um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". O dia vai das 6h de São Paulo às 6h seguintes.
-- Reler uma página no mesmo dia não soma de novo: ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
+- Enquanto a página continua cadastrada, relê-la no mesmo dia não soma de novo (removida e cadastrada outra vez, conta como outra): ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
 - Uma falha depois de uma leitura boa mantém os números e marca a página com problema.
-- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas, e um endereço repetido na mesma página conta como lida e já vista.
+- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida, pelo endereço ou por ser a mesma em outro ([A mesma vaga em outro endereço](#a-mesma-vaga-em-outro-endereço)), conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas, e um endereço repetido na mesma página conta como lida e já vista.
 - Os números contam o que aconteceu na leitura: trazer de volta, decidir ou remover a página não os muda. A trazida de volta é contada à parte.
+
+## A mesma vaga em outro endereço
+Construído na peça 2.11 do [[plano-da-busca]] (issue #210, [[br-052-mesma-vaga-aparece-uma-vez]]).
+
+- É a mesma vaga quando título, empresa e lugar batem, sem contar maiúsculas, acentos e pontuação ("C++" e "C#" continuam diferentes). O texto do anúncio não entra: duas aberturas com o mesmo título na mesma cidade contam como uma. A empresa é a da página, ou outra de mesmo nome.
+- O hub compara com as vagas do mesmo dono em qualquer situação: novas, cortadas, dispensadas, à espera de reavaliação e registradas, também as da lixeira. Vagas que já estavam no hub não são juntadas.
+- Lugar é a cidade ou região, sem o país; a UF só separa quando os dois dizem UFs diferentes. Duas remotas sem cidade são do mesmo lugar. O "remoto" dito só no texto do anúncio não conta.
+- Na dúvida, as duas aparecem ([[br-006-repeticao-so-avisa]]): sem cidade (vazio, só o país ou só a UF), quando não são as duas remotas; com o local escrito de outro jeito ("Recife" e "Grande Recife"), remota e não remota, ou híbrida e presencial.
+- Vista primeiro em um site de vagas e depois na página da empresa, a vaga passa a ter o endereço da página da empresa, também na registrada. Situação, decisão, notas, título, texto e ficha continuam.
+- O registro pelo agente não muda: ele grava e só avisa.
 
 ## Como o hub faz
 - O coletor acorda a cada 15 minutos, então a leitura das 6h começa entre 6h00 e 6h15.

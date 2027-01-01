@@ -74,8 +74,8 @@ func (r *Repo) UnknownURLs(ctx context.Context, urls []string) (out []string, er
 }
 
 // RecordCollection guarda, de uma vez só, as vagas novas de uma leitura e a situação da
-// fonte. count é quantas vagas a fonte publicou, já conhecidas ou não. A leitura entra na
-// busca do dia (BR-049).
+// fonte. count é quantas vagas a fonte publicou, já conhecidas ou não. A mesma vaga em outro
+// endereço não entra de novo (BR-052). A leitura entra na busca do dia (BR-049).
 func (r *Repo) RecordCollection(ctx context.Context, sourceID string, count int, jobs []CollectedJob) error {
 	return r.recordCollection(ctx, sourceID, count, jobs, "", func(q querier, src CompanySource) error {
 		return r.saveSourceCheck(ctx, q, src, true, count, "")
@@ -102,10 +102,30 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 		}
 		now := r.ts()
 		read := pageReading{count: count, problem: problem}
+		var known listings
+		if len(jobs) > 0 {
+			if known, e = r.companyListings(ctx, q, src); e != nil {
+				return e
+			}
+		}
 		for _, j := range jobs {
 			key, e := norm.URLKey(j.URL)
 			if e != nil {
 				return invalid("endereço da vaga: %v", e)
+			}
+			// a mesma vaga em outro endereço não entra de novo: conta como já vista (BR-052)
+			if same := known.match(j); same != nil {
+				var taken bool
+				if e := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ?1 AND url_key = ?2)
+					OR EXISTS (SELECT 1 FROM found_jobs WHERE owner_id = ?1 AND url_key = ?2)`, r.owner, key).Scan(&taken); e != nil {
+					return e
+				}
+				if !taken && norm.IsJobBoard(same.url) && !norm.IsJobBoard(j.URL) {
+					if e := r.keepCompanyPage(ctx, q, src, same, j, key); e != nil {
+						return e
+					}
+				}
+				continue
 			}
 			state := FoundNew
 			if j.Reason != "" {
@@ -127,6 +147,7 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 				return e
 			} else if n > 0 {
 				read.inserted = append(read.inserted, id)
+				known.add(j.Title, &listing{id: id, url: norm.Text(j.URL), place: vacancyPlace(j.Location, j.Facts)})
 			}
 		}
 		if e := r.recordSearch(ctx, q, src, read); e != nil {

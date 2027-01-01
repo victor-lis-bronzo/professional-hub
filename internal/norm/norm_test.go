@@ -132,3 +132,26 @@ func TestCompanySite(t *testing.T) {
 		t.Errorf("PublishAddress do LinkedIn = %q", got)
 	}
 }
+
+func TestMesmoLugar(t *testing.T) {
+	for name, tc := range map[string]struct {
+		a, b, modeA, modeB string
+		same               bool
+	}{
+		"remota sem local e remota no Brasil": {"", "Remote - Brazil", "Remote", "", true},
+		"cidade com e sem país":               {"Recife, Brasil", "Recife", "", "", true},
+		"ordem dos locais":                    {"Recife; Natal", "Natal; Recife", "", "", true},
+		"cidades diferentes":                  {"São Paulo", "Recife", "", "", false},
+		"só a UF":                             {"SP", "SP", "", "", false},
+		"UF dita em um só":                    {"Recife, PE", "Recife - Brasil", "", "", true},
+		"UFs diferentes":                      {"Santa Maria, RS", "Santa Maria, DF", "", "", false},
+		"nada":                                {"", "", "", "", false},
+		"remota e presencial":                 {"Recife", "Recife", "Remote", "On-site", false},
+		"híbrida e presencial":                {"Recife", "Recife", "Hybrid", "Presencial", false},
+		"híbrida sem cidade":                  {"", "", "Hybrid", "Hybrid", false},
+	} {
+		if got := SamePlace(PlaceOf(tc.a, tc.modeA), PlaceOf(tc.b, tc.modeB)); got != tc.same {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

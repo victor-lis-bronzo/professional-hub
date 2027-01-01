@@ -58,7 +58,7 @@ Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fi
 | `virou_vaga` | Já está em `jobs`. Com `found_via = coletor`, salvo quando o agente a registrou pelo endereço, com outra origem | agente, ao registrar; usuário, ao liberar em Reavaliar |
 | `dispensada` | Descartada antes de virar vaga | agente, com motivo; usuário |
 
-O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
+O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. A mesma vaga em outro endereço também não entra; se a conhecida é de um site de vagas e a nova é da página da empresa, o endereço dela, em `found_jobs` e em `jobs`, passa a ser o da página da empresa ([[br-052-mesma-vaga-aparece-uma-vez]], [[leitura-diaria]]). Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
 
 ## Andamento do currículo (2026-12-31)
 Uma linha por vaga em `resume_progress`: estado (`fazendo`, `nao_deu_certo`, `anuncio_fora_do_ar`), motivo, começo e último aviso. `parou` é calculado. A linha some quando a candidatura é registrada e junto com a vaga apagada de vez ([[br-046-curriculo-que-nao-terminou-aparece-com-motivo]], [[integracoes-e-mcp]]).

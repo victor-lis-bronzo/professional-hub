@@ -23,10 +23,12 @@ Especificação: [[br-052-mesma-vaga-aparece-uma-vez]].
 - [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-052/E1`: Dado que o hub já leu "Desenvolvedor Júnior", da Empresa Exemplo, remota, quando ele acha a mesma vaga em outro endereço, com o mesmo título, empresa e lugar, então ela conta como já vista.
-- `BR-052/E2`: Dado que a Empresa Exemplo tem "Desenvolvedor Júnior" em São Paulo e em Recife, quando o hub lê as duas, então as duas aparecem.
-- `BR-052/E3`: Dado que a vaga está na página da empresa e em um site de vagas, quando o hub lê os dois, então fica a da página da empresa.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-052/E1` | internal/store/repeated_test.go | green | |
+| `BR-052/E2` | internal/store/repeated_test.go | green | |
+| `BR-052/E3` | internal/store/repeated_test.go | green | O coletor ainda não lê sites de vagas: o teste grava a leitura do site direto na camada de dados |
 
 ## Arquivos previstos
 - `internal/store/collection.go` (`UnknownURLs`, `RecordCollection`)
