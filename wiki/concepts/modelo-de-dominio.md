@@ -80,6 +80,9 @@ O texto do anúncio de uma vaga que o hub cortou é apagado 90 dias depois do co
 ## Aplicar as escolhas às já lidas (2026-12-31)
 Migração 0034. `found_jobs` ganha `brought_back_at` (quando o usuário devolveu a cortada às novas; ela não é cortada de novo), `cut_at` (quando o hub cortou uma vaga que já tinha sido lida) e `posting` (JSON com o que a plataforma informou em campo próprio: locais, país, forma de trabalho e contrato). A migração marca em `brought_back_at` as novas coletadas que já tinham mudado depois de lidas; vagas lidas antes dela ficam sem `posting`, e o filtro usa a ficha ([[criterios-de-corte]]).
 
+## Resumo da vaga nova (2026-12-31)
+Migração 0035. `found_jobs` ganha `summary` (JSON do resumo montado por regra quando a vaga é lida; vazio nas lidas antes, que o ganham na hora de mostrar). A ordem e o motivo não são guardados: saem, a cada pedido, das escolhas, do Perfil e da data ([[resumo-e-ordem-das-novas]]).
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
 

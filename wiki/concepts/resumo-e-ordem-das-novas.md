@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra.
 
-Ainda não construído: peça 2.8 do [[plano-da-busca]].
+No servidor desde a peça 2.8 do [[plano-da-busca]]. A tela que mostra o resumo e o motivo é a [[tela-novas]], ainda não construída, e a marca de interesse também não existe ainda.
 
 ## Regras
 **Resumo**, até 2.000 caracteres, só com palavras do anúncio:
@@ -31,6 +31,16 @@ Ainda não construído: peça 2.8 do [[plano-da-busca]].
 2. Pontos: nível marcado escrito no anúncio 3; remoto 2, híbrido em cidade aceita 1; contrato marcado escrito 1; cada tecnologia do Perfil citada 1, até 3. Empate: a mais recente primeiro.
 3. De cada 10 posições, a 5ª e a 10ª são das vagas que esperam há mais tempo.
 4. O motivo mostrado é o que mais pontuou: "Júnior e remoto", "Usa Go" ou, nas posições 5 e 10, "Esperando há 8 dias".
+
+## Como está no hub
+Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`, `shortened`), guardado quando ela é lida. A vaga lida antes disso ganha o resumo na hora de mostrar. Cada vaga nova leva ainda `order` (`position`, `reason`) em `GET /collected` e em `consultar_coletadas`, na mesma ordem; a resposta de uma vaga só não traz `order`.
+
+- **Partes:** valem as frases sob um título conhecido ("Requisitos", "Benefícios", "What we offer" e parecidos), em português ou inglês. Outro título encerra a parte. "Diferenciais" e responsabilidades ficam de fora. Uma linha com mais de 400 caracteres é partida em frases, e a frase que ainda passa disso é cortada com "…".
+- **Texto inteiro:** com `split` falso, o resumo não repete o anúncio: o texto inteiro é o `description` da vaga.
+- **Não informa:** `missing` usa `modalidade`, `contrato`, `nivel`, `jornada`, `salario`, `lugar` e `data`. Como na ficha, inclui o fato que o anúncio diz de duas formas diferentes.
+- **Tecnologias do Perfil:** as da lista fixa da ficha citadas em qualquer item do Perfil, menos os das regras de publicação.
+- **Motivo:** nível e modalidade juntos ("Júnior e remoto"); sem nível, as tecnologias ("Usa Go") se pontuam ao menos o mesmo que a modalidade; depois a modalidade e o contrato. Sem pontos, o motivo é vazio. Nas posições 5, 10, 15 e assim por diante, é a espera ("Esperando há 8 dias"; no primeiro dia, "Esperando desde hoje").
+- **Mais recente:** a que o hub leu por último.
 
 ## Testes esperados
 - T1: Dado um anúncio com partes de requisitos e benefícios, quando o hub monta o resumo, então cada parte traz as frases do anúncio, sem reescrever.

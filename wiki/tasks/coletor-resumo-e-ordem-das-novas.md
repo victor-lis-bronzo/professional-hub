@@ -23,13 +23,17 @@ Especificação: [[resumo-e-ordem-das-novas]].
 - [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `resumo-e-ordem-das-novas/T1`: Dado um anúncio com partes de requisitos e benefícios, quando o hub monta o resumo, então cada parte traz as frases do anúncio, sem reescrever.
-- `resumo-e-ordem-das-novas/T2`: Dado um anúncio em um parágrafo só, quando o hub monta o resumo, então ele diz que não conseguiu separar e traz o texto inteiro.
-- `resumo-e-ordem-das-novas/T3`: Dado um anúncio que não fala de salário, quando o hub monta o resumo, então salário aparece em "não informa", e não some calado.
-- `resumo-e-ordem-das-novas/T4`: Dado um anúncio de 9.000 caracteres, quando o hub monta o resumo, então ele tem no máximo 2.000 e avisa que foi encurtado.
-- `resumo-e-ordem-das-novas/T5`: Dadas 20 vagas novas, quando o hub ordena, então as posições 5, 10, 15 e 20 são das que esperam há mais tempo, com esse motivo.
-- `resumo-e-ordem-das-novas/T6`: Dadas duas vagas com os mesmos pontos, quando o hub ordena, então a mais recente vem antes.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `resumo-e-ordem-das-novas/T1` | internal/collector/summary_test.go | green | |
+| `resumo-e-ordem-das-novas/T2` | internal/collector/summary_test.go | green | |
+| `resumo-e-ordem-das-novas/T3` | internal/collector/summary_test.go | green | |
+| `resumo-e-ordem-das-novas/T4` | internal/collector/summary_test.go | green | |
+| `resumo-e-ordem-das-novas/T5` | internal/collector/order_test.go | green | |
+| `resumo-e-ordem-das-novas/T6` | internal/collector/order_test.go | green | |
+
+Os dados de cada dono são conferidos em `internal/collector/order_test.go`.
 
 ## Arquivos previstos
 - `internal/collector/summary.go` (new)
