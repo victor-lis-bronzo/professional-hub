@@ -1,7 +1,7 @@
 ---
 title: "Interesse, e vagas que o Claude acha que não servem"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 218
