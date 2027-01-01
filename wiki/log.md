@@ -592,3 +592,6 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-cortadas
 - Entregue [[ui-cortadas]] (#222, PR #265, cycle 1, ci_retries 0): Ver as vagas cortadas e trazer uma de volta. Wiki delta: [[tela-buscas]] [[tela-cortadas]] [[tela-novas]] [[tela-acompanhadas]] [[tela-nomes-e-enderecos]] [[integracoes-e-mcp]] [[leitura-diaria]] [[modelo-de-dominio]]. UI: pass.
+
+## [2027-01-01] orchestrate | mcp-varrida-nas-empresas
+- Entregue [[mcp-varrida-nas-empresas]] (#228, PR #266, cycle 2, ci_retries 0): "Dá uma varrida nas empresas" e adicionar uma empresa citada. Wiki delta: [[integracoes-e-mcp]] [[modelo-de-dominio]] [[req-012-descobrir-e-acompanhar-empresas]]. UI: pass.

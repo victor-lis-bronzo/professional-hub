@@ -26,6 +26,8 @@ common[2] = job('n3', 'Vaga 3', 'Empresa Aurora', {
 })
 const published = { ...facts, published_at: fact(old(2), 'campo') }
 common[0] = job('n1', 'Vaga 1', 'Porto Névoa', { summary: summary({ facts: published }), facts: published })
+// achada pelo Claude em uma varrida: tem ficha, como as do hub
+common[3] = job('n4', 'Vaga 4', 'Porto Névoa', { found_by: 'claude', order: { position: 4, reason: 'Júnior e remoto' } })
 const seed = [
   job('i1', 'Vaga com interesse 1', 'Loja Pitanga', { interest: true }), job('i2', 'Vaga com interesse 2', 'Oficina Lume', { interest: true }),
   ...common,
@@ -152,6 +154,10 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
     await press('Ver o texto do anúncio')
     await until(`document.querySelector('.read').innerText.includes('Fim do anúncio')`)
     check(await fits() && !banned.test(await run(`document.body.innerText`)), `${at}: a vaga não vaza para o lado nem usa palavra proibida`)
+
+    await show('n4')
+    const swept = await read('.read')
+    check(swept.includes('Porto Névoa. O Claude achou hoje') && !swept.includes('O hub achou'), `${at}: a vaga da varrida diz que o Claude a achou`, swept)
 
     // T5
     await show('n2')

@@ -90,7 +90,7 @@ updated: 2026-12-31
 - [[req-009-so-enviar-curriculo-revisado]] — Só enviar um currículo que passou pela revisão de ATS · REQ-009 · prioridade: must · status: active
 - [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei · REQ-010 · prioridade: must · status: active
 - [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião · REQ-011 · prioridade: must · status: active
-- [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas · REQ-012 · prioridade: must · status: draft
+- [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas · REQ-012 · prioridade: must · status: active
 
 ## Entidades
 - [[dossie-linkedin-skill]] — Repo privado com os fatos profissionais; origem e destino do perfil do hub · fontes: 2
@@ -263,7 +263,7 @@ updated: 2026-12-31
 - [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225
 - [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226
 - [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: planned · issue: #227
-- [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: planned · issue: #228
+- [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

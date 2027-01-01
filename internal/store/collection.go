@@ -103,55 +103,9 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 		if e != nil {
 			return e
 		}
-		now := r.ts()
 		read := pageReading{count: count, problem: problem}
-		var known listings
-		if len(jobs) > 0 {
-			if known, e = r.companyListings(ctx, q, src); e != nil {
-				return e
-			}
-		}
-		for _, j := range jobs {
-			key, e := norm.URLKey(j.URL)
-			if e != nil {
-				return invalid("endereço da vaga: %v", e)
-			}
-			// a mesma vaga em outro endereço não entra de novo: conta como já vista (BR-052)
-			if same := known.match(j); same != nil {
-				var taken bool
-				if e := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ?1 AND url_key = ?2)
-					OR EXISTS (SELECT 1 FROM found_jobs WHERE owner_id = ?1 AND url_key = ?2)`, r.owner, key).Scan(&taken); e != nil {
-					return e
-				}
-				if !taken && norm.IsJobBoard(same.url) && !norm.IsJobBoard(j.URL) {
-					if e := r.keepCompanyPage(ctx, q, src, same, j, key); e != nil {
-						return e
-					}
-				}
-				continue
-			}
-			state := FoundNew
-			if j.Reason != "" {
-				state = FoundFiltered
-			}
-			// o agente pode ter registrado a mesma vaga durante a leitura
-			id := r.newID()
-			res, e := q.ExecContext(ctx, `INSERT INTO found_jobs
-				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, summary, posting, created_at, updated_at)
-				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
-				WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
-				ON CONFLICT (owner_id, url_key) DO NOTHING`,
-				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Summary, j.Posting, now, now,
-				r.owner, key)
-			if e != nil {
-				return e
-			}
-			if n, e := res.RowsAffected(); e != nil {
-				return e
-			} else if n > 0 {
-				read.inserted = append(read.inserted, id)
-				known.add(j.Title, &listing{id: id, url: norm.Text(j.URL), place: vacancyPlace(j.Location, j.Facts, j.Posting, j.Reason)})
-			}
+		if read.inserted, e = r.insertRead(ctx, q, src, jobs, ""); e != nil {
+			return e
 		}
 		if e := r.recordSearch(ctx, q, src, read); e != nil {
 			return e
@@ -161,6 +115,63 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 		}
 		return r.markCollected(ctx, q, src.ID, problem != "")
 	})
+}
+
+// insertRead guarda as vagas de uma leitura que o hub ainda não tem e devolve os ids delas.
+// foundBy diz quem leu: vazio, o hub; FoundByClaude, o agente na varrida.
+func (r *Repo) insertRead(ctx context.Context, q querier, src CompanySource, jobs []CollectedJob, foundBy string) ([]string, error) {
+	var e error
+	now := r.ts()
+	var inserted []string
+	var known listings
+	if len(jobs) > 0 {
+		if known, e = r.companyListings(ctx, q, src); e != nil {
+			return nil, e
+		}
+	}
+	for _, j := range jobs {
+		key, e := norm.URLKey(j.URL)
+		if e != nil {
+			return nil, invalid("endereço da vaga: %v", e)
+		}
+		// a mesma vaga em outro endereço não entra de novo: conta como já vista (BR-052)
+		if same := known.match(j); same != nil {
+			var taken bool
+			if e := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ?1 AND url_key = ?2)
+				OR EXISTS (SELECT 1 FROM found_jobs WHERE owner_id = ?1 AND url_key = ?2)`, r.owner, key).Scan(&taken); e != nil {
+				return nil, e
+			}
+			if !taken && norm.IsJobBoard(same.url) && !norm.IsJobBoard(j.URL) {
+				if e := r.keepCompanyPage(ctx, q, src, same, j, key); e != nil {
+					return nil, e
+				}
+			}
+			continue
+		}
+		state := FoundNew
+		if j.Reason != "" {
+			state = FoundFiltered
+		}
+		// o agente pode ter registrado a mesma vaga durante a leitura
+		id := r.newID()
+		res, e := q.ExecContext(ctx, `INSERT INTO found_jobs
+			(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, summary, posting, found_by, created_at, updated_at)
+			SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+			WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
+			ON CONFLICT (owner_id, url_key) DO NOTHING`,
+			id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Summary, j.Posting, foundBy, now, now,
+			r.owner, key)
+		if e != nil {
+			return nil, e
+		}
+		if n, e := res.RowsAffected(); e != nil {
+			return nil, e
+		} else if n > 0 {
+			inserted = append(inserted, id)
+			known.add(j.Title, &listing{id: id, url: norm.Text(j.URL), place: vacancyPlace(j.Location, j.Facts, j.Posting, j.Reason)})
+		}
+	}
+	return inserted, nil
 }
 
 // RecordCollectionError guarda a falha de uma leitura do coletor, na fonte e na busca do dia.
@@ -551,7 +562,7 @@ func (r *Repo) fromCollected(ctx context.Context, q querier, in *JobInput) (*Job
 	default:
 		return nil, fmt.Errorf("%w: a vaga coletada %s está %q e não pode ser registrada", ErrTransition, f.ID, f.State)
 	}
-	in.Title, in.URL, in.CompanyID, in.FoundVia = f.Title, f.URL, f.CompanyID, FoundViaCollector
+	in.Title, in.URL, in.CompanyID, in.FoundVia = f.Title, f.URL, f.CompanyID, foundVia(f)
 	if f.Location != "" {
 		in.Location = f.Location
 	}

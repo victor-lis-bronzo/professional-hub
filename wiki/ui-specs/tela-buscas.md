@@ -44,7 +44,7 @@ Corte com zero não aparece. Barras são proporcionais ao total. Na varrida, dua
 - **Páginas com problema:** "Ver as N" abre Empresas, em Acompanhadas, onde elas estão em "Precisam de atenção". A lida pela metade só diz "a página tem mais" quando a página anuncia mais do que veio ([[br-051-leitura-incompleta-nao-parece-completa]]).
 - **Em andamento:** enquanto a leitura de hoje roda, a linha e a busca dizem "O hub ainda está lendo", sem dizer que deu errado.
 - **Sem vagas:** a busca que falhou inteira diz "Não consegui ler nenhuma página", sem número.
-- **Varrida:** a tela mostra vagas novas, que abre Novas, e empresas sugeridas, que abre Sugeridas. O hub ainda não grava varridas.
+- **Varrida:** a tela mostra vagas novas, que abre Novas, e empresas sugeridas, que abre Sugeridas.
 - **Conferir cortes:** o convite aparece no topo da lista ([[tela-conferir-cortes]]).
 - **Ainda não existem:** as abas de sites.
 

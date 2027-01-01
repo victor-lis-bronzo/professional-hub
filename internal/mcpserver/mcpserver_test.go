@@ -16,6 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/render"
@@ -40,6 +41,12 @@ type env struct {
 
 func setup(t *testing.T) *env {
 	t.Helper()
+	return setupWith(t, nil)
+}
+
+// setupWith é o setup com um leitor de páginas, que nos testes nunca sai para a rede.
+func setupWith(t *testing.T, col *collector.Runner) *env {
+	t.Helper()
 	d, err := db.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +54,7 @@ func setup(t *testing.T) *env {
 	t.Cleanup(func() { d.Close() })
 	st := store.New(d)
 	h := httpserver.New(httpserver.Options{
-		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st, render.New("typst"), nil),
+		APIToken: "segredo", OwnerID: "dono-1", MCP: New("test", st, render.New("typst"), col, nil),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	})
 	ts := httptest.NewServer(h)
@@ -166,8 +173,8 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
-		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,proximas_vagas,registrar_andamento_curriculo,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,responder_vagas,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_empresas,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
+	want := "adicionar_empresa,ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
+		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,paginas_para_varrer,proximas_vagas,registrar_andamento_curriculo,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_varrida,registrar_verificacao_fonte,responder_duvida_do_perfil,responder_vagas,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_empresas,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -384,7 +391,7 @@ func TestErrosDeNegocioTemMensagemClara(t *testing.T) {
 func TestFalhaDeBancoNaoVazaDetalhes(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	st := store.New(d)
-	m := NewMCP("t", st, nil)
+	m := NewMCP("t", st, nil, nil)
 	ct, stt := mcp.NewInMemoryTransports()
 	ss, _ := m.Connect(ctx, stt, nil)
 	defer ss.Close()
@@ -401,7 +408,7 @@ func TestErroInternoEhMascarado(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	st := store.New(d)
 	d.Close() // banco indisponível
-	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st, nil, nil), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
+	h := httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "o", MCP: New("t", st, nil, nil, nil), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}})
 	ts := httptest.NewServer(h)
 	defer ts.Close()
 	sess, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "1"}, nil).Connect(ctx,

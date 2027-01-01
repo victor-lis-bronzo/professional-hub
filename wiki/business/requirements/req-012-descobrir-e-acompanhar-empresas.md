@@ -3,7 +3,7 @@ title: "Descobrir empresas boas e acompanhar as vagas delas"
 type: requirement
 id: REQ-012
 priority: must
-status: draft
+status: active
 rules: ["[[br-043-falha-de-leitura-fica-visivel]]", "[[br-051-leitura-incompleta-nao-parece-completa]]", "[[br-054-so-o-usuario-escolhe-empresa-sugerida]]", "[[br-055-empresa-recusada-nao-volta]]"]
 tags: [business]
 sources: []
