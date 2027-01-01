@@ -1,7 +1,7 @@
 ---
 title: "Dizer a verdade quando está vazio, carregando, com erro ou pronto"
 type: task
-status: planned
+status: completed
 vertical: "base"
 priority: medium
 github_issue: 227
@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[ui-novas]]", "[[ui-acompanhadas-e-todas]]", "[[ui-sugeridas]]", "[[ui-buscas]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-estados]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Dizer a verdade quando está vazio, carregando, com erro ou pronto
@@ -20,17 +20,19 @@ Peça 3.14 de [[plano-da-busca]], issue #227. A issue tem o passo a passo e o co
 Especificação: [[tela-estados]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
-## Testes esperados
-- `tela-estados/T1`: Dado que a leitura de hoje falhou, quando o usuário abre Novas, então não há número, e a tela diz que o hub vai tentar de novo.
-- `tela-estados/T2`: Dado que 2 empresas não foram lidas por inteiro, quando o usuário abre Novas, então o topo avisa, com a lista ainda visível.
-- `tela-estados/T3`: Dadas 63 vagas novas, quando o usuário abre Novas, então o topo diz quantas esperam há mais de 7 dias.
-- `tela-estados/T4`: Dada uma falha ao carregar qualquer lista, quando o usuário vê a tela, então há a mensagem e "Tentar de novo".
-- `tela-estados/T5`: Dado qualquer aviso com Desfazer, quando um leitor de tela está ligado, então o aviso é lido e o botão é alcançável pelo teclado.
-- `tela-estados/T6`: Dado todas as telas em 390 px, quando o teste mede os alvos, então nenhum tem menos de 44 px e nada passa da largura.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-estados/T1` | `web/checks/estados.mjs` | green | |
+| `tela-estados/T2` | `web/checks/estados.mjs` | green | |
+| `tela-estados/T3` | `web/checks/estados.mjs` | green | |
+| `tela-estados/T4` | `web/checks/estados.mjs` | green | |
+| `tela-estados/T5` | `web/checks/estados.mjs` | green | |
+| `tela-estados/T6` | `web/checks/palavras.mjs` | green | Mede as telas do roteiro de palavras em 390 px, com os grupos abertos |
 
 ## Arquivos previstos
 - `web/src/ui.tsx`

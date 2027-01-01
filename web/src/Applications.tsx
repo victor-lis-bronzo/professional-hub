@@ -4,7 +4,7 @@ import { AtsReview, pending, reviewHint } from './AtsReview'
 import { ApprovedPage, SayPhrase, approvedSince, goneAd } from './Approved'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
-import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
+import { ITEM_TITLE, closeItem, openItem, useCompact, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { PdfPreview, canEmbed } from './PdfPreview'
 import { Process, noteTitle } from './Process'
 import { RatingNotes } from './Ratings'
@@ -75,6 +75,18 @@ function trouble(w: WaitingJob) {
 }
 const nextDate = (a: Application) => { const n = upcoming(a.scheduled ?? []); return n ? toDate(n.happened_at).getTime() : Infinity }
 
+// Os grupos por enviar, em conversa e enviadas, na ordem da lista.
+function ordered(items: Application[]) {
+  return {
+    ready: items.filter((i) => i.status === 'pendente'),
+    interviews: items.filter((i) => talks.includes(i.status)).sort((a, b) => nextDate(a) - nextDate(b)),
+    sent: items.filter((i) => i.status === 'enviada').sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? '')),
+  }
+}
+
+// O endereço ainda é o do item: `openId` guarda o último mesmo depois de sair de Candidaturas.
+const stillAt = (item: string) => window.location.hash === `#/candidaturas/${item}`
+
 // `focusId` é o id de uma candidatura, ou "vaga/ID" para uma vaga aprovada sem currículo.
 export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const jobId = focusId?.startsWith('vaga/') ? focusId.slice(5) : undefined
@@ -113,6 +125,8 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const openId = useRef(appId)
   openId.current = appId
 
+  const compact = useCompact()
+  // devolve o que leu, mesmo que uma carga mais nova já mande na tela
   const load = useCallback(async () => {
     const run = ++loads.current
     try {
@@ -122,10 +136,12 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         // o hub filtra o motivo antes do corte de 100: desistências antigas não somem
         call<{ jobs: Job[] }>('GET', `/jobs?status=descartada&discard_reason=${encodeURIComponent(GAVE_UP)}`),
       ])
-      if (run !== loads.current) return
-      setItems(a.applications); setWaiting([...w.items].reverse()); // a aprovação mais nova primeiro
+      const read = { items: a.applications, waiting: [...w.items].reverse() } // a aprovação mais nova primeiro
+      if (run !== loads.current) return read
+      setItems(read.items); setWaiting(read.waiting)
       setGiven(g.jobs)
       setLoaded(true); setListError(null)
+      return read
     } catch (e) { if (run === loads.current) setListError(e as Error) }
   }, [])
   useEffect(() => { load() }, [load])
@@ -165,9 +181,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   // a prévia fica abaixo do andamento: leva a tela até ela
   useEffect(() => { if (pdf && !pdf.download) preview.current?.scrollIntoView({ block: 'nearest' }) }, [pdf])
 
-  const ready = items.filter((i) => i.status === 'pendente')
-  const interviews = items.filter((i) => talks.includes(i.status)).sort((a, b) => nextDate(a) - nextDate(b))
-  const sent = items.filter((i) => i.status === 'enviada').sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? ''))
+  const { ready, interviews, sent } = ordered(items)
   const over = items.filter((i) => closed.includes(i.status))
   const offers = interviews.filter((i) => i.status === 'oferta').length
   const asking = waiting.filter((w) => !goneAd(w)).length
@@ -195,9 +209,23 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     // tira o aviso anterior, para o novo ter o tempo inteiro dele
     setError(''); setSaid(''); setUndo(undefined)
     try { await call('POST', `/jobs/${id}/discard`, { reason: GAVE_UP }) } catch (e) { setError((e as Error).message); return }
-    await load()
+    const read = await load()
     setUndo({ run: () => bringBack(id) }); setSaid('Você desistiu desta vaga')
-    closeItem('candidaturas')
+    // quem saiu desta vaga enquanto o hub gravava fica onde está
+    if (!stillAt(`vaga/${id}`)) return
+    // a próxima sai do que acabou de ser lido: a lista da tela pode ser a de antes, ou nem ter chegado
+    const now = read ?? { items, waiting }
+    const groups = ordered(now.items)
+    const other = now.waiting.find((w) => w.job_id !== id)
+    const following = groups.ready[0]?.id ?? (other && `vaga/${other.job_id}`) ?? groups.interviews[0]?.id ?? groups.sent[0]?.id
+    // no computador a próxima já abre, com o foco no título dela; no celular volta à lista
+    if (compact || !following) {
+      if (!compact) document.querySelector<HTMLElement>('.queue h1')?.focus()
+      closeItem('candidaturas')
+      return
+    }
+    focusNextRef.current = ITEM_TITLE
+    openItem('candidaturas', following, `vaga/${id}`)
   }
 
   // recarrega o detalhe sem fechar o PDF já compilado
@@ -251,9 +279,12 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   async function advance(id: string) {
     const at = ready.findIndex((i) => i.id === id)
     const rest = ready.filter((i) => i.id !== id)
-    const following = rest[Math.max(at, 0)]?.id ?? rest[0]?.id ?? (waiting[0] && `vaga/${waiting[0].job_id}`)
-    await load()
-    if (openId.current !== id) return
+    const listed = rest[Math.max(at, 0)]?.id ?? rest[0]?.id ?? (waiting[0] && `vaga/${waiting[0].job_id}`)
+    const read = await load()
+    // enviada antes de a lista chegar: a próxima sai do que acabou de ser lido
+    const other = read?.items.find((i) => i.status === 'pendente' && i.id !== id)?.id ?? (read?.waiting[0] && `vaga/${read.waiting[0].job_id}`)
+    const following = at >= 0 ? listed : other
+    if (!stillAt(id)) return
     if (!following) { closeItem('candidaturas'); refresh(id); return }
     focusNextRef.current = ITEM_TITLE
     openItem('candidaturas', following, id)
@@ -461,7 +492,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
         <Head n={loaded ? ready.length : undefined} title={loaded ? 'para enviar' : 'Candidaturas'}
           sub={loaded ? list(rest) : listError ? '' : 'Carregando…'} />
         {!focusId && <Failure text={error} />}
-        <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
+        <LoadFailure error={listError} text="Não foi possível carregar as candidaturas." onRetry={() => { setListError(null); load() }} />
         <Group title="Currículo pronto, falta enviar" count={ready.length}>{ready.map(row)}</Group>
         <Group title="Aprovadas, sem currículo" count={waiting.length}>
           {asking > 0 && <SayPhrase className="only-compact" sub="Leva alguns minutos. Eles aparecem aqui." onCopied={copied} />}

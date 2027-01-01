@@ -77,6 +77,9 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
       broken = [route]
       await open(hash)
       await until(`!!${retry}`)
+      // o que não falhou pode ainda estar carregando ao lado: a foto espera a tela assentar. Se
+      // não assentar no prazo, sai assim mesmo, e a conferência abaixo falha dizendo o que viu
+      await until(`!!${retry} && !${screen}.includes('Carregando')`).catch(() => {})
       const seen = await run(screen)
       check(seen.includes('Não foi possível carregar') && !never.test(seen) && !seen.includes('erro interno'), `${width}: falha em ${name} aparece e não parece vazio`, seen)
       if (width === 390) check(await run(`${retry}.getBoundingClientRect().height >= 44`), `390: "Tentar de novo" de ${name} tem 44 px`)

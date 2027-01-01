@@ -115,14 +115,6 @@ export type WatchlistOverview = {
   companies: WatchlistCompany[]
   totals: WatchlistTotals
 }
-export type FoundVia = '' | 'coletor' | 'watchlist' | 'busca_aberta' | 'manual' | 'candidatura'
-export type CoverageShare = { total: number; percent?: number; below_target: boolean; origins: { found_via: FoundVia; count: number; percent: number }[] }
-export type CoverageProblem = { company_id: string; company_name: string; source_id?: string; status: SourceStatus; error_text?: string; last_checked_at?: string }
-export type Coverage = {
-  sources_ok: number; sources_total: number; registered: CoverageShare; approved: CoverageShare
-  problems: CoverageProblem[]
-  escapes: { job_id: string; title: string; company_name: string; found_via: FoundVia }[]
-}
 export type Company = {
   id: string; name: string; website?: string; notes?: string
   size?: string; size_origin?: string; watched?: boolean
@@ -258,14 +250,14 @@ export type ItemChange = { id: string; action: string; actor: string; title: str
 
 // Busca: uma rodada de leitura do hub, ou um pedido ao Claude (tela-buscas).
 export type SearchItem = {
-  id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string
+  id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string; ended_at: string
   read: number; kept: number; problem: 'few' | 'failed' | null
   running: boolean // a leitura de hoje ainda não acabou
 }
 export type CutKind = 'area' | 'nivel' | 'contrato' | 'lugar'
 export type SearchPage = { source_id: string; company_name: string; url: string; problem: string; reason?: string; read: number; announced?: number }
 export type Search = SearchItem & {
-  ended_at: string; pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
+  pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
   brought_back: Partial<Record<CutKind, number>>; pages_with_problem: SearchPage[]
   claude?: { suggested: number; unfit: number; left_for_later: number }
   suggested_companies?: number // da varrida

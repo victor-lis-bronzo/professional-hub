@@ -45,6 +45,15 @@ export function day(s: string) {
   if (n === 1) return 'ontem'
   return toDate(s).getFullYear() === new Date().getFullYear() ? dayMonth(s) : toDate(s).toLocaleDateString('pt-BR')
 }
+// O dia do hub começa às 6h de São Paulo (9h UTC); a leitura que falhou é tentada de novo às 7h.
+const HOUR = 3600000
+export const dayStart = (t: number) => Math.floor((t - 9 * HOUR) / (24 * HOUR)) * 24 * HOUR + 9 * HOUR
+export const beforeDawn = (now = Date.now()) => now >= dayStart(now) + 18 * HOUR // da meia-noite às 6h
+// Quando o hub tenta de novo a leitura do dia que falhou, dada a hora da última tentativa.
+export function nextTry(last: number, now = Date.now()) {
+  const retry = dayStart(now) + HOUR
+  return beforeDawn(now) ? 'às 6h' : last >= retry ? 'amanhã cedo' : now < retry ? 'às 7h' : 'daqui a pouco'
+}
 // "a", "a e b", "a, b e c".
 export const list = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0] ?? ''
 // A situação como a tela a escreve.
@@ -184,17 +193,36 @@ export function DetailBar({ onBack, position, items }: { onBack: () => void; pos
   )
 }
 
-// Aviso curto do que acabou de acontecer (a próxima vaga já abriu).
-// `stamp` recomeça o prazo quando o mesmo texto volta.
+// O que estava com o foco vai sair da tela: ele vai para o título que está à vista (o da coluna
+// de `from` primeiro) ou, enquanto o item carrega no celular, para a própria área do item. Nunca
+// para um botão: o segundo Enter faria outra coisa. Quem passa `from` continua na tela (é o
+// "Tentar de novo"): a lista não rola, e o erro que voltar fica à vista.
+export function holdFocus(from?: Element) {
+  const own = from?.closest('.queue, .read, .page')?.querySelector<HTMLElement>('h1')
+  const others = ['.read h1', '.queue h1', '.page h1', '.read'].map((s) => document.querySelector<HTMLElement>(s))
+  for (const el of [own, ...others]) {
+    if (!el) continue
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1
+    el.focus({ preventScroll: !!from })
+    if (document.activeElement === el) return
+  }
+}
+
+// Aviso curto do que acabou de acontecer (a próxima vaga já abriu). A região fica sempre na
+// tela, para o leitor de tela ler o que entra nela.
+// `stamp` recomeça o prazo, e lê de novo, quando o mesmo texto volta.
 export function Toast({ text, onEnd, undo, stamp }: { text: string; onEnd: () => void; undo?: () => void; stamp?: number }) {
   const end = useRef(onEnd)
   end.current = onEnd
   useEffect(() => {
     if (!text) return
-    const t = setTimeout(() => end.current(), 6000)
+    const t = setTimeout(() => {
+      if (document.activeElement?.classList.contains('undo')) holdFocus()
+      end.current()
+    }, 6000)
     return () => clearTimeout(t)
   }, [text, stamp])
-  return <div role="status" className="toast">{text && <span>{text}{undo && <button className="undo" onClick={undo}>Desfazer</button>}</span>}</div>
+  return <div role="status" className="toast">{text && <span key={stamp}>{text}{undo && <button className="undo" onClick={() => { holdFocus(); undo() }}>Desfazer</button>}</span>}</div>
 }
 
 export const Failure = ({ text }: { text: string }) => text ? <div role="alert" className="alert err">{text}</div> : null
@@ -204,5 +232,5 @@ export const Failure = ({ text }: { text: string }) => text ? <div role="alert" 
 export function LoadFailure({ error, text = 'Não foi possível carregar.', onRetry }: { error: Error | null; text?: string; onRetry: () => void }) {
   if (!error) return null
   if ((error as { status?: number }).status === 404) return <Failure text="Este item não existe mais." />
-  return <div role="alert" className="alert err">{text} <button className="link" onClick={onRetry}>Tentar de novo</button></div>
+  return <div role="alert" className="alert err">{text}<div><button className="btn" onClick={(e) => { holdFocus(e.currentTarget); onRetry() }}>Tentar de novo</button></div></div>
 }

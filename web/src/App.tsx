@@ -3,7 +3,6 @@ import CriteriaPage from './Criteria'
 import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import CompaniesPage from './Companies'
-import CoveragePage from './Coverage'
 import NewJobsPage from './NewJobs'
 import TokensPage from './Tokens'
 import ProfilePage from './Profile'
@@ -12,7 +11,7 @@ import SearchesPage from './Searches'
 import MorePage from './More'
 import { claimSession, getToken, logout, startLogin } from './api'
 import { address, useCompact } from './nav'
-import { AskHost, Failure, Icon, Mark, type IconName } from './ui'
+import { AskHost, Failure, Icon, Mark, holdFocus, type IconName } from './ui'
 
 type Page = 'jobs' | 'applications' | 'companies' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more' | 'searches'
 const menu: { key: Page; label: string; icon: IconName; desk?: boolean }[] = [
@@ -65,9 +64,10 @@ export default function App() {
     return () => window.removeEventListener('hub-logout', out)
   }, [])
 
-  useEffect(() => {
-    fetch('/healthz').then((r) => setDown(!r.ok)).catch(() => setDown(true))
-  }, [])
+  const health = () => fetch('/healthz').then((r) => r.ok).catch(() => false)
+  useEffect(() => { health().then((ok) => setDown(!ok)) }, [])
+  // o aviso some com o botão: o foco vai para o título
+  const retryServer = () => { health().then((ok) => { if (ok) { holdFocus(); setDown(false) } }) }
 
   // Aplicativo sem emendas: a barra do sistema tem a cor do topo de cada tela.
   const compact = useCompact()
@@ -79,7 +79,7 @@ export default function App() {
     return () => m.removeEventListener('change', on)
   }, [])
   const fresh = page === 'jobs' && focusId === 'novas'
-  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas', 'cobertura'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches'))
+  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches'))
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -107,9 +107,9 @@ export default function App() {
         ))}
       </nav>
       <main className="content">
-        {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} />
-          : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
+        {down && <div role="alert" className="alert err down">O hub não está respondendo. O que já estava na tela continua aqui.<div><button className="btn" onClick={retryServer}>Tentar de novo</button></div></div>}
+        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} />
+          : page === 'more' ? <MorePage onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />
     </div>

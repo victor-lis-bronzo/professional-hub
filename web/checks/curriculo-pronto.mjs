@@ -50,7 +50,10 @@ const posts = []
 async function sceneApi(req, url, send) {
   let body = ''
   for await (const chunk of req) body += chunk
-  if (url.pathname === '/api/applications') return send(200, { applications: scene.apps.map(asApp) })
+  if (url.pathname === '/api/applications') {
+    await new Promise((r) => setTimeout(r, scene.slowList ?? 0))
+    return send(200, { applications: scene.apps.map(asApp) })
+  }
   if (url.pathname === '/api/applications/waiting-resume') return send(200, { items: [] })
   if (scene.watched && url.pathname === '/api/companies/c-aurora') return send(200, { ...company, watched: true })
   if (scene.watched && url.pathname === '/api/watchlist') return send(200, { companies: [{ id: company.id, sources: [] }] })
@@ -243,6 +246,20 @@ await withPage(router, async ({ cdp, run, until, button, open, check }) => {
     check(posts.at(-1).path === 'pronta/status' && posts.at(-1).status === 'enviada' && await run('location.hash') === '#/candidaturas/corrigir', `tela-curriculo/T6 ${size}: salva e abre a próxima da lista`, JSON.stringify(posts))
     await until(`document.activeElement?.innerText === 'Desenvolvedor Júnior'`)
     check(true, `tela-curriculo/T6 ${size}: o foco vai para o título da próxima`)
+
+    // a lista ainda não chegou quando a pessoa marca como enviada: a próxima abre mesmo assim
+    // a recarga esvazia a lista já lida pela tela
+    await open('#/mais')
+    scene = { ...newScene(), slowList: 1500 }
+    await run('location.reload()')
+    await new Promise((r) => setTimeout(r, 300))
+    await goto('pronta', 'Pessoa Desenvolvedora Back-end')
+    check(!(await run(`!!document.querySelector('.queue .row')`)), `tela-curriculo/T6 ${size}: a lista ainda não chegou`)
+    await run(`${main}.click()`)
+    await until(`!!document.querySelector('dialog[open]')`)
+    await press('Já enviei')
+    await until(`${title} === 'Desenvolvedor de APIs Júnior'`).catch(() => {})
+    check(await run('location.hash') === '#/candidaturas/falta', `tela-curriculo/T6 ${size}: com a lista lenta, abre a próxima`, await run('location.hash'))
   }
 
   // o hub recusa o envio porque algo mudou com a página aberta

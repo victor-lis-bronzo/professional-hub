@@ -607,3 +607,9 @@ type: log
 
 ## [2027-01-01] orchestrate | coletor-horario-da-busca
 - Entregue [[coletor-horario-da-busca]] (#239, PR #270, cycle 1, ci_retries 0): Escolher a que horas o hub busca. Wiki delta: [[busca-a-pedido]] [[leitura-diaria]] [[integracoes-e-mcp]] [[modelo-de-dominio]]. UI: na (no screen).
+
+## [2027-01-01] orchestrate | ui-mais-e-limpeza
+- Entregue [[ui-mais-e-limpeza]] (#226, PR #268, cycle 2, ci_retries 0): Terminar Mais e remover as telas substituídas. Wiki delta: [[tela-mais]] [[tela-estados]] [[tela-novas]] [[tela-buscas]] [[tela-nomes-e-enderecos]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-estados-verdadeiros
+- Entregue [[ui-estados-verdadeiros]] (#227, PR #268, cycle 2, ci_retries 0): Dizer a verdade quando está vazio, carregando, com erro ou pronto. Wiki delta: [[tela-mais]] [[tela-estados]] [[tela-novas]] [[tela-buscas]] [[tela-nomes-e-enderecos]] [[integracoes-e-mcp]]. UI: pass.

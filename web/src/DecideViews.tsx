@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
+import { viewTab } from './nav'
 import { toDecide, untouched } from './queue'
 import { call, type CollectedJob, type Job } from './api'
 
-// O que as duas abas de Decidir dividem. A tela de Novas está em NewJobs.tsx; o arquivo sai
-// com as telas antigas (#226).
+// O que as duas abas de Decidir dividem. A tela de Novas está em NewJobs.tsx.
 const SECTION = 'vagas/novas'
 
 export const loadCollected = () => call<{ items?: CollectedJob[] }>('GET', '/collected').then((d) => d.items ?? [])
@@ -25,8 +25,8 @@ export function DecideViews({ view, n }: { view: 'decidir' | 'novas'; n?: number
   const label = (text: string, count?: number) => count ? `${text} ${count}` : text
   return (
     <nav className="views" aria-label="Visões">
-      <a href="#/vagas" aria-current={inCollected ? undefined : 'page'}>{label('Para decidir', inCollected ? other : n)}</a>
-      <a href={`#/${SECTION}`} aria-current={inCollected ? 'page' : undefined}>{label('Novas', inCollected ? n : other)}</a>
+      <a {...viewTab('#/vagas', !inCollected)}>{label('Para decidir', inCollected ? other : n)}</a>
+      <a {...viewTab(`#/${SECTION}`, inCollected)}>{label('Novas', inCollected ? n : other)}</a>
     </nav>
   )
 }

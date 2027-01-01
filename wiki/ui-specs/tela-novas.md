@@ -36,15 +36,15 @@ Grupos, na ordem: Você tem interesse; As que mais combinam primeiro; O título 
 | Linha | empresa, fatos e, em negrito, o motivo da posição |
 | Vaga, em cima do título | `Porto Névoa. O hub achou hoje, 6h10` ou `O Claude achou hoje` |
 | Barra | `Não serve` e `Tenho interesse`; no grupo de interesse, `Tirar da lista` |
-| Avisos | `Marcada com interesse` e `Não serve mais`, com `Desfazer` |
+| Avisos | `Marcada com interesse`, `Não serve mais` e `Voltou para Novas` (de uma cortada), com `Desfazer` |
 
 ## Como está na tela
 - **Grupos:** interesse e "As que mais combinam primeiro" ficam abertos; este mostra 5 linhas e "Mostrar mais N". Os outros começam fechados. Depois dos cinco grupos há um grupo "Cortadas", com "Trazer de volta" ([[br-042-vaga-filtrada-pode-ser-recuperada]]), porque [[tela-cortadas]] só alcança o que uma busca cortou ao ler: a vaga cortada ao mudar os Critérios, e a cortada antes do registro das buscas, só volta por este grupo.
 - **Depois de escolher:** abre a próxima do mesmo grupo; depois da última, a primeira do grupo. Grupo vazio: no computador abre a primeira que espera; no celular volta à lista. "Voltar para Novas" e "Trazer de volta" mantêm a vaga aberta.
-- **Desfazer:** `POST /api/collected/{id}/undo` devolve a vaga como estava antes, também com a marca e o motivo do Claude. "Tirar da lista" não tem aviso. A linha volta para a mesma posição sem esperar a lista nova, e uma segunda volta da mesma escolha é recusada.
+- **Desfazer:** `POST /api/collected/{id}/undo` devolve a vaga como estava antes, também com a marca e o motivo do Claude. "Tirar da lista" não tem aviso. O "Desfazer" de "Trazer de volta" é `POST /api/collected/{id}/recover/undo`. A linha volta para a mesma posição sem esperar a lista nova, e uma segunda volta da mesma escolha é recusada.
 - **Toque repetido:** quando o botão acionado some ou muda de lugar (fechar a vaga, "Mostrar mais", "Ocultar", "Desfazer", "Tentar de novo" e, no celular, abrir uma linha), por 0,6 s o segundo toque no mesmo ponto e o segundo Enter não valem.
 - **Falha no envio:** a mensagem fica na barra, à vista, e a vaga continua.
-- **Vazio:** "Nenhuma vaga nova." com quantas páginas o hub leu e quantas têm problema.
+- **Vazio, topo e leitura que falhou:** como em [[tela-estados]].
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

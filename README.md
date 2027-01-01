@@ -61,8 +61,8 @@ O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o cu
 | ![Lista de empresas e a ficha de uma empresa com notas, vagas e pesquisa](docs/ui/24-empresas.png) | ![Ficha de uma empresa cadastrada sem vaga](docs/ui/26-empresa-sem-vaga.png) |
 | **Páginas de vagas e a chave Acompanhar** | **Acompanhadas, com a página que deu erro** |
 | ![Páginas de vagas de uma empresa e a chave Acompanhar](docs/ui/25-empresa.png) | ![Empresas acompanhadas, com uma página com erro](docs/ui/27-watchlist.png) |
-| **Novas: vagas que o hub leu** | **Alcance da busca** |
-| ![Vaga nova ainda sem nota, com os botões Não serve e Tenho interesse](docs/ui/29-coletadas.png) | ![De onde vieram as vagas registradas e aprovadas nos últimos 30 dias](docs/ui/30-cobertura.png) |
+| **Novas: vagas que o hub leu** | **Buscas: o que foi lido, o que ficou e o que saiu** |
+| ![Vaga nova ainda sem nota, com os botões Não serve e Tenho interesse](docs/ui/29-novas.png) | ![Uma busca, com o caminho das vagas lidas até as que ficaram](docs/ui/30-buscas.png) |
 
 | Currículo pronto, falta enviar |
 |---|
@@ -72,9 +72,9 @@ O agente procura, cadastra e avalia. Aprovar ou descartar uma vaga e enviar o cu
 |---|---|---|
 | ![Empresas no celular](docs/ui/32-celular-empresas.png) | ![Empresa no celular](docs/ui/33-celular-empresa.png) | ![Acompanhadas no celular](docs/ui/34-celular-watchlist.png) |
 
-| Novas no celular | Alcance da busca no celular |
+| Novas no celular | Buscas no celular |
 |---|---|
-| ![Novas no celular](docs/ui/36-celular-coletadas.png) | ![Alcance da busca no celular](docs/ui/37-celular-cobertura.png) |
+| ![Novas no celular](docs/ui/36-celular-novas.png) | ![Uma busca no celular](docs/ui/37-celular-buscas.png) |
 
 | Currículo pronto no celular |
 |---|

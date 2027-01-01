@@ -1,7 +1,7 @@
 import { CompanyWatch } from './Watchlist'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { adRows, SayPhrase, PHRASE } from './Approved'
-import { DecideViews, loadCollected } from './Collected'
+import { DecideViews, loadCollected } from './DecideViews'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { call, type CompanyDetail, type Criteria, type Job, type FoundJob, type JobDetail, type Link, type WaitingJob } from './api'
@@ -376,7 +376,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
           sub={!loaded ? (listError ? '' : 'Carregando…') : queue.length === 0 ? 'Você decidiu tudo' : 'O Claude leu e deu nota. Falta você'} />
         <DecideViews view="decidir" n={loaded ? queue.length : undefined} />
         {!focusId && <Failure text={error} />}
-        <LoadFailure error={listError} onRetry={() => { setListError(null); load() }} />
+        <LoadFailure error={listError} text="Não foi possível carregar as vagas." onRetry={() => { setListError(null); load() }} />
         {loaded && !listError && queue.length === 0 && <Done onCopied={() => say('Copiado. Cole no Claude')} />}
         {groups.map((g) => <Group key={g.title} title={g.title} count={g.jobs.length}>{g.jobs.map(row)}</Group>)}
         <Group title="O Claude sugere descartar" count={suggested.length}
@@ -511,7 +511,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
           </div>
         )}
       </div>
-      <Toast key={said.n} text={said.text} onEnd={() => say('')} undo={said.undo ? () => undo(said.undo!) : undefined} />
+      <Toast stamp={said.n} text={said.text} onEnd={() => say('')} undo={said.undo ? () => undo(said.undo!) : undefined} />
     </div>
   )
 }

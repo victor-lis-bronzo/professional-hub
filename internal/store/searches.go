@@ -37,6 +37,7 @@ type SearchItem struct {
 	Kind      string  `json:"kind"`
 	Phrase    string  `json:"phrase"`
 	StartedAt string  `json:"started_at"`
+	EndedAt   string  `json:"ended_at"` // a última leitura juntada a ela
 	Read      int     `json:"read"`
 	Kept      int     `json:"kept"`
 	Problem   *string `json:"problem"`
@@ -52,7 +53,6 @@ type SearchItem struct {
 // Claude não tem cortes: o resultado dela vem em Claude.
 type Search struct {
 	SearchItem
-	EndedAt          string         `json:"ended_at"`
 	Pages            int            `json:"pages"` // páginas de vagas que o hub leu, ou tentou ler
 	Seen             int            `json:"seen"`
 	Cuts             map[string]int `json:"cuts"` // area, nivel, contrato e lugar
@@ -156,13 +156,12 @@ const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
 
 type searchRow struct {
 	SearchItem
-	ended         string
 	state         string
 	pages, failed int
 }
 
 func scanSearch(s rowScanner) (out searchRow, err error) {
-	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed, &out.state, &out.AskedBy)
+	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.EndedAt, &out.Read, &out.Kept, &out.pages, &out.failed, &out.state, &out.AskedBy)
 	return
 }
 
@@ -289,7 +288,7 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 		if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 			return e
 		}
-		out = Search{SearchItem: s.SearchItem, EndedAt: s.ended, Pages: s.pages, Seen: s.Read, BroughtBack: map[string]int{}, PagesWithProblem: []SearchPage{},
+		out = Search{SearchItem: s.SearchItem, Pages: s.pages, Seen: s.Read, BroughtBack: map[string]int{}, PagesWithProblem: []SearchPage{},
 			Cuts: map[string]int{"area": 0, "nivel": 0, "contrato": 0, "lugar": 0}}
 		if s.Kind == SearchClaude {
 			out.Seen, out.Claude = 0, &ClaudeResult{}

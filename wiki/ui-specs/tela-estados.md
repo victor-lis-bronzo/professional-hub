@@ -1,7 +1,7 @@
 ---
 title: "Vazio, carregando, erro e avisos"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação.
 
-Ainda não construído: peça 3.14 do [[plano-da-busca]].
+Construído na peça 3.14 do [[plano-da-busca]] (#227).
 
 ## Telas
 - [Estados](../../docs/design/busca/telas/Estados.png), em [HTML](../../docs/design/busca/html/Estados.html)
@@ -26,6 +26,17 @@ A imagem traz o texto exato de cada estado. Regras:
 - Aviso com `role="status"`, 6 segundos, com "Desfazer" quando a ação tem volta.
 - Depois de decidir, o foco vai para o título do item que abriu.
 - Alvo de toque com 44 px ou mais; botões de decisão com 56 px.
+
+## Como está na tela
+- **A regra do dia de Novas** (`reading()` em `web/src/NewJobs.tsx`): o dia do hub vai das 6h às 6h de São Paulo e valem as páginas ativas, com leitor, de empresa acompanhada, também as nunca lidas. "Nada novo" e "não conseguiu ler" só são ditos quando todas foram lidas no dia do hub; com parte delas, o texto é neutro.
+- **Novas, leitura do dia falhou** (todas as páginas lidas no dia, todas com a leitura do hub falhada e em erro; o erro só na conferência do Claude não conta): topo sem número, "Última leitura boa", o aviso "O hub não conseguiu ler as páginas hoje" e "Ver Buscas". Antes das 7h diz "Vai tentar de novo às 7h."; entre 7h e a segunda tentativa, "daqui a pouco"; depois, "amanhã cedo". Da meia-noite às 6h diz "ontem" e "Vai tentar de novo às 6h.". As vagas de antes continuam na lista.
+- **Topo de Novas:** "N empresas não foram lidas por inteiro" (leitura do hub falhada, pela metade ou vazia sem ser esperado) e "N esperam há mais de 7 dias", juntos quando os dois valem. Com mais de 25 vagas, a frase "Busca vagas para mim" aparece para copiar.
+- **Vazio:** com todas as páginas lidas no dia e nenhuma incompleta, "Nada novo hoje. Amanhã cedo o hub procura de novo." (da meia-noite às 6h, "Nada novo ontem. Hoje cedo..."); nenhuma lida, "Nenhuma vaga nova. Nenhuma página lida ainda."; no resto, "Nenhuma vaga nova.". Enquanto a leitura do hub carrega ou se ela falhar, sem número e sem frase de vazio. Sem empresa acompanhada, o convite de primeiro uso.
+- **Buscas, leitura do dia falhou inteira:** a linha da busca do hub diz "O hub vai tentar de novo às 7h", "daqui a pouco", "amanhã cedo" ou "às 6h", pela mesma regra do aviso de Novas (`nextTry` em `web/src/ui.tsx`). Buscas de dias anteriores e as pedidas ao Claude não prometem nada.
+- **Falha ao carregar:** "Não foi possível carregar" com o nome da lista (vagas, candidaturas, empresas) e o botão "Tentar de novo". Ao repetir, o foco vai para o título (ou para a área do item, no celular), nunca para o corpo da página nem para um botão.
+- **Servidor fora do ar:** o aviso diz que o que estava na tela continua, com "Tentar de novo", em todas as telas, Mais incluída.
+- **Aviso:** a região fica sempre na tela. Se o foco está no "Desfazer" quando ele é acionado ou quando o prazo acaba, o foco vai para um título.
+- **Envio lento:** desistir de uma vaga ou marcar como enviada só abre a próxima se o usuário continua no item.
 
 ## Testes esperados
 - T1: Dado que a leitura de hoje falhou, quando o usuário abre Novas, então não há número, e a tela diz que o hub vai tentar de novo.

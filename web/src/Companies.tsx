@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type Criteria, type Link, type Minimums, type PointKey, type Rules, type SuggestedCompany, type WatchlistCompany, type WatchlistOverview } from './api'
-import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
+import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll, viewTab } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
 import { SourceDialog, holdScreen } from './SourceDialog'
@@ -386,7 +386,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
   // Sem os critérios ou as empresas, faltam as linhas "abaixo do mínimo": diz por quê.
   const partial = followed && !itemId ? null : failed.criteria ?? null
-  const failure = error ? <LoadFailure error={error} onRetry={retry} /> : partial && <LoadFailure error={partial} onRetry={retry}
+  const failure = error ? <LoadFailure error={error} text="Não foi possível carregar as empresas." onRetry={retry} /> : partial && <LoadFailure error={partial} onRetry={retry}
     text="Não foi possível carregar as notas mínimas dos critérios." />
   // no celular, dentro de um item, a fila some: o aviso aparece no item
   const itemFailure = failure && <div className="only-compact">{failure}</div>
@@ -435,9 +435,9 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
 
   const views = (
     <nav className="views" aria-label="Visões">
-      <a href="#/empresas" aria-current={followed ? 'page' : undefined}>Acompanhadas</a>
-      <a href="#/empresas/sugeridas" aria-current={suggesting ? 'page' : undefined}>Sugeridas{suggested.length > 0 && ` ${suggested.length}`}</a>
-      <a href="#/empresas/todas" aria-current={tab === 'todas' ? 'page' : undefined}>Todas</a>
+      <a {...viewTab('#/empresas', followed)}>Acompanhadas</a>
+      <a {...viewTab('#/empresas/sugeridas', suggesting)}>Sugeridas{suggested.length > 0 && ` ${suggested.length}`}</a>
+      <a {...viewTab('#/empresas/todas', tab === 'todas')}>Todas</a>
     </nav>
   )
   const suggestedHead = (
@@ -448,11 +448,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
     />
   )
   const copied = () => say('Frase copiada. Cole no Claude.')
-  // o aviso que some com o foco em "Desfazer" deixa o foco no título
-  const toast = <Toast stamp={said.key} text={said.text} undo={said.undo} onEnd={() => {
-    if (document.activeElement?.classList.contains('undo')) document.querySelector<HTMLElement>('.sugeridas h1, .queue h1')?.focus()
-    say('')
-  }} />
+  const toast = <Toast stamp={said.key} text={said.text} undo={said.undo} onEnd={() => say('')} />
 
   if (suggesting && !itemId) {
     return (

@@ -90,12 +90,3 @@ func (a *API) getWatchlist(w http.ResponseWriter, r *http.Request, repo *store.R
 	}
 	httpserver.WriteJSON(w, http.StatusOK, out)
 }
-
-func (a *API) getCoverage(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	out, err := repo.GetCoverage(r.Context())
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, out)
-}

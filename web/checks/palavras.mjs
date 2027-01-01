@@ -93,12 +93,6 @@ const criteria = [
   { id: 'k2', name: 'Pequena', description: 'Até 50 pessoas.', role: 'tamanho', minimums: {}, shows_first: true, active: false, updated_at: now },
 ]
 const history = [{ ...criteria[0], id: 'h2', action: 'editado', actor: 'agente', at: now, can_undo: true }, { ...criteria[0], id: 'h1', action: 'criado', actor: 'usuario', at: now, minimums: {} }]
-const coverage = {
-  sources_ok: 1, sources_total: 4, registered: { total: 9, percent: 60, below_target: true, origins: ['coletor', 'watchlist', 'busca_aberta', 'manual', 'candidatura', ''].map((found_via) => ({ found_via, count: 1, percent: 10 })) },
-  approved: { total: 0, below_target: false, origins: [] },
-  problems: ['sem_fonte', 'sem_adaptador', 'vazia_suspeita', 'com_erro', 'parcial', 'vencida'].map((status, i) => ({ company_id: 'c' + i, company_name: 'Casa Brisa', status, last_checked_at: now })),
-  escapes: [{ job_id: 'j1', title: 'Desenvolvedora', company_name: 'Empresa Aurora', found_via: 'watchlist' }],
-}
 const profile = {
   categories: [{ id: 'p1', slug: 'projetos', name: 'Projetos', description: 'O que você fez', builtin: false, hidden: false, items: 1 }, { id: 'p2', slug: 'vazia', name: 'Vazia', builtin: false, hidden: true, items: 0 }],
   items: [{ id: 'i1', category_id: 'p1', ref: 'x', title: 'Projeto', body: 'Texto.', status: 'falta_confirmar', visibility: 'interno', origin: 'agente', created_at: now, updated_at: now }],
@@ -112,13 +106,13 @@ const searches = ['hub', 'claude'].map((kind, i) => ({ id: `b${i}`, kind, phrase
 
 let tested // o que o teste de um endereço responde na vez
 let mode = 'full' // full | empty | error | loading
+let over = {} // no T6: o que um estado de Novas troca nas respostas cheias
 let pending = 0
 const held = []
 const asked = new Set() // os estados em que o hub falso recebeu os pedidos da tela
 const empties = {
   '/api/criteria': { criteria: [], rules: { must: [], minimums: {}, by_size: false, first: [], later: [] } },
   '/api/watchlist': { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } },
-  '/api/coverage': { sources_ok: 0, sources_total: 0, registered: { total: 0, origins: [] }, approved: { total: 0, origins: [] }, problems: [], escapes: [] },
   '/api/profile': { categories: [], items: [], questions: [], imports: [] },
   '/api/preferences': preferences,
 }
@@ -130,6 +124,7 @@ function api(req, url, send) {
   if (mode === 'error') return send(500, { error: 'falha no servidor' })
   const path = url.pathname.slice(4), is = (re) => path.match(re)?.[1]
   if (mode === 'empty') return send(200, empties[url.pathname] ?? nothing)
+  if (over[url.pathname]) return send(200, over[url.pathname])
   let id
   if (path === '/jobs') {
     const status = url.searchParams.get('status')
@@ -154,7 +149,6 @@ function api(req, url, send) {
     const barred = (id, state) => found(id, state, { compat_score: 9, fit: { group: 'abaixo', points } })
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
-  if (path === '/coverage') return send(200, coverage)
   if (path === '/searches') return send(200, { items: searches, next: null })
   if ((id = is(/^\/searches\/(\w+)$/))) {
     const s = searches.find((x) => x.id === id)
@@ -183,7 +177,7 @@ await withPage((req, url, send) => {
 }, async ({ cdp, run, until, open, check }) => {
   await cdp('Page.enable')
   // sem permissão de copiar: aparece o texto para copiar à mão, que também é tela
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.erros = []; window.addEventListener('error', (e) => window.erros.push(e.message)); Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('não')) } })` })
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.erros = []; window.addEventListener('error', (e) => window.erros.push(e.message)); Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('não')) } }); const real = window.fetch; window.fetch = (u, o) => (u === '/healthz' && sessionStorage.getItem('hub-fora') ? Promise.reject(new Error('fora')) : real(u, o))` })
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   const seen = new Map() // palavra → onde apareceu primeiro
   let screens = 0
@@ -333,7 +327,6 @@ await withPage((req, url, send) => {
   await press('^Cancelar', 'form')
   await dialog('^Liberar esta vaga', '.bar')
   await go('#/vagas/r3')
-  await go('#/empresas/cobertura')
 
   await go('#/criterio')
   await press('^Editar O que eu quero ver')
@@ -371,7 +364,7 @@ await withPage((req, url, send) => {
   await read('#/acesso (chaves criadas)')
 
   // vazio, erro e carregando
-  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
   const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
   const wrong = [] // telas conferidas fora do estado pedido
   for (const state of ['empty', 'error', 'loading']) {
@@ -397,6 +390,77 @@ await withPage((req, url, send) => {
     }
   }
   check(!wrong.length, 'cada tela vazia, com erro e carregando é conferida no estado pedido', wrong.join('; '))
+  // tela-estados/T6: todas as telas em 390 px, com os grupos abertos: alvos de 44 px e nada passa da largura
+  mode = 'full'
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  const small = new Map() // alvo → a primeira tela em que apareceu
+  const measure = async (where) => {
+    await settle()
+    const { wide, targets } = await run(`(() => {
+      const targets = []
+      for (const e of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
+        // caixa de marcar e de escolher arquivo: quem se toca é o rótulo
+        const box = (e.matches('[type=checkbox], [type=radio], [type=file]') && e.closest('label')) || e
+        const r = box.getBoundingClientRect()
+        if (!e.checkVisibility({ visibilityProperty: true }) || r.width <= 1 || r.height <= 1) continue
+        if (r.width < 43.5 || r.height < 43.5) targets.push(e.tagName + '.' + e.className + ' "' + (e.getAttribute('aria-label') ?? e.textContent.trim().slice(0, 30)) + '" ' + Math.round(r.width) + 'x' + Math.round(r.height))
+      }
+      // caixas de aviso: nenhuma passa da borda, mesmo que a página não role
+      const out = [...document.querySelectorAll('.note, .first, .say, .alert, .btn')].some((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().right > 390.5)
+      return { wide: out || document.documentElement.scrollWidth > 390, targets }
+    })()`)
+    if (wide) small.set('passa da largura: ' + where, where)
+    for (const t of targets) if (!small.has(t)) small.set(t, where)
+  }
+  let measured = 0
+  for (const hash of [...routes, ...items, '#/empresas/sugeridas', '#/empresas/c3', '#/buscas/b0', '#/buscas/b1', '#/vagas/j4', '#/candidaturas/n1', '#/candidaturas/o1', '#/perfil/_duvidas', '#/perfil/_nova']) {
+    await open(hash)
+    await settle()
+    measured++
+    await measure(hash)
+    await run(`document.querySelectorAll('.group .gh button[aria-expanded="false"]').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true })`)
+    await measure(hash + ' (aberto)')
+  }
+  // os estados de Novas e das listas que o modo cheio não desenha
+  const readingOf = (...more) => ({ companies: [{ id: 'c1', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources: more.map((m, i) => source(`e${i}`, 'em_dia', 'greenhouse', { collected_at: new Date().toISOString(), ...m })) }], totals: {} })
+  const failedRead = { status: 'com_erro', collect_failed: true }
+  const none = { items: [] }
+  const many = { items: Array.from({ length: 26 }, (_, i) => found(`f${i + 1}`, 'nova')) }
+  const states = [
+    ['leitura falhada', { '/api/watchlist': readingOf(failedRead) }, '.queue .note'],
+    ['leitura pela metade', { '/api/watchlist': readingOf({ status: 'parcial', collect_failed: true }), '/api/collected': none }, '.queue .empty'],
+    ['primeiro uso', { '/api/watchlist': { companies: [], totals: {} }, '/api/collected': none }, '.queue .first'],
+    ['mais de 25 vagas', { '/api/collected': many }, '.queue .say'],
+  ]
+  for (const [name, answers, shown] of states) {
+    over = answers
+    await open('#/vagas/novas')
+    await until(`!!document.querySelector('${shown}')`)
+    measured++
+    await measure(name)
+  }
+  over = {}
+  mode = 'error'
+  for (const hash of [...routes.filter((r) => r !== '#/mais'), ...items]) {
+    await open(hash)
+    await until(`!!document.querySelector('[role=alert]')`)
+    measured++
+    await measure(hash + ' (falha)')
+  }
+  mode = 'full'
+  for (const hash of ['#/vagas/novas', '#/mais']) {
+    await open(hash)
+    await run(`sessionStorage.setItem('hub-fora', '1'); window.antesDaRecarga = true`)
+    await cdp('Page.reload')
+    await until(`!window.antesDaRecarga && !!document.querySelector('.alert.down')`)
+    measured++
+    await measure(hash + ' (servidor fora do ar)')
+    await run(`sessionStorage.removeItem('hub-fora')`)
+  }
+  check(!small.size && measured > 50, `tela-estados/T6: nenhum alvo com menos de 44 px e nada passa da largura nas ${measured} telas em 390 px`,
+    [...small].map(([what, where]) => `\n  ${what} em ${where}`).join(''))
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+
   mode = 'full'
   await open('#/mais')
   await run(`sessionStorage.removeItem('hub-token'); location.hash = ''; window.antesDaRecarga = true`)
