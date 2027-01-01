@@ -31,6 +31,7 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("POST /criteria/{id}/undo", a.repo(a.undoCriteria))
 	mux.HandleFunc("GET /preferences", a.repo(a.getPreferences))
 	mux.HandleFunc("PUT /preferences", a.repo(a.savePreferences))
+	mux.HandleFunc("POST /preferences/preview", a.repo(a.previewPreferences))
 	mux.HandleFunc("POST /preferences/undo", a.repo(a.undoPreferences))
 	a.profileRoutes(mux)
 	mux.HandleFunc("GET /jobs", a.repo(a.listJobs))
@@ -565,19 +566,51 @@ func (a *API) getPreferences(w http.ResponseWriter, r *http.Request, repo *store
 	httpserver.WriteJSON(w, http.StatusOK, p)
 }
 
-// savePreferences recebe o registro inteiro: grupo ausente conta como sem nenhuma opção.
-func (a *API) savePreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	var in store.PreferencesInput
+// preferencesInput lê as escolhas do corpo; o filtro para as vagas já lidas é o da coleta.
+func preferencesInput(w http.ResponseWriter, r *http.Request) (in store.PreferencesInput, ok bool) {
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&in); err != nil {
 		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return in, false
+	}
+	in.Judge = collector.Recheck
+	return in, true
+}
+
+// savePreferences recebe o registro inteiro: grupo ausente conta como sem nenhuma opção. Com
+// apply_to_read, só grava se a prévia do token ainda valer; senão, 409 com os números de agora.
+func (a *API) savePreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	in, ok := preferencesInput(w, r)
+	if !ok {
 		return
 	}
 	p, err := repo.SavePreferences(r.Context(), in)
+	var stale *store.StaleEffect
+	if errors.As(err, &stale) {
+		httpserver.WriteJSON(w, http.StatusConflict, struct {
+			Error string `json:"error"`
+			store.Effect
+		}{stale.Error(), stale.Effect})
+		return
+	}
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, p)
+}
+
+// previewPreferences conta o efeito das escolhas nas vagas já lidas, sem mudar nada.
+func (a *API) previewPreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	in, ok := preferencesInput(w, r)
+	if !ok {
+		return
+	}
+	effect, err := repo.PreviewPreferences(r.Context(), in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, effect)
 }
 
 func (a *API) undoPreferences(w http.ResponseWriter, r *http.Request, repo *store.Repo) {

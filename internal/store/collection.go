@@ -20,6 +20,7 @@ type CollectedJob struct {
 	Location    string
 	Description string
 	Facts       string
+	Posting     string // o que a plataforma informou em campo próprio, em JSON
 	Reason      string
 	CutKind     string
 	InDoubt     bool
@@ -113,11 +114,11 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 			// o agente pode ter registrado a mesma vaga durante a leitura
 			id := r.newID()
 			res, e := q.ExecContext(ctx, `INSERT INTO found_jobs
-				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, created_at, updated_at)
-				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, posting, created_at, updated_at)
+				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
 				WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
 				ON CONFLICT (owner_id, url_key) DO NOTHING`,
-				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, now, now,
+				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Posting, now, now,
 				r.owner, key)
 			if e != nil {
 				return e
@@ -275,8 +276,10 @@ func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (
 		if cur.State != from {
 			return fmt.Errorf("%w: a vaga nova %s está %s, e só uma %s pode passar para %s", ErrTransition, id, stateName(cur.State), stateName(from), stateName(to))
 		}
-		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
-			to, reason, r.ts(), r.owner, id); e != nil {
+		// quem o usuário devolve às novas não é cortada de novo (BR-050)
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
+			brought_back_at = CASE WHEN ?4 THEN ?3 ELSE brought_back_at END WHERE owner_id = ?5 AND id = ?6`,
+			to, reason, r.ts(), from == FoundFiltered, r.owner, id); e != nil {
 			return e
 		}
 		// a busca continua contando o corte; a volta é contada à parte (BR-049)

@@ -23,10 +23,12 @@ Especificação: [[br-050-mudanca-de-criterio-nao-desfaz-decisao]].
 - [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-050/E1`: Dado que 18 vagas foram cortadas porque Pleno estava desmarcado, quando o usuário marca Pleno e aplica também às já lidas, então as 18 passam para as novas.
-- `BR-050/E2`: Dado que o usuário marcou interesse em uma vaga de nível Pleno, quando ele desmarca Pleno e aplica também às já lidas, então essa vaga continua com interesse.
-- `BR-050/E3`: Dado que 18 vagas foram cortadas pelo nível, quando o usuário marca Pleno e escolhe só daqui em diante, então as 18 continuam cortadas e as próximas de nível Pleno aparecem.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-050/E1` | internal/store/reapply_test.go | green | |
+| `BR-050/E2` | internal/store/reapply_test.go | green | O botão de interesse é a #218; a marca usada é trazer de volta, a que o hub tem hoje |
+| `BR-050/E3` | internal/store/reapply_test.go | green | |
 
 ## Arquivos previstos
 - `internal/store/preferences.go`

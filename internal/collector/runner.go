@@ -185,9 +185,13 @@ func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, re
 		if err != nil {
 			return err
 		}
+		seen, err := json.Marshal(platformFields{p.Locations, p.Country, p.WorkMode, p.Contract})
+		if err != nil {
+			return err
+		}
 		cut, inDoubt := Filter(p, f, prefs)
 		jobs = append(jobs, store.CollectedJob{Title: p.Title, URL: p.URL, Location: f.Location.Value, Description: p.Text,
-			Facts: string(b), Reason: cut.Reason, CutKind: cut.Kind, InDoubt: inDoubt})
+			Facts: string(b), Posting: string(seen), Reason: cut.Reason, CutKind: cut.Kind, InDoubt: inDoubt})
 	}
 	if !reading.Complete {
 		log.Printf("coletor: fonte %s lida pela metade: %s", sourceID, reading.Reason)
