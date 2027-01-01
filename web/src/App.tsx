@@ -78,7 +78,7 @@ export default function App() {
     return () => m.removeEventListener('change', on)
   }, [])
   const fresh = page === 'jobs' && focusId === 'novas'
-  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'cobertura'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo')))
+  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas', 'cobertura'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo')))
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 

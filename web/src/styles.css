@@ -654,6 +654,21 @@ form.read { margin: 0; }
   .criteria .criterion[aria-current] { background: transparent; box-shadow: none; }
 }
 
+/* ---------- empresas sugeridas ---------- */
+.page.sugeridas > .views { align-self: flex-start; margin-inline: var(--pad); }
+.sugeridas > .empty { padding-inline: var(--pad); }
+.sug { border-top: 1px solid var(--line); padding: 22px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.sug h2 a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -6px; color: var(--espresso); }
+.sug h2:focus { outline: none; }
+.sug h2:focus-visible { outline: 2px solid var(--caramel); outline-offset: 2px; }
+.sug p { margin-top: 4px; }
+.tri { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.tri span { font-size: 15px; color: var(--muted); display: inline-flex; align-items: baseline; gap: 8px; }
+.tri b { font: 600 24px/1 var(--serif); color: var(--espresso); }
+.tri b.high { color: var(--caramel); }
+.bar .wide-line { flex: 1 0 100%; }
+@media (max-width: 760px) { .sug .acts .btn { flex: 1; } }
+
 /* ---------- novas ---------- */
 .help.missing { margin-top: 12px; }
 .views + .group { margin-top: 10px; }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
@@ -435,6 +436,11 @@ func (r *Repo) ListCompanySummaries(ctx context.Context) (out []CompanySummary, 
 		if e != nil {
 			return e
 		}
+		hidden, e := r.hiddenCompanies(ctx, q)
+		if e != nil {
+			return e
+		}
+		rows = slices.DeleteFunc(rows, func(c companyRow) bool { return hidden[c.ID] })
 		if len(rows) == 0 {
 			return nil
 		}

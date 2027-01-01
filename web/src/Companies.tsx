@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type Link, type Minimums, type PointKey, type Rules, type WatchlistCompany, type WatchlistOverview } from './api'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type Criteria, type Link, type Minimums, type PointKey, type Rules, type SuggestedCompany, type WatchlistCompany, type WatchlistOverview } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
-import { SourceDialog } from './SourceDialog'
+import { SourceDialog, holdScreen } from './SourceDialog'
+import { SuggestedCards, SuggestedPage, useChoice } from './Suggested'
 import { SourcesSection, WatchlistRow, situation, type Situation } from './Watchlist'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, list, plural, statusText } from './ui'
 
-type Failed = { companies?: Error; watchlist?: Error; criteria?: Error }
+type Failed = { companies?: Error; watchlist?: Error; criteria?: Error; suggested?: Error }
 const emptyWatchlist: WatchlistOverview = {
   companies: [],
   totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 },
@@ -108,7 +109,7 @@ function otherSectorNotes(c: CompanyDetail): CompanyRating[] {
 }
 
 // A aba de onde se veio: a página da empresa é a mesma em qualquer uma, e a fila ao lado é a da última aberta.
-type Tab = 'acompanhadas' | 'todas'
+type Tab = 'acompanhadas' | 'sugeridas' | 'todas'
 let lastTab: Tab | undefined
 
 export default function CompaniesPage({ focusId, section }: { focusId?: string; section?: string }) {
@@ -116,6 +117,8 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const [companyData, setCompanyData] = useState<CompanySummary[] | null>(null)
   const [watchData, setWatchData] = useState<WatchlistOverview | null>(null)
   const [minimums, setMinimums] = useState<Minimums | undefined>()
+  const [sizes, setSizes] = useState<Criteria[]>([])
+  const [suggestedData, setSuggestedData] = useState<SuggestedCompany[] | null>(null)
   const [failed, setFailed] = useState<Failed>({})
   const round = useRef(0) // só a carga mais recente vale
   const [detail, setDetail] = useState<CompanyDetail | null>(null)
@@ -123,20 +126,25 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a empresa outra vez
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
-  const [toast, setToast] = useState('')
+  const [message, setMessage] = useState('')
   const [adding, setAdding] = useState(false) // a caixa "Adicionar empresa" está aberta
   const [researching, setResearching] = useState(false) // envio de link ou anotações em andamento
   const opener = useRef<HTMLElement | null>(null)
-  // "#/empresas" é Acompanhadas e "#/empresas/todas", Todas; o resto é a página de uma empresa.
-  const itemId = focusId === 'todas' ? undefined : focusId
+  // "#/empresas" é Acompanhadas, "/sugeridas" e "/todas" são as outras abas; o resto é a
+  // página de uma empresa.
+  const view = focusId === 'todas' || focusId === 'sugeridas' ? focusId : undefined
+  const itemId = view ? undefined : focusId
   if (!focusId) lastTab = 'acompanhadas'
-  else if (focusId === 'todas') lastTab = 'todas'
+  else if (view) lastTab = view
   // A aba fica no histórico, para o "voltar" devolver a anterior. Aberta direto pelo endereço, é a da empresa.
-  const saved = (focusId && focusId !== 'todas' ? window.history.state?.aba : undefined) as Tab | undefined
+  const saved = (itemId ? window.history.state?.aba : undefined) as Tab | undefined
   if (saved) lastTab = saved
-  const tab: Tab = lastTab ?? (companyData?.some((c) => c.id === itemId && !c.watched) ? 'todas' : 'acompanhadas')
+  const tab: Tab = lastTab ?? (suggestedData?.some((c) => c.id === itemId) ? 'sugeridas'
+    : companyData?.some((c) => c.id === itemId && !c.watched) ? 'todas' : 'acompanhadas')
   const followed = tab === 'acompanhadas'
-  const home = tab === 'todas' ? 'empresas/todas' : 'empresas'
+  const suggesting = tab === 'sugeridas'
+  const home = followed ? 'empresas' : `empresas/${tab}`
+  const suggested = suggestedData ?? []
   const hasItem = !!itemId
   const tabKnown = !!lastTab || !!companyData
   useLayoutEffect(() => {
@@ -151,8 +159,8 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   }, [])
   const companies = companyData ?? [], watchlist = watchData ?? emptyWatchlist
   // o que a visão aberta precisa para aparecer
-  const known = !!(followed ? watchData : companyData)
-  const error = (followed ? failed.watchlist : failed.companies) ?? null
+  const known = !!(followed ? watchData : suggesting ? suggestedData : companyData)
+  const error = (followed ? failed.watchlist : suggesting ? failed.suggested : failed.companies) ?? null
   const loading = !known && !error
   const unsure = !known || !!error // sem carga boa agora, a tela não afirma nem zero nem vazio
   const openId = useRef(focusId)
@@ -162,15 +170,17 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
     const run = ++round.current
     const failures: Failed = {}
     const get = <T,>(key: keyof Failed, path: string) => call<T>('GET', path).catch((e: Error) => { failures[key] = e; return null })
-    const [comp, watch, crit] = await Promise.all([
+    const [comp, watch, crit, sugg] = await Promise.all([
       get<{ companies: CompanySummary[] }>('companies', '/companies'),
       get<WatchlistOverview>('watchlist', '/watchlist'),
-      get<{ rules: Rules }>('criteria', '/criteria'),
+      get<{ rules: Rules; criteria?: Criteria[] }>('criteria', '/criteria'),
+      get<{ companies: SuggestedCompany[] }>('suggested', '/companies/suggested'),
     ])
     if (run !== round.current) return
     if (comp) setCompanyData(comp.companies ?? [])
     if (watch) setWatchData({ companies: watch.companies ?? [], totals: watch.totals ?? emptyWatchlist.totals })
-    if (crit) setMinimums(crit.rules?.minimums)
+    if (crit) { setMinimums(crit.rules?.minimums); setSizes(crit.criteria ?? []) }
+    if (sugg) setSuggestedData(sugg.companies ?? [])
     setFailed(failures)
   }, [])
   const retry = () => { setFailed({}); refreshList() }
@@ -278,7 +288,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   }
   const added = (id: string, msg: string) => {
     setAdding(false)
-    if (msg) setToast(msg)
+    if (msg) setMessage(msg)
     refreshList()
     nextFocus.current = ITEM_TITLE
     if (id === openId.current) focusLater(ITEM_TITLE) // já aberta: o endereço não muda
@@ -287,7 +297,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
 
   const watchedCount = companies.filter((c) => c.watched).length
   const sorted = [...companies].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-  useFirstOpen('empresas', itemId, tab === 'todas' ? sorted[0]?.id : grouped.flatMap((g) => g.companies)[0]?.id)
+  useFirstOpen('empresas', itemId, suggesting ? undefined : tab === 'todas' ? sorted[0]?.id : grouped.flatMap((g) => g.companies)[0]?.id)
 
   const renderRow = (c: CompanySummary) => {
     const need = needLine(c, minimums)
@@ -319,17 +329,60 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const unappliedJobs = (currentDetail?.jobs ?? []).filter((j) => !appJobIds.has(j.id))
   const otherComments = currentDetail ? otherSectorNotes(currentDetail) : []
   const meta = currentDetail ? headerMeta(currentDetail) : ''
-  const nextFocus = useItemFocus(itemId, !!currentDetail, known)
+  const suggestedItem = suggested.find((s) => s.id === itemId)
+  const isSuggested = currentDetail?.suggestion === 'sugerida'
+  const nextFocus = useItemFocus(itemId, !!currentDetail && (!isSuggested || !!suggestedItem), known)
+
+  // Para onde o foco vai quando uma sugestão sai ou volta: nunca para o body.
+  const wanted = useRef('')
+  const seen = useRef('') // a acompanhada aberta, que já esteve na lista
+  const cardFocus = (id?: string) => { wanted.current = id ? `[data-row="${id}"]` : '.sugeridas h1, .queue h1' }
+  const { said, say, problem, choose } = useChoice({
+    list: suggested,
+    remove: (id) => setSuggestedData((l) => (l ?? []).filter((s) => s.id !== id)),
+    restore: (item, index) => setSuggestedData((l) => {
+      const rest = (l ?? []).filter((s) => s.id !== item.id)
+      return [...rest.slice(0, index), item, ...rest.slice(index)]
+    }),
+    refresh: () => { void refreshList() },
+    onChosen: (item, near) => {
+      if (openId.current === item.id) {
+        cardFocus(near?.id)
+        setDetail(null)
+        closeItem('empresas/sugeridas')
+      } else if (openId.current === 'sugeridas') cardFocus(near?.id)
+    },
+    onRestored: (item) => {
+      if (openId.current === 'sugeridas') cardFocus(item.id)
+      // aberta em Acompanhadas, ela sai da lista e a página fecha: o foco fica no título da lista
+      else if (seen.current === item.id && openId.current === item.id) wanted.current = '.queue h1'
+      else if (openId.current === item.id) { nextFocus.current = ITEM_TITLE; setDetail(null); setAttempt((n) => n + 1) }
+      else wanted.current = '.queue h1, .sugeridas h1'
+    },
+  })
+  const closed = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (suggesting && !itemId && closed.current && !wanted.current) wanted.current = `[data-row="${closed.current}"]`
+    closed.current = itemId
+  }, [suggesting, itemId])
+  useLayoutEffect(() => {
+    // espera a tela trocar: com o item ainda aberto, o destino é o da lista
+    if (!wanted.current || (suggesting && itemId)) return
+    const el = document.querySelector<HTMLElement>(wanted.current)
+    if (el) { el.focus(); wanted.current = '' }
+  })
+  // o segundo toque no nome cairia nos botões da página que abriu
+  const openSuggested = (id: string) => { holdScreen(); nextFocus.current = ITEM_TITLE; openItem('empresas', id) }
 
   // O item aberto saiu da lista: volta para ela. Um endereço antigo, que nunca esteve
   // na lista, fica como está, com o aviso e o botão de voltar.
   const listItem = followed ? itemId : undefined
   const listed = watchlist.companies.some((c) => c.id === itemId)
-  const seen = useRef('')
   useEffect(() => {
     if (listItem && listed) seen.current = listItem
     else if (listItem && seen.current === listItem) { seen.current = ''; closeItem('empresas') }
-  }, [listItem, listed])
+    else if (!followed) seen.current = '' // fora de Acompanhadas, ela já não é a da lista
+  }, [listItem, listed, followed])
   const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
   // Sem os critérios ou as empresas, faltam as linhas "abaixo do mínimo": diz por quê.
   const partial = followed && !itemId ? null : failed.criteria ?? null
@@ -339,7 +392,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const itemFailure = failure && <div className="only-compact">{failure}</div>
 
   const handleWatchChanged = (msg?: string) => {
-    if (msg) setToast(msg)
+    if (msg) setMessage(msg)
     if (currentDetail) refreshDetail(currentDetail.id)
     else refreshList()
   }
@@ -374,16 +427,50 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
     call<CompanyDetail>('POST', `/companies/${c.id}/merge`, { other_id: otherId })
       .then((merged) => {
         if (openId.current === c.id) setDetail(merged)
-        setToast(`${otherName} unida a ${c.name}.`)
+        setMessage(`${otherName} unida a ${c.name}.`)
         refreshList()
       })
       .catch((e: Error) => { if (openId.current === c.id) setActionError(e.message) })
   }
 
+  const views = (
+    <nav className="views" aria-label="Visões">
+      <a href="#/empresas" aria-current={followed ? 'page' : undefined}>Acompanhadas</a>
+      <a href="#/empresas/sugeridas" aria-current={suggesting ? 'page' : undefined}>Sugeridas{suggested.length > 0 && ` ${suggested.length}`}</a>
+      <a href="#/empresas/todas" aria-current={tab === 'todas' ? 'page' : undefined}>Todas</a>
+    </nav>
+  )
+  const suggestedHead = (
+    <Head
+      n={unsure ? undefined : suggested.length}
+      title={unsure ? 'Sugeridas' : suggested.length === 1 ? 'empresa sugerida' : 'empresas sugeridas'}
+      sub="O Claude achou. Você escolhe"
+    />
+  )
+  const copied = () => say('Frase copiada. Cole no Claude.')
+  // o aviso que some com o foco em "Desfazer" deixa o foco no título
+  const toast = <Toast stamp={said.key} text={said.text} undo={said.undo} onEnd={() => {
+    if (document.activeElement?.classList.contains('undo')) document.querySelector<HTMLElement>('.sugeridas h1, .queue h1')?.focus()
+    say('')
+  }} />
+
+  if (suggesting && !itemId) {
+    return (
+      <div className="page sugeridas">
+        {suggestedHead}
+        {views}
+        {loading && <p className="empty">Carregando…</p>}
+        {failure && <div className="body">{failure}</div>}
+        {known && <SuggestedCards list={suggested} choose={choose} problem={problem} onOpen={openSuggested} onCopied={copied} />}
+        {toast}
+      </div>
+    )
+  }
+
   return (
     <div className={hasItem ? 'split has-item' : 'split'}>
-      <section className="queue" aria-label={followed ? 'Empresas acompanhadas' : 'Empresas'}>
-        {followed ? (
+      <section className="queue" aria-label={followed ? 'Empresas acompanhadas' : suggesting ? 'Empresas sugeridas' : 'Empresas'}>
+        {suggesting ? suggestedHead : followed ? (
           <Head
             n={unsure ? undefined : watchedCompanies.length}
             title={unsure ? 'Acompanhadas' : watchedCompanies.length === 1 ? 'acompanhada' : 'acompanhadas'}
@@ -396,11 +483,8 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
             sub={unsure ? '' : plural(watchedCount, 'acompanhada', 'acompanhadas')}
           />
         )}
-        <nav className="views" aria-label="Visões">
-          <a href="#/empresas" aria-current={followed ? 'page' : undefined}>Acompanhadas</a>
-          <a href="#/empresas/todas" aria-current={!followed ? 'page' : undefined}>Todas</a>
-        </nav>
-        <div className="adicionar"><button className="ghost" onClick={addCompany}><Icon name="plus" size={18} />Adicionar empresa</button></div>
+        {views}
+        {!suggesting && <div className="adicionar"><button className="ghost" onClick={addCompany}><Icon name="plus" size={18} />Adicionar empresa</button></div>}
         {/* até a tela nova existir, o alcance fica a um toque daqui */}
         {followed && (
           <div className="filtro">
@@ -409,7 +493,14 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
         )}
         {loading && <p className="empty">Carregando…</p>}
         {failure}
-        {known && !followed && (
+        {known && suggesting && suggested.map((s) => (
+          <button key={s.id} data-row={s.id} className="row" aria-current={itemId === s.id ? 'true' : undefined}
+            onClick={() => { if (itemId !== s.id) openItem('empresas', s.id, itemId) }}>
+            <span className="tt">{s.name}</span>
+            <span className="me">{s.reason}</span>
+          </button>
+        ))}
+        {known && tab === 'todas' && (
           companies.length === 0 ? !unsure && (
             <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga ou quando você adiciona uma.</p>
           ) : (
@@ -437,7 +528,11 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
         )}
       </section>
       <div className="read">
-        {currentDetail ? (
+        {currentDetail && isSuggested && suggestedItem ? (
+          <SuggestedPage item={suggestedItem} company={currentDetail} minimums={minimums} size={sizes.find((s) => s.id === currentDetail.size)?.name}
+            position={`${suggested.indexOf(suggestedItem) + 1} de ${suggested.length}`} choose={choose} problem={problem}
+            onBack={() => closeItem('empresas/sugeridas')} />
+        ) : currentDetail && !isSuggested ? (
           <article className="scroll" key={currentDetail.id}>
             <DetailBar
               onBack={() => closeItem(home)}
@@ -522,14 +617,16 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
         ) : hasItem ? (
           <div className="scroll">
             <DetailBar onBack={() => closeItem(home)} position="Empresa" items={[]} />
-            {detailError ? <LoadFailure error={detailError} onRetry={() => setAttempt((n) => n + 1)} /> : <p className="placeholder">Carregando…</p>}
+            {detailError ? <LoadFailure error={detailError} onRetry={() => setAttempt((n) => n + 1)} />
+              : isSuggested && failed.suggested ? <LoadFailure error={failed.suggested} onRetry={retry} /> : <p className="placeholder">Carregando…</p>}
           </div>
         ) : (
           !unsure && <p className="placeholder">{!followed ? 'Escolha uma empresa na lista.' : watchedCompanies.length === 0 ? 'Você não acompanha nenhuma empresa. Abra Todas, escolha uma e diga onde ela publica vagas.' : 'Escolha uma empresa que você acompanha.'}</p>
         )}
       </div>
       {adding && <SourceDialog onClose={closeAdd} onSaved={(msg, id) => added(id!, msg)} />}
-      <Toast text={toast} onEnd={() => setToast('')} />
+      <Toast text={message} onEnd={() => setMessage('')} />
+      {toast}
     </div>
   )
 }

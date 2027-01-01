@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { call, type WatchlistSource } from './api'
+import { call, type WatchlistOverview, type WatchlistSource } from './api'
 import { Failure, SETTLE, capital, plural } from './ui'
 
 const INVALID = 'Cole o endereço completo, começando com https://'
@@ -17,7 +17,7 @@ function complete(address: string) {
 // Depois que a caixa sai, o segundo toque, clique ou Enter cairia na tela de trás ou no botão que a
 // abriu: por SETTLE, o que a pessoa faz não vale (Esc e Tab seguem valendo). Barrar o mousedown
 // também deixa o foco onde está.
-function holdScreen() {
+export function holdScreen() {
   const types = ['mousedown', 'mouseup', 'click', 'keydown', 'keyup']
   const swallow = (e: Event) => {
     if (!e.isTrusted || (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ')) return
@@ -88,6 +88,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
   const [existing, setExisting] = useState<{ id: string; name: string } | null>(null)
   const made = useRef<string | undefined>(undefined) // criada por esta caixa
   const warning = useRef('')
+  const linked = useRef('') // a página que a sugestão já ligou: repetir o envio não a traz de volta
   const nameInput = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -174,16 +175,32 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
 
   const open = () => { if (!busy.current && existing) leave(() => onSaved('', existing.id)) }
 
+  // A empresa que volta pode já ter a página, guardada de antes: fica essa, ligada.
+  const link = async (id: string, address: string) => {
+    try {
+      await call('POST', `/companies/${id}/sources`, { url: address })
+    } catch (e) {
+      if ((e as { status?: number }).status !== 422) throw e
+      const { companies } = await call<WatchlistOverview>('GET', '/watchlist')
+      const own = companies.find((c) => c.id === id)?.sources.find((s) => s.url === address)
+      if (!own) throw e
+      if (!own.active) await call('PATCH', `/sources/${own.id}`, { active: true })
+    }
+  }
+
   // A empresa, a chave e a página, nesta ordem. Repetir depois de uma falha não duplica.
   const create = async (address: string) => {
-    const saved = await call<{ company: { id: string; name: string }; created: boolean; warnings: { message: string }[] }>('POST', '/companies', { name: name.trim() })
+    const saved = await call<{ company: { id: string; name: string }; created: boolean; job_page?: string; warnings: { message: string }[] }>('POST', '/companies', { name: name.trim() })
     const id = saved.company.id
     if (!saved.created && made.current !== id) { setExisting(saved.company); return }
     made.current = id
+    if (saved.created) linked.current = saved.job_page ?? ''
     if (saved.warnings.length) warning.current = ` Atenção: ${saved.warnings[0].message}.`
     try {
       await call('PUT', `/companies/${id}/watch`, { watched: follow })
-      if (address) await call('POST', `/companies/${id}/sources`, { url: address })
+      // a sugerida entra com a página da sugestão já ligada
+      const same = (a: string) => a.toLowerCase().replace(/^https:\/\/(www\.)?/, '').replace(/\/+$/, '')
+      if (address && same(address) !== same(linked.current)) await link(id, address)
     } catch (e) {
       throw new Error(`A empresa foi criada, mas faltou terminar: ${(e as Error).message}`, { cause: e })
     }

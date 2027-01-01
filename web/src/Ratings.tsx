@@ -90,10 +90,12 @@ type CompanyCardProps = {
   // página da vaga: a chave "Acompanhar esta empresa" e de onde vieram as notas
   watch?: ReactNode
   research?: ReactNode
+  // empresa sugerida: só mostra, sem corrigir nota
+  readOnly?: boolean
 }
 
 // A empresa no topo da vaga ou na página da empresa: as três notas sempre, com o texto, inclusive quando são 10.
-export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, extraActions, watch, research }: CompanyCardProps) {
+export function CompanyCard({ job, company, companyRatings, minimums, saveBase, editing, onEdit, onChange, extraActions, watch, research, readOnly }: CompanyCardProps) {
   const [revertError, setRevertError] = useState('')
   const [sources, setSources] = useState(false)
   const fixing = companyKinds.find((k) => k === editing)
@@ -146,7 +148,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
             <span>{note || 'O Claude ainda não avaliou.'}</span>
             {p && isBelow(p) && <b className="flag">{job ? `Seu mínimo é ${p.min}` : `Abaixo do mínimo de hoje, ${p.min}`}</b>}
             {!job && p && p.min != null && score == null && <b className="flag">Falta confirmar</b>}
-            {meta && (!job || isException || sources) && <small>{meta}</small>}
+            {meta && !readOnly && (!job || isException || sources) && <small>{meta}</small>}
           </dd>
         </div>
       ))}</dl>
@@ -175,7 +177,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
           <button className="ghost flush" aria-expanded={sources} onClick={() => setSources(!sources)}>Ver de onde vieram as notas</button>
         </div>
         {sources && research}
-      </>) : (
+      </>) : !readOnly && (
         <div className="links-row">
           <button className="ghost flush" onClick={() => onEdit('horario')}>Corrigir uma nota</button>
           {extraActions}

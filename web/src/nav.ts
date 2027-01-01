@@ -77,7 +77,7 @@ export function useItemFocus(id: string | undefined, shown: boolean, ready: bool
   const before = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     if (compact() && id) next.current = ITEM_TITLE
-    else if (compact() && before.current) next.current = `[data-row="${before.current}"]|.queue .row|.queue h1`
+    else if (compact() && before.current) next.current = `[data-row="${before.current}"]|.queue .row|.queue h1|.page h1`
     before.current = id
   }, [id])
   // Sem lista de dependências: o destino pode aparecer em qualquer atualização da tela.

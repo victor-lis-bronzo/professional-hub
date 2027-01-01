@@ -127,6 +127,7 @@ export type Company = {
   id: string; name: string; website?: string; notes?: string
   size?: string; size_origin?: string; watched?: boolean
   my_score?: number; my_note?: string
+  suggestion?: 'sugerida' | 'recusada'
   links?: Link[]; files?: FileItem[]; created_at: string; updated_at: string
 }
 export type CompanySummary = Company & {
@@ -135,6 +136,11 @@ export type CompanySummary = Company & {
   application_count: number
   approved_count?: number
   review_count?: number // para decidir, sem as barradas pelo mínimo
+}
+export type SuggestedCompany = {
+  id: string; name: string; website?: string; size?: string
+  reason: string; job_page: string; daily: boolean; suggested_at: string
+  ratings: Partial<Record<PointKey, CompanyRating>>
 }
 export type CompanyDetail = Company & {
   ratings: Partial<Record<PointKey, CompanyRating>>

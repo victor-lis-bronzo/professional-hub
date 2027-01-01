@@ -39,7 +39,7 @@ Grupos de Acompanhadas: Precisam de atenção; O hub lê sozinho; Só quando voc
 
 Como ficou (o que o desenho não dizia ou o hub não tem como mostrar):
 
-- A aba `Sugeridas` só aparece quando a tela existir. O link `Ver o alcance da busca` continua em Acompanhadas até a tela nova de buscas.
+- A aba `Sugeridas` já existe ([[tela-sugeridas]]). O link `Ver o alcance da busca` continua em Acompanhadas até a tela nova de buscas.
 - "O hub lê" conta a empresa com alguma página ativa de uma das três plataformas ([[leitura-diaria]]); "só com o Claude", a que só tem páginas que o hub não lê; "sem página", a sem página ativa, que entra em "Precisam de atenção". Os grupos somam o total de acompanhadas.
 - Vazia quando costuma ter vagas e leitura atrasada ficam em "O hub lê sozinho", com a linha dizendo isso. Só os três problemas da tabela pedem atenção.
 - "Última leitura boa" só aparece quando o hub guardou uma: página que já falhava quando o campo passou a existir sai sem a linha.

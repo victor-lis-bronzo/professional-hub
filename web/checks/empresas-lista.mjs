@@ -127,7 +127,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   check(headText.includes('6') && headText.includes('empresas') && headText.includes('2 acompanhadas') && !headText.includes('alvo'), 'cabeçalho mostra contagem de empresas e acompanhadas', headText)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
-  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']), 'nav.views mostra Acompanhadas e Todas', JSON.stringify(views))
+  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Sugeridas', 'Todas']), 'nav.views mostra Acompanhadas, Sugeridas e Todas', JSON.stringify(views))
 
   check(await run(`document.querySelectorAll('.queue .group').length === 1 && document.querySelector('.queue .group h2').innerText === 'De A a Z'`), 'Todas é uma lista só, de A a Z')
 
