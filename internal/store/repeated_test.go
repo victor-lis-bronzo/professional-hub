@@ -195,7 +195,7 @@ func TestRepetidaComQuemENaDuvida(t *testing.T) {
 			return err
 		},
 		"dispensada": func(h *searchHub, id string) error {
-			_, err := h.DismissCollected(h.t.Context(), id, "não serve")
+			_, err := h.DismissCollectedMine(h.t.Context(), id)
 			return err
 		},
 		"registrada": func(h *searchHub, id string) error {

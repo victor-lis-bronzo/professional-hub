@@ -98,7 +98,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-050 | [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu. | constraint | active |
 | BR-051 | [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa. | constraint | active |
 | BR-052 | [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas. | constraint | active |
-| BR-053 | [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim. | constraint | draft |
+| BR-053 | [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim. | constraint | active |
 | BR-054 | [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu. | constraint | draft |
 | BR-055 | [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo. | constraint | draft |
 | BR-056 | [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga. | constraint | draft |

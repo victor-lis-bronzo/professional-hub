@@ -17,7 +17,13 @@ const (
 	FoundReview    = "reavaliar_empresa"
 	FoundPromoted  = "virou_vaga"
 	FoundDismissed = "dispensada"
+	// FoundUnfit é a vaga nova que o agente leu e acha que não serve (BR-053). No banco ela
+	// continua 'nova', com unfit_at: só o usuário a encerra.
+	FoundUnfit = "acha_que_nao_serve"
 )
+
+// foundState é a situação como as respostas a mostram.
+const foundState = `(CASE WHEN f.state = 'nova' AND f.unfit_at <> '' THEN '` + FoundUnfit + `' ELSE f.state END)`
 
 // FoundJob é uma vaga guardada fora da fila para revisão ou triagem.
 type FoundJob struct {
@@ -30,6 +36,8 @@ type FoundJob struct {
 	Description string `json:"description,omitempty"`
 	State       string `json:"state"`
 	Reason      string `json:"reason,omitempty"`
+	// Interest: o usuário marcou interesse na vaga nova.
+	Interest bool `json:"interest,omitempty"`
 	// CutKind é o tipo do corte do coletor (area, nivel, contrato, lugar) e fica quando o
 	// usuário traz a vaga de volta. InDoubt: o título não diz a área (BR-048).
 	CutKind     string `json:"cut_kind,omitempty"`
@@ -49,7 +57,7 @@ type FoundJob struct {
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	f.state, f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.summary, f.created_at, f.updated_at`
+	` + foundState + `, f.interest_at <> '', f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.summary, f.created_at, f.updated_at`
 const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
 	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id `
 
@@ -57,7 +65,7 @@ func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
 	var facts, summary string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &summary, &f.CreatedAt, &f.UpdatedAt)
+		&f.State, &f.Interest, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &summary, &f.CreatedAt, &f.UpdatedAt)
 	f.Facts, f.Summary = json.RawMessage(facts), json.RawMessage(summary)
 	return f, err
 }
@@ -85,6 +93,7 @@ func (r *Repo) upsertFoundJobReview(ctx context.Context, q querier, companyID st
 			state = excluded.state,
 			reason = excluded.reason,
 			cut_kind = '',
+			unfit_at = '',
 			compat_score = excluded.compat_score,
 			compat_note = excluded.compat_note,
 			updated_at = excluded.updated_at
@@ -105,7 +114,7 @@ func (r *Repo) ListReview(ctx context.Context) ([]FoundJob, error) {
 
 // ListFound lista as vagas guardadas em um estado, a que mudou por último primeiro.
 func (r *Repo) ListFound(ctx context.Context, state string) ([]FoundJob, error) {
-	return r.queryFound(ctx, foundJobCols, `f.state = ?`, state)
+	return r.queryFound(ctx, foundJobCols, foundState+` = ?`, state)
 }
 
 func (r *Repo) queryFound(ctx context.Context, cols, where string, args ...any) (out []FoundJob, err error) {
@@ -189,6 +198,9 @@ func (r *Repo) moveBlocked(ctx context.Context, id, from, to string) (out FoundJ
 		}
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
 			to, r.ts(), r.owner, id); e != nil {
+			return e
+		}
+		if e = r.addFoundEvent(ctx, q, id, cur.State, to, ActorUser, ""); e != nil {
 			return e
 		}
 		out, e = r.getFoundJob(ctx, q, id)
@@ -311,4 +323,11 @@ func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error
 		return r.withFit(ctx, q, &j)
 	})
 	return
+}
+
+// addFoundEvent guarda quem mudou a situação de uma vaga nova.
+func (r *Repo) addFoundEvent(ctx context.Context, q querier, id, from, to, actor, reason string) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO found_job_events (id, owner_id, found_id, from_state, to_state, actor, reason, created_at)
+		VALUES (?,?,?,?,?,?,?,?)`, r.newID(), r.owner, id, from, to, actor, reason, r.ts())
+	return err
 }

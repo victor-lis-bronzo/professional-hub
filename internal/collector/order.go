@@ -37,7 +37,7 @@ type scored struct {
 // e deixa as outras depois, como vieram. A tela e o agente usam esta mesma ordem.
 func Arrange(found []store.FoundJob, prefs store.Preferences, profile string, now time.Time) {
 	mine := knownIn(profile)
-	var waiting []scored // da mais recente para a mais antiga
+	var interested, waiting []scored
 	var others []store.FoundJob
 	for _, j := range found {
 		FillSummary(&j)
@@ -48,14 +48,26 @@ func Arrange(found []store.FoundJob, prefs store.Preferences, profile string, no
 		s := scored{job: j}
 		s.points, s.reason = score(j, prefs, mine)
 		s.since, _ = time.Parse(time.RFC3339Nano, j.CreatedAt)
-		waiting = append(waiting, s)
+		if j.Interest {
+			interested = append(interested, s)
+		} else {
+			waiting = append(waiting, s)
+		}
 	}
+	// as com interesse ficam em grupo próprio, antes de todas; a posição continua na outra
+	placed := place(found, interested, 0, now)
+	placed += place(found, waiting, placed, now)
+	copy(found[placed:], others)
+}
+
+// place ordena um grupo em found, depois das from vagas já colocadas, e diz quantas pôs.
+func place(found []store.FoundJob, waiting []scored, from int, now time.Time) int {
 	slices.SortStableFunc(waiting, func(a, b scored) int {
 		return cmp.Or(b.since.Compare(a.since), strings.Compare(b.job.ID, a.job.ID))
 	})
 	best := slices.Clone(waiting)
 	slices.SortStableFunc(best, func(a, b scored) int { return b.points - a.points })
-	oldest := len(waiting) - 1
+	oldest := len(waiting) - 1 // waiting está da mais recente para a mais antiga
 	placed := map[string]bool{}
 	next := 0
 	for position := 1; position <= len(waiting); position++ {
@@ -73,10 +85,10 @@ func Arrange(found []store.FoundJob, prefs store.Preferences, profile string, no
 			s = best[next]
 		}
 		placed[s.job.ID] = true
-		s.job.Order = &store.Order{Position: position, Reason: s.reason}
-		found[position-1] = s.job
+		s.job.Order = &store.Order{Position: from + position, Reason: s.reason}
+		found[from+position-1] = s.job
 	}
-	copy(found[len(waiting):], others)
+	return len(waiting)
 }
 
 func waitingFor(d time.Duration) string {

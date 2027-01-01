@@ -3,7 +3,7 @@ title: "O agente não pode encerrar uma vaga nova que avaliou e achou ruim"
 type: business-rule
 id: BR-053
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-039-so-o-usuario-decide-a-vaga]]", "[[br-011-descarte-sugerido-exige-motivo-e-confirmacao]]"]

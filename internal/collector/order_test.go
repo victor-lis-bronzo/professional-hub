@@ -50,6 +50,36 @@ func plain1(n int, title, text string) Posting {
 }
 
 func TestArrange(t *testing.T) {
+	t.Run("resumo-e-ordem-das-novas/regra 1 as com interesse ficam antes de todas", func(t *testing.T) {
+		h := newHub(t)
+		s := h.source("aurora", "https://jobs.lever.co/aurora")
+		start := h.now
+		collect(t, h, s.ID, plain1(1, "Dev sem pontos", "Somos a Empresa Aurora."))
+		h.now = start.AddDate(0, 0, 1)
+		var fresh []Posting
+		for i := range 5 {
+			fresh = append(fresh, plain1(i+2, fmt.Sprintf("Dev Júnior %d", i+1), "Trabalho remoto."))
+		}
+		collect(t, h, s.ID, fresh...)
+		for _, j := range ordered(t, h) {
+			if j.Title == "Dev sem pontos" {
+				if _, err := h.MarkCollectedInterest(t.Context(), j.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		got := ordered(t, h)
+		if got[0].Title != "Dev sem pontos" || got[0].Order.Position != 1 {
+			t.Fatalf("primeira = %+v", got[0])
+		}
+		// as outras seguem a ordem delas, numeradas depois
+		for i, j := range got {
+			if j.Order.Position != i+1 || i > 0 && j.Interest {
+				t.Errorf("posição %d: %+v", i+1, j)
+			}
+		}
+	})
+
 	t.Run("resumo-e-ordem-das-novas/T5 posições 5, 10, 15 e 20 são de quem espera há mais tempo", func(t *testing.T) {
 		h := newHub(t)
 		s := h.source("aurora", "https://jobs.lever.co/aurora")
