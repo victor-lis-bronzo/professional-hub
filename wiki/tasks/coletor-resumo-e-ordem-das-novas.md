@@ -1,7 +1,7 @@
 ---
 title: "Resumo curto e ordem explicada para as vagas novas"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 207
