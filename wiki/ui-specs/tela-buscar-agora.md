@@ -48,10 +48,10 @@ O cartão fica no topo de Buscas, antes de "Confira 10 vagas cortadas". O resto 
 - O aviso de fim é lido por leitor de tela. O andamento não é lido a cada página.
 
 ## Como está na tela
-- **A regra das datas e horas** (próxima busca, nova tentativa, antes do primeiro horário do dia) fica em `web/src/schedule.ts` e vale também para Novas e para a lista de Buscas. O dia do hub começa no primeiro horário escolhido.
+- **A regra das datas e horas** (próxima busca, nova tentativa, antes do primeiro horário do dia) fica em `web/src/schedule.ts` e vale também para Novas e para a lista de Buscas. O dia do hub começa no primeiro horário escolhido. A próxima leitura (`nextRead`) é "daqui a pouco" quando o horário devido chegou e o hub ainda não leu, ou quando a nova tentativa, uma hora depois, ainda não rodou; o devido vem do hub (`due_at`), porque o horário escolhido depois de passar não é devido (BR-058).
 - **Cartão:** `web/src/SearchNow.tsx`. Aparece quando a lista e os horários chegaram; sem os horários, "Não foi possível carregar o horário da busca" com "Tentar de novo". Durante qualquer busca do hub, também a do horário, ele mostra o andamento.
 - **Botão desligado:** pela espera de 15 minutos (`retry_at`) ou sem página ativa, de empresa acompanhada, que o hub saiba ler. A frase do motivo fica junto dos botões e volta a ligar o botão na hora dita.
-- **Falha ao pedir:** "Não deu certo começar a busca. Tente de novo.", com o botão ligado.
+- **Falha ao pedir:** "Não deu certo começar a busca. Tente de novo.", com o botão ligado. Vale também para o 409 da leitura automática desligada; só o 409 de busca em andamento faz a tela acompanhar.
 - **Aviso do fim:** dura 6 segundos, como os outros, e só aparece para a busca que a tela acompanhou. Com 1 vaga, "Busca pronta. 1 vaga ficou"; se não leu nenhuma página, "Não consegui ler nenhuma página"; a que parou no meio não avisa.
 - **Lista:** a busca pedida continua marcada com "Você pediu" (ou "Você pediu ao Claude") depois de terminar, e não promete nova tentativa. A que parou no meio diz "Parou no meio" e "Leu N páginas".
 - **Caixa:** enquanto salva, a escolha não muda; a falha aparece na caixa ou, se ela já fechou, no cartão. Ao fechar, o foco vai para o título.
