@@ -52,6 +52,8 @@ A nota de compatibilidade é um número inteiro; a faixa do título é pelo valo
 
 O que a tela ainda não mostra, porque o hub não guarda o dado: a data da opinião e o "Você tem" de cada exigência. "O que a vaga pede" lista as tecnologias que o hub separou do anúncio, e some quando não há nenhuma. "Por que entrou?", "Editar vaga", as notas só desta vaga e "Anotar motivo" (vaga descartada) ficam no menu "⋯"; histórico, minha nota, anexos e candidaturas, num bloco fechado no fim.
 
+Quando a ação deixa a vaga na tela e troca a barra ("Manter na lista", "Voltar para decidir", "Descartar" uma aprovada sem sugestão), o foco vai para o título e os botões novos são outros elementos. Assim como quando a próxima vaga abre, por 0,6 segundo depois da troca um segundo toque ou tecla não decide nada.
+
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.
 

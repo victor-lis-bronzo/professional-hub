@@ -65,7 +65,7 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   const [prompt, setPrompt] = useState('') // o pedido de nova pesquisa, quando o navegador não deixa copiar
   const [sizes, setSizes] = useState<Criteria[]>([])
   const advanced = useRef(false) // a vaga abriu sozinha depois de uma decisão
-  const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu
+  const shownAt = useRef(-SETTLE) // quando a próxima vaga apareceu, ou a barra trocou
   const keepError = useRef(false) // o erro vale também para a vaga que abre em seguida
   const busy = useRef(false)
   const openId = useRef(focusId)
@@ -122,11 +122,6 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
     if (!focusId || !gone) return
     call<FoundJob>('GET', `/collected/${focusId}`).then((f) => { if (f.job_id && openId.current === focusId) window.location.replace('#/vagas/' + f.job_id) }).catch(() => undefined)
   }, [focusId, gone])
-  const shownId = view?.job.id
-  useLayoutEffect(() => {
-    if (shownId && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
-  }, [shownId])
-
   // "Aprovar" tira a vaga daqui: ela passa a viver em Candidaturas. Só esta lista e o número
   // da aba contam o que espera; abaixo do mínimo e descartadas ficam fechados, fora da soma.
   const { open, blocked: low, suggested } = split(lists.novas ?? [], lists.sugeridas ?? [])
@@ -179,7 +174,12 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
       setError(''); say(message, undo ? at_(job) : undefined)
       if (leaves && [...queue, ...blocked].some((j) => j.id === job.id)) leaveQueue([job.id])
       else if (!path) closeItem('vagas')
-      else if (!job.found) refresh(job.id)
+      else {
+        // a vaga fica na tela e a barra troca: o foco sai do botão e, até a barra nova chegar, nada mais vale
+        if (openId.current === job.id) nextFocus.current = ITEM_TITLE
+        if (job.found) return await load()
+        await refresh(job.id)
+      }
       load() // sem esperar: "Desfazer" e a próxima decisão valem já
     } catch (e) { setError((e as Error).message) } finally { busy.current = false }
   }
@@ -282,6 +282,18 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
   // abaixo do mínimo não se aprova: ou libera com o motivo, ou descarta
   const below = !!job && review && !suggestion && (!!job.found || job.fit?.group === 'abaixo')
   const canApprove = review && !suggestion && !below
+
+  // Um botão novo pode ocupar o lugar do que acabou de ser tocado: a espera vale quando a próxima
+  // vaga abre e também quando a barra da mesma vaga troca.
+  const shownId = view?.job.id
+  const shape = [!!suggestion, below, !!canDiscard, canApprove].join()
+  const shown = useRef({ id: shownId, shape })
+  useLayoutEffect(() => {
+    const swapped = shown.current.id === shownId && shown.current.shape !== shape
+    shown.current = { id: shownId, shape }
+    if (shownId && advanced.current) { advanced.current = false; shownAt.current = performance.now() }
+    else if (swapped) shownAt.current = performance.now()
+  }, [shownId, shape])
 
   // Atalhos D e A, só com uma vaga aberta e fora de campos de texto.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
@@ -478,16 +490,16 @@ export default function JobsPage({ focusId }: { focusId?: string }) {
           {!editing && (canDiscard || job.status === 'descartada') && (
             <div className="bar">
               {suggestion ? (<>
-                <button className="btn" onClick={() => keep(job)}>Manter na lista</button>
-                <button className="btn dark" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>
+                <button key="manter" className="btn" onClick={() => keep(job)}>Manter na lista</button>
+                <button key="descartar" className="btn dark" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>
               </>) : below ? (<>
-                <button className="btn" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>
-                <button className="btn dark" onClick={() => release(job)}>Liberar esta vaga</button>
+                <button key="descartar" className="btn" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>
+                <button key="liberar" className="btn dark" onClick={() => release(job)}>Liberar esta vaga</button>
               </>) : (<>
-                {canDiscard && <button className="btn" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>}
-                {canApprove && <button className="btn go" onClick={() => approve(job)}>Aprovar <kbd>A</kbd></button>}
+                {canDiscard && <button key="descartar" className="btn" onClick={() => discard(job)}>Descartar <kbd>D</kbd></button>}
+                {canApprove && <button key="aprovar" className="btn go" onClick={() => approve(job)}>Aprovar <kbd>A</kbd></button>}
               </>)}
-              {job.status === 'descartada' && <button className="btn" onClick={() => act(job, '/restore', job.found ? 'A vaga voltou para o grupo abaixo do seu mínimo.' : 'A vaga voltou para decidir.')}>Voltar para decidir</button>}
+              {job.status === 'descartada' && <button key="voltar" className="btn" onClick={() => act(job, '/restore', job.found ? 'A vaga voltou para o grupo abaixo do seu mínimo.' : 'A vaga voltou para decidir.')}>Voltar para decidir</button>}
               {following && <span className="then">A seguir: {following.title}</span>}
             </div>
           )}

@@ -169,7 +169,7 @@ const common = { id: 'job-comum', company_id: 'c-atelie', company_name: 'Ateliê
   compat_score: 9, compat_note: 'Boa aderência.', origin: 'agente', status: 'para_revisar', fit: { group: 'unico', points: [] }, created_at: now.toISOString() }
 const reset = (more = []) => { reviewItems = structuredClone(seedReview); gone = []; posts = []; writes = []; reasons = []; jobs = [structuredClone(common), ...more] }
 
-await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
+await withPage(api, async ({ cdp, run, until, button, click, enter, open, check }) => {
   const title = `document.querySelector('.title h1')?.innerText`
   const names = Object.fromEntries(seedReview.map((i) => [i.id, i.title]))
   const text = (selector) => run(`document.querySelector('${selector}')?.innerText.replace(/\\s+/g, ' ') ?? ''`)
@@ -351,6 +351,31 @@ await withPage(api, async ({ cdp, run, until, button, click, open, check }) => {
   await run(`${button('Descartar')}.click()`) // o segundo toque, num evento à parte
   await sleep(300)
   check(posts.length === 0 && await run(title) === names['rev-1'], 'o toque logo depois de Cancelar não decide a vaga', posts.join())
+
+  // voltar deixa a vaga na tela e troca a barra: o segundo Enter ou toque não decide nada
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await size(width, height)
+    for (const [id, name, path] of [['rev-1', names['rev-1'], 'review/rev-1'], ['job-velha', 'Vaga descartada', 'jobs/job-velha']]) {
+      for (const how of ['Enter', 'toque']) {
+        reset([{ ...structuredClone(common), id: 'job-velha', title: 'Vaga descartada', company_id: 'c-aurora', status: 'descartada', fit: fit(seedReview[0]) }])
+        if (id === 'rev-1') { gone = [{ ...reviewItems[0], state: 'dispensada' }]; reviewItems = reviewItems.slice(1) }
+        await open(`#/vagas/${id}`)
+        await until(`${title} === ${JSON.stringify(name)} && !!${button('Voltar para decidir')} && !!document.querySelector('.queue .row')`)
+        let again = enter
+        if (how === 'toque') again = await click('Voltar para decidir')
+        else { await run(`${button('Voltar para decidir')}.focus()`); await enter() }
+        await until(`!!${button('Liberar esta vaga')}`)
+        await sleep(80)
+        const onTitle = await run(focused) // antes da repetição: o toque leva o foco
+        const held = await run(`document.activeElement.tagName`)
+        await again()
+        await sleep(300)
+        check(posts.join() === `${path} restore` && !(await run(`!!${box}`)) && onTitle,
+          `tela-abaixo-do-minimo/T5 ${width}x${height}: ${how} repetido depois de "Voltar para decidir" (${id}) não decide nada e o foco fica no título`,
+          `${posts.join()} | ${held}`)
+      }
+    }
+  }
 
   // celular: sem vazar, a nota não bate no texto e há sempre volta
   for (const [width, height] of [[390, 844], [360, 640]]) {

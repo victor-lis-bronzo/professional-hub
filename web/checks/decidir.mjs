@@ -1,5 +1,6 @@
 // "Para decidir" (tela-para-decidir): grupos, página da vaga, decisão com "Desfazer" e o fim da fila.
 // Dados inventados: Empresa Aurora, example.com.
+import { setTimeout as sleep } from 'node:timers/promises'
 import { withPage } from './pagina.mjs'
 
 const month = 30 * 24 * 3600e3
@@ -47,7 +48,7 @@ async function api(req, url, send) {
   return send(200, {})
 }
 
-await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
+await withPage(api, async ({ cdp, run, until, button, click, key, enter, open, check }) => {
   const heading = `document.querySelector('.title h1')?.innerText`
   const headings = () => run(`[...document.querySelectorAll('.queue .group h2')].map((h) => h.innerText)`)
   const rows = () => run(`[...document.querySelectorAll('.queue .row')].map((r) => r.dataset.row)`)
@@ -152,6 +153,32 @@ await withPage(api, async ({ cdp, run, until, button, key, open, check }) => {
     await until(`[...document.querySelectorAll('.queue .group h2')].some((h) => h.innerText === 'Empresa média, 4')`)
     const kept = await run(`document.querySelector('[data-row="sugerida"]').closest('.group').querySelector('h2').innerText`)
     check(kept === 'Empresa média, 4' && posts.join() === 'sugerida discard/reject', `tela-para-decidir/T6 ${at}: a sugestão some e a vaga volta ao grupo dela`, kept)
+
+    // a ação que não tira a vaga troca a barra: o segundo Enter ou toque no mesmo ponto não decide nada
+    const bar = `document.querySelector('.bar')?.innerText.replace(/\\s+/g, ' ') ?? ''`
+    for (const [id, list, label, then, action, name] of [
+      ['sugerida', all, 'Manter na lista', 'Descartar', 'discard/reject', 'tela-para-decidir/T6'],
+      ['velha', all, 'Voltar para decidir', 'Descartar', 'restore', 'tela-para-decidir/T3'],
+      ['aprovada', () => [job('aprovada', { status: 'aprovada', discard_suggested_reason: 'O anúncio saiu do ar.' })], 'Manter na lista', 'Descartar', 'discard/reject', 'BR-011'],
+      ['aprovada', all, 'Descartar', 'Voltar para decidir', 'discard', 'BR-011'],
+    ]) {
+      for (const how of ['Enter', 'toque']) {
+        reset(list())
+        await show(id)
+        let again = enter
+        if (how === 'toque') again = await click(label)
+        else { await run(`${button(label)}.focus()`); await enter() }
+        await until(`(${bar}).startsWith('${then}')`)
+        await sleep(80)
+        const onTitle = await run(`document.activeElement === document.querySelector('.title h1')`) // antes da repetição: o toque leva o foco
+        const held = await run(`document.activeElement.tagName`)
+        await again()
+        await sleep(300)
+        check(posts.join() === `${id} ${action}` && onTitle,
+          `${name} ${at}: ${how} repetido depois de "${label}" (${id}) não decide nada e o foco fica no título`,
+          `${posts.join()} | ${held}`)
+      }
+    }
 
     // a aprovada com descarte sugerido espera a resposta do usuário aqui
     reset([job('aprovada', { status: 'aprovada', discard_suggested_reason: 'O anúncio saiu do ar.' })])

@@ -30,10 +30,10 @@ Especificação: [[tela-para-decidir]].
 |---|---|---|---|
 | `tela-para-decidir/T1` | `web/checks/decidir.mjs` | green | a aba soma os quatro primeiros grupos |
 | `tela-para-decidir/T2` | `web/checks/decidir.mjs` | green | sai, a próxima abre, "Desfazer" devolve |
-| `tela-para-decidir/T3` | `web/checks/decidir.mjs` | green | o grupo é calculado na leitura; também em `internal/store/decidir_test.go` |
+| `tela-para-decidir/T3` | `web/checks/decidir.mjs` | green | Enter ou toque repetido não decide; o grupo é calculado na leitura; também em `internal/store/decidir_test.go` |
 | `tela-para-decidir/T4` | `web/checks/decidir.mjs` | green | "sem nota" e "Aprovar" funciona |
 | `tela-para-decidir/T5` | `web/checks/decidir.mjs` | green | 8 a 10, 6 e 7, até 5 |
-| `tela-para-decidir/T6` | `web/checks/decidir.mjs` | green | "Manter na lista" |
+| `tela-para-decidir/T6` | `web/checks/decidir.mjs` | green | "Manter na lista"; Enter ou toque repetido não descarta |
 | `tela-para-decidir/T7` | `web/checks/decidir.mjs` | green | as duas frases |
 | `BR-006/E1` | `web/checks/decidir.mjs` | green | aviso de possível repetição, com link para a outra vaga |
 

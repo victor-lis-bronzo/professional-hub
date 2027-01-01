@@ -127,6 +127,8 @@ function api(req, url, send) {
     return send(200, { jobs: jobs.filter((j) => url.searchParams.has('suggested_discard') ? j.discard_suggested_reason : j.status === status) })
   }
   if ((id = is(/^\/jobs\/(\w+)\/context$/))) return send(200, { text: 'Contexto.' })
+  // a barrada no registro (r1, r2, r3) não é uma vaga do hub
+  if (is(/^\/jobs\/(r\d)$/)) return send(404, { error: 'não encontrada' })
   if ((id = is(/^\/jobs\/(\w+)$/))) return send(200, jobDetail(jobs.find((j) => j.id === id) ?? job(id, 'aprovada')))
   if (path === '/applications') return send(200, { applications: apps })
   if (path === '/applications/waiting-resume') return send(200, { items: waiting })

@@ -32,7 +32,7 @@ Especificação: [[tela-abaixo-do-minimo]].
 | `tela-abaixo-do-minimo/T2` | `web/checks/abaixo-do-minimo.mjs` | green | desligado também só com espaços |
 | `tela-abaixo-do-minimo/T3` | `web/checks/abaixo-do-minimo.mjs` | green | também em `internal/store/decidir_test.go` |
 | `tela-abaixo-do-minimo/T4` | `web/checks/abaixo-do-minimo.mjs` | green | o endereço é trocado sem nova entrada no histórico |
-| `tela-abaixo-do-minimo/T5` | `web/checks/abaixo-do-minimo.mjs` | green | também em `internal/store/decidir_test.go` |
+| `tela-abaixo-do-minimo/T5` | `web/checks/abaixo-do-minimo.mjs` | green | Enter ou toque repetido não decide; também em `internal/store/decidir_test.go` |
 | `BR-038/E1` | `internal/store/decidir_test.go` | green | só os pontos liberados são exceção; o já liberado não é regravado nem listado de novo (tela em `web/checks/abaixo-do-minimo.mjs`) |
 
 ## Arquivos previstos
