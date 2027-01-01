@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -157,6 +158,18 @@ func dueToRead(collectedAt string, failed bool, now time.Time) bool {
 	start := dayStart(now)
 	retry := start.Add(time.Hour)
 	return last.Before(start) || failed && last.Before(retry) && !now.Before(retry)
+}
+
+// robotsForbidden são os sites cujo robots.txt proíbe o hub e os agentes de IA: nem um nem
+// outro os abre, em nenhum subdomínio.
+var robotsForbidden = []string{"jobs.lever.co", "jobs.eu.lever.co", "inhire.app"}
+
+// RobotsForbidden diz se o host é de um desses sites.
+func RobotsForbidden(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	return slices.ContainsFunc(robotsForbidden, func(site string) bool {
+		return host == site || strings.HasSuffix(host, "."+site)
+	})
 }
 
 // SourceStatus calcula a situação de uma fonte no instante now.
