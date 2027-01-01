@@ -9,6 +9,17 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const dist = new URL('../dist/', import.meta.url)
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml' }
 
+// Nada espera para sempre: um Chrome que para de responder vira falha com mensagem, não uma
+// execução parada. Os prazos são folgados para uma máquina de CI lenta.
+const COMMAND = 30_000 // cada comando ao Chrome
+const WHOLE = 5 * 60_000 // a conferência inteira
+
+const within = (ms, what, promise) => {
+  let timer
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`passou de ${ms / 1000} s: ${what}`)), ms) })
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
+}
+
 // api(req, url, send) responde as rotas /api/; body(page) recebe os controles da página.
 export async function withPage(api, body) {
   const server = createServer(async (req, res) => {
@@ -30,21 +41,31 @@ export async function withPage(api, body) {
   const profile = mkdtempSync(join(tmpdir(), 'hub-check-'))
   const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1440,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   let failures = 0
+  let doing = 'abrir o Chrome' // o último comando, para a mensagem do prazo
+  const overall = setTimeout(() => {
+    console.log(`FALHA a conferência passou de ${WHOLE / 60_000} min; último comando: ${doing}`)
+    browser.kill('SIGKILL')
+    process.exit(1)
+  }, WHOLE)
   try {
-    const port = await new Promise((ok, fail) => {
+    const port = await within(COMMAND, 'o Chrome abrir', new Promise((ok, fail) => {
       let log = ''
       browser.on('error', fail); browser.on('exit', () => fail(new Error('o Chrome fechou: ' + log)))
       browser.stderr.on('data', (d) => { log += d; const m = log.match(/127\.0\.0\.1:(\d+)\/devtools/); if (m) ok(m[1]) })
-    })
-    const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page')
+    }))
+    const list = await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(COMMAND) })
+    const tab = (await list.json()).find((t) => t.type === 'page')
     const ws = new WebSocket(tab.webSocketDebuggerUrl)
-    await new Promise((ok) => ws.addEventListener('open', ok))
+    await within(COMMAND, 'a conexão com o Chrome', new Promise((ok, fail) => { ws.addEventListener('open', ok); ws.addEventListener('error', () => fail(new Error('sem conexão com o Chrome'))) }))
     let seq = 0
     const waiting = new Map()
     ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); waiting.get(d.id)?.(d); waiting.delete(d.id) })
-    const cdp = (method, params = {}) => new Promise((ok, fail) => {
-      waiting.set(++seq, (d) => d.error ? fail(new Error(d.error.message)) : ok(d.result)); ws.send(JSON.stringify({ id: seq, method, params }))
-    })
+    const cdp = (method, params = {}) => {
+      doing = `${method} ${params.expression ?? params.url ?? ''}`.slice(0, 300)
+      return within(COMMAND, `o Chrome responder a ${doing}`, new Promise((ok, fail) => {
+        waiting.set(++seq, (d) => d.error ? fail(new Error(d.error.message)) : ok(d.result)); ws.send(JSON.stringify({ id: seq, method, params }))
+      }))
+    }
     const run = async (expression) => {
       const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
@@ -89,7 +110,11 @@ export async function withPage(api, body) {
   } finally {
     browser.removeAllListeners('exit')
     const closed = new Promise((ok) => browser.once('exit', ok))
+    // o Chrome que não sai com um pedido sai à força
+    const force = setTimeout(() => browser.kill('SIGKILL'), COMMAND)
     if (browser.exitCode === null && browser.kill()) await closed
+    clearTimeout(force)
+    clearTimeout(overall)
     server.closeAllConnections(); server.close()
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }

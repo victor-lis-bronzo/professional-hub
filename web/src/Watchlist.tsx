@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { call, type CompanyDetail, type FoundJob, type SourcePlatform, type WatchlistCompany, type WatchlistSource } from './api'
+import { call, type CompanyDetail, type FoundJob, type WatchlistCompany, type WatchlistSource } from './api'
 import { SourceDialog } from './SourceDialog'
 import { Addresses, Failure, Icon, LoadFailure, SETTLE, ask, day, dayMonth, daysAgo, hour, plural, shortUrl, toDate, type Action } from './ui'
-
-export function platformLabel(p: SourcePlatform): string {
-  if (p === 'greenhouse') return 'Greenhouse'
-  if (p === 'lever') return 'Lever'
-  if (p === 'ashby') return 'Ashby'
-  return 'Página própria'
-}
 
 // Só quando a página anuncia mais do que veio dá para dizer que ela tem mais (BR-051).
 function missingLine(s: WatchlistSource): string {
@@ -60,34 +53,50 @@ function changedBy(s: WatchlistSource): string {
   return `${s.active ? 'Ativada' : 'Desativada'} ${s.active_changed_by === 'agente' ? 'pelo Claude' : 'por você'}`
 }
 
-function primarySource(c: WatchlistCompany): WatchlistSource | undefined {
+// Em que grupo de Acompanhadas a empresa entra e o que a linha diz dela (tela-acompanhadas).
+export type Situation = {
+  group: 'atencao' | 'hub' | 'claude'
+  reader: 'hub' | 'claude' | 'ninguem' // quem lê: conta na frase do topo
+  order: number // dentro de "Precisam de atenção", o mais grave primeiro
+  need?: string
+  meta?: string
+}
+
+const latest = (dates: (string | undefined)[]) => dates.filter((d): d is string => !!d).sort().at(-1)
+
+export function situation(c: WatchlistCompany): Situation {
   const active = c.sources.filter((s) => s.active)
-  if (!active.length) return undefined
-  return active.find((s) => s.status === c.status) ?? active[0]
+  if (!active.length) return { group: 'atencao', reader: 'ninguem', order: 2, need: 'Falta a página de vagas' }
+  const mine = active.filter((s) => s.status !== 'sem_adaptador') // as que o hub lê
+  const reader = mine.length ? 'hub' : 'claude'
+  const failed = mine.filter((s) => s.status === 'com_erro')
+  if (failed.length) {
+    const good = latest(failed.map((s) => s.last_ok_at))
+    return { group: 'atencao', reader, order: 0, need: 'Não consegui ler', meta: good && `Última leitura boa: ${day(good)}` }
+  }
+  // lida pela metade também pode vir como "vazia suspeita"
+  const half = mine.find((s) => s.status === 'parcial' || (s.status === 'vazia_suspeita' && s.last_result === 'parcial'))
+  if (half) {
+    return { group: 'atencao', reader, order: 1, need: 'Leitura pela metade', meta: missingLine(half) || plural(half.last_count, 'vaga lida', 'vagas lidas') }
+  }
+  if (reader === 'claude') {
+    const seen = latest(active.map((s) => s.last_checked_at))
+    return { group: 'claude', reader, order: 0, meta: seen ? `O Claude viu ${onDay(seen)}` : 'O Claude ainda não viu' }
+  }
+  return { group: 'hub', reader, order: 0, meta: readLine(mine) }
 }
 
-export function rowNeedLine(c: WatchlistCompany): string {
-  if (c.status === 'sem_fonte') return 'Sem página de vagas'
-  const src = primarySource(c)
-  if (!src) return ''
-  if (c.status === 'sem_adaptador') return 'O hub não consegue ler: o Claude olha quando você pedir'
-  if (c.status === 'com_erro') return src.error_text ? `Com erro: ${src.error_text}` : 'Com erro'
-  if (c.status === 'vazia_suspeita') {
-    return src.usual_count > 0 ? `Vazia suspeita: costuma ter ${src.usual_count}` : 'Vazia suspeita'
-  }
-  if (c.status === 'parcial') return ['Pela metade', missingLine(src)].filter(Boolean).join('. ')
-  if (c.status === 'vencida') return 'Verificação atrasada'
-  return !c.status || c.status === 'em_dia' ? '' : 'Situação desconhecida'
-}
-
-function rowMetaLine(c: WatchlistCompany): string {
-  const src = primarySource(c)
-  if (!src) return 'nenhuma página de vagas'
-  const parts = [platformLabel(src.platform), checkTime(src.last_checked_at)]
-  if (src.platform !== 'pagina' && src.last_result !== 'erro' && src.last_checked_at) {
-    parts.push(plural(src.last_count, 'vaga', 'vagas'))
-  }
-  return parts.join(', ')
+// O que saiu da última leitura das páginas que o hub lê.
+function readLine(sources: WatchlistSource[]) {
+  // um hub mais novo que a tela: não afirmar nada
+  if (sources.some((s) => !['em_dia', 'vencida', 'vazia_suspeita'].includes(s.status))) return 'Situação desconhecida'
+  const at = latest(sources.map((s) => s.last_checked_at))
+  if (!at) return 'Ainda não lida'
+  const news = sources.reduce((n, s) => n + (s.new_count ?? 0), 0)
+  const empty = sources.find((s) => s.status === 'vazia_suspeita')
+  const found = news ? plural(news, 'vaga nova', 'vagas novas')
+    : empty ? `Nenhuma vaga aberta, costuma ter ${empty.usual_count}` : 'Nada novo'
+  return `Lida ${onDay(at)}. ${found}${sources.some((s) => s.status === 'vencida' && s.last_checked_at) ? '. Leitura atrasada' : ''}`
 }
 
 export function WatchlistRow({
@@ -99,12 +108,12 @@ export function WatchlistRow({
   selected: boolean
   onOpen: () => void
 }) {
-  const need = rowNeedLine(company)
+  const { need, meta } = situation(company)
   return (
     <button data-row={company.id} className="row" aria-current={selected ? 'true' : undefined} onClick={onOpen}>
       <span className="tt">{company.name}</span>
       {need && <span className="need">{need}</span>}
-      <span className="me">{rowMetaLine(company)}</span>
+      {meta && <span className="me">{meta}</span>}
     </button>
   )
 }

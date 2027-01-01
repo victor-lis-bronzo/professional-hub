@@ -120,6 +120,11 @@ Rotas da sessão do usuário, sem ferramenta MCP ([[criterios-de-corte]]).
 | `POST /api/preferences/preview` com `{"areas","levels","contracts","modes","cities"}` | `{"back","leave","token"}`, sem mudar nada |
 | `PUT /api/preferences` com os mesmos campos, `apply_to_read: true` e `token` | As escolhas salvas, com as vagas já lidas atualizadas; 409 com `{"error","back","leave","token"}` se a prévia não vale mais |
 
+### Empresas na tela (tela-acompanhadas)
+- `POST /api/companies/match` `{"name"}` responde `{"company": {...}}` quando o nome já é de uma empresa do dono, e `{"company": null}` quando não é. Não cria nem altera nada.
+- `GET /api/watchlist` traz em cada página `last_ok_at` (última leitura boa) e `new_count` (vagas novas dela, sem nota).
+- `GET /api/companies` traz `approved_count` e `review_count` (vagas para decidir, sem as barradas pelo mínimo).
+
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |
 |---|---|---|

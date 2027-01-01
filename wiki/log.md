@@ -574,3 +574,6 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-criterios-com-efeito
 - Entregue [[ui-criterios-com-efeito]] (#217, PR #261, cycle 2, ci_retries 0): Escolher o que quero ver, com o efeito antes de salvar. Wiki delta: [[tela-criterios]] [[criterios-de-corte]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-acompanhadas-e-todas
+- Entregue [[ui-acompanhadas-e-todas]] (#216, PR #262, cycle 2, ci_retries 0): Acompanhadas, Todas e adicionar empresa. Wiki delta: [[tela-acompanhadas]] [[tela-adicionar-pagina]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.

@@ -83,6 +83,24 @@ func (a *API) createCompany(w http.ResponseWriter, r *http.Request, repo *store.
 	httpserver.WriteJSON(w, status, map[string]any{"company": c, "created": created, "warnings": warns})
 }
 
+// matchCompany responde se o nome já é de uma empresa, antes de a tela criar ou testar
+// qualquer coisa. É POST para o nome não ir no endereço.
+func (a *API) matchCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	c, err := repo.FindCompanyByName(r.Context(), b.Name)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"company": c})
+}
+
 func (a *API) getCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	d, err := repo.GetCompanyDetail(r.Context(), r.PathValue("id"), "")
 	if err != nil {

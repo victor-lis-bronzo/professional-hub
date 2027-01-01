@@ -266,6 +266,34 @@ func (r *Repo) CreateCompany(ctx context.Context, name, website string) (c Compa
 	return
 }
 
+// FindCompanyByName devolve a empresa que já tem este nome, ou nil. Não cria nem altera
+// nada: é o nome que CreateCompany, sem site, trataria como a mesma (BR-005).
+func (r *Repo) FindCompanyByName(ctx context.Context, name string) (out *Company, err error) {
+	name = norm.Text(name)
+	if norm.IsEmpty(name) {
+		return nil, invalid("nome da empresa vazio")
+	}
+	key := norm.NameKey(name)
+	err = r.read(ctx, func(q querier) error {
+		rows, e := r.companyRows(ctx, q)
+		if e != nil {
+			return e
+		}
+		for _, row := range rows {
+			if key != "" && row.nameKey == key {
+				c, e := r.getCompany(ctx, q, row.ID)
+				if e != nil {
+					return e
+				}
+				out = &c
+				return nil
+			}
+		}
+		return nil
+	})
+	return
+}
+
 // AddCompanyLink guarda um link de pesquisa ou de divulgação da empresa.
 // Repetir o mesmo endereço não duplica.
 func (r *Repo) AddCompanyLink(ctx context.Context, companyID, label, rawURL, purpose, origin string) (l Link, err error) {
