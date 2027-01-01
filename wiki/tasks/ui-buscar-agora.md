@@ -1,7 +1,7 @@
 ---
 title: "Buscar agora e mudar o horário, em Buscas"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 240
