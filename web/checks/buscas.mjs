@@ -44,7 +44,7 @@ const cutList = (id, kind) => Array.from({ length: searches[id].cuts[kind] }, (_
 })
 
 let listFail = false, itemFail = false, slow = 0, empty = false
-let states = {}, calls = [], slowPost = 0, refuse = false, cutFail = false
+let states = {}, calls = [], slowPost = 0, refuse = false, cutFail = false, interested = ''
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/searches') {
@@ -61,7 +61,7 @@ async function api(req, url, send) {
     if (refuse) return send(500, { error: 'o hub não conseguiu gravar' })
     const from = states[found] ?? 'filtrada'
     // como o hub: só a cortada volta, e só a própria volta se desfaz
-    if (from !== (undo ? 'nova' : 'filtrada')) return send(422, { error: 'a vaga mudou' })
+    if (from !== (undo ? 'nova' : 'filtrada') || found === interested) return send(422, { error: `mudança de situação não permitida: a vaga ${found} está ${found === interested ? 'com interesse' : from}` })
     states[found] = undo ? 'filtrada' : 'nova'
     return send(200, { id: found, state: states[found] })
   }
@@ -288,6 +288,7 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     await tapAt(await center(act('nivel-10')))
     await until(`document.querySelector('.cutrows .alert')`)
     await sleep(100)
+    check(await read('.cutrows .alert') === 'o hub não conseguiu gravar', `${tag}: a falha que não é recusa mostra a mensagem do hub`, await read('.cutrows .alert'))
     check(await run(`(() => { const r = document.querySelector('.cutrows .alert').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 })()`) && await onAct() === 'nivel-10',
       `${tag}: a falha aparece dentro da janela, na linha`, await onAct() + ' ' + await run(`JSON.stringify([document.querySelector('.cutrows .alert').getBoundingClientRect(), innerHeight, document.querySelector('.read .scroll').scrollTop, scrollY])`))
     refuse = false
@@ -299,6 +300,25 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     await until(`document.querySelectorAll('.cutrows li')[2].innerText.includes('Já virou vaga')`)
     await sleep(100)
     check(!(await rows())[2].includes('Trazer de volta') && await focus() !== 'body', `${tag}: a que virou vaga não oferece o que o hub recusa, e o foco não cai`, `${(await rows())[2]} | ${await focus()}`)
+    // a recusa porque a vaga mudou não mostra o erro do hub, com o ID: diz para olhar a linha
+    const changed = 'Esta vaga mudou. Veja acima como ela está.'
+    const alertOf = (n) => `document.querySelectorAll('.cutrows li')[${n}].querySelector('.alert')`
+    const inWindow = (n) => run(`(() => { const r = ${alertOf(n)}.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 })()`)
+    for (const [n, undo] of [[9, false], [0, true]]) {
+      if (undo) interested = `nivel-${n}` // continua em Novas, mas com interesse
+      else states[`nivel-${n}`] = 'dispensada'
+      await run(`${act(`nivel-${n}`)}.scrollIntoView({ block: 'end' })`)
+      await run(`${act(`nivel-${n}`)}.focus()`)
+      await settled()
+      await enter()
+      await until(alertOf(n))
+      await sleep(100)
+      const line = (await rows())[n]
+      check(line.endsWith(changed) && !line.includes(`nivel-${n}`) && line.includes(undo ? 'Está em Novas' : 'Você disse que não serve')
+        && !/Desfazer|Trazer de volta/.test(line) && await inWindow(n) && await focus() !== 'body',
+      `${tag}: "${undo ? 'Desfazer' : 'Trazer de volta'}" recusado diz que a vaga mudou e mostra como ela está`, `${line} | ${await focus()}`)
+    }
+    interested = ''
   }
 
   // uma só escondida: o botão fala no singular

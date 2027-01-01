@@ -36,9 +36,9 @@ Regras completas da área: [buscas](../../docs/design/busca/regras/buscas.md). P
 ## Como está na tela
 - **Caminho:** cada linha de corte em [[tela-buscas]] abre as vagas dele, no endereço `#/buscas/ID/CORTE`. A lista de buscas continua à esquerda no computador.
 - **Título:** a contagem e o corte, como nas imagens: `11 de nível que você não quer`. Embaixo, a regra que cortou.
-- **Linhas:** as 4 primeiras; "Mostrar as outras N" abre o resto. O motivo aparece como `O título diz “Sênior”`.
+- **Linhas:** as 4 primeiras; "Mostrar as outras N" (com uma só, "Mostrar a outra") abre o resto. O motivo aparece como `O título diz “Sênior”`.
 - **Trazer de volta:** a linha fica no lugar com "Está em Novas. O hub anotou que este corte foi errado." e "Desfazer". A busca passa a dizer "1 trazida de volta" no corte, sem mudar o número cortado.
-- **Desfazer:** só enquanto a tela está aberta, e só desfaz a própria volta ([[br-042-vaga-filtrada-pode-ser-recuperada]]). Depois de interesse, "Não serve", nota do Claude ou outra mudança, o hub recusa e a linha mostra como a vaga está.
+- **Desfazer:** só enquanto a tela está aberta, e só desfaz a própria volta ([[br-042-vaga-filtrada-pode-ser-recuperada]]). Depois de interesse, "Não serve", nota do Claude ou outra mudança, o hub recusa, a linha mostra como a vaga está e diz "Esta vaga mudou. Veja acima como ela está." (vale também para "Trazer de volta"; outra falha mostra a mensagem do hub).
 - **Reaberta:** a que não está mais cortada diz onde está, sem botão.
 - **Cortes fora de uma busca:** os feitos ao mudar os Critérios, e os anteriores ao registro das buscas, voltam pelo grupo "Cortadas" de [[tela-novas]].
 

@@ -210,7 +210,7 @@ function CutRows({ jobs, mine, errors, onAct }: { jobs: CutJob[]; mine: Set<stri
         {(all ? jobs : jobs.slice(0, FIRST_ROWS)).map((j, i) => {
           const back = j.state === 'nova' && mine.has(j.id)
           return (
-            <li key={j.id} ref={i === FIRST_ROWS ? first : undefined}>
+            <li key={j.id} data-cutrow={j.id} ref={i === FIRST_ROWS ? first : undefined}>
               <div>
                 <b>{j.title}</b>
                 {back ? <small role="status">Está em Novas. O hub anotou que este corte foi errado.</small> : (<>
@@ -301,12 +301,11 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   // falha aparece à vista.
   useLayoutEffect(() => {
     if (!rowFocus.current) return
-    const [selector, id] = rowFocus.current.split('|')
+    const [id, outcome] = rowFocus.current.split('|')
     rowFocus.current = ''
-    const button = document.querySelector<HTMLElement>(selector)
-    const row = button?.closest('li')
-    ;(button ?? document.querySelector<HTMLElement>('.read h1'))?.focus()
-    if (id === 'failed') row?.querySelector('.alert')?.scrollIntoView({ block: 'nearest' })
+    ;(document.querySelector<HTMLElement>(`[data-act="${id}"]`) ?? document.querySelector<HTMLElement>('.read h1'))?.focus()
+    // pela linha, não pelo botão: na recusa ele pode ter sumido
+    if (outcome === 'failed') document.querySelector(`[data-cutrow="${id}"] .alert`)?.scrollIntoView({ block: 'nearest' })
   }, [lists, errors])
   useLayoutEffect(() => {
     if (!pending.current) return
@@ -343,7 +342,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     setErrors((e) => ({ ...e, [job.id]: '' }))
     const follow = (failed?: boolean) => {
       const now = document.activeElement as HTMLElement | null
-      if (!now || now === document.body || now.dataset.act === job.id) rowFocus.current = `[data-act="${job.id}"]|${failed ? 'failed' : ''}`
+      if (!now || now === document.body || now.dataset.act === job.id) rowFocus.current = `${job.id}|${failed ? 'failed' : ''}`
     }
     try {
       const saved = await call<{ state: string }>('POST', `/collected/${job.id}/recover${undo ? '/undo' : ''}`)
@@ -356,10 +355,15 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     } catch (e) {
       // a situação pode ter mudado no hub: a mensagem e a linha nova entram juntas, e o foco é
       // posto uma vez só
+      const changed = (e as { status?: number }).status === 422 // o hub recusou: a vaga mudou
       const now = await call<{ items: CutJob[] }>('GET', `/searches/${search}/cuts/${cutKind}`).catch(() => null)
       follow(true)
-      if (now && openId.current === search) setLists((l) => ({ ...l, [cutKind]: now.items }))
-      setErrors((all) => ({ ...all, [job.id]: (e as Error).message }))
+      if (now && openId.current === search) {
+        // na recusa, a volta feita nesta tela já não vale: a linha diz onde a vaga está
+        if (changed) setMine((m) => { const next = new Set(m); next.delete(job.id); return next })
+        setLists((l) => ({ ...l, [cutKind]: now.items }))
+      }
+      setErrors((all) => ({ ...all, [job.id]: changed ? 'Esta vaga mudou. Veja acima como ela está.' : (e as Error).message }))
     } finally { sending.current.delete(job.id) }
   }
   const retryList = () => {
