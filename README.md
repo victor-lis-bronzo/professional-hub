@@ -7,7 +7,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-EC2%20t4g.micro-FF9900)
-![MCP](https://img.shields.io/badge/MCP-40%20ferramentas-6b4f3a)
+![MCP](https://img.shields.io/badge/MCP-41%20ferramentas-6b4f3a)
 
 Um lugar só para acompanhar vagas e candidaturas. O agente de IA (Claude ou outro cliente MCP) procura vagas pelos critérios que eu defino e envia para o hub. Eu aprovo ou descarto, e acompanho cada candidatura até a resposta da empresa.
 
@@ -171,7 +171,7 @@ O envio leva a vaga a candidatada a partir de qualquer situação. Depois disso 
 
 ## Ferramentas MCP
 
-São 40 ferramentas, lidas de uma chamada real a `tools/list`.
+São 41 ferramentas, lidas de uma chamada real a `tools/list`.
 
 | Assunto | Ferramentas |
 |---|---|

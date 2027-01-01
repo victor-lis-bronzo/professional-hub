@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"testing"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -55,5 +57,56 @@ func TestRotasDasSugeridas(t *testing.T) {
 	}
 	if code, _ := do(t, ts, "POST", "/api/companies/inexistente/suggestion/accept", ""); code != 404 {
 		t.Errorf("inexistente: %d", code)
+	}
+}
+
+// A empresa que já existia, foi sugerida com página e recusada não é "você já tem": o endereço
+// dela também não pode ser "repetido", senão o usuário não a adiciona com ele (BR-055/E2).
+func TestRecusadaQueJaExistiaEAdicionadaComAPagina(t *testing.T) {
+	const page = "https://jobs.lever.co/oficina-exemplo"
+	fetch := func(context.Context, collector.Source) (collector.Reading, error) {
+		return collector.Reading{Complete: true}, nil
+	}
+	for name, alreadyActive := range map[string]bool{"página da sugestão": false, "página que já estava ligada": true} {
+		t.Run(name, func(t *testing.T) {
+			ts, st := srvWith(t, "alice", collector.NewRunner(fetch))
+			r := st.ForOwner("alice")
+			existing, _, _, err := r.CreateCompany(t.Context(), "Oficina Exemplo", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if alreadyActive {
+				if _, err := r.AddCompanySource(t.Context(), existing.ID, page, store.ActorUser); err != nil {
+					t.Fatal(err)
+				}
+			}
+			score := 8
+			rating := store.Rating{Score: &score, Note: "relato inventado"}
+			c, _, err := r.SuggestCompany(t.Context(), store.SuggestionInput{Name: "Oficina Exemplo", Page: page, Reason: "Contrata júnior.",
+				Ratings: map[string]store.Rating{store.RatingHours: rating, store.RatingBenefits: rating, store.RatingQuality: rating}})
+			if err != nil || c.ID != existing.ID {
+				t.Fatalf("sugerir: %+v %v", c, err)
+			}
+			test := func() (int, map[string]any) {
+				return do(t, ts, "POST", "/api/sources/test", `{"url":"`+page+`"}`)
+			}
+			for _, choose := range []string{"sugerida", "recusada"} {
+				if choose == "recusada" {
+					if _, err := r.RefuseSuggestion(t.Context(), c.ID); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if code, b := test(); code != 200 || b["result"] == "repetida" {
+					t.Errorf("%s: %d %v", choose, code, b)
+				}
+			}
+			code, added := do(t, ts, "POST", "/api/companies", `{"name":"Oficina Exemplo"}`)
+			if code != 201 || added["job_page"] != page {
+				t.Fatalf("adicionar: %d %v", code, added)
+			}
+			if _, b := test(); b["result"] != "repetida" {
+				t.Errorf("depois de adicionada a página é dela: %v", b)
+			}
+		})
 	}
 }

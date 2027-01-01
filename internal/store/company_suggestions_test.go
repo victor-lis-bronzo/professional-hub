@@ -199,6 +199,31 @@ func TestEmpresasSugeridas(t *testing.T) {
 		}
 	})
 
+	t.Run("BR-055/E2 a adicionada depois da recusa continua em Todas ao parar de acompanhar", func(t *testing.T) {
+		st, _ := newStore(t)
+		r := st.ForOwner("alice")
+		c := mustSuggest(t, r, oficina())
+		if _, err := r.RefuseSuggestion(ctx, c.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, _, err := r.AddCompanyByUser(ctx, "Oficina Exemplo", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := r.RateCompanyMany(ctx, c.ID, map[string]Rating{RatingHours: threeRatings()[RatingHours]}, nil, nil, ActorUser); err != nil {
+			t.Fatal(err)
+		}
+		// o mesmo caminho de "Adicionar empresa" com Acompanhar desmarcado
+		if _, err := r.SetCompanyWatch(ctx, c.ID, false, ActorUser); err != nil {
+			t.Fatal(err)
+		}
+		if all, overview, watched := listed(t, r); all != 1 || overview != 1 || watched != 0 {
+			t.Errorf("a empresa sumiu: Todas %d, watchlist %d, acompanhadas %d", all, overview, watched)
+		}
+		if _, _, err := r.SuggestCompany(ctx, oficina()); !errors.Is(err, ErrSuggestionRefused) {
+			t.Errorf("sugerir de novo: %v", err)
+		}
+	})
+
 	t.Run("repetida, acompanhada e empresa que já existe", func(t *testing.T) {
 		st, _ := newStore(t)
 		r := st.ForOwner("alice")

@@ -88,6 +88,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
   const [existing, setExisting] = useState<{ id: string; name: string } | null>(null)
   const made = useRef<string | undefined>(undefined) // criada por esta caixa
   const warning = useRef('')
+  const linked = useRef('') // a página que a sugestão já ligou: repetir o envio não a traz de volta
   const nameInput = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -180,12 +181,13 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
     const id = saved.company.id
     if (!saved.created && made.current !== id) { setExisting(saved.company); return }
     made.current = id
+    if (saved.created) linked.current = saved.job_page ?? ''
     if (saved.warnings.length) warning.current = ` Atenção: ${saved.warnings[0].message}.`
     try {
       await call('PUT', `/companies/${id}/watch`, { watched: follow })
       // a sugerida entra com a página da sugestão já ligada
       const same = (a: string) => a.toLowerCase().replace(/^https:\/\/(www\.)?/, '').replace(/\/+$/, '')
-      if (address && same(address) !== same(saved.job_page ?? '')) await call('POST', `/companies/${id}/sources`, { url: address })
+      if (address && same(address) !== same(linked.current)) await call('POST', `/companies/${id}/sources`, { url: address })
     } catch (e) {
       throw new Error(`A empresa foi criada, mas faltou terminar: ${(e as Error).message}`, { cause: e })
     }

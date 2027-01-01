@@ -39,11 +39,18 @@ async function api(req, url, send) {
   }
   if (req.method === 'POST' && path === '/companies') {
     posts.push('create')
+    // repetir o envio acha a que já entrou, e a resposta não traz mais a página
+    const again = watched.includes('s1')
     open = open.filter((o) => o !== 's1')
-    watched.push('s1')
-    return send(201, { company: company('s1'), created: true, job_page: item('s1').job_page, warnings: [] })
+    if (!again) watched.push('s1')
+    return send(again ? 200 : 201, { company: company('s1'), created: !again, job_page: again ? '' : item('s1').job_page, warnings: [] })
   }
-  if (req.method === 'PUT') { posts.push('watch'); return send(200, {}) }
+  if (req.method === 'PUT') {
+    posts.push('watch')
+    if (fail !== 'watch') return send(200, {})
+    fail = ''
+    return send(500, { error: 'erro inventado' })
+  }
   if (req.method === 'POST') {
     const [, id, what] = path.match(/^\/companies\/([^/]+)\/suggestion\/(\w+)$/) ?? []
     posts.push(`${what} ${id}`)
@@ -102,6 +109,8 @@ await withPage(api, async ({ cdp, run, until, button, click, enter, open: visit,
     check(page.includes('empresas sugeridas') && page.includes('O Claude achou. Você escolhe') && page.includes('Sugeridas 3') && page.includes('“Dá uma varrida nas empresas”'),
       `o topo, a aba com a contagem e a frase (${width})`, page)
     check(await run(`document.documentElement.scrollWidth <= innerWidth`), `sem vazar para o lado (${width})`)
+    const menu = () => run(`getComputedStyle(document.querySelector('.rail')).display !== 'none'`)
+    check(await menu(), `a lista tem o menu (${width})`)
 
     // Acompanhar, com envio lento e segundo Enter: só um pedido, e o que subiu não é escolhido
     delay = 150; listDelay = 300
@@ -114,9 +123,31 @@ await withPage(api, async ({ cdp, run, until, button, click, enter, open: visit,
     check(await focused() === 'H2 Tecelagem Exemplo', `o foco vai para o cartão que subiu (${width})`, await focused())
     check((await run(`document.querySelector('.toast').innerText`)).replace(/\s+/g, ' ').includes('Acompanhando Oficina Exemplo') && await run(`!!document.querySelector('.toast .undo')`), `aviso com Desfazer (${width})`)
     await run(`document.querySelector('.views a[href="#/empresas"]').click()`)
-    await until(`[...document.querySelectorAll('.queue .row')].some((r) => r.innerText.includes('Oficina Exemplo'))`)
-    check(watched.join() === 's1' && await run(`!document.querySelector('.queue').innerText.includes('Tecelagem')`),
-      `tela-sugeridas/T2 ela vai para Acompanhadas com a página de vagas (${width})`)
+    const row = `[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Oficina Exemplo'))`
+    await until(`!!${row}`)
+    const followed = await run(`document.querySelector('.queue').innerText.replace(/\\s+/g, ' ')`)
+    if (width < 760) await run(`${row}.click()`)
+    await until(`!!document.querySelector('#fontes')`)
+    await sleep(100)
+    const pages = await run(`document.querySelector('#fontes').innerText.replace(/\\s+/g, ' ')`)
+    // o grupo "O hub lê sozinho" só tem quem está com página ativa
+    check(watched.join() === 's1' && !followed.includes('Tecelagem') && followed.includes('O hub lê sozinho') && followed.includes('O hub lê 1')
+      && !followed.includes('Falta a página de vagas') && pages.includes('example.com/oficina/vagas') && !pages.includes('Desativada'),
+    `tela-sugeridas/T2 ela vai para Acompanhadas com a página de vagas ligada (${width})`, `${followed} / ${pages}`)
+
+    // Desfazer com a empresa aberta em Acompanhadas: a página fecha, e o foco não cai no body
+    reset(); await list(); await pause()
+    await focusButton(0, 'Acompanhar'); await enter()
+    await until(`document.querySelectorAll('.sug').length === 2`)
+    await run(`document.querySelector('.views a[href="#/empresas"]').click()`)
+    await until(`!!${row}`)
+    if (width < 760) await run(`${row}.click()`)
+    await until(`!!document.querySelector('.read h1') && !!document.querySelector('.toast .undo')`)
+    await pause()
+    await run(`document.querySelector('.toast .undo').focus()`); await enter()
+    await until(`!document.querySelector('.read h1') && !document.querySelector('.queue .row')`)
+    await sleep(300)
+    check(await focused() !== 'body' && (width < 760 || (await focused()).startsWith('H1')), `desfeita com a página aberta, o foco vai para o título da lista (${width})`, await focused())
 
     // Não quero e Desfazer: volta para o mesmo lugar, também com a lista lenta e com falha
     reset(); await list(); await pause()
@@ -160,6 +191,7 @@ await withPage(api, async ({ cdp, run, until, button, click, enter, open: visit,
     `tela-sugeridas/T4 a página abre com os dois botões na barra (${width})`, text)
     await until(`document.activeElement === document.querySelector('.read h1')`)
     check(posts.length === 0 && await run(`document.documentElement.scrollWidth <= innerWidth`), `abrir não escolhe e não vaza (${width})`)
+    check(await menu() === width > 760, `a página da sugerida no celular fica sem o menu (${width})`)
     await pause()
     delay = 100
     const bar = await center(button('Acompanhar'))
@@ -220,9 +252,13 @@ await withPage(api, async ({ cdp, run, until, button, click, enter, open: visit,
     await click('Continuar')
     await until(`!!${button('Adicionar')}`)
     await pause()
+    fail = 'watch' // falha depois de criar: repetir também não cadastra a página de novo
+    await click('Adicionar')
+    await until(`!!document.querySelector('dialog [role=alert]')`)
+    await pause()
     await click('Adicionar')
     await until(`!document.querySelector('dialog[open]')`)
     await sleep(200)
-    check(posts.join() === 'create,watch', `a sugerida adicionada pelo nome não ganha página repetida (${width})`, posts.join())
+    check(posts.join() === 'create,watch,create,watch', `a sugerida adicionada pelo nome não ganha página repetida (${width})`, posts.join())
   }
 })

@@ -335,6 +335,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
 
   // Para onde o foco vai quando uma sugestão sai ou volta: nunca para o body.
   const wanted = useRef('')
+  const seen = useRef('') // a acompanhada aberta, que já esteve na lista
   const cardFocus = (id?: string) => { wanted.current = id ? `[data-row="${id}"]` : '.sugeridas h1, .queue h1' }
   const { said, say, problem, choose } = useChoice({
     list: suggested,
@@ -353,6 +354,8 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
     },
     onRestored: (item) => {
       if (openId.current === 'sugeridas') cardFocus(item.id)
+      // aberta em Acompanhadas, ela sai da lista e a página fecha: o foco fica no título da lista
+      else if (seen.current === item.id && openId.current === item.id) wanted.current = '.queue h1'
       else if (openId.current === item.id) { nextFocus.current = ITEM_TITLE; setDetail(null); setAttempt((n) => n + 1) }
       else wanted.current = '.queue h1, .sugeridas h1'
     },
@@ -375,7 +378,6 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   // na lista, fica como está, com o aviso e o botão de voltar.
   const listItem = followed ? itemId : undefined
   const listed = watchlist.companies.some((c) => c.id === itemId)
-  const seen = useRef('')
   useEffect(() => {
     if (listItem && listed) seen.current = listItem
     else if (listItem && seen.current === listItem) { seen.current = ''; closeItem('empresas') }

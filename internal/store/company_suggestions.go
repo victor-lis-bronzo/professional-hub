@@ -433,9 +433,10 @@ func (r *Repo) UndoSuggestion(ctx context.Context, id, choiceID string) (c Compa
 }
 
 // endSuggestion encerra a sugestão depois que a chave da empresa mudou por outro caminho: não
-// há mais o que escolher nem desfazer. A recusa continua guardada.
+// há mais o que escolher nem desfazer. A recusa continua guardada, mas a empresa deixa de
+// existir só por causa da sugestão, e não some das listas.
 func (r *Repo) endSuggestion(ctx context.Context, q querier, id string) error {
-	_, err := q.ExecContext(ctx, `UPDATE companies SET suggestion = '', suggestion_choice = '', suggestion_source = ''
+	_, err := q.ExecContext(ctx, `UPDATE companies SET suggestion = '', suggestion_choice = '', suggestion_source = '', suggestion_new = 0
 		WHERE owner_id = ? AND id = ?`, r.owner, id)
 	return err
 }
@@ -507,7 +508,8 @@ func (r *Repo) WatchCitedCompany(ctx context.Context, companyID, cited string) (
 
 // AddCompanyByUser é "Adicionar empresa" na tela. A sugerida ou recusada entra acompanhada,
 // com a página da sugestão: adicionar vale como "Acompanhar" (BR-055/E2). entered diz que ela
-// entrou agora, por ser nova ou por sair das sugeridas e recusadas; page é a página ligada.
+// entrou agora, por ser nova ou por sair das sugeridas e recusadas; page é a página da
+// sugestão, quando ficou ligada.
 func (r *Repo) AddCompanyByUser(ctx context.Context, name, website string) (c Company, entered bool, page string, warns []Warning, err error) {
 	err = r.tx(ctx, func(q querier) (e error) {
 		if c, entered, warns, e = r.ensureCompany(ctx, q, name, website, ""); e != nil || entered || c.Suggestion == "" {
@@ -517,16 +519,15 @@ func (r *Repo) AddCompanyByUser(ctx context.Context, name, website string) (c Co
 		if e != nil {
 			return e
 		}
-		source, e := r.watchWithPage(ctx, q, c.ID, s.page, ActorUser)
-		if e != nil {
+		if _, e = r.watchWithPage(ctx, q, c.ID, s.page, ActorUser); e != nil {
 			return e
 		}
-		if source != "" {
-			src, e := r.getCompanySource(ctx, q, source)
-			if e != nil {
-				return e
-			}
+		// também a que já estava ligada: a tela não a cadastra de novo
+		switch src, e := r.sourceByURL(ctx, q, c.ID, s.page); {
+		case e == nil && src.Active:
 			page = src.URL
+		case e != nil && !errors.Is(e, ErrNotFound):
+			return e
 		}
 		if e = r.endSuggestion(ctx, q, c.ID); e != nil {
 			return e
