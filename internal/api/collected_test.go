@@ -229,4 +229,19 @@ func TestDesfazerEscolhaNaVagaNova(t *testing.T) {
 	}
 	post("dismiss", 200)
 	is(post("undo", 200), "acha_que_nao_serve", "exige inglês fluente", true)
+
+	// o que o próprio "Desfazer" grava não conta como escolha: a segunda volta é recusada
+	post("reopen", 200)
+	post("interest", 200)
+	post("dismiss", 200)
+	is(post("undo", 200), "nova", "", true)
+	post("undo", 422)
+	// nem como a marca do agente: a com interesse que ele recusa segue com o interesse
+	if _, err := r.SuggestUnfit(t.Context(), id, "exige inglês fluente"); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		post("dismiss", 200)
+		is(post("undo", 200), "acha_que_nao_serve", "exige inglês fluente", true)
+	}
 }

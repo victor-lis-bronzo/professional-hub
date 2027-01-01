@@ -386,14 +386,19 @@ func (r *Repo) UndoCollected(ctx context.Context, id string) (FoundJob, error) {
 		} else if err != nil {
 			return collectedMove{}, err
 		}
+		// só o "Desfazer" tira uma vaga de dispensada para estas situações: não foi uma escolha
+		if from == FoundDismissed {
+			return collectedMove{}, refused
+		}
 		m := collectedMove{state: FoundNew, interest: from == "com_interesse", unlessRegistered: true}
 		if from != FoundUnfit {
 			return m, nil
 		}
-		// o registro da marca diz o motivo e se o usuário já tinha marcado interesse
+		// o registro da marca, que é do agente (o "Desfazer" também grava esta situação), diz o
+		// motivo e se o usuário já tinha marcado interesse
 		var before string
 		err = q.QueryRowContext(ctx, `SELECT from_state, reason FROM found_job_events
-			WHERE owner_id = ? AND found_id = ? AND to_state = ? ORDER BY id DESC LIMIT 1`, r.owner, id, FoundUnfit).Scan(&before, &m.reason)
+			WHERE owner_id = ? AND found_id = ? AND to_state = ? AND actor = ? ORDER BY id DESC LIMIT 1`, r.owner, id, FoundUnfit, ActorAgent).Scan(&before, &m.reason)
 		m.unfit, m.interest = true, before == "com_interesse"
 		return m, err
 	})
