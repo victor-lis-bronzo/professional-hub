@@ -1,4 +1,4 @@
-import type { FoundJob, Job } from './api'
+import type { CollectedJob, FoundJob, Job } from './api'
 
 // "Para decidir" (tela-para-decidir): em que grupo cai cada vaga e o que entra no número da aba.
 // A mesma conta vale na lista, no topo e na outra aba.
@@ -39,3 +39,7 @@ export function sections(open: Job[]) {
 
 // O título da opinião do Claude, pela nota (sem arredondar: 7,9 ainda é "em parte").
 export const opinionTitle = (score: number) => score >= 8 ? 'Combina com você' : score >= 6 ? 'Combina em parte' : 'Combina pouco'
+
+// O número da aba "Novas" (tela-novas) conta só as que esperam o toque: interesse e título em
+// dúvida têm o seu próprio grupo, e a que o Claude acha que não serve tem outra situação.
+export const untouched = (j: CollectedJob) => j.state === 'nova' && !j.interest && !j.in_doubt

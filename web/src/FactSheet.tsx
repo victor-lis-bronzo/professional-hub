@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import type { Fact, Facts } from './api'
-import { capital, day, daysAgo } from './ui'
-
-const origins: Record<Fact['origin'], string> = { campo: 'campo do site', titulo: 'título', texto: 'texto do anúncio' }
+import type { CollectedJob } from './api'
+import { Icon, capital, day, daysAgo, list } from './ui'
 
 // Data que não dá para ler aparece como veio.
 export function published(value: string): string {
@@ -12,39 +10,55 @@ export function published(value: string): string {
 }
 export const contractText = (value: string) => /^(clt|pj)$/i.test(value) ? value.toUpperCase() : capital(value)
 
-// O que o anúncio diz, e só isso. O que falta fica em uma linha, e nada é deduzido.
-export function FactSheet({ facts }: { facts: Facts }) {
-  const [origin, setOrigin] = useState(false)
-  const technologies = facts.technologies ?? []
-  const rows: { label: string; missing: string; value?: string; from: Fact[] }[] = [
-    { label: 'Modalidade', missing: 'modalidade', value: facts.work_mode && capital(facts.work_mode.value), from: [facts.work_mode] },
-    { label: 'Contrato', missing: 'contrato', value: facts.contract && contractText(facts.contract.value), from: [facts.contract] },
-    { label: 'Jornada', missing: 'jornada', value: facts.weekly_hours?.value, from: [facts.weekly_hours] },
-    { label: 'Nível', missing: 'nível', value: facts.level && capital(facts.level.value), from: [facts.level] },
-    { label: 'Local', missing: 'local', value: facts.location?.value, from: [facts.location] },
-    { label: 'Salário', missing: 'salário', value: facts.salary?.value, from: [facts.salary] },
-    { label: 'Publicada', missing: 'data de publicação', value: facts.published_at && published(facts.published_at.value), from: [facts.published_at] },
-    { label: 'Tecnologias', missing: 'tecnologias', value: technologies.map((t) => t.value).join(', '), from: technologies },
-  ].map((r) => ({ ...r, from: r.from.filter((f): f is Fact => !!f) }))
-  const known = rows.filter((r) => r.value)
-  const missing = rows.filter((r) => !r.value).map((r) => r.missing)
-  return (
-    <section className="pair">
-      <div>
-        <h2>O que o anúncio diz</h2>
-        {known.length > 0 && (
-          <dl className="facts2">{known.map((r) => (
-            <div key={r.label}>
-              <dt>{r.label}</dt>
-              <dd>{r.value}{origin && <small>{capital([...new Set(r.from.map((f) => origins[f.origin]))].join(' e '))}</small>}</dd>
-            </div>
-          ))}</dl>
-        )}
-        {missing.length > 0 && <p className="help">Não informado: {missing.join(', ')}.</p>}
-        {known.length > 0 && (
-          <button className="ghost flush" aria-expanded={origin} onClick={() => setOrigin(!origin)}>{origin ? 'Ocultar de onde veio' : 'Ver de onde veio'}</button>
-        )}
-      </div>
+const missingNames: Record<string, string> = { modalidade: 'modalidade', contrato: 'contrato', nivel: 'nível', jornada: 'jornada', salario: 'salário', lugar: 'local', data: 'data de publicação' }
+
+const Items = ({ title, items }: { title: string; items: string[] }) => items.length > 0 && (
+  <div>
+    <h2>{title}</h2>
+    <ul className="ticks">{items.map((t) => <li key={t}><span className="dot" /><div>{t}</div></li>)}</ul>
+  </div>
+)
+
+// O resumo da vaga nova (tela-novas): o que o anúncio diz, com as palavras dele. O que falta
+// fica em uma linha; sem as partes reconhecidas, o anúncio inteiro vai para a página.
+export function AdSummary({ job }: { job: CollectedJob }) {
+  const [ad, setAd] = useState(false)
+  const s = job.summary
+  const f = s?.facts ?? job.facts ?? {}
+  const rows = [
+    ['Modalidade', f.work_mode && capital(f.work_mode.value)],
+    ['Contrato', f.contract && contractText(f.contract.value)],
+    ['Nível', f.level && capital(f.level.value)],
+    ['Local', f.location?.value],
+    ['Jornada', f.weekly_hours?.value],
+    ['Salário', f.salary?.value],
+    ['Publicada', f.published_at && published(f.published_at.value)],
+  ].filter(([, value]) => value)
+  const missing = (s?.missing ?? []).map((m) => missingNames[m] ?? m)
+  const split = !!s?.split
+  return (<>
+    <section>
+      {rows.length > 0 && <dl className="facts2">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+      {missing.length > 0 && <p className="help missing">O anúncio não informa: {list(missing)}.</p>}
     </section>
-  )
+    {split ? (<>
+      <section className="pair">
+        <Items title="O que a vaga pede" items={s!.asks} />
+        <Items title="O que oferece" items={s!.offers} />
+      </section>
+      <p className="help">Resumo tirado do anúncio, com as palavras dele.{s!.shortened && ' O texto foi encurtado.'}</p>
+      <section className="adtext">
+        {job.description
+          ? <button className="ghost flush" aria-expanded={ad} onClick={() => setAd(!ad)}><Icon name="next" size={18} />Ver o texto do anúncio</button>
+          : <p className="help">Sem o texto do anúncio. Abra no site da empresa para ler.</p>}
+        {ad && job.description && <p className="long">{job.description}</p>}
+      </section>
+    </>) : (<>
+      <div className="note"><div><b>Não consegui separar o que a vaga pede</b><p>O anúncio vem em um formato diferente. Leia o texto abaixo.</p></div></div>
+      <section className="pair"><div>
+        <h2>O anúncio</h2>
+        <p className="long">{job.description || 'Sem o texto do anúncio. Abra no site da empresa para ler.'}</p>
+      </div></section>
+    </>)}
+  </>)
 }

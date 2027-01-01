@@ -7,7 +7,7 @@ import { Files } from './Files'
 import { call, type CompanyDetail, type Criteria, type Job, type FoundJob, type JobDetail, type Link, type WaitingJob } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, Compat, MyRating, RowScore, type RatingKind } from './Ratings'
-import { asItem, byScore, sections, split, type Item, type ReviewItem } from './queue'
+import { asItem, byScore, sections, split, untouched, type Item, type ReviewItem } from './queue'
 import { Research } from './Research'
 import { Why, isBarring, pointName } from './Why'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, ask, capital, day, dayMonth, dialogOpen, hour, list, menuOpen, place, plural, statusText, type Action } from './ui'
@@ -34,7 +34,7 @@ function Done({ onCopied }: { onCopied: () => void }) {
   const [waiting, setWaiting] = useState<number>()
   useEffect(() => {
     let live = true
-    loadCollected().then((items) => { if (live) setFresh(items.filter((j) => j.state === 'nova').length) }).catch(() => undefined)
+    loadCollected().then((items) => { if (live) setFresh(items.filter(untouched).length) }).catch(() => undefined)
     call<{ items: WaitingJob[] }>('GET', '/applications/waiting-resume').then((d) => { if (live) setWaiting(d.items?.length ?? 0) }).catch(() => undefined)
     return () => { live = false }
   }, [])

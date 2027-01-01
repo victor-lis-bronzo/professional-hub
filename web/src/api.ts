@@ -162,7 +162,12 @@ export type Facts = {
   technologies?: Fact[]
 }
 export type WorkMode = 'remoto' | 'hibrido' | 'presencial'
-export type CollectedJob = FoundJob & { facts?: Facts; work_mode?: WorkMode; platform?: SourcePlatform }
+// `summary` é o resumo montado pelo hub, só com palavras do anúncio; `order`, o lugar e o motivo na lista.
+export type Summary = { facts: Facts; asks: string[]; offers: string[]; missing: string[]; split: boolean; shortened: boolean }
+export type CollectedJob = FoundJob & {
+  facts?: Facts; work_mode?: WorkMode; platform?: SourcePlatform
+  interest?: boolean; in_doubt?: boolean; summary?: Summary; order?: { position: number; reason: string }
+}
 
 export type Link = { id: string; label: string; url: string; purpose: string; origin?: string }
 export type FileItem = { id: string; label: string; filename: string; mime_type: string; size_bytes: number; origin: string; created_at: string }

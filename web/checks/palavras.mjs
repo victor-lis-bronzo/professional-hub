@@ -56,7 +56,9 @@ const jobDetail = (j) => ({
 const found = (id, state, more = {}) => ({
   id, company_id: 'c1', company_name: 'Empresa Aurora', title: `Vaga ${id}`, url: `https://example.com/${id}`, state, description: ad, facts, platform: 'lever', created_at: now, updated_at: now, ...more,
 })
-const collected = [found('f1', 'nova'), found('f2', 'filtrada', { reason: 'O título pede nível "Sênior"' }), found('f3', 'dispensada'), found('f4', 'virou_vaga', { job_id: 'j1' })]
+const summary = { facts, asks: ['Go'], offers: ['Plano de saúde'], missing: ['salario'], split: true, shortened: true }
+const collected = [found('f1', 'nova', { summary }), found('f2', 'filtrada', { reason: 'O título pede nível "Sênior"' }), found('f3', 'dispensada'), found('f4', 'virou_vaga', { job_id: 'j1' }),
+  found('f5', 'acha_que_nao_serve', { reason: 'Pede muitos anos.' }), found('f6', 'nova', { interest: true })]
 const crit = (key, status, more = {}) => ({ key, status, detail: 'Texto inventado.', ...more })
 const gap = { term: 'Kubernetes', detail: 'Texto inventado.' }
 const review = (state, more = {}) => ({
@@ -237,9 +239,8 @@ await withPage((req, url, send) => {
   await dialog('^Anotar motivo', '.menu')
   await go('#/vagas/novas/f1')
   await openAll('.group .gh button[aria-expanded="false"]')
-  await press('^Mostrar:')
-  await press('^Pedir avaliação')
-  for (const id of ['f2', 'f3', 'f4']) await go('#/vagas/novas/' + id)
+  await press('^Ver o texto do anúncio')
+  for (const id of ['f2', 'f3', 'f4', 'f5', 'f6']) await go('#/vagas/novas/' + id)
 
   await go('#/candidaturas/p1')
   await openAll('.group .gh button[aria-expanded="false"]')
