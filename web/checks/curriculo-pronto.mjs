@@ -106,6 +106,7 @@ await withPage(router, async ({ cdp, run, until, button, open, check }) => {
 
   await open('#/vagas/v-pronta')
   await shown('Vaga Pronta')
+  await until(`!!document.querySelector('.queue .group h2')`) // a lista carrega separada da vaga aberta
   const groups = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText)`)
   check(groups[0] === 'Já tem currículo, 1' && !groups.slice(1).some((g) => g.startsWith('Já tem currículo')), 'vaga com currículo pronto vem no primeiro grupo da fila, uma vez só', JSON.stringify(groups))
   const text = await banner()
@@ -117,6 +118,7 @@ await withPage(router, async ({ cdp, run, until, button, open, check }) => {
 
   await open('#/vagas/v-aprovada')
   await shown('Vaga Aprovada')
+  await until(`!!document.querySelector('.queue .row')`) // sem a lista, a ausência da aprovada não prova nada
   const approved = await banner()
   check(approved.includes('Currículo pronto, falta enviar') && !approved.includes('ainda sem currículo'), 'a vaga aprovada com currículo pronto não diz que falta currículo', approved)
   check(!(await run(`!!document.querySelector('[data-row="v-aprovada"]')`)), 'a vaga aprovada não fica na lista de Decidir: vive em Candidaturas')

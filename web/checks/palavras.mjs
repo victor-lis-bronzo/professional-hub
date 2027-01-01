@@ -211,7 +211,8 @@ await withPage((req, url, send) => {
 
   // telas cheias, com diálogos, menus e seções fechadas
   await open('#/vagas/j1')
-  await until(`!!document.querySelector('.title h1')`)
+  // a lista carrega separada da vaga aberta: sem esperar os grupos fechados, nenhum seria aberto
+  await until(`!!document.querySelector('.title h1') && !!document.querySelector('.group .gh button[aria-expanded="false"]')`)
   await openAll('.group .gh button[aria-expanded="false"]')
   await press('Mais ações')
   await press('^Por que entrou', '.menu')
