@@ -335,12 +335,7 @@ var (
 	everywhere    = regexp.MustCompile(`(?i)\b(?:anywhere|worldwide|global|americas|qualquer lugar|mundo todo)\b`)
 	countryCode   = regexp.MustCompile(`^[A-Z]{2}$`)
 	placeDivision = regexp.MustCompile(`[,;|/()]|\s[-–—]\s`)
-	foreign       = set("estados unidos", "united states", "united states of america", "usa", "us", "eua", "reino unido", "united kingdom", "uk", "inglaterra", "england",
-		"irlanda", "ireland", "portugal", "espanha", "spain", "frança", "france", "alemanha", "germany", "itália", "italy", "holanda", "países baixos", "netherlands", "the netherlands",
-		"bélgica", "belgium", "suíça", "switzerland", "áustria", "austria", "polônia", "poland", "suécia", "sweden", "noruega", "norway", "dinamarca", "denmark", "finlândia", "finland",
-		"romênia", "romania", "ucrânia", "ukraine", "canadá", "canada", "méxico", "mexico", "argentina", "chile", "colômbia", "colombia", "uruguai", "uruguay", "peru",
-		"índia", "india", "china", "japão", "japan", "singapura", "singapore", "austrália", "australia", "nova zelândia", "new zealand", "israel", "filipinas", "philippines",
-		"emirados árabes unidos", "united arab emirates", "áfrica do sul", "south africa")
+	foreign       = set(norm.ForeignCountries...)
 )
 
 func set(names ...string) map[string]bool {

@@ -35,10 +35,11 @@ O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-
 ## A mesma vaga em outro endereço
 Construído na peça 2.11 do [[plano-da-busca]] (issue #210, [[br-052-mesma-vaga-aparece-uma-vez]]).
 
-- É a mesma vaga quando título, empresa e lugar batem, sem contar maiúsculas, acentos e pontuação ("C++" e "C#" continuam diferentes). O texto do anúncio não entra: duas aberturas com o mesmo título na mesma cidade contam como uma. A empresa é a da página, ou outra de mesmo nome.
+- É a mesma vaga quando título, empresa e lugar batem, sem contar maiúsculas, acentos e pontuação no título e no lugar ("C++" e "C#" continuam diferentes). Do texto do anúncio só entra a forma de trabalho, quando nenhum campo, local ou título a diz, e só para separar: duas aberturas com o mesmo título na mesma cidade contam como uma. A empresa é a da página, ou outra de mesmo nome.
 - O hub compara com as vagas do mesmo dono em qualquer situação: novas, cortadas, dispensadas, à espera de reavaliação e registradas, também as da lixeira. Vagas que já estavam no hub não são juntadas.
-- Lugar é a cidade ou região, sem o país; a UF só separa quando os dois dizem UFs diferentes. Duas remotas sem cidade são do mesmo lugar. O "remoto" dito só no texto do anúncio não conta.
-- Na dúvida, as duas aparecem ([[br-006-repeticao-so-avisa]]): sem cidade (vazio, só o país ou só a UF), quando não são as duas remotas; com o local escrito de outro jeito ("Recife" e "Grande Recife"), remota e não remota, ou híbrida e presencial.
+- Lugar é a cidade ou região, sem a palavra "Brasil" (ou "Brazil", "BR"); ao lado de outro país ou de uma região, como em "Brasil, Argentina" e "LATAM", o Brasil citado em um só separa. A UF só separa quando os dois dizem UFs diferentes, com cidade ou sem ela. Duas remotas sem cidade são do mesmo lugar, salvo se as UFs ou as formas de trabalho diferem.
+- Formas de trabalho diferentes separam: remoto, híbrido, presencial ou mais de uma. Só um campo, o local ou o título afirmam "remota"; o "remoto" dito só no texto não junta duas vagas sem cidade nem uma remota a uma não remota, apenas separa das que dizem outra forma. Quando um dos dois não diz forma nenhuma, isso não separa, salvo se o outro é remoto por campo, local ou título.
+- Na dúvida, as duas aparecem ([[br-006-repeticao-so-avisa]]): sem cidade (vazio, só o país, só a UF, só uma região ou palavras como "Modelo híbrido" e "A combinar"), quando não são as duas remotas; ou com o local escrito de outro jeito ("Recife" e "Grande Recife").
 - Vista primeiro em um site de vagas e depois na página da empresa, a vaga passa a ter o endereço da página da empresa, também na registrada. Situação, decisão, notas, título, texto e ficha continuam.
 - O registro pelo agente não muda: ele grava e só avisa.
 

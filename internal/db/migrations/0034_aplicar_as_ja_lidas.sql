@@ -8,3 +8,6 @@ ALTER TABLE found_jobs ADD COLUMN posting TEXT NOT NULL DEFAULT '';
 
 -- Nova que mudou depois de lida foi devolvida pelo usuário, com ou sem tipo de corte.
 UPDATE found_jobs SET brought_back_at = updated_at WHERE state = 'nova' AND facts <> '' AND updated_at <> created_at;
+
+-- achar a vaga lida de uma registrada sem varrer todas as do dono (issue #210)
+CREATE INDEX found_jobs_owner_job ON found_jobs (owner_id, job_id);

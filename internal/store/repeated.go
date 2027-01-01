@@ -17,14 +17,17 @@ type listing struct {
 // listings são as vagas de uma empresa, pelo título (BR-052).
 type listings map[string][]*listing
 
-// vacancyPlace lê o lugar de uma vaga. A forma de trabalho da ficha só vale quando vem de um
-// campo ou do título: dita só no texto, fica em dúvida.
+// vacancyPlace lê o lugar de uma vaga. A forma de trabalho da ficha que vem de um campo ou
+// do título vale; a dita só no texto não afirma nada, mas separa de outra forma.
 func vacancyPlace(location, facts string) norm.Place {
 	var f struct {
 		WorkMode struct{ Value, Origin string } `json:"work_mode"`
 	}
-	if json.Unmarshal([]byte(facts), &f) != nil || f.WorkMode.Origin == "texto" {
+	if json.Unmarshal([]byte(facts), &f) != nil {
 		f.WorkMode.Value = ""
+	}
+	if f.WorkMode.Origin == "texto" {
+		return norm.PlaceOf(location, "").Said(f.WorkMode.Value)
 	}
 	return norm.PlaceOf(location, f.WorkMode.Value)
 }
@@ -39,7 +42,8 @@ func (r *Repo) companyListings(ctx context.Context, q querier, src CompanySource
 		UNION ALL
 		SELECT id, title, location, '', url, 1
 		FROM jobs j WHERE owner_id = ?1 AND company_id IN (`+same+`)
-			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND (f.url_key = j.url_key OR f.job_id = j.id))`,
+			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.url_key = j.url_key)
+			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.job_id = j.id)`,
 		r.owner, src.CompanyID)
 	if err != nil {
 		return nil, err

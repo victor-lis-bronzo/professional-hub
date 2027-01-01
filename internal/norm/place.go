@@ -9,11 +9,24 @@ import (
 
 // Place é o lugar de uma vaga, para saber se dois anúncios são da mesma (BR-052).
 type Place struct {
-	remote bool
-	onSite string // "hibrido", "presencial" ou os dois; vazio: não se sabe
-	where  string // cidades ou regiões, sem o país nem a UF
-	states string // a UF de cada uma; vazia quando não dita
+	stated  workMode // dita em campo, no local ou no título
+	said    workMode // dita só no texto do anúncio: só serve de dúvida
+	where   string   // cidades ou regiões, sem o país nem a UF
+	states  string   // a UF de cada uma; vazia quando não dita
+	loose   string   // UFs ditas sem cidade
+	brazil  bool     // o local cita o Brasil
+	abroad  bool     // o local cita outro país ou uma região
+	noPlace bool     // o que há em where não diz cidade
 }
+
+// workMode é o conjunto das formas de trabalho informadas.
+type workMode uint8
+
+const (
+	modeRemote workMode = 1 << iota
+	modeHybrid
+	modeOffice
+)
 
 var (
 	remoteMode = regexp.MustCompile(`\b(?:remot[oa]|remote(?:ly)?|home ?office|teletrabalho)\b`)
@@ -21,42 +34,94 @@ var (
 	officeMode = regexp.MustCompile(`\b(?:presencial|on ?site|in ?office|in ?person)\b`)
 	country    = regexp.MustCompile(`\b(?:brasil|brazil|br)\b`)
 	stateOnly  = regexp.MustCompile(`(?:^| )(ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$`)
+	// palavras que, sozinhas, não dizem cidade: "Modelo híbrido", "3x por semana", "A combinar"
+	vagueWords = regexp.MustCompile(`\b(?:\d+x?|x|a|e|ou|and|or|de|da|do|em|in|por|per|modelo|modalidade|regime|formato|trabalho|work|` +
+		`model|vaga|local|localidades?|location|locations|dias?|days?|vezes|semana|week|combinar|definir|multiple|several|various|varios|varias)\b`)
+	abroadName = regexp.MustCompile(`\b(?:` + foldedAlternatives(append([]string{"latam", "america latina", "latin america",
+		"america do sul", "south america", "americas", "europa", "europe", "emea", "apac", "anywhere", "worldwide", "global"},
+		ForeignCountries...)) + `)\b`)
 )
+
+// ForeignCountries são os nomes de outros países que o hub reconhece, em minúsculas.
+var ForeignCountries = []string{"estados unidos", "united states", "united states of america", "usa", "us", "eua", "reino unido",
+	"united kingdom", "uk", "inglaterra", "england", "irlanda", "ireland", "portugal", "espanha", "spain", "frança", "france", "alemanha",
+	"germany", "itália", "italy", "holanda", "países baixos", "netherlands", "the netherlands", "bélgica", "belgium", "suíça",
+	"switzerland", "áustria", "austria", "polônia", "poland", "suécia", "sweden", "noruega", "norway", "dinamarca", "denmark",
+	"finlândia", "finland", "romênia", "romania", "ucrânia", "ukraine", "canadá", "canada", "méxico", "mexico", "argentina", "chile",
+	"colômbia", "colombia", "uruguai", "uruguay", "peru", "índia", "india", "china", "japão", "japan", "singapura", "singapore",
+	"austrália", "australia", "nova zelândia", "new zealand", "israel", "filipinas", "philippines", "emirados árabes unidos",
+	"united arab emirates", "áfrica do sul", "south africa"}
+
+func foldedAlternatives(names []string) string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = fold(n)
+	}
+	// o nome mais longo primeiro
+	slices.SortStableFunc(out, func(a, b string) int { return len(b) - len(a) })
+	return strings.Join(out, "|")
+}
+
+func modesIn(s string) (m workMode) {
+	for bit, re := range map[workMode]*regexp.Regexp{modeRemote: remoteMode, modeHybrid: hybridMode, modeOffice: officeMode} {
+		if re.MatchString(s) {
+			m |= bit
+		}
+	}
+	return m
+}
 
 // PlaceOf lê o local do anúncio e a forma de trabalho, quando informados.
 func PlaceOf(location, mode string) Place {
 	var p Place
 	var cities []city
+	var loose []string
 	all := fold(mode)
 	for _, part := range strings.Split(location, ";") {
 		part = fold(part)
 		all += " " + part
+		p.brazil = p.brazil || country.MatchString(part)
+		p.abroad = p.abroad || abroadName.MatchString(part)
 		for _, re := range []*regexp.Regexp{remoteMode, hybridMode, officeMode, country} {
 			part = re.ReplaceAllString(part, " ")
 		}
 		part = Text(part)
-		uf := ""
-		if m := stateOnly.FindStringSubmatch(part); m != nil {
-			part, uf = Text(strings.TrimSuffix(part, m[1])), m[1]
+		var ufs []string
+		for m := stateOnly.FindStringSubmatch(part); m != nil; m = stateOnly.FindStringSubmatch(part) {
+			part, ufs = Text(strings.TrimSuffix(part, m[1])), append(ufs, m[1])
 		}
-		// só a UF não diz a cidade
-		if part != "" {
-			cities = append(cities, city{part, uf})
+		// só a UF não diz a cidade, mas separa de outra UF
+		switch {
+		case part == "":
+			loose = append(loose, ufs...)
+		case len(ufs) == 0:
+			cities = append(cities, city{name: part})
+		default:
+			cities = append(cities, city{part, ufs[0]})
+			loose = append(loose, ufs[1:]...)
 		}
 	}
-	p.remote = remoteMode.MatchString(all)
-	if hybridMode.MatchString(all) {
-		p.onSite = "hibrido"
-	}
-	if officeMode.MatchString(all) {
-		p.onSite += " presencial"
-	}
+	p.stated = modesIn(all)
 	slices.SortFunc(cities, func(a, b city) int { return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.uf, b.uf)) })
 	var where, states []string
+	p.noPlace = true
 	for _, c := range slices.Compact(cities) {
 		where, states = append(where, c.name), append(states, c.uf)
+		// sem acento, "França" é a cidade de Franca: com a UF, é a cidade
+		if c.name == "franca" && c.uf != "" || Text(vagueWords.ReplaceAllString(abroadName.ReplaceAllString(c.name, " "), " ")) != "" {
+			p.noPlace = false
+		}
 	}
 	p.where, p.states = strings.Join(where, ";"), strings.Join(states, ";")
+	slices.Sort(loose)
+	p.loose = strings.Join(slices.Compact(loose), ";")
+	return p
+}
+
+// Said junta a forma de trabalho dita só no texto do anúncio. Ela nunca serve para afirmar
+// que duas vagas são a mesma, só para separar das que dizem outra.
+func (p Place) Said(mode string) Place {
+	p.said = modesIn(fold(mode))
 	return p
 }
 
@@ -73,13 +138,23 @@ func sameStates(a, b string) bool {
 	return true
 }
 
-// SamePlace só afirma o que dá para saber: sem cidade, só duas remotas são do mesmo lugar;
-// remota e não remota, ou híbrida e presencial, são vagas diferentes.
+// SamePlace só afirma o que dá para saber: sem cidade, só duas remotas são do mesmo lugar.
+// Remota e não remota, formas de trabalho diferentes (mesmo que ditas só no texto), UFs
+// diferentes e o Brasil citado em um só ao lado de outro país separam.
 func SamePlace(a, b Place) bool {
-	if a.remote != b.remote || a.where != b.where || !sameStates(a.states, b.states) || a.onSite != "" && b.onSite != "" && a.onSite != b.onSite {
+	remote := a.stated&modeRemote != 0
+	x, y := a.stated|a.said, b.stated|b.said
+	switch {
+	case remote != (b.stated&modeRemote != 0), x != 0 && y != 0 && x != y:
 		return false
+	case a.where != b.where || !sameStates(a.states, b.states) || a.loose != "" && b.loose != "" && a.loose != b.loose:
+		return false
+	case a.abroad && a.brazil != b.brazil:
+		return false
+	case remote:
+		return true
 	}
-	return a.where != "" || a.remote && a.onSite == "" && b.onSite == ""
+	return a.where != "" && !a.noPlace
 }
 
 // SameTitleKey é a chave do título para dizer que duas vagas são a mesma: como TitleKey, mas

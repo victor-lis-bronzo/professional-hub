@@ -10,6 +10,13 @@ import (
 
 const junior = "Desenvolvedor Júnior"
 
+// cada um diz só a forma de trabalho dele
+const (
+	textRemote = "Trabalho 100% remoto. Contratação CLT."
+	textHybrid = "Trabalho híbrido. Contratação CLT."
+	textOffice = "Trabalho presencial. Contratação CLT."
+)
+
 // vacancy é uma vaga com o lugar e a forma de trabalho nos campos da plataforma.
 func vacancy(url, title, place, mode, text string) collector.Posting {
 	p := collector.Posting{ID: url, Title: title, URL: url, WorkMode: mode, Text: text}
@@ -152,16 +159,20 @@ func TestRepetidaComQuemENaDuvida(t *testing.T) {
 		a, b     collector.Posting
 		repeated bool
 	}{
-		"mesma cidade":           {first(junior, "Recife", "On-site", fits), second(junior, "Recife", "On-site", fits), true},
-		"híbrido e presencial":   {first(junior, "Recife", "Hybrid", fits), second(junior, "Recife", "On-site", fits), false},
-		"remota e presencial":    {first(junior, "Recife", "Remote", fits), second(junior, "Recife", "On-site", fits), false},
-		"remota de outra região": {first(junior, "Remote - US", "Remote", "Brasil. "+fits), second(junior, "Remote", "Remote", fits), false},
-		"sem lugar":              {first(junior, "", "", fits), second(junior, "", "", fits), false},
-		"só o país":              {first(junior, "Brasil", "", fits), second(junior, "Brasil", "", fits), false},
-		"só uma sem lugar":       {first(junior, "Recife", "", fits), second(junior, "", "", fits), false},
-		"remoto só no texto":     {first(junior, "", "", fits), second(junior, "", "Remote", fits), false},
-		"C++ não é C#":           {first(junior+" C++", "Recife", "", fits), second(junior+" C#", "Recife", "", fits), false},
-		"textos diferentes":      {first(junior, "Recife", "", fits+" Time de pagamentos."), second(junior, "Recife, PE", "", fits+" Time de dados."), true},
+		"mesma cidade":                          {first(junior, "Recife", "On-site", fits), second(junior, "Recife", "On-site", fits), true},
+		"híbrido e presencial":                  {first(junior, "Recife", "Hybrid", fits), second(junior, "Recife", "On-site", fits), false},
+		"remota e presencial":                   {first(junior, "Recife", "Remote", fits), second(junior, "Recife", "On-site", fits), false},
+		"remota de outra região":                {first(junior, "Remote - US", "Remote", "Brasil. "+fits), second(junior, "Remote", "Remote", fits), false},
+		"sem lugar":                             {first(junior, "", "", fits), second(junior, "", "", fits), false},
+		"só o país":                             {first(junior, "Brasil", "", fits), second(junior, "Brasil", "", fits), false},
+		"só uma sem lugar":                      {first(junior, "Recife", "", fits), second(junior, "", "", fits), false},
+		"remoto só no texto":                    {first(junior, "", "", fits), second(junior, "", "Remote", fits), false},
+		"remoto no texto e presencial no campo": {first(junior, "Recife", "", textRemote), second(junior, "Recife", "On-site", fits), false},
+		"remoto e presencial, só no texto":      {first(junior, "São Paulo, Brazil", "", textRemote), second(junior, "São Paulo, Brazil", "", textOffice), false},
+		"híbrido e presencial, só no texto":     {first(junior, "Recife", "", textHybrid), second(junior, "Recife", "", textOffice), false},
+		"a mesma forma no texto e no campo":     {first(junior, "Recife", "", textOffice), second(junior, "Recife", "On-site", fits), true},
+		"C++ não é C#":                          {first(junior+" C++", "Recife", "", fits), second(junior+" C#", "Recife", "", fits), false},
+		"textos diferentes":                     {first(junior, "Recife", "", fits+" Time de pagamentos."), second(junior, "Recife, PE", "", fits+" Time de dados."), true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := anyPlace(t)
