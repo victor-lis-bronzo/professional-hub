@@ -598,3 +598,6 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-conferir-cortes
 - Entregue [[ui-conferir-cortes]] (#223, PR #267, cycle 3, ci_retries 1): Conferir 10 vagas cortadas por semana. Wiki delta: [[tela-conferir-cortes]] [[tela-buscas]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] ticket:new | Busca a pedido e horário da busca
+- Criadas 3 tarefas das issues #238 a #240, na ordem de [[plano-da-busca]]: [[coletor-busca-a-pedido]], [[coletor-horario-da-busca]], [[ui-buscar-agora]].
