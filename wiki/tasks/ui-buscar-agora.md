@@ -24,15 +24,17 @@ Especificação: [[tela-buscar-agora]].
 - [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
-## Testes esperados
-- `tela-buscar-agora/T1`: Dado nenhuma busca em andamento, quando o usuário toca em "Buscar agora", então o cartão vira "Buscando agora" e a lista ganha a linha "Você pediu", sem caixa de confirmação.
-- `tela-buscar-agora/T2`: Dada uma busca em andamento, quando o usuário fecha e abre o hub, então o cartão mostra o andamento atual.
-- `tela-buscar-agora/T3`: Dada uma busca que terminou com 3 vagas, quando a tela está aberta, então aparece "Busca pronta. 3 vagas ficaram" e "Ver" abre a busca.
-- `tela-buscar-agora/T4`: Dada uma busca que terminou há 5 minutos, quando o usuário abre Buscas, então o botão está desligado e a tela diz a hora em que volta.
-- `tela-buscar-agora/T5`: Dado nenhuma página que o hub leia, quando o usuário abre Buscas, então o botão está desligado, com o motivo ao lado.
-- `tela-buscar-agora/T6`: Dado o horário 6h, quando o usuário escolhe meia-noite e salva, então o cartão diz "O hub busca todo dia à meia-noite".
-- `tela-buscar-agora/T7`: Dada a opção "Duas vezes por dia", quando o usuário escolhe o mesmo horário nos dois, então a tela diz "Escolha dois horários diferentes" e não salva.
-- `tela-buscar-agora/T8`: Dada uma falha ao pedir a busca, quando o usuário toca em "Buscar agora", então a tela diz que não deu certo e o botão continua disponível.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-buscar-agora/T1` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T2` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T3` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T4` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T5` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T6` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T7` | web/checks/buscar-agora.mjs | green | |
+| `tela-buscar-agora/T8` | web/checks/buscar-agora.mjs | green | |
 
 ## Arquivos previstos
 - `web/src/Searches.tsx`

@@ -6,7 +6,7 @@ tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Mais: buscas
@@ -44,6 +44,8 @@ Corte com zero não aparece. Barras são proporcionais ao total. Na varrida, dua
 - **Páginas com problema:** "Ver as N" abre Empresas, em Acompanhadas, onde elas estão em "Precisam de atenção". A lida pela metade só diz "a página tem mais" quando a página anuncia mais do que veio ([[br-051-leitura-incompleta-nao-parece-completa]]).
 - **Em andamento:** enquanto a leitura de hoje roda, a linha e a busca dizem "O hub ainda está lendo", sem dizer que deu errado.
 - **Sem vagas:** a busca que falhou inteira diz "Não consegui ler nenhuma página", sem número; a do dia diz também quando o hub tenta de novo ([[tela-estados]]).
+- **No topo:** o cartão de buscar agora e mudar o horário ([[tela-buscar-agora]]). A busca pedida pelo usuário leva "Você pediu" ou "Você pediu ao Claude"; a que parou no meio diz "Parou no meio".
+- **Falha em "Mostrar mais":** o aviso rola para dentro da vista e recebe o foco.
 - **Varrida:** a tela mostra vagas novas, que abre Novas, e empresas sugeridas, que abre Sugeridas.
 - **Conferir cortes:** o convite aparece no topo da lista ([[tela-conferir-cortes]]).
 - **Ainda não existem:** as abas de sites.
