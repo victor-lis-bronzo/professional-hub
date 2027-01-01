@@ -1,7 +1,7 @@
 ---
 title: "Escolher o que quero ver, com o efeito antes de salvar"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 217
