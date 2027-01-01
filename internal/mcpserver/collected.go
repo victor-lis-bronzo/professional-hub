@@ -6,6 +6,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -31,6 +32,7 @@ func addCollectedTools(m *mcp.Server, s *Server) {
 				if err != nil {
 					return nil, err
 				}
+				collector.FillSummary(&entry.FoundJob)
 				return map[string]any{"jobs": []store.CollectedEntry{entry}, "total": 1, "como_usar": howToUseCollected}, nil
 			}
 			switch {
@@ -39,7 +41,7 @@ func addCollectedTools(m *mcp.Server, s *Server) {
 			case in.Limit < 0 || in.Limit > 20:
 				return nil, fmt.Errorf("%w: limit vai de 1 a 20", store.ErrInvalid)
 			}
-			jobs, total, err := r.ListCollected(ctx, in.Limit)
+			jobs, total, err := r.ListCollected(ctx, in.Limit, collector.Arrange)
 			if err != nil {
 				return nil, err
 			}

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -454,7 +456,8 @@ func TestBuscaDeUmDonoNaoApareceParaOutro(t *testing.T) {
 func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 	h := newSearchHub(t)
 	h.page("aurora")
-	h.b.jobs["aurora"] = append(postings(0, 3, "Desenvolvedor Sênior", fits), postings(10, 1, "Desenvolvedor Júnior", fits)...)
+	text := fits + "\nRequisitos\nSaber Go\nBenefícios\nPlano de saúde"
+	h.b.jobs["aurora"] = append(postings(0, 3, "Desenvolvedor Sênior", text), postings(10, 1, "Desenvolvedor Júnior", text)...)
 	h.read(at(1, 6, 0))
 	id := h.latest().ID
 	cut := h.cut(id, "nivel")
@@ -476,6 +479,13 @@ func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 		}
 		return
 	}
+	// o resumo traz frases do anúncio: sai junto com o texto
+	summaries := func() (out int) {
+		if err := h.db.QueryRow(`SELECT COUNT(*) FROM found_jobs WHERE summary <> ''`).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	purge := func(now time.Time, want int64) {
 		t.Helper()
 		h.now = now
@@ -484,8 +494,8 @@ func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 		}
 	}
 	purge(at(1, 6, 0).AddDate(0, 0, 90).Add(-time.Minute), 0)
-	if texts() != 4 {
-		t.Fatalf("textos antes do prazo: %d", texts())
+	if texts() != 4 || summaries() != 4 {
+		t.Fatalf("antes do prazo: %d textos, %d resumos", texts(), summaries())
 	}
 	before, err := h.GetCollected(t.Context(), cut[0].ID)
 	if err != nil {
@@ -499,6 +509,27 @@ func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 	if texts() != 3 || after.Description != "" || after.Title != before.Title || after.URL != before.URL || after.Reason != before.Reason ||
 		after.CutKind != "nivel" || after.UpdatedAt != before.UpdatedAt || string(after.Facts) != string(before.Facts) {
 		t.Errorf("depois do prazo: %d textos, %+v", texts(), after)
+	}
+	if summaries() != 3 || len(after.Summary) != 0 || !strings.Contains(string(before.Summary), "Saber Go") {
+		t.Errorf("resumo depois do prazo: %d, %s", summaries(), after.Summary)
+	}
+	// mostrar a vaga sem texto e sem resumo funciona e não recria frase nenhuma
+	shown, err := h.ListCollectedStates(t.Context(), collector.Arrange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(shown, func(j store.FoundJob) bool { return j.ID == after.ID })
+	if i < 0 {
+		t.Fatal("a vaga sem texto sumiu da lista")
+	}
+	collector.FillSummary(&after)
+	for _, got := range []string{string(shown[i].Summary), string(after.Summary)} {
+		if !strings.Contains(got, `"asks":[],"offers":[]`) || strings.Contains(got, "Saber Go") || strings.Contains(got, "Plano de saúde") {
+			t.Errorf("resumo mostrado: %s", got)
+		}
+	}
+	if texts() != 3 || summaries() != 3 {
+		t.Errorf("mostrar gravou: %d textos, %d resumos", texts(), summaries())
 	}
 	if got := h.cut(id, "nivel"); len(got) != 3 || got[0].Reason == "" || got[0].URL == "" || got[0].Title == "" {
 		t.Errorf("o corte continua: %+v", got)

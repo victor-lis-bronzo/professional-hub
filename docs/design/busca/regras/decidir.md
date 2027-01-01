@@ -69,4 +69,4 @@ Conta só as que esperam o seu toque. Interesse, dúvida e não servem têm núm
 ## Código que já existe
 
 - `Jobs.tsx`, `Review.tsx`, `Collected.tsx`, `FactSheet.tsx`, `Ratings.tsx`
-- Falta criar: “com interesse”, “o Claude acha que não serve”, voltar atrás em “Não serve”, ordem com motivo, resumo por regra.
+- Falta criar: “com interesse”, “o Claude acha que não serve”, voltar atrás em “Não serve”, ordem com motivo e resumo por regra na tela (o servidor já os monta).

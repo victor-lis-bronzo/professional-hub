@@ -75,10 +75,13 @@ Migração 0030. `found_jobs` ganha `cut_kind` (`area`, `nivel`, `contrato` ou `
 ## Registro de cada busca (2026-12-31)
 Migração 0033. `searches` é uma busca (`kind`: `hub`, `claude` ou `varrida`; frase, começo e fim; `day` é o dia da leitura diária). Hoje o hub só grava as do tipo `hub`. `search_pages` tem uma linha por página lida na busca, com quantas vagas contou e o problema (`failed` ou `partial`). `search_jobs` liga cada vaga lida pela primeira vez à busca, com o título, o endereço, o corte, o motivo, a dúvida e quando foi trazida de volta. Os totais saem dessas linhas, que guardam o que aconteceu na leitura mesmo que a vaga em `found_jobs` mude ou a página seja removida. Vagas lidas antes da migração não têm busca. Todas têm `owner_id` ([[leitura-diaria]], [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
-O texto do anúncio de uma vaga que o hub cortou é apagado 90 dias depois do corte (`cut_at` na vaga cortada depois de lida; `created_at` nas outras), na limpeza diária do servidor; endereço, título, corte, motivo e ficha ficam. A trazida de volta antes desse prazo mantém o texto; depois dele, o texto já não existe. Se o mesmo endereço for registrado como vaga antes do prazo, o texto fica. Vagas cortadas antes da migração 0030, sem tipo de corte, mantêm o texto.
+O texto do anúncio de uma vaga que o hub cortou, e o resumo, que traz frases dele, são apagados 90 dias depois do corte (`cut_at` na vaga cortada depois de lida; `created_at` nas outras), na limpeza diária do servidor; endereço, título, corte, motivo e ficha ficam. A trazida de volta antes desse prazo mantém o texto; depois dele, o texto já não existe. Se o mesmo endereço for registrado como vaga antes do prazo, o texto fica. Vagas cortadas antes da migração 0030, sem tipo de corte, mantêm o texto.
 
 ## Aplicar as escolhas às já lidas (2026-12-31)
 Migração 0034. `found_jobs` ganha `brought_back_at` (quando o usuário devolveu a cortada às novas; ela não é cortada de novo), `cut_at` (quando o hub cortou uma vaga que já tinha sido lida) e `posting` (JSON com o que a plataforma informou em campo próprio: locais, país, forma de trabalho e contrato). A migração marca em `brought_back_at` as novas coletadas que já tinham mudado depois de lidas; vagas lidas antes dela ficam sem `posting`, e o filtro usa a ficha ([[criterios-de-corte]]).
+
+## Resumo da vaga nova (2026-12-31)
+Migração 0035. `found_jobs` ganha `summary` (JSON do resumo montado por regra quando a vaga é lida; vazio nas lidas antes, que o ganham na hora de mostrar). A ordem e o motivo não são guardados: saem, a cada pedido, das escolhas, do Perfil e da data ([[resumo-e-ordem-das-novas]]).
 
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?

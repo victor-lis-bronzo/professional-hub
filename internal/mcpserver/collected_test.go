@@ -271,3 +271,27 @@ func TestConsultarUmaColetada(t *testing.T) {
 		t.Errorf("filtrada = %q", msg)
 	}
 }
+
+// O agente recebe as vagas na mesma ordem da tela, com o resumo, mesmo com limite.
+func TestConsultarColetadasNaOrdemDoHub(t *testing.T) {
+	e := setup(t)
+	junior := collected("Dev Júnior", "1")
+	junior.Facts = `{"work_mode":{"value":"remoto","origin":"texto"}}`
+	junior.Summary = `{"split":true,"asks":["Go"]}`
+	plain := collected("Dev", "2")
+	plain.Facts = `{}`
+	// a guardada por último tem o id maior e viria antes sem os pontos
+	collect(t, e, junior, plain)
+	out := e.mustCall(t, "consultar_coletadas", map[string]any{"limit": 1})
+	j := out["jobs"].([]any)[0].(map[string]any)
+	if str(j, "title") != "Dev Júnior" || j["order"].(map[string]any)["position"] != 1.0 || str(j, "order", "reason") != "Júnior e remoto" {
+		t.Errorf("primeira = %v", j)
+	}
+	if j["summary"].(map[string]any)["split"] != true || str(j, "description") != collectedText {
+		t.Errorf("resumo = %v", j["summary"])
+	}
+	one := e.mustCall(t, "consultar_coletadas", map[string]any{"found_id": str(j, "id")})["jobs"].([]any)[0].(map[string]any)
+	if one["summary"] == nil {
+		t.Errorf("uma só = %v", one)
+	}
+}
