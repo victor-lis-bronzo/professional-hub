@@ -1,7 +1,7 @@
 ---
 title: "Conferir 10 vagas cortadas por semana"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: medium
 github_issue: 223
