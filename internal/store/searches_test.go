@@ -397,6 +397,26 @@ func TestBuscaDoDia(t *testing.T) {
 		}
 	})
 
+	t.Run("leitura boa sem vagas que falhou depois continua na média", func(t *testing.T) {
+		h := newSearchHub(t)
+		src := h.page("aurora")
+		h.read(at(29, 6, 0)) // leu e não achou nada
+		h.b.fail["aurora"] = errors.New("fora do ar")
+		h.now = at(29, 15, 0)
+		if _, err := h.run.Check(t.Context(), h.Repo, src.ID); err != nil {
+			t.Fatal(err)
+		}
+		delete(h.b.fail, "aurora")
+		for i, n := range []int{10, 4} {
+			h.b.jobs["aurora"] = postings(0, n, "Desenvolvedor Júnior", fits)
+			h.read(at(30+i, 6, 0))
+		}
+		// média de 0 e 10 é 5, e 4 não é menos da metade; sem a de zero, seria
+		if s := h.latest(); s.Problem != nil {
+			t.Errorf("4: %q", problem(s.Problem))
+		}
+	})
+
 	t.Run("enquanto a leitura das 6h roda, a busca do dia não é dada como errada", func(t *testing.T) {
 		h := newSearchHub(t)
 		h.page("aurora")

@@ -187,7 +187,7 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 		LEFT JOIN search_pages p ON p.owner_id = s.owner_id AND p.search_id = s.id
 		WHERE s.owner_id = ? AND s.kind = ? AND s.id < ?
 		GROUP BY s.id
-		HAVING n > 0 OR COUNT(p.source_id) > SUM(p.problem = 'failed')
+		HAVING n > 0 OR COUNT(p.source_id) > SUM(p.problem = 'failed' AND p.read_ok = 0)
 		ORDER BY s.id DESC LIMIT ?)`, r.owner, s.Kind, s.ID, searchAverageOf).Scan(&average); err != nil {
 		return nil, err
 	}
