@@ -43,6 +43,10 @@ type PreferencesInput struct {
 	Partial   bool     `json:"-"`
 	Actor     string   `json:"-"` // padrão: usuário
 	Reason    string   `json:"-"` // obrigatório para o agente
+	// ApplyToRead aplica também às vagas já lidas; exige o Token da prévia ainda válida.
+	ApplyToRead bool   `json:"apply_to_read"`
+	Token       string `json:"token"`
+	Judge       Judge  `json:"-"`
 }
 
 // PreferencesChange é um registro do histórico das escolhas.
@@ -128,40 +132,64 @@ func (r *Repo) SavePreferences(ctx context.Context, in PreferencesInput) (p Pref
 		if e != nil {
 			return e
 		}
-		p = before
-		for _, g := range []struct {
-			to      *[]string
-			from    []string
-			options []string
-			missing string
-		}{
-			{&p.Areas, in.Areas, PreferenceAreas, "Marque ao menos uma área"},
-			{&p.Levels, in.Levels, PreferenceLevels, "Marque ao menos um nível"},
-			{&p.Contracts, in.Contracts, PreferenceContracts, "Marque ao menos um contrato"},
-			{&p.Modes, in.Modes, PreferenceModes, "Marque ao menos uma opção em Onde"},
-		} {
-			if in.Partial && g.from == nil {
-				continue
-			}
-			if len(g.from) == 0 {
-				return invalid("%s", g.missing)
-			}
-			if *g.to, e = pick(g.from, g.options); e != nil {
+		if p, e = choose(before, in); e != nil {
+			return e
+		}
+		var changes []transition
+		if in.ApplyToRead {
+			effect, found, e := r.effect(ctx, q, before, p, in.Judge)
+			if e != nil {
 				return e
 			}
+			if in.Token != effect.Token {
+				return &StaleEffect{effect}
+			}
+			changes = found
 		}
-		if !in.Partial || in.Cities != nil {
-			p.Cities = cleanCities(in.Cities)
+		if e := r.applyChanges(ctx, q, changes); e != nil {
+			return e
 		}
 		if before.Saved && sameChoices(before, p) {
 			return nil
 		}
-		p.Saved, p.UpdatedAt, p.UpdatedBy = true, r.ts(), in.Actor
+		p.UpdatedAt, p.UpdatedBy = r.ts(), in.Actor
 		return r.writePreferences(ctx, q, "salvo", before, p, in.Reason)
 	})
 	if err != nil {
 		return Preferences{}, err
 	}
+	return p, nil
+}
+
+// choose junta o pedido ao que vale hoje: o resultado é o que será salvo, já como salvo.
+func choose(before Preferences, in PreferencesInput) (Preferences, error) {
+	p := before
+	for _, g := range []struct {
+		to      *[]string
+		from    []string
+		options []string
+		missing string
+	}{
+		{&p.Areas, in.Areas, PreferenceAreas, "Marque ao menos uma área"},
+		{&p.Levels, in.Levels, PreferenceLevels, "Marque ao menos um nível"},
+		{&p.Contracts, in.Contracts, PreferenceContracts, "Marque ao menos um contrato"},
+		{&p.Modes, in.Modes, PreferenceModes, "Marque ao menos uma opção em Onde"},
+	} {
+		if in.Partial && g.from == nil {
+			continue
+		}
+		if len(g.from) == 0 {
+			return p, invalid("%s", g.missing)
+		}
+		var err error
+		if *g.to, err = pick(g.from, g.options); err != nil {
+			return p, err
+		}
+	}
+	if !in.Partial || in.Cities != nil {
+		p.Cities = cleanCities(in.Cities)
+	}
+	p.Saved = true
 	return p, nil
 }
 

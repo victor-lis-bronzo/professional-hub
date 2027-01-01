@@ -28,6 +28,9 @@ type Cut struct {
 	Reason string // frase para o usuário
 }
 
+// abroadReason é o começo do motivo do corte que não depende das escolhas.
+const abroadReason = store.AbroadReason
+
 // Filter compara o anúncio com o que o usuário quer ver (BR-047): corta só o que o anúncio
 // afirma e não está marcado; o que ele não diz nunca corta. inDoubt: a vaga passa, mas o
 // título não diz a área, que por isso não a corta (BR-048).
@@ -159,7 +162,7 @@ func cutByContract(p Posting, prefs store.Preferences) Cut {
 
 func cutByPlace(p Posting, f Facts, prefs store.Preferences) Cut {
 	if country := abroad(p); country != "" {
-		return Cut{CutPlace, country, fmt.Sprintf("A vaga é fora do Brasil: %q", country)}
+		return Cut{CutPlace, country, fmt.Sprintf(abroadReason+": %q", country)}
 	}
 	r := speaker(workModeReadings(p))
 	if unchecked(r, prefs.Modes, prefs.Saved) {
@@ -332,12 +335,7 @@ var (
 	everywhere    = regexp.MustCompile(`(?i)\b(?:anywhere|worldwide|global|americas|qualquer lugar|mundo todo)\b`)
 	countryCode   = regexp.MustCompile(`^[A-Z]{2}$`)
 	placeDivision = regexp.MustCompile(`[,;|/()]|\s[-–—]\s`)
-	foreign       = set("estados unidos", "united states", "united states of america", "usa", "us", "eua", "reino unido", "united kingdom", "uk", "inglaterra", "england",
-		"irlanda", "ireland", "portugal", "espanha", "spain", "frança", "france", "alemanha", "germany", "itália", "italy", "holanda", "países baixos", "netherlands", "the netherlands",
-		"bélgica", "belgium", "suíça", "switzerland", "áustria", "austria", "polônia", "poland", "suécia", "sweden", "noruega", "norway", "dinamarca", "denmark", "finlândia", "finland",
-		"romênia", "romania", "ucrânia", "ukraine", "canadá", "canada", "méxico", "mexico", "argentina", "chile", "colômbia", "colombia", "uruguai", "uruguay", "peru",
-		"índia", "india", "china", "japão", "japan", "singapura", "singapore", "austrália", "australia", "nova zelândia", "new zealand", "israel", "filipinas", "philippines",
-		"emirados árabes unidos", "united arab emirates", "áfrica do sul", "south africa")
+	foreign       = set(norm.ForeignCountries...)
 )
 
 func set(names ...string) map[string]bool {

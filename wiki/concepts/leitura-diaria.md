@@ -27,10 +27,21 @@ Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
 - As leituras de um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". O dia vai das 6h de São Paulo às 6h seguintes.
-- Reler uma página no mesmo dia não soma de novo: ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
+- Enquanto a página continua cadastrada, relê-la no mesmo dia não soma de novo (removida e cadastrada outra vez, conta como outra): ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
 - Uma falha depois de uma leitura boa mantém os números e marca a página com problema.
-- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas, e um endereço repetido na mesma página conta como lida e já vista.
+- Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida, pelo endereço ou por ser a mesma em outro ([A mesma vaga em outro endereço](#a-mesma-vaga-em-outro-endereço)), conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas, e um endereço repetido na mesma página conta como lida e já vista.
 - Os números contam o que aconteceu na leitura: trazer de volta, decidir ou remover a página não os muda. A trazida de volta é contada à parte.
+
+## A mesma vaga em outro endereço
+Construído na peça 2.11 do [[plano-da-busca]] (issue #210, [[br-052-mesma-vaga-aparece-uma-vez]]).
+
+- É a mesma vaga quando título, empresa e lugar batem, sem contar maiúsculas, acentos e pontuação no título e no lugar ("C++" e "C#" continuam diferentes). Do texto do anúncio só entra a forma de trabalho, quando a ficha não a tem de um campo, do local ou do título, e só para separar: duas aberturas com o mesmo título na mesma cidade contam como uma. A empresa é a da página, ou outra de mesmo nome.
+- O hub compara com as vagas do mesmo dono em qualquer situação: novas, cortadas, dispensadas, à espera de reavaliação e registradas, também as da lixeira. Vagas que já estavam no hub não são juntadas.
+- Lugar é a cidade ou região, sem a palavra "Brasil" (ou "Brazil", "BR"); ao lado de outro país ou de uma região, como em "Brasil, Argentina" e "LATAM", o Brasil citado em um só separa. A UF só separa quando os dois dizem UFs diferentes, com cidade ou sem ela. O país que a plataforma informa à parte também conta: outro país separa de quem não diz o mesmo, e o Brasil é igual a nada dito. Da vaga cortada como fora do Brasil antes de os campos serem guardados, o hub sabe só que era de fora. Duas vagas apenas remotas sem cidade são do mesmo lugar, salvo se as UFs diferem.
+- Formas de trabalho diferentes separam: remoto, híbrido ou presencial, e também o conjunto de duas quando o campo da plataforma ou o local as dizem ("Hybrid / On-site" não é a mesma que "Hybrid"). Duas formas ditas só no título ou no texto não contam. Só um campo, o local ou o título afirmam "remota"; o "remoto" dito só no texto não junta duas vagas sem cidade nem uma remota a uma não remota, apenas separa das que dizem outra forma. Quando um dos dois não diz forma nenhuma, isso não separa, salvo se o outro é remoto por campo, local ou título.
+- Na dúvida, as duas aparecem ([[br-006-repeticao-so-avisa]]): sem cidade (vazio, só o país, só a UF, só um estado por extenso como "Minas Gerais", só uma região ou palavras como "Modelo híbrido" e "A combinar"), quando não são as duas apenas remotas; ou com o local escrito de outro jeito ("Recife" e "Grande Recife").
+- Vista primeiro em um site de vagas e depois na página da empresa, a vaga passa a ter o endereço da página da empresa, também na registrada. Situação, decisão, notas, título, texto e ficha continuam.
+- O registro pelo agente não muda: ele grava e só avisa.
 
 ## Como o hub faz
 - O coletor acorda a cada 15 minutos, então a leitura das 6h começa entre 6h00 e 6h15.

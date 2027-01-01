@@ -91,6 +91,14 @@ Rotas só de leitura, da sessão do usuário, que respondem também com a leitur
 
 `problem` é `failed` quando nenhuma vaga foi lida e todas as páginas falharam; `few` quando leu zero, ou menos da metade da média das 7 buscas anteriores do mesmo tipo (as que falharam inteiras ficam fora da média); senão, `null`. A busca do dia ainda em andamento pode aparecer como `few` até terminar ([[leitura-diaria]]).
 
+### Escolhas e vagas já lidas
+Rotas da sessão do usuário, sem ferramenta MCP ([[criterios-de-corte]]).
+
+| Rota | Resposta |
+|---|---|
+| `POST /api/preferences/preview` com `{"areas","levels","contracts","modes","cities"}` | `{"back","leave","token"}`, sem mudar nada |
+| `PUT /api/preferences` com os mesmos campos, `apply_to_read: true` e `token` | As escolhas salvas, com as vagas já lidas atualizadas; 409 com `{"error","back","leave","token"}` se a prévia não vale mais |
+
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |
 |---|---|---|

@@ -20,6 +20,7 @@ type CollectedJob struct {
 	Location    string
 	Description string
 	Facts       string
+	Posting     string // o que a plataforma informou em campo próprio, em JSON
 	Reason      string
 	CutKind     string
 	InDoubt     bool
@@ -73,8 +74,8 @@ func (r *Repo) UnknownURLs(ctx context.Context, urls []string) (out []string, er
 }
 
 // RecordCollection guarda, de uma vez só, as vagas novas de uma leitura e a situação da
-// fonte. count é quantas vagas a fonte publicou, já conhecidas ou não. A leitura entra na
-// busca do dia (BR-049).
+// fonte. count é quantas vagas a fonte publicou, já conhecidas ou não. A mesma vaga em outro
+// endereço não entra de novo (BR-052). A leitura entra na busca do dia (BR-049).
 func (r *Repo) RecordCollection(ctx context.Context, sourceID string, count int, jobs []CollectedJob) error {
 	return r.recordCollection(ctx, sourceID, count, jobs, "", func(q querier, src CompanySource) error {
 		return r.saveSourceCheck(ctx, q, src, true, count, "")
@@ -101,10 +102,30 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 		}
 		now := r.ts()
 		read := pageReading{count: count, problem: problem}
+		var known listings
+		if len(jobs) > 0 {
+			if known, e = r.companyListings(ctx, q, src); e != nil {
+				return e
+			}
+		}
 		for _, j := range jobs {
 			key, e := norm.URLKey(j.URL)
 			if e != nil {
 				return invalid("endereço da vaga: %v", e)
+			}
+			// a mesma vaga em outro endereço não entra de novo: conta como já vista (BR-052)
+			if same := known.match(j); same != nil {
+				var taken bool
+				if e := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ?1 AND url_key = ?2)
+					OR EXISTS (SELECT 1 FROM found_jobs WHERE owner_id = ?1 AND url_key = ?2)`, r.owner, key).Scan(&taken); e != nil {
+					return e
+				}
+				if !taken && norm.IsJobBoard(same.url) && !norm.IsJobBoard(j.URL) {
+					if e := r.keepCompanyPage(ctx, q, src, same, j, key); e != nil {
+						return e
+					}
+				}
+				continue
 			}
 			state := FoundNew
 			if j.Reason != "" {
@@ -113,11 +134,11 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 			// o agente pode ter registrado a mesma vaga durante a leitura
 			id := r.newID()
 			res, e := q.ExecContext(ctx, `INSERT INTO found_jobs
-				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, created_at, updated_at)
-				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, posting, created_at, updated_at)
+				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
 				WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
 				ON CONFLICT (owner_id, url_key) DO NOTHING`,
-				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, now, now,
+				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Posting, now, now,
 				r.owner, key)
 			if e != nil {
 				return e
@@ -126,6 +147,7 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 				return e
 			} else if n > 0 {
 				read.inserted = append(read.inserted, id)
+				known.add(j.Title, &listing{id: id, url: norm.Text(j.URL), place: vacancyPlace(j.Location, j.Facts, j.Posting, j.Reason)})
 			}
 		}
 		if e := r.recordSearch(ctx, q, src, read); e != nil {
@@ -275,8 +297,10 @@ func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (
 		if cur.State != from {
 			return fmt.Errorf("%w: a vaga nova %s está %s, e só uma %s pode passar para %s", ErrTransition, id, stateName(cur.State), stateName(from), stateName(to))
 		}
-		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
-			to, reason, r.ts(), r.owner, id); e != nil {
+		// quem o usuário devolve às novas não é cortada de novo (BR-050)
+		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
+			brought_back_at = CASE WHEN ?4 THEN ?3 ELSE brought_back_at END WHERE owner_id = ?5 AND id = ?6`,
+			to, reason, r.ts(), from == FoundFiltered, r.owner, id); e != nil {
 			return e
 		}
 		// a busca continua contando o corte; a volta é contada à parte (BR-049)

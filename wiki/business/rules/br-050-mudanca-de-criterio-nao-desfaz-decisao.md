@@ -3,7 +3,7 @@ title: "Uma mudança no que o usuário quer ver não pode mexer em vaga que ele 
 type: business-rule
 id: BR-050
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-035-agente-muda-criterio-so-a-pedido]]"]
