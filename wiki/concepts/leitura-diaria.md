@@ -11,25 +11,27 @@ updated: 2026-12-31
 
 # Leitura diária
 
-Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade.
+Toda página de vagas de empresa acompanhada é lida em cada horário da busca (um ou dois por dia; sem escolha, 6h), sem prioridade.
 
 Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 
 ## Regras
-- O dia do hub é o de São Paulo. A leitura começa às 6h; o que falhar é tentado de novo às 7h e, depois, só no dia seguinte.
+- O dia do hub é o de São Paulo. A leitura começa nos horários escolhidos pelo usuário ([[br-058-usuario-escolhe-o-horario-da-busca]]; sem escolha, 6h); o que falhar é tentado de novo uma hora depois, uma vez, e, depois, só no horário seguinte. A busca a pedido ([[busca-a-pedido]]) é à parte.
 - Uma página por vez, como hoje. A falha de uma não para as outras.
 - A coluna de prioridade fica no banco sem uso; nenhuma resposta nova a devolve.
 - "Testar agora" lê fora de hora e não muda o horário do dia seguinte.
 - Empresa com a chave desligada não é lida. Religar põe a página na próxima leitura.
-- Se o servidor estava parado às 6h, a leitura acontece quando ele volta, uma vez só.
+- Se o servidor estava parado no horário, a leitura acontece quando ele volta, uma vez só.
+- Mudar o horário vale para os próximos: o horário acrescentado (também o tirado e posto de volta) que já tinha passado não é busca atrasada. O que já valia e continua escolhido mantém a busca, a retomada da interrompida e a nova tentativa. Uma página nunca lida não espera.
+- A busca do horário marca em cada página o instante em que a rodada começou: se ela atravessa o horário seguinte, a próxima lê todas de novo.
 
-## A busca do dia
+## A busca de cada horário
 O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
-- As leituras de um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". O dia vai das 6h de São Paulo às 6h seguintes.
-- Enquanto a página continua cadastrada, relê-la no mesmo dia não soma de novo (removida e cadastrada outra vez, conta como outra): ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
+- Cada horário é uma busca, mesmo com falhas: a leitura, a nova tentativa e o "Testar agora" feito até o horário seguinte. A busca a pedido tem registro próprio. Com o horário recém-mudado, o que for lido entra na busca do horário mais nova aberta desde o último horário que já valia; sem nenhum horário assim, na mais nova das 25 horas anteriores.
+- Enquanto a página continua cadastrada, relê-la na mesma busca não soma de novo (removida e cadastrada outra vez, conta como outra): ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
 - Uma falha depois de uma leitura boa mantém os números e marca a página com problema; a busca não conta como falha inteira, mesmo que a leitura boa tenha visto zero vagas.
-- Enquanto há página no prazo para ler, a busca de hoje está em andamento e não é julgada como "bem menos que o normal" nem como falha ([[tela-buscas]]).
+- Enquanto há página no prazo para ler, a busca do horário de agora está em andamento e não é julgada como "bem menos que o normal" nem como falha ([[tela-buscas]]).
 - Lidas, menos já vistas, menos cortadas, é igual a novas mais em dúvida. Vaga já conhecida, pelo endereço ou por ser a mesma em outro ([A mesma vaga em outro endereço](#a-mesma-vaga-em-outro-endereço)), conta como já vista, sem novo registro; a mesma vaga em duas páginas conta nas duas, e um endereço repetido na mesma página conta como lida e já vista.
 - Os números contam o que aconteceu na leitura: trazer de volta, decidir ou remover a página não os muda. A trazida de volta é contada à parte.
 
@@ -45,11 +47,11 @@ Construído na peça 2.11 do [[plano-da-busca]] (issue #210, [[br-052-mesma-vaga
 - O registro pelo agente não muda: ele grava e só avisa.
 
 ## Como o hub faz
-- O coletor acorda a cada 15 minutos, então a leitura das 6h começa entre 6h00 e 6h15.
+- O coletor acorda a cada 15 minutos, então a leitura das 6h começa entre 6h00 e 6h15, e assim em cada horário.
 - As páginas saem da leitura mais antiga para a mais nova.
-- Uma leitura pela metade (BR-051) não conta como boa: é tentada de novo às 7h, como uma falha.
-- Uma página que o hub nunca leu é lida na rodada seguinte, sem esperar as 6h.
-- Uma verificação vale 25 horas; depois disso a página aparece como vencida.
+- Uma leitura pela metade (BR-051) não conta como boa: é tentada de novo uma hora depois, como uma falha.
+- Uma página que o hub nunca leu é lida na rodada seguinte, sem esperar o horário.
+- Uma verificação vale 25 horas; depois disso a página aparece como vencida. Se o horário mudou dentro dessas 25 horas e a primeira busca depois da troca cai além delas, ela vale até uma hora depois dessa busca. Vale só a última troca: uma troca feita depois das 25 horas não dá folga, e tira a de uma troca anterior. A página que o hub não lê vence sempre em 25 horas.
 
 ## Testes esperados
 - T1: Dada uma página lida hoje às 6h, quando o agendamento roda às 15h, então ela não é lida de novo.

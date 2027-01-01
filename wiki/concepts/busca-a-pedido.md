@@ -1,7 +1,7 @@
 ---
 title: "Busca a pedido e horário"
 type: concept
-status: draft
+status: active
 tags: [vagas]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Como o hub começa uma busca pedida pelo usuário e como guarda os horários.
 
-Ainda não construído: peça 2.12 do [[plano-da-busca]].
+A busca a pedido foi construída na peça 2.12 do [[plano-da-busca]] (issue #238) e os horários, na 2.13 (issue #239).
 
 ## Regras
 - A busca a pedido lê as mesmas páginas da leitura diária: ativas, de empresa acompanhada e que o hub sabe ler. As outras não entram na conta.
@@ -23,8 +23,15 @@ Ainda não construído: peça 2.12 do [[plano-da-busca]].
 - A espera de 15 minutos conta do fim da última busca, de qualquer tipo, e só vale para pedidos. A busca do horário nunca é pulada por causa dela.
 - Se o servidor reiniciar no meio, a busca fica como "Parou no meio", com o que já leu. Ela não recomeça sozinha.
 - Horários: um ou dois, em hora cheia, no fuso `America/Sao_Paulo`. Falhou, tenta de novo uma hora depois, uma vez; se essa hora for o outro horário escolhido, vale só a busca dele.
-- Mudar o horário vale para os próximos. Um horário que já passou hoje não conta como atrasado.
-- [[leitura-diaria]] continua valendo, trocando "uma vez por dia, às 6h" pelos horários escolhidos.
+- Mudar o horário vale para os próximos. Um horário acrescentado que já passou hoje não conta como atrasado. O que continua escolhido mantém a busca, a retomada e a nova tentativa.
+- [[leitura-diaria]] continua valendo, em cada horário escolhido.
+
+## Como o hub faz
+- Há uma trava só no processo, para a busca do horário e a pedida, de todos os donos. O andamento só aparece para o dono da busca; outro dono que pede recebe `espere`, sem nada sobre ela.
+- "Testar agora" lê uma página só: espera a vez dela na fila de leituras, não é barrada pela busca e não conta nos 15 minutos.
+- A busca a pedido não muda o agendamento das páginas. Uma página que o horário nunca leu continua sendo lida na rodada seguinte.
+- `GET /api/search-times` e `consultar_busca` dizem os horários e a próxima busca ([[integracoes-e-mcp]]).
+- Quando o servidor cai, o fim da busca aberta é a última página gravada. A do horário interrompida é retomada na mesma busca.
 
 ## Testes esperados
 - T1: Dadas 28 páginas que o hub lê e 4 que não lê, quando o usuário pede uma busca, então ela conta 28 páginas.

@@ -102,8 +102,8 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-054 | [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu. | constraint | active |
 | BR-055 | [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo. | constraint | active |
 | BR-056 | [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga. | constraint | draft |
-| BR-057 | [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento. | enablement | draft |
-| BR-058 | [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas. | enablement | draft |
+| BR-057 | [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento. | enablement | active |
+| BR-058 | [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas. | enablement | active |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |

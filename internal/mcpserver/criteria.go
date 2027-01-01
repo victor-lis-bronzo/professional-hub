@@ -56,9 +56,24 @@ type salvarCriterioIn struct {
 	QueroVer      *queroVerIn `json:"quero_ver,omitempty" jsonschema:"o que o usuário quer ver (área, nível, contrato, onde). Mande só com motivo, sem campos de critério"`
 }
 
-// addCriteriaTools registra a edição de critérios. As duas exigem criterios:escrever, que o
-// usuário liga por agente (BR-035). Apagar critério não existe.
+type mudarHorarioIn struct {
+	Horarios []string `json:"horarios" jsonschema:"um ou dois horários em hora cheia de São Paulo, de 00:00 a 23:00"`
+}
+
+// addCriteriaTools registra a edição de critérios e a do horário da busca. As duas de critérios
+// exigem criterios:escrever, que o usuário liga por agente (BR-035); a do horário, vagas:escrever.
+// Apagar critério não existe.
 func addCriteriaTools(m *mcp.Server, s *Server) {
+	mcp.AddTool(m, &mcp.Tool{Name: "mudar_horario_da_busca", Annotations: write("Mudar o horário da busca"),
+		Description: "Troca o horário em que o hub busca vagas todo dia: um ou dois, em hora cheia. Só quando o usuário pedir nesta conversa. Vale para os próximos: um horário que já passou hoje começa amanhã. Os horários de agora saem em consultar_busca."},
+		handle(s, func(ctx context.Context, r *store.Repo, in mudarHorarioIn) (any, error) {
+			t, err := r.SetSearchTimes(ctx, in.Horarios, store.ActorAgent)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"horarios": t.Times, "proxima": t.NextAt}, nil
+		}))
+
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_criterios", Annotations: ro("Todos os critérios de busca"),
 		Description: "Lista todos os critérios de busca, inclusive os ocultos (active = false), para achar o id antes de usar salvar_criterio. Para buscar vagas use ler_criterio_ativo."},
 		handle(s, func(ctx context.Context, r *store.Repo, _ noInput) (any, error) {

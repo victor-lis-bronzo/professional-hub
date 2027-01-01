@@ -1,12 +1,19 @@
 package mcpserver
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -419,5 +426,110 @@ func TestConsultarColetadasNaOrdemDoHub(t *testing.T) {
 	one := e.mustCall(t, "consultar_coletadas", map[string]any{"found_id": str(j, "id")})["jobs"].([]any)[0].(map[string]any)
 	if one["summary"] == nil {
 		t.Errorf("uma só = %v", one)
+	}
+}
+
+// BR-057: pela conversa, o agente só pede; quem lê as páginas é o hub.
+func TestBuscarAgora(t *testing.T) {
+	t.Run("BR-057/E2: o agente pede, o hub lê e a confirmação chega sem esperar o fim", func(t *testing.T) {
+		gate := make(chan struct{})
+		var reads atomic.Int64
+		col := collector.NewRunner(func(context.Context, collector.Source) (collector.Reading, error) {
+			<-gate
+			reads.Add(1)
+			return collector.Reading{Complete: true, Postings: []collector.Posting{{ID: "1", Title: "Dev",
+				URL: "https://boards.greenhouse.io/aurora/jobs/1", Text: collectedText}}}, nil
+		})
+		e := setupWith(t, col)
+		var once sync.Once
+		release := func() { once.Do(func() { close(gate) }) }
+		t.Cleanup(func() { release(); col.Wait() })
+		if out := e.mustCall(t, "consultar_busca", nil); str(out, "estado") != "nenhuma" {
+			t.Errorf("sem busca: %v", out)
+		}
+		if out := e.mustCall(t, "buscar_agora", nil); str(out, "estado") != "sem_paginas" {
+			t.Errorf("sem páginas: %v", out)
+		}
+		seedWatchlistCompany(t, e.st.ForOwner("dono-1"), "Empresa Aurora", "https://boards.greenhouse.io/aurora")
+
+		out := e.mustCall(t, "buscar_agora", nil)
+		id := str(out, "busca_id")
+		if str(out, "estado") != "comecou" || id == "" || out["paginas"] != 1.0 || reads.Load() != 0 {
+			t.Fatalf("pedido = %v", out)
+		}
+		if out = e.mustCall(t, "buscar_agora", nil); str(out, "estado") != "em_andamento" || str(out, "busca_id") != id {
+			t.Errorf("segundo pedido = %v", out)
+		}
+		if out = e.mustCall(t, "consultar_busca", nil); str(out, "estado") != "em_andamento" || str(out, "busca_id") != id {
+			t.Errorf("durante = %v", out)
+		}
+		release()
+		col.Wait()
+		out = e.mustCall(t, "consultar_busca", map[string]any{"busca_id": id})
+		if str(out, "estado") != "terminou" || out["lidas"] != 1.0 || out["ficaram"] != 1.0 || out["paginas_com_problema"] != 0.0 {
+			t.Errorf("resultado = %v", out)
+		}
+		b, _ := json.Marshal(out)
+		if len(b) > 2000 || strings.Contains(string(b), collectedText) || strings.Contains(string(b), "Aurora") {
+			t.Errorf("resposta de %d caracteres: %s", len(b), b)
+		}
+		if s, err := e.st.ForOwner("dono-1").GetSearch(ctx, id); err != nil || s.AskedBy != store.ActorAgent {
+			t.Errorf("quem pediu: %+v %v", s, err)
+		}
+		if out = e.mustCall(t, "buscar_agora", nil); str(out, "estado") != "espere" || !strings.HasSuffix(str(out, "pode_de_novo_as"), "-03:00") {
+			t.Errorf("logo depois = %v", out)
+		}
+		if _, msg := e.call(t, "consultar_busca", map[string]any{"busca_id": "nada"}); !strings.Contains(msg, "não encontrado") {
+			t.Errorf("busca inexistente: %q", msg)
+		}
+		if toolScopes["buscar_agora"] != auth.ScopeVagasWrite || toolScopes["consultar_busca"] != auth.ScopeVagasRead {
+			t.Errorf("escopos: %v %v", toolScopes["buscar_agora"], toolScopes["consultar_busca"])
+		}
+		tools, err := e.session.ListTools(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range tools.Tools {
+			if tool.Name == "buscar_agora" && (!strings.Contains(tool.Description, "Só quando o usuário pedir") || !strings.Contains(tool.Description, "não fique esperando em laço")) {
+				t.Errorf("descrição: %s", tool.Description)
+			}
+		}
+	})
+
+	t.Run("buscar_agora com a leitura automática desligada é recusado", func(t *testing.T) {
+		if _, msg := setup(t).call(t, "buscar_agora", nil); !strings.Contains(msg, "desligada") {
+			t.Errorf("%q", msg)
+		}
+	})
+}
+
+// BR-058 pela conversa: o agente lê e muda os horários, e o hub guarda quem mudou.
+func TestHorarioPelaConversa(t *testing.T) {
+	e := setup(t)
+	e.st.SetClock(func() time.Time { return time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC) })
+	if out := e.mustCall(t, "consultar_busca", nil); fmt.Sprint(out["horarios"]) != "[06:00]" || str(out, "proxima") != "2026-12-31T06:00:00-03:00" {
+		t.Errorf("sem escolha: %v", out)
+	}
+	out := e.mustCall(t, "mudar_horario_da_busca", map[string]any{"horarios": []string{"18:00", "09:00"}})
+	if fmt.Sprint(out["horarios"]) != "[09:00 18:00]" || str(out, "proxima") != "2026-12-30T18:00:00-03:00" {
+		t.Errorf("mudar: %v", out)
+	}
+	if got, err := e.st.ForOwner("dono-1").SearchTimes(ctx); err != nil || got.ChangedBy != store.ActorAgent {
+		t.Errorf("quem mudou: %+v %v", got, err)
+	}
+	if _, msg := e.call(t, "mudar_horario_da_busca", map[string]any{"horarios": []string{"06:00", "07:00", "08:00"}}); !strings.Contains(msg, "um ou dois horários") {
+		t.Errorf("três: %q", msg)
+	}
+	if toolScopes["mudar_horario_da_busca"] != auth.ScopeVagasWrite {
+		t.Errorf("escopo: %q", toolScopes["mudar_horario_da_busca"])
+	}
+	tools, err := e.session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if tool.Name == "mudar_horario_da_busca" && !strings.Contains(tool.Description, "Só quando o usuário pedir") {
+			t.Errorf("descrição: %s", tool.Description)
+		}
 	}
 }
