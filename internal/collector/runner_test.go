@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -59,6 +60,7 @@ func newHub(t *testing.T) *hub {
 	h.st.SetClock(func() time.Time { return h.now })
 	h.Repo = h.st.ForOwner("dono")
 	h.run = NewRunner(h.b.fetch)
+	t.Cleanup(func() { h.run.Wait() }) // roda antes de fechar o banco
 	return h
 }
 
@@ -626,4 +628,386 @@ func TestColetaDaRespostaDaPlataforma(t *testing.T) {
 	if got := h.found(store.FoundNew); len(got) != 2 || !strings.HasPrefix(got[0].URL, "https://jobs.ashbyhq.com/mirante/") {
 		t.Errorf("novas = %+v", got)
 	}
+}
+
+// ask pede uma busca como o usuário, no instante now. Com uma em andamento, o relógio e as
+// leituras já feitas ficam como estão: a leitura os usa em outra goroutine.
+func (h *hub) ask(now time.Time) StartResult {
+	h.t.Helper()
+	if h.run.Running("dono") == nil {
+		h.now, h.b.asked = now, nil
+	}
+	s, err := h.run.Start(h.t.Context(), h.Repo, store.ActorUser)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return s
+}
+
+// hold segura a leitura de cada página até o teste chamar release, ou a busca ser encerrada.
+func (h *hub) hold() (release func()) {
+	gate := make(chan struct{})
+	h.b.hook = func(ctx context.Context, _ Source) {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+		}
+	}
+	var once sync.Once
+	release = func() { once.Do(func() { close(gate) }) }
+	h.t.Cleanup(func() { release(); h.run.Wait() })
+	return release
+}
+
+// searches lista as buscas, da mais nova para a mais antiga, já abertas.
+func (h *hub) searches() (out []store.Search) {
+	h.t.Helper()
+	items, _, err := h.ListSearches(h.t.Context(), "")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for _, i := range items {
+		s, err := h.GetSearch(h.t.Context(), i.ID)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// closes confere a conta da BR-049: lidas − já vistas − cortadas = novas + em dúvida.
+func closes(t *testing.T, s store.Search) {
+	t.Helper()
+	cut := 0
+	for _, n := range s.Cuts {
+		cut += n
+	}
+	if s.Read-s.Seen-cut != s.New+s.InDoubt || s.Kept != s.New+s.InDoubt {
+		t.Errorf("a conta não fecha: %+v", s)
+	}
+}
+
+// Exemplos de BR-057.
+func TestBuscaAPedido(t *testing.T) {
+	t.Run("BR-057/E1: pedida às 15h20 depois da das 6h, lê tudo, com os mesmos cortes, como do usuário", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.source("Brisa", "https://jobs.lever.co/brisa")
+		if _, err := h.SavePreferences(t.Context(), store.PreferencesInput{Areas: []string{"desenvolvimento"}, Levels: []string{"junior"},
+			Contracts: []string{"clt"}, Modes: []string{"remoto"}}); err != nil {
+			t.Fatal(err)
+		}
+		h.b.jobs["aurora"] = []Posting{post(1, "Desenvolvedor Júnior")}
+		h.at(sp(30, 6, 0))
+
+		h.b.jobs["aurora"] = []Posting{post(1, "Desenvolvedor Júnior"), post(2, "Desenvolvedor Júnior Back-end"), post(3, "Desenvolvedor Sênior")}
+		s := h.ask(sp(30, 15, 20))
+		h.run.Wait()
+		if s.State != StartStarted || s.Pages != 2 || len(h.b.asked) != 2 {
+			t.Fatalf("%+v leu %v", s, h.b.asked)
+		}
+		all := h.searches()
+		if len(all) != 2 || all[0].ID != s.ID || all[0].AskedBy != store.ActorUser || all[1].AskedBy != "" {
+			t.Fatalf("buscas = %+v", all)
+		}
+		// a pedida é um registro próprio: a do dia não muda, e as duas contas fecham
+		if now, day := all[0], all[1]; now.Read != 3 || now.Seen != 1 || now.Cuts["nivel"] != 1 || now.Kept != 1 || now.Running || now.Stopped || day.Read != 1 || day.Kept != 1 {
+			t.Errorf("pedida %+v, do dia %+v", now, day)
+		}
+		closes(t, all[0])
+		closes(t, all[1])
+	})
+
+	t.Run("BR-057/E3: com uma em andamento, nenhuma outra começa, e ele vê a que está em andamento", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		release := h.hold()
+		first := h.ask(sp(30, 15, 0))
+		again := h.ask(sp(30, 15, 0))
+		if again.State != StartRunning || again.ID != first.ID || again.Pages != 1 || again.Done != 0 {
+			t.Errorf("segundo pedido = %+v", again)
+		}
+		if p := h.run.Running("dono"); p == nil || *p != (Progress{ID: first.ID, Pages: 1, AskedBy: store.ActorUser}) {
+			t.Errorf("andamento = %+v", p)
+		}
+		if p := h.run.Running("outro"); p != nil {
+			t.Errorf("outro dono vê %+v", p)
+		}
+		other, err := h.run.Start(t.Context(), h.st.ForOwner("outro"), store.ActorUser)
+		if err != nil || other.State != StartWait || other.ID != "" || other.Pages != 0 {
+			t.Errorf("pedido de outro dono = %+v %v", other, err)
+		}
+		release()
+		h.run.Wait()
+		if n := len(h.searches()); n != 1 || h.run.Running("dono") != nil {
+			t.Errorf("%d buscas", n)
+		}
+	})
+
+	t.Run("BR-057/E4: terminou às 15h25, às 15h30 o hub diz que dá para buscar às 15h40", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.ask(sp(30, 15, 25))
+		h.run.Wait()
+		s := h.ask(sp(30, 15, 30))
+		if s.State != StartWait || s.RetryAt.Format(time.RFC3339) != "2026-12-30T15:40:00-03:00" || len(h.b.asked) != 0 {
+			t.Errorf("%+v leu %v", s, h.b.asked)
+		}
+		if s := h.ask(sp(30, 15, 40)); s.State != StartStarted {
+			t.Errorf("às 15h40: %+v", s)
+		}
+	})
+
+	t.Run("BR-057/E4: a espera conta também da busca do horário e da que falhou, e não de Testar agora", func(t *testing.T) {
+		h := newHub(t)
+		a := h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.b.fail["aurora"] = ErrTooLarge
+		h.at(sp(30, 6, 0))
+		if s := h.ask(sp(30, 6, 14)); s.State != StartWait {
+			t.Errorf("depois da do horário, com falha: %+v", s)
+		}
+		h.now = sp(30, 12, 0)
+		if _, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if s := h.ask(sp(30, 12, 1)); s.State != StartStarted {
+			t.Errorf("depois de Testar agora: %+v", s)
+		}
+	})
+
+	t.Run("BR-057/E5: pedida às 15h20, a das 6h do dia seguinte acontece", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.at(sp(30, 6, 0))
+		h.ask(sp(30, 15, 20))
+		h.run.Wait()
+		if got := h.at(sp(31, 6, 0)); got != "[aurora]" {
+			t.Errorf("6h: leu %s", got)
+		}
+		if all := h.searches(); len(all) != 3 || all[0].AskedBy != "" || all[0].Read != 0 {
+			t.Errorf("buscas = %+v", all)
+		}
+	})
+
+	t.Run("busca-a-pedido/T1: 28 páginas que o hub lê e 4 que não, conta 28", func(t *testing.T) {
+		h := newHub(t)
+		for i := range 28 {
+			h.source(fmt.Sprintf("Lida%d", i), fmt.Sprintf("https://jobs.lever.co/lida%d", i))
+		}
+		for i := range 4 {
+			h.source(fmt.Sprintf("Outra%d", i), fmt.Sprintf("https://outra%d.example.com/vagas", i))
+		}
+		s := h.ask(sp(30, 15, 0))
+		h.run.Wait()
+		if s.Pages != 28 || len(h.b.asked) != 28 || h.searches()[0].Pages != 28 {
+			t.Errorf("%+v, leu %d", s, len(h.b.asked))
+		}
+	})
+
+	t.Run("busca-a-pedido/T1: sem página que o hub leia, não há busca", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Outra", "https://outra.example.com/vagas")
+		if s := h.ask(sp(30, 15, 0)); s.State != StartNoPages || len(h.searches()) != 0 {
+			t.Errorf("%+v", s)
+		}
+	})
+
+	t.Run("busca-a-pedido/T2: 28 páginas, a resposta chega antes do fim da leitura, mesmo que o pedido acabe", func(t *testing.T) {
+		h := newHub(t)
+		for i := range 28 {
+			h.source(fmt.Sprintf("Lida%d", i), fmt.Sprintf("https://jobs.lever.co/lida%d", i))
+		}
+		release := h.hold()
+		ctx, cancel := context.WithCancel(t.Context())
+		h.now = sp(30, 15, 0)
+		s, err := h.run.Start(ctx, h.Repo, store.ActorUser)
+		cancel() // o pedido HTTP terminou
+		if err != nil || s.State != StartStarted || s.Pages != 28 {
+			t.Fatalf("%+v %v", s, err)
+		}
+		if p := h.run.Running("dono"); p == nil || p.Done != 0 {
+			t.Errorf("a leitura já tinha terminado: %+v", p)
+		}
+		if all := h.searches(); len(all) != 1 || !all[0].Running || all[0].Problem != nil {
+			t.Errorf("durante: %+v", all)
+		}
+		release()
+		h.run.Wait()
+		if all := h.searches(); all[0].Running || all[0].Pages != 28 {
+			t.Errorf("depois: %+v", all)
+		}
+	})
+
+	t.Run("busca-a-pedido/T3: em andamento às 6h, a das 6h acontece em seguida, uma vez só", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			h := newHub(t)
+			h.source("Aurora", "https://jobs.lever.co/aurora")
+			release := h.hold()
+			asked := h.ask(sp(30, 5, 59))
+			synctest.Wait()
+			h.now = sp(30, 6, 0)
+			done := make(chan struct{})
+			go func() { h.collect(); close(done) }()
+			synctest.Wait()
+			if len(h.b.asked) != 1 {
+				t.Fatalf("a do horário não esperou: %v", h.b.asked)
+			}
+			release()
+			<-done
+			h.collect()
+			if got := fmt.Sprint(h.b.asked); got != "[aurora aurora]" {
+				t.Errorf("leituras = %s", got)
+			}
+			all := h.searches()
+			if len(all) != 2 || all[1].ID != asked.ID || all[0].AskedBy != "" || all[0].Pages != 1 || all[0].Running {
+				t.Errorf("buscas = %+v", all)
+			}
+		})
+	})
+
+	t.Run("busca-a-pedido/T4: terminou às 5h55, a das 6h acontece", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.at(sp(29, 6, 0))
+		h.ask(sp(30, 5, 55))
+		h.run.Wait()
+		if got := h.at(sp(30, 6, 0)); got != "[aurora]" {
+			t.Errorf("6h: leu %s", got)
+		}
+	})
+
+	t.Run("busca-a-pedido/T4: falha na busca a pedido não gasta nem cria a nova tentativa", func(t *testing.T) {
+		h := newHub(t)
+		a := h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.at(sp(30, 6, 0))
+		h.b.fail["aurora"] = ErrTooLarge
+		h.ask(sp(30, 6, 30))
+		h.run.Wait()
+		if s := h.status(a.ID); s.LastResult != store.SourceResultError {
+			t.Errorf("a falha não aparece na página: %+v", s)
+		}
+		if got := h.at(sp(30, 7, 0)); got != "[]" {
+			t.Errorf("a pedida criou uma nova tentativa: %s", got)
+		}
+		h.at(sp(31, 6, 0)) // falha do horário
+		h.ask(sp(31, 6, 30))
+		h.run.Wait()
+		if got := h.at(sp(31, 7, 0)); got != "[aurora]" {
+			t.Errorf("a pedida gastou a nova tentativa: %s", got)
+		}
+	})
+
+	t.Run("busca-a-pedido/T5: o servidor reinicia no meio, aparece como Parou no meio e não trava", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.source("Brisa", "https://jobs.lever.co/brisa")
+		h.b.jobs["aurora"] = []Posting{post(1, "Dev")}
+		h.b.jobs["brisa"] = []Posting{post(1, "Dev")}
+		gate := make(chan struct{})
+		reading := make(chan struct{})
+		h.b.hook = func(ctx context.Context, _ Source) {
+			if len(h.b.asked) == 2 {
+				close(reading)
+				<-gate
+			}
+		}
+		h.ask(sp(30, 15, 0))
+		<-reading
+		old := h.run
+		t.Cleanup(func() { close(gate); old.Wait() })
+
+		// o processo novo sobe sem o antigo ter gravado o fim
+		if err := h.st.StopOpenSearches(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		h.b = &board{jobs: h.b.jobs, fail: h.b.fail, cut: h.b.cut}
+		h.run = NewRunner(h.b.fetch)
+		all := h.searches()
+		if len(all) != 1 || !all[0].Stopped || all[0].Running || all[0].Problem != nil || all[0].Read != 1 || all[0].Pages != 1 {
+			t.Fatalf("depois de reiniciar: %+v", all)
+		}
+		if s := h.ask(sp(30, 15, 16)); s.State != StartStarted {
+			t.Errorf("novo pedido: %+v", s)
+		}
+		h.run.Wait()
+	})
+
+	t.Run("busca-a-pedido/T5: desligar no meio para a leitura, grava o que leu e não aceita outra", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.source("Brisa", "https://jobs.lever.co/brisa")
+		reading := make(chan struct{})
+		h.b.hook = func(ctx context.Context, _ Source) {
+			if len(h.b.asked) == 2 {
+				close(reading)
+				<-ctx.Done()
+			}
+		}
+		h.ask(sp(30, 15, 0))
+		<-reading
+		h.run.Stop()
+		if all := h.searches(); len(all) != 1 || !all[0].Stopped || all[0].Pages != 1 {
+			t.Errorf("%+v", all)
+		}
+		if s, err := h.run.Start(t.Context(), h.Repo, store.ActorUser); err == nil {
+			t.Errorf("aceitou depois de desligar: %+v", s)
+		}
+	})
+
+	t.Run("busca-a-pedido/T5: a do horário interrompida continua sendo retomada", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.source("Brisa", "https://jobs.lever.co/brisa")
+		ctx, cancel := context.WithCancel(t.Context())
+		h.b.hook = func(context.Context, Source) {
+			if len(h.b.asked) == 2 {
+				cancel()
+			}
+		}
+		h.now = sp(30, 6, 0)
+		h.run.RunDue(ctx, h.Repo)
+		if all := h.searches(); len(all) != 1 || all[0].Pages != 1 {
+			t.Fatalf("interrompida: %+v", all)
+		}
+		h.b.hook = nil
+		if got := h.at(sp(30, 6, 15)); got != "[brisa]" {
+			t.Errorf("retomada: leu %s", got)
+		}
+		if all := h.searches(); len(all) != 1 || all[0].Pages != 2 || all[0].Stopped || all[0].Running {
+			t.Errorf("depois: %+v", all)
+		}
+	})
+
+	t.Run("busca-a-pedido/T7: pedidos ao mesmo tempo, só um começa e os outros recebem a que está em andamento", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		release := h.hold()
+		h.now = sp(30, 15, 0)
+		var wg sync.WaitGroup
+		got := make([]StartResult, 16)
+		for i := range got {
+			wg.Go(func() {
+				var err error
+				if got[i], err = h.run.Start(t.Context(), h.Repo, store.ActorUser); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait() // a leitura segue presa: nenhuma busca terminou ainda
+		release()
+		h.run.Wait()
+		ids, started := map[string]bool{}, 0
+		for _, s := range got {
+			ids[s.ID] = true
+			if s.State == StartStarted {
+				started++
+			} else if s.State != StartRunning {
+				t.Errorf("resposta = %+v", s)
+			}
+		}
+		if started != 1 || len(ids) != 1 || len(h.searches()) != 1 || len(h.b.asked) != 1 {
+			t.Errorf("%d começaram, buscas %v, leituras %v", started, ids, h.b.asked)
+		}
+	})
 }

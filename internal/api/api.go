@@ -107,6 +107,7 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("POST /collected/{id}/recover", a.repo(a.collected((*store.Repo).RecoverCollected)))
 	mux.HandleFunc("POST /collected/{id}/recover/undo", a.repo(a.collected((*store.Repo).UndoRecoverCollected)))
 	mux.HandleFunc("GET /searches", a.repo(a.listSearches))
+	mux.HandleFunc("POST /searches", a.repo(a.withCollector(a.startSearch)))
 	mux.HandleFunc("GET /searches/{id}", a.repo(a.getSearch))
 	mux.HandleFunc("GET /searches/{id}/cuts/{kind}", a.repo(a.listSearchCuts))
 	mux.HandleFunc("GET /cut-checks/current", a.repo(a.currentCutCheck))

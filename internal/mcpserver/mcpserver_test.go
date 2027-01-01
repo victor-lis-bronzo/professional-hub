@@ -173,7 +173,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "adicionar_empresa,ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
+	want := "adicionar_empresa,ativar_fonte,avaliar_empresa,avaliar_vaga,buscar_agora,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_busca,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
 		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,paginas_para_varrer,proximas_vagas,registrar_andamento_curriculo,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_varrida,registrar_verificacao_fonte,responder_duvida_do_perfil,responder_vagas,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_empresas,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)

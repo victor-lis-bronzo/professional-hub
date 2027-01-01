@@ -178,7 +178,7 @@ São 44 ferramentas, lidas de uma chamada real a `tools/list`.
 | Critérios | `ler_criterio_ativo`, `consultar_criterios`, `salvar_criterio` |
 | Vagas | `proximas_vagas`, `responder_vagas`, `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga` |
 | Empresas | `registrar_empresa`, `sugerir_empresas`, `adicionar_empresa`, `registrar_pesquisa_empresa`, `consultar_empresa`, `avaliar_empresa` |
-| Watchlist e coletor | `consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`, `paginas_para_varrer`, `registrar_varrida` |
+| Watchlist e coletor | `consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`, `buscar_agora`, `consultar_busca`, `paginas_para_varrer`, `registrar_varrida` |
 | Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats`, `ver_pdf_curriculo` |
 | Candidaturas | `registrar_candidatura`, `editar_candidatura`, `consultar_candidatura`, `consultar_candidaturas`, `contexto_candidatura`, `registrar_anotacao_candidatura`, `marcar_candidatura_enviada`, `consultar_aprovadas_sem_curriculo`, `registrar_andamento_curriculo` |
 | Perfil | `ler_perfil`, `salvar_no_perfil`, `responder_duvida_do_perfil`, `descartar_item_do_perfil` |

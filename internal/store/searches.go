@@ -42,6 +42,10 @@ type SearchItem struct {
 	Problem   *string `json:"problem"`
 	// Running: a leitura do dia ainda tem página para ler, e a busca não é julgada antes do fim.
 	Running bool `json:"running"`
+	// Stopped: o servidor reiniciou no meio ("Parou no meio"); os números são os do que foi lido.
+	Stopped bool `json:"stopped"`
+	// AskedBy é quem pediu a busca a pedido; vazio nas outras.
+	AskedBy string `json:"asked_by,omitempty"`
 }
 
 // Search é uma busca aberta: lidas − já vistas − cortadas = novas + em dúvida (BR-049). A do
@@ -102,27 +106,19 @@ type pageReading struct {
 	errText  string
 }
 
-// recordSearch junta uma leitura à busca do dia, criando a busca na primeira. Reler uma
-// página no mesmo dia não soma de novo: ela conta o que mostrou ou, se as vagas mudaram, o
-// que já contava mais as que apareceram.
+// recordSearch junta uma leitura à busca em andamento (ForSearch) ou, sem ela, à busca do dia,
+// criando-a na primeira. Reler uma página na mesma busca não soma de novo: ela conta o que
+// mostrou ou, se as vagas mudaram, o que já contava mais as que apareceram.
 func (r *Repo) recordSearch(ctx context.Context, q querier, src CompanySource, p pageReading) error {
-	now := r.ts()
-	day := dayStart(r.s.now()).Format(time.DateOnly)
-	var id string
-	err := q.QueryRowContext(ctx, `SELECT id FROM searches WHERE owner_id = ? AND kind = ? AND day = ?`, r.owner, SearchHub, day).Scan(&id)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		id = r.newID()
-		if _, err = q.ExecContext(ctx, `INSERT INTO searches (id, owner_id, kind, day, started_at, ended_at) VALUES (?,?,?,?,?,?)`,
-			id, r.owner, SearchHub, day, now, now); err != nil {
+	id := r.search
+	var err error
+	if id == "" {
+		if id, err = r.dailySearch(ctx, q); err != nil {
 			return err
 		}
-	case err != nil:
+	}
+	if _, err = q.ExecContext(ctx, `UPDATE searches SET ended_at = ? WHERE owner_id = ? AND id = ?`, r.ts(), r.owner, id); err != nil {
 		return err
-	default:
-		if _, err = q.ExecContext(ctx, `UPDATE searches SET ended_at = ? WHERE owner_id = ? AND id = ?`, now, r.owner, id); err != nil {
-			return err
-		}
 	}
 	// a falha não mostra vaga nenhuma, e os números da leitura anterior ficam
 	if _, err = q.ExecContext(ctx, `INSERT INTO search_pages
@@ -156,23 +152,24 @@ const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
 	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id AND o.outcome = 'sugerida'),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id AND p.problem = 'failed' AND p.read_ok = 0),
-	s.day`
+	s.day, s.state, s.asked_by`
 
 type searchRow struct {
 	SearchItem
 	ended, day    string
+	state         string
 	pages, failed int
 }
 
 func scanSearch(s rowScanner) (out searchRow, err error) {
-	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed, &out.day)
+	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed, &out.day, &out.state, &out.AskedBy)
 	return
 }
 
 // searchProblem diz se a busca falhou inteira ou leu bem menos que o normal: nada, ou menos
 // da metade da média das anteriores do mesmo tipo. A que falhou inteira não entra na média.
 func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*string, error) {
-	if s.Running {
+	if s.Running || s.Stopped {
 		return nil, nil
 	}
 	problem := func(p string) (*string, error) { return &p, nil }
@@ -189,7 +186,7 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 		SELECT COALESCE(SUM(p.read_count), 0)
 			+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id) AS n FROM searches s
 		LEFT JOIN search_pages p ON p.owner_id = s.owner_id AND p.search_id = s.id
-		WHERE s.owner_id = ? AND s.kind = ? AND s.id < ?
+		WHERE s.owner_id = ? AND s.kind = ? AND s.id < ? AND s.state = ''
 		GROUP BY s.id
 		HAVING n > 0 OR COUNT(p.source_id) > SUM(p.problem = 'failed' AND p.read_ok = 0)
 		ORDER BY s.id DESC LIMIT ?)`, r.owner, s.Kind, s.ID, searchAverageOf).Scan(&average); err != nil {
@@ -207,9 +204,11 @@ func (r *Repo) readingPending(ctx context.Context) (bool, error) {
 	return len(due) > 0, err
 }
 
-// running diz se a busca é a leitura de hoje, ainda em andamento.
-func (r *Repo) running(s searchRow, pending bool) bool {
-	return pending && s.Kind == SearchHub && s.day == dayStart(r.s.now()).Format(time.DateOnly)
+// judge diz se a busca está em andamento (aberta, ou a leitura de hoje com página por ler) ou
+// parou no meio.
+func (r *Repo) judge(s *searchRow, pending bool) {
+	s.Running = s.state == searchRunning || pending && s.Kind == SearchHub && s.day == dayStart(r.s.now()).Format(time.DateOnly)
+	s.Stopped = s.state == searchStopped && !s.Running
 }
 
 // ListSearches lista as buscas, da mais nova para a mais antiga, a partir da anterior a
@@ -244,7 +243,7 @@ func (r *Repo) ListSearches(ctx context.Context, before string) (items []SearchI
 			next = &found[searchPageSize-1].ID
 		}
 		for _, s := range found {
-			s.Running = r.running(s, pending)
+			r.judge(&s, pending)
 			if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 				return e
 			}
@@ -274,7 +273,7 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 		if e != nil {
 			return e
 		}
-		s.Running = r.running(s, pending)
+		r.judge(&s, pending)
 		if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 			return e
 		}

@@ -58,6 +58,9 @@ func (s *Store) Now() time.Time { return s.now() }
 type Repo struct {
 	s     *Store
 	owner string
+	// preenchidos por ForSearch: em que busca as leituras entram
+	search   string
+	onDemand bool
 }
 
 // ForOwner devolve o Repo de um dono. Dono vazio é recusado em toda operação.

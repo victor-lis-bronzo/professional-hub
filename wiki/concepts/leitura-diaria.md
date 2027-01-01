@@ -16,7 +16,7 @@ Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem priori
 Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 
 ## Regras
-- O dia do hub é o de São Paulo. A leitura começa às 6h; o que falhar é tentado de novo às 7h e, depois, só no dia seguinte.
+- O dia do hub é o de São Paulo. A leitura começa às 6h; o que falhar é tentado de novo às 7h e, depois, só no dia seguinte. A busca a pedido ([[busca-a-pedido]]) é à parte.
 - Uma página por vez, como hoje. A falha de uma não para as outras.
 - A coluna de prioridade fica no banco sem uso; nenhuma resposta nova a devolve.
 - "Testar agora" lê fora de hora e não muda o horário do dia seguinte.
@@ -26,7 +26,7 @@ Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 ## A busca do dia
 O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
-- As leituras de um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". O dia vai das 6h de São Paulo às 6h seguintes.
+- As leituras do horário em um dia do hub formam uma busca só, mesmo com falhas: a das 6h, a nova tentativa das 7h e "Testar agora". A busca a pedido tem registro próprio. O dia vai das 6h de São Paulo às 6h seguintes.
 - Enquanto a página continua cadastrada, relê-la no mesmo dia não soma de novo (removida e cadastrada outra vez, conta como outra): ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
 - Uma falha depois de uma leitura boa mantém os números e marca a página com problema; a busca não conta como falha inteira, mesmo que a leitura boa tenha visto zero vagas.
 - Enquanto há página no prazo para ler, a busca de hoje está em andamento e não é julgada como "bem menos que o normal" nem como falha ([[tela-buscas]]).

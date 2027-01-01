@@ -191,7 +191,11 @@ func (r *Repo) RecordCollectionError(ctx context.Context, sourceID, errText stri
 	})
 }
 
+// markCollected marca a leitura no agendamento da página; a busca a pedido não conta nele.
 func (r *Repo) markCollected(ctx context.Context, q querier, sourceID string, failed bool) error {
+	if r.onDemand {
+		return nil
+	}
 	_, err := q.ExecContext(ctx, `UPDATE company_sources SET collected_at = ?, collect_failed = ? WHERE owner_id = ? AND id = ?`,
 		r.ts(), failed, r.owner, sourceID)
 	return err

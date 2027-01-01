@@ -73,6 +73,10 @@ func run() error {
 		return err
 	}
 	st := store.New(database)
+	// a busca que o desligamento anterior cortou não recomeça nem trava pedidos
+	if err := st.StopOpenSearches(context.Background()); err != nil {
+		return err
+	}
 	aud := auditlog.New(st)
 	var loginHandler http.Handler
 	var publicURL string
@@ -116,7 +120,10 @@ func run() error {
 	go purgeTrash(ctx, st, files, time.Duration(cfg.TrashRetentionDays)*24*time.Hour)
 	go aud.Purge(ctx, time.Duration(cfg.AuditRetentionDays)*24*time.Hour)
 	if col != nil {
-		go col.Schedule(ctx, st.ForOwner(cfg.OwnerID), collectEvery)
+		scheduled := make(chan struct{})
+		go func() { col.Schedule(ctx, st.ForOwner(cfg.OwnerID), collectEvery); close(scheduled) }()
+		// antes de fechar o banco: a busca em andamento grava onde parou
+		defer func() { stop(); <-scheduled; col.Stop() }()
 	}
 	go func() {
 		<-ctx.Done()
