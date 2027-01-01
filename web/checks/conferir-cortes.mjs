@@ -264,9 +264,10 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     await tap(button('Foi certo'))
     await sleep(50)
     answers.f1 = true // respondida em outra aba
-    await open('#/buscas')
-    await until(el('.queue [data-invite]'))
-    await open('#/buscas/conferir')
+    // sai e volta sem recarregar a página: o envio continua a caminho
+    await run(`location.hash = '#/buscas'`)
+    await until(`!document.querySelector('.read h1')`)
+    await run(`location.hash = '#/buscas/conferir'`)
     await title(name(2))
     await sleep(1200)
     check(await read('.read h1') === name(2) && await run(`!${el('.read .bar .alert')}`), `${at}: o erro de uma vaga não aparece na seguinte`, await read('.read .bar'))
