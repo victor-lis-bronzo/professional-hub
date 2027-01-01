@@ -550,3 +550,6 @@ type: log
 
 ## [2026-12-31] orchestrate | coletor-mesma-vaga-uma-vez
 - Entregue [[coletor-mesma-vaga-uma-vez]] (#210, PR #254, cycle 2, ci_retries 0): Contar a mesma vaga uma vez só. Wiki delta: [[coletor-reaplica-criterios]] [[coletor-mesma-vaga-uma-vez]] [[criterios-de-corte]] [[leitura-diaria]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).
+
+## [2026-12-31] orchestrate | coletor-resumo-e-ordem-das-novas
+- Entregue [[coletor-resumo-e-ordem-das-novas]] (#207, PR #257, cycle 1, ci_retries 0): Resumo curto e ordem explicada para as vagas novas. Wiki delta: [[resumo-e-ordem-das-novas]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).
