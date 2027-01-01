@@ -61,6 +61,13 @@ export type Change = Rule & { id: string; action: string; active?: boolean; acto
 // Resumo da regra em uso, calculado pelo hub: a mesma que monta a fila de vagas.
 export type Rules = { must: string[]; minimums: Minimums; by_size: boolean; first: string[]; later: string[] }
 
+// O que o usuário quer ver, e o efeito de mudar nas vagas já lidas.
+export type Preferences = {
+  areas: string[]; levels: string[]; contracts: string[]; modes: string[]; cities: string[]
+  saved: boolean; updated_at: string; updated_by: string
+}
+export type Effect = { back: number; leave: number; token: string }
+
 export type PointKey = 'horario' | 'beneficios' | 'qualidade'
 export type RatingScope = 'geral' | 'ti' | 'outro_setor' | 'nao_se_sabe'
 export type Point = { key: PointKey; score: number | null; min: number | null; source?: 'vaga' | 'empresa'; scope?: RatingScope; rated_at?: string; released?: boolean }

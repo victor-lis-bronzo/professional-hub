@@ -103,6 +103,7 @@ const profile = {
   questions: [{ id: 'q1', kind: 'mudar', question: 'Qual vale?', accept_label: 'A nova', reject_label: 'A atual', item_id: 'i1', changes: [{ field: 'status', from: 'medido', to: 'confirmado' }], created_at: now }],
   imports: [{ id: 'm1', label: 'Primeira importação', items: 1, created_at: now }],
 }
+const preferences = { areas: ['desenvolvimento'], levels: ['junior'], contracts: ['clt'], modes: ['remoto', 'hibrido'], cities: ['Osasco'], saved: false, updated_at: '', updated_by: '' }
 const token = { id: 't1', name: 'claude', scopes: ['vagas:ler'], created_at: now, expires_at: tomorrow }
 
 let tested // o que o teste de um endereço responde na vez
@@ -114,6 +115,7 @@ const empties = {
   '/api/watchlist': { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } },
   '/api/coverage': { sources_ok: 0, sources_total: 0, registered: { total: 0, origins: [] }, approved: { total: 0, origins: [] }, problems: [], escapes: [] },
   '/api/profile': { categories: [], items: [], questions: [], imports: [] },
+  '/api/preferences': preferences,
 }
 const nothing = { jobs: [], applications: [], companies: [], items: [], tokens: [], clients: [], scopes: ['vagas:ler'] }
 
@@ -149,6 +151,8 @@ function api(req, url, send) {
   if (path === '/sources/test') return send(200, tested)
   if (path === '/collected') return send(200, { items: collected })
   if ((id = is(/^\/collected\/(\w+)$/))) return send(200, collected.find((f) => f.id === id))
+  if (path === '/preferences/preview') return send(200, { back: 3, leave: 1, token: 'p' })
+  if (path === '/preferences') return send(200, preferences)
   if (path === '/criteria') return send(200, { criteria, rules })
   if (is(/^\/criteria\/(\w+)\/history$/)) return send(200, { history })
   if (path === '/profile') return send(200, profile)
@@ -315,6 +319,11 @@ await withPage((req, url, send) => {
   await go('#/empresas/cobertura')
 
   await go('#/criterio')
+  await press('^Editar O que eu quero ver')
+  await press('^Salvar$')
+  await sleep(700) // a caixa ignora o que chega logo depois de abrir
+  await press('^Cancelar e não salvar', 'dialog')
+  await press('^Novo critério')
   await press('^Editar Vaga remota')
   await press('^Cancelar', 'form')
   await press('^Editar Pequena')
@@ -343,7 +352,7 @@ await withPage((req, url, send) => {
   await read('#/acesso (chaves criadas)')
 
   // vazio, erro e carregando
-  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/fluxo', '#/perfil', '#/mais', '#/lixeira', '#/acesso']
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/lixeira', '#/acesso']
   const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
   for (const state of ['empty', 'error', 'loading']) {
     mode = state
