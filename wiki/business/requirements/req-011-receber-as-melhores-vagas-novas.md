@@ -3,7 +3,7 @@ title: "Receber as melhores vagas novas já com nota e opinião"
 type: requirement
 id: REQ-011
 priority: must
-status: draft
+status: active
 rules: ["[[br-039-so-o-usuario-decide-a-vaga]]", "[[br-047-anuncio-com-opcao-desmarcada-e-cortado]]", "[[br-048-titulo-em-duvida-fica-visivel]]", "[[br-052-mesma-vaga-aparece-uma-vez]]", "[[br-053-agente-nao-encerra-vaga-nova]]"]
 tags: [business]
 sources: []
