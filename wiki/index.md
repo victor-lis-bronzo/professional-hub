@@ -133,7 +133,7 @@ updated: 2026-12-31
 - [[tela-para-decidir]] — O usuário lê a opinião e as notas, e aprova ou descarta · status: active
 - [[tela-abaixo-do-minimo]] — O usuário libera uma vaga boa de empresa barrada, ou a descarta · status: active
 - [[tela-novas]] — O usuário vê o que chegou sem nota e, se quiser, diz o que interessa · status: draft
-- [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: draft
+- [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: active
 - [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: active
 - [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: active
 - [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: draft
@@ -251,7 +251,7 @@ updated: 2026-12-31
 - [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: completed · issue: #213
 - [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: completed · issue: #214
 - [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: completed · issue: #215
-- [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216
+- [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: in_progress · issue: #216
 - [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: planned · issue: #217
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
 - [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: planned · issue: #219

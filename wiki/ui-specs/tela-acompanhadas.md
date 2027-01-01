@@ -1,7 +1,7 @@
 ---
 title: "Empresas: acompanhadas, todas e adicionar"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
