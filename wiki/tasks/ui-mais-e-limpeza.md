@@ -1,7 +1,7 @@
 ---
 title: "Terminar Mais e remover as telas substituídas"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 226

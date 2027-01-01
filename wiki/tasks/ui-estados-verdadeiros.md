@@ -1,7 +1,7 @@
 ---
 title: "Dizer a verdade quando está vazio, carregando, com erro ou pronto"
 type: task
-status: planned
+status: in_progress
 vertical: "base"
 priority: medium
 github_issue: 227

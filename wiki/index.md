@@ -142,8 +142,8 @@ updated: 2026-12-31
 - [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: active
 - [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: draft
 - [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: active
-- [[tela-mais]] — Mais ganha Buscas; Coletadas, Cobertura e Reavaliar deixam de existir · status: draft
-- [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: draft
+- [[tela-mais]] — Mais ganha Buscas; Coletadas, Cobertura e Reavaliar deixam de existir · status: active
+- [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: active
 - [[tela-sites]] — O usuário liga ou desliga os sites que o hub lê além das empresas · status: draft
 - [[tela-ajuste-avancado]] — Quando o teste não acha as vagas, dá para dizer onde cada informação está · status: draft
 
@@ -261,8 +261,8 @@ updated: 2026-12-31
 - [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
 - [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: completed · issue: #224
 - [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225
-- [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226
-- [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: planned · issue: #227
+- [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: in_progress · issue: #226
+- [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: in_progress · issue: #227
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
 
 ## Fontes
