@@ -1,7 +1,7 @@
 ---
 title: "Página da empresa com a minha nota no topo e um formato só para links"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 214

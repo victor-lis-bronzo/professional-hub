@@ -1,7 +1,7 @@
 ---
 title: "Adicionar uma página de vagas passo a passo"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: high
 github_issue: 215
