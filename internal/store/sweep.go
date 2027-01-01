@@ -84,12 +84,13 @@ func (r *Repo) noteSweepCompany(ctx context.Context, q querier, companyID string
 // recordSweepPage junta uma página olhada à varrida. Reenviada, não soma de novo.
 func (r *Repo) recordSweepPage(ctx context.Context, q querier, search string, src CompanySource, p pageReading) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO search_pages
-		(owner_id, search_id, source_id, company_name, url, read_count, problem, error_text)
-		VALUES (?, ?, ?, (SELECT name FROM companies WHERE owner_id = ? AND id = ?), ?, ?, ?, ?)
+		(owner_id, search_id, source_id, company_name, url, read_count, problem, error_text, read_ok)
+		VALUES (?, ?, ?, (SELECT name FROM companies WHERE owner_id = ? AND id = ?), ?, ?, ?, ?, ?)
 		ON CONFLICT (owner_id, search_id, source_id) DO UPDATE SET
+			read_ok = max(read_ok, excluded.read_ok),
 			read_count = max(read_count + ?, excluded.read_count),
 			problem = excluded.problem, error_text = excluded.error_text`,
-		r.owner, search, src.ID, r.owner, src.CompanyID, src.URL, p.count, p.problem, p.errText, len(p.inserted))
+		r.owner, search, src.ID, r.owner, src.CompanyID, src.URL, p.count, p.problem, p.errText, p.problem != ProblemFailed, len(p.inserted))
 	return err
 }
 

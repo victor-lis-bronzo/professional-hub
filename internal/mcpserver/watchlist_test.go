@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -284,19 +285,21 @@ func TestWatchlistToolScopes(t *testing.T) {
 	readOnly := auth.WithPrincipal(ctx, auth.Principal{Owner: "dono-1", Scopes: []string{auth.ScopeVagasRead}})
 	writer := auth.WithPrincipal(ctx, auth.Principal{Owner: "dono-1", Scopes: []string{auth.ScopeVagasWrite}})
 
-	// consultar_watchlist exige vagas:ler.
-	res, err := requireScope(next)(readOnly, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "consultar_watchlist"}})
-	if err != nil || res.(*mcp.CallToolResult).IsError {
-		t.Errorf("consultar_watchlist com vagas:ler deveria passar: res=%v err=%v", res, err)
-	}
-	res, err = requireScope(next)(writer, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "consultar_watchlist"}})
-	if err != nil || !res.(*mcp.CallToolResult).IsError {
-		t.Errorf("consultar_watchlist sem vagas:ler deveria falhar: res=%v err=%v", res, err)
+	// as de leitura exigem vagas:ler.
+	for _, name := range []string{"consultar_watchlist", "paginas_para_varrer"} {
+		res, err := requireScope(next)(readOnly, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name}})
+		if err != nil || res.(*mcp.CallToolResult).IsError {
+			t.Errorf("%s com vagas:ler deveria passar: res=%v err=%v", name, res, err)
+		}
+		res, err = requireScope(next)(writer, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name}})
+		if err != nil || !res.(*mcp.CallToolResult).IsError {
+			t.Errorf("%s sem vagas:ler deveria falhar: res=%v err=%v", name, res, err)
+		}
 	}
 
 	// As ferramentas que mudam a watchlist exigem vagas:escrever.
-	for _, name := range []string{"registrar_verificacao_fonte", "sugerir_fonte", "observar_empresa", "ativar_fonte"} {
-		res, err = requireScope(next)(readOnly, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name}})
+	for _, name := range []string{"registrar_verificacao_fonte", "sugerir_fonte", "observar_empresa", "ativar_fonte", "registrar_varrida", "adicionar_empresa"} {
+		res, err := requireScope(next)(readOnly, "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name}})
 		if err != nil || !res.(*mcp.CallToolResult).IsError {
 			t.Errorf("%s sem vagas:escrever deveria falhar: res=%v err=%v", name, res, err)
 		}
@@ -740,5 +743,314 @@ func TestAdicionarEmpresaComPaginaDaSugestaoRemovida(t *testing.T) {
 	c, err := r.GetCompany(ctx, id)
 	if str(out, "teste", "result") != "sem_pagina" || len(opened) != 0 || err != nil || !c.Watched {
 		t.Errorf("sem a página = %v %v %+v %v", out, opened, c, err)
+	}
+}
+
+func TestPaginasParaVarrerDizemOMotivo(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	want := map[string]string{}
+	for _, c := range []struct {
+		url, motivo string // motivo vazio: a página não pode ser listada
+		partial     bool
+		hubError    string
+	}{
+		{url: "https://example.com/aurora", motivo: "o hub não lê esta página"},
+		{url: "https://boards.greenhouse.io/brisa", partial: true, motivo: "o hub só leu parte das vagas"},
+		{url: "https://boards.greenhouse.io/mirante", hubError: "o site não respondeu", motivo: "o hub não conseguiu ler: o site não respondeu"},
+		// os sites que proíbem agentes ficam fora, com o hub lendo a conta ou não
+		{url: "https://jobs.eu.lever.co/horizonte", hubError: "o site não respondeu"},
+		{url: "https://www.jobs.eu.lever.co"},
+	} {
+		_, src := watchedPage(t, r, "Empresa "+c.url, c.url)
+		var err error
+		if c.partial {
+			err = r.RecordPartialCollection(ctx, src.ID, 1, 5, nil)
+		}
+		if c.hubError != "" {
+			err = r.RecordCollectionError(ctx, src.ID, c.hubError)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.motivo != "" {
+			want[c.url] = c.motivo
+		}
+	}
+	got := map[string]string{}
+	for _, p := range e.mustCall(t, "paginas_para_varrer", map[string]any{})["paginas"].([]any) {
+		got[str(p.(map[string]any), "url")] = str(p.(map[string]any), "motivo")
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("páginas = %v, quer %v", got, want)
+	}
+}
+
+// counts confere as contagens de um item de registrar_varrida; zero não vem na resposta.
+func counts(t *testing.T, item map[string]any, novas, cortadas, jaVistas int) {
+	t.Helper()
+	n := func(key string) int { v, _ := item[key].(float64); return int(v) }
+	if item["estado"] != "lida" || n("novas") != novas || n("cortadas") != cortadas || n("ja_vistas") != jaVistas {
+		t.Errorf("item = %v, quer novas %d, cortadas %d, ja_vistas %d", item, novas, cortadas, jaVistas)
+	}
+}
+
+func TestRegistrarVarridaContaCadaVagaUmaVez(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	_, src := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
+	for _, c := range []struct {
+		titles                []string
+		novas, jaVistas, read int
+	}{
+		{[]string{"Desenvolvedora Go Júnior", "Analista de Dados Júnior", "Desenvolvedora Go Júnior"}, 2, 0, 2},
+		{[]string{"Desenvolvedora Go Júnior", "Analista de Dados Júnior"}, 0, 2, 2},
+		{[]string{"Desenvolvedora Web Júnior"}, 1, 0, 3},
+	} {
+		counts(t, sweepSend(t, e, seen(src.ID, c.titles...))[0], c.novas, 0, c.jaVistas)
+		if s := sweeps(t, r); len(s) != 1 || s[0].Read != c.read {
+			t.Errorf("%v: busca = %+v, quer %d lidas", c.titles, s, c.read)
+		}
+	}
+}
+
+// A página com erro não guarda nada e não derruba a outra do mesmo pedido.
+func TestRegistrarVarridaRecusaAPaginaInteira(t *testing.T) {
+	job := func(title, address string) map[string]any { return map[string]any{"titulo": title, "url": address} }
+	good := job("Desenvolvedora Go Júnior", "https://example.com/vagas/boa")
+	many := func(n int) (out []any) {
+		for i := range n {
+			out = append(out, job("Desenvolvedora Go Júnior", fmt.Sprintf("https://example.com/vagas/%d", i)))
+		}
+		return
+	}
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	_, bad := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
+	_, other := watchedPage(t, r, "Empresa Brisa", "https://example.com/brisa")
+	for _, c := range []struct {
+		name string
+		page map[string]any
+	}{
+		{"vagas e falha juntas", map[string]any{"vagas": []any{good}, "falha": "pede login"}},
+		{"campo desconhecido", map[string]any{"vagas": []any{good}, "nota": 10}},
+		{"vaga sem título", map[string]any{"vagas": []any{good, job("  ", "https://example.com/vagas/sem-titulo")}}},
+		{"vaga com endereço inválido", map[string]any{"vagas": []any{good, job("Analista Júnior", "vagas/analista")}}},
+		{"201 vagas", map[string]any{"vagas": many(201)}},
+	} {
+		c.page["id"] = bad.ID
+		items := sweepSend(t, e, c.page, seen(other.ID))
+		if items[0]["estado"] != "erro" || str(items[0], "erro") == "" || items[1]["estado"] != "lida" {
+			t.Errorf("%s: itens = %v", c.name, items)
+		}
+		found, err := r.ListCollectedStates(ctx, collector.Arrange)
+		if src := source(t, r, bad.ID); err != nil || len(found) != 0 || src.LastCheckedAt != "" {
+			t.Fatalf("%s: guardou %v %v %+v", c.name, found, err, src)
+		}
+	}
+	counts(t, sweepSend(t, e, map[string]any{"id": bad.ID, "vagas": many(200)})[0], 200, 0, 0)
+
+	pages := func(n int) (out []any) {
+		for i := range n {
+			out = append(out, map[string]any{"id": fmt.Sprintf("p%d", i), "falha": "pede login"})
+		}
+		return
+	}
+	for n, ok := range map[int]bool{0: false, 100: true, 101: false} {
+		out, msg := e.call(t, "registrar_varrida", map[string]any{"paginas": append([]any{}, pages(n)...)})
+		if items, _ := out["itens"].([]any); ok != (msg == "") || ok && len(items) != n || !ok && !strings.Contains(msg, "de 1 a 100 páginas") {
+			t.Errorf("%d páginas: %d itens, %q", n, len(items), msg)
+		}
+	}
+}
+
+func TestVarridaDuraEnquantoHaChamadas(t *testing.T) {
+	e := setup(t)
+	start := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	r := e.st.ForOwner("dono-1")
+	_, src := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
+	stamp := func(minutes int) string {
+		return start.Add(time.Duration(minutes) * time.Minute).Format("2006-01-02T15:04:05.000Z")
+	}
+	for _, c := range []struct {
+		minute, searches int
+		started          string
+	}{{0, 1, stamp(0)}, {50, 1, stamp(0)}, {100, 1, stamp(0)}, {161, 2, stamp(161)}} {
+		e.st.SetClock(func() time.Time { return start.Add(time.Duration(c.minute) * time.Minute) })
+		sweepSend(t, e, seen(src.ID))
+		s := sweeps(t, r)
+		if len(s) != c.searches || s[0].StartedAt != c.started || s[0].EndedAt != stamp(c.minute) {
+			t.Fatalf("minuto %d: buscas = %+v", c.minute, s)
+		}
+	}
+}
+
+// Dentro da mesma varrida vale a última notícia da página, e uma falha depois de lida não
+// vira "não li nenhuma página".
+func TestVarridaFalhaEVagasDaMesmaPagina(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		readLast bool
+		problem  string
+		pages    int
+	}{
+		{"falha e depois as vagas", true, store.ProblemFew, 0},
+		{"lida sem vaga e depois a falha", false, store.ProblemFew, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := setup(t)
+			r := e.st.ForOwner("dono-1")
+			_, src := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
+			calls := []map[string]any{{"id": src.ID, "falha": "pede login"}, seen(src.ID)}
+			if !c.readLast {
+				slices.Reverse(calls)
+			}
+			for _, call := range calls {
+				sweepSend(t, e, call)
+			}
+			s := sweeps(t, r)
+			if len(s) != 1 || len(s[0].PagesWithProblem) != c.pages || s[0].Problem == nil || *s[0].Problem != c.problem {
+				t.Errorf("busca = %+v", s)
+			}
+		})
+	}
+}
+
+func TestVagaDaVarridaQueViraVaga(t *testing.T) {
+	e := setup(t)
+	r := e.st.ForOwner("dono-1")
+	_, src := watchedPage(t, r, "Empresa Aurora", "https://boards.greenhouse.io/aurora")
+	if err := r.RecordPartialCollection(ctx, src.ID, 0, 5, nil); err != nil {
+		t.Fatal(err)
+	}
+	counts(t, sweepSend(t, e, seen(src.ID, "Desenvolvedora Go Júnior", "Desenvolvedora Go Sênior"))[0], 1, 1, 0)
+	register := func(state string) string {
+		t.Helper()
+		found, err := r.ListCollectedStates(ctx, collector.Arrange)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(found, func(f store.FoundJob) bool { return f.State == state })
+		if i < 0 {
+			t.Fatalf("sem vaga %s: %+v", state, found)
+		}
+		if state == store.FoundFiltered {
+			if _, err := r.RecoverCollected(ctx, found[i].ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out := e.mustCall(t, "registrar_vaga", map[string]any{"found_id": found[i].ID,
+			"hours_note": "sem dado", "benefits_note": "sem dado", "quality_note": "sem dado"})
+		if str(out, "job", "found_via") != store.FoundViaWatchlist {
+			t.Errorf("%s: found_via = %v", state, out)
+		}
+		return str(out, "job", "id")
+	}
+	// o hub podia ter lido esta página: a vaga que só o Claude achou conta como escapada
+	added := register(store.FoundNew)
+	c, err := r.GetCoverage(ctx)
+	if err != nil || len(c.Escapes) != 1 || c.Escapes[0].JobID != added || c.Escapes[0].FoundVia != store.FoundViaWatchlist {
+		t.Errorf("cobertura = %+v %v", c.Escapes, err)
+	}
+	register(store.FoundFiltered)
+}
+
+func TestAdicionarEmpresaRecusaSemAbrir(t *testing.T) {
+	const page = "https://boards.greenhouse.io/exemplo"
+	var opened []string
+	e := setupWith(t, sweepReader(&opened))
+	for _, c := range []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"pagina_de_vagas": page}, "nome"},
+		{map[string]any{"nome": "  ", "pagina_de_vagas": page}, "nome da empresa vazio"},
+		{map[string]any{"nome": "Empresa Exemplo", "pagina_de_vagas": "http://boards.greenhouse.io/exemplo"}, "https"},
+	} {
+		res, err := e.session.CallTool(ctx, &mcp.CallToolParams{Name: "adicionar_empresa", Arguments: c.args})
+		var said string
+		if err != nil {
+			said = err.Error()
+		} else if res.IsError {
+			said = res.Content[0].(*mcp.TextContent).Text
+		}
+		if !strings.Contains(said, c.want) || len(opened) != 0 {
+			t.Errorf("%v: %q %v", c.args, said, opened)
+		}
+	}
+	if got, err := e.st.ForOwner("dono-1").FindCompanyByName(ctx, "Empresa Exemplo"); err != nil || got != nil {
+		t.Errorf("criou a empresa: %+v %v", got, err)
+	}
+}
+
+func TestAdicionarEmpresaComLeitorDesligado(t *testing.T) {
+	e := setup(t)
+	out := e.mustCall(t, "adicionar_empresa", map[string]any{"nome": "Empresa Exemplo", "pagina_de_vagas": "https://boards.greenhouse.io/exemplo"})
+	if str(out, "teste", "result") != "nao_testada" || str(out, "teste", "reason") != "a leitura automática está desligada neste hub" {
+		t.Errorf("teste = %v", out)
+	}
+}
+
+// A empresa que já está no hub é citada outra vez.
+func TestAdicionarEmpresaQueJaExiste(t *testing.T) {
+	const page = "https://boards.greenhouse.io/exemplo"
+	off := func(t *testing.T, r *store.Repo, id string) {
+		t.Helper()
+		list, err := r.ListCompanySources(ctx, id)
+		if err == nil {
+			_, err = r.SetCompanySourceActive(ctx, list[0].ID, false, store.ActorUser)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	suggested := func(t *testing.T, e *env) string {
+		args := suggestionArgs("Empresa Exemplo")
+		args["pagina_de_vagas"] = page
+		return str(suggestItems(e, t, args)[0].(map[string]any), "company_id")
+	}
+	for _, c := range []struct {
+		name   string
+		seed   func(t *testing.T, e *env, r *store.Repo) string
+		send   string
+		result string
+		active bool
+	}{
+		{"sugestão aceita e página desligada não é religada", func(t *testing.T, e *env, r *store.Repo) string {
+			id := suggested(t, e)
+			if _, err := r.AcceptSuggestion(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			off(t, r, id)
+			return id
+		}, "", "sem_pagina", false},
+		{"citada com a página desligada, ela volta", func(t *testing.T, e *env, r *store.Repo) string {
+			company, _ := watchedPage(t, r, "Empresa Exemplo", page)
+			off(t, r, company.ID)
+			return company.ID
+		}, page, "ok", true},
+		{"a sugerida sai das sugeridas", func(t *testing.T, e *env, _ *store.Repo) string { return suggested(t, e) }, "", "ok", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var opened []string
+			e := setupWith(t, sweepReader(&opened))
+			r := e.st.ForOwner("dono-1")
+			id := c.seed(t, e, r)
+			args := map[string]any{"nome": "Empresa Exemplo"}
+			if c.send != "" {
+				args["pagina_de_vagas"] = c.send
+			}
+			out := e.mustCall(t, "adicionar_empresa", args)
+			if out["company_id"] != id || str(out, "teste", "result") != c.result || (c.result == "sem_pagina") != (len(opened) == 0) {
+				t.Errorf("adicionar = %v %v", out, opened)
+			}
+			company, err := r.GetCompany(ctx, id)
+			list, err2 := r.ListCompanySources(ctx, id)
+			waiting, err3 := r.SuggestedCompanies(ctx)
+			if err != nil || err2 != nil || err3 != nil || !company.Watched || company.Suggestion != "" || len(waiting) != 0 ||
+				len(list) != 1 || list[0].Active != c.active {
+				t.Errorf("empresa = %+v %+v %v %v %v %v", company, list, waiting, err, err2, err3)
+			}
+		})
 	}
 }
