@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
 // Leitor de qualquer página que publique vagas como JobPosting (schema.org), em JSON-LD.
@@ -65,6 +67,9 @@ func checkPage(u *url.URL) error {
 	}
 	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && !isPublic(ip) {
 		return ErrBlockedAddress
+	}
+	if store.RobotsForbidden(u.Hostname()) {
+		return errRobots
 	}
 	// o caminho é comparado com cada regra do robots.txt e serve de base para os links
 	if len(u.String()) > maxURL {

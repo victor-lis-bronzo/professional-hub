@@ -25,11 +25,11 @@ function rowText(j: CollectedJob): string {
   return `${j.company_name}. ${capital(facts)}.`
 }
 
-// Vaga nova só chega pela leitura do hub, que guarda os fatos dela.
+// Quem achou: o hub, na leitura dele, ou o Claude, em uma varrida.
 function foundBy(j: CollectedJob): string {
   const when = day(j.created_at)
   const on = /^\d/.test(when) ? `em ${when}` : when
-  return j.facts ? `O hub achou ${on}, ${hour(j.created_at)}` : `O Claude achou ${on}`
+  return j.facts && j.found_by !== 'claude' ? `O hub achou ${on}, ${hour(j.created_at)}` : `O Claude achou ${on}`
 }
 
 // O que o hub leu (o que o Claude olha não conta): só páginas ativas, de empresa acompanhada e com leitor.

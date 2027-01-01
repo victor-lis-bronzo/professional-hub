@@ -27,7 +27,7 @@ const oldest = item('b1', 'hub', ago(20), 136, 7)
 const searches = {
   b7: detail(main, { pages: 24, seen: 96, cuts: { area: 14, nivel: 11, contrato: 5, lugar: 4 }, new: 9, in_doubt: 3, pages_with_problem: broken }),
   b6: detail(claude, { claude: { suggested: 5, unfit: 6, left_for_later: 3 } }),
-  b5: detail(sweep, { new: 2, suggested_companies: 3 }),
+  b5: detail(sweep, { pages: 4, seen: 15, cuts: { ...none, nivel: 3 }, new: 2, suggested_companies: 3 }),
   b4: detail(few, { seen: 27, cuts: { ...none, nivel: 4 } }),
   b3: detail(failed, { pages: 2, pages_with_problem: [broken[1]] }),
   b2: detail(running),

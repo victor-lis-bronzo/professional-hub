@@ -152,6 +152,7 @@ export type FoundJob = {
   id: string; company_id: string; company_name: string; title: string; url: string
   location?: string; description?: string; state: string; reason?: string
   compat_score?: number; compat_note?: string; job_id?: string; source_id?: string; created_at: string; updated_at: string
+  found_by?: 'claude' // achada em uma varrida; ausente, pelo hub
   facts?: Facts
 }
 
@@ -267,7 +268,7 @@ export type Search = SearchItem & {
   ended_at: string; pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
   brought_back: Partial<Record<CutKind, number>>; pages_with_problem: SearchPage[]
   claude?: { suggested: number; unfit: number; left_for_later: number }
-  suggested_companies?: number // da varrida, que o hub ainda não registra
+  suggested_companies?: number // da varrida
 }
 export type CutJob = {
   id: string; company_name: string; title: string; url: string; reason: string; brought_back: boolean

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -175,31 +176,38 @@ func (r *Runner) save(ctx context.Context, repo *store.Repo, sourceID string, re
 		return err
 	}
 	fresh := set(unknown...)
-	var jobs []store.CollectedJob
-	for _, p := range postings {
-		if !fresh[p.URL] {
-			continue
-		}
-		f := ExtractFacts(p)
-		b, err := json.Marshal(f)
-		if err != nil {
-			return err
-		}
-		summary, err := json.Marshal(Summarize(p, f))
-		if err != nil {
-			return err
-		}
-		seen, err := json.Marshal(platformFields{p.Locations, p.Country, p.WorkMode, p.Contract})
-		if err != nil {
-			return err
-		}
-		cut, inDoubt := Filter(p, f, prefs)
-		jobs = append(jobs, store.CollectedJob{Title: p.Title, URL: p.URL, Location: f.Location.Value, Description: p.Text,
-			Facts: string(b), Summary: string(summary), Posting: string(seen), Reason: cut.Reason, CutKind: cut.Kind, InDoubt: inDoubt})
+	jobs, err := Prepare(slices.DeleteFunc(slices.Clone(postings), func(p Posting) bool { return !fresh[p.URL] }), prefs)
+	if err != nil {
+		return err
 	}
 	if !reading.Complete {
 		log.Printf("coletor: fonte %s lida pela metade: %s", sourceID, reading.Reason)
 		return repo.RecordPartialCollection(ctx, sourceID, len(postings), reading.Announced, jobs)
 	}
 	return repo.RecordCollection(ctx, sourceID, len(postings), jobs)
+}
+
+// Prepare monta a ficha e o resumo de cada vaga e passa nela o corte das escolhas. É o que a
+// leitura diária e a varrida do agente guardam.
+func Prepare(postings []Posting, prefs store.Preferences) ([]store.CollectedJob, error) {
+	var jobs []store.CollectedJob
+	for _, p := range postings {
+		f := ExtractFacts(p)
+		b, err := json.Marshal(f)
+		if err != nil {
+			return nil, err
+		}
+		summary, err := json.Marshal(Summarize(p, f))
+		if err != nil {
+			return nil, err
+		}
+		seen, err := json.Marshal(platformFields{p.Locations, p.Country, p.WorkMode, p.Contract})
+		if err != nil {
+			return nil, err
+		}
+		cut, inDoubt := Filter(p, f, prefs)
+		jobs = append(jobs, store.CollectedJob{Title: p.Title, URL: p.URL, Location: f.Location.Value, Description: p.Text,
+			Facts: string(b), Summary: string(summary), Posting: string(seen), Reason: cut.Reason, CutKind: cut.Kind, InDoubt: inDoubt})
+	}
+	return jobs, nil
 }

@@ -251,6 +251,9 @@ func (r *Repo) SuggestCompany(ctx context.Context, in SuggestionInput) (c Compan
 			suggestionOpen, reason, page, r.ts(), created, r.owner, existing); e != nil {
 			return e
 		}
+		if e = r.noteSweepCompany(ctx, q, existing); e != nil {
+			return e
+		}
 		c, e = r.getCompany(ctx, q, existing)
 		return e
 	})

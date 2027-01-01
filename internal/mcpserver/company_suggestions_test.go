@@ -320,6 +320,13 @@ func (w world) calls(t *testing.T, e *env) map[string][]toolCall {
 			"keywords": map[string]any{"present": []any{"Go"}, "missing": []any{}, "gaps": []any{}},
 			"knockout": map[string]any{"detail": "remoto", "problems": []any{}, "gaps": []any{}},
 			"faithful": map[string]any{"detail": "conferido", "problems": []any{}}}),
+		"paginas_para_varrer": none,
+		"registrar_varrida":   {{args: map[string]any{"paginas": []any{map[string]any{"id": w.source, "vagas": []any{}}}}, itemErr: "não está em paginas_para_varrer"}},
+		// sem citar a sugerida: outra empresa entra, e a página dela não serve de atalho
+		"adicionar_empresa": {
+			{args: map[string]any{"nome": "Casa Brisa"}},
+			{args: map[string]any{"nome": "Casa Brisa", "pagina_de_vagas": "https://www.jobs.lever.co/oficina-exemplo"}, refused: "já está na Oficina Exemplo"},
+		},
 		"ver_pdf_curriculo":          pdf,
 		"ler_perfil":                 none,
 		"salvar_no_perfil":           ok(map[string]any{"itens": []any{map[string]any{"categoria": "projetos", "titulo": "Oficina Exemplo", "texto": "Projeto inventado."}}}),
