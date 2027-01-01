@@ -50,6 +50,8 @@ Migrações 0020 a 0025. `company_sources` guarda as fontes de cada empresa (pla
 
 Migração 0032: `jobs.release_reason` guarda o motivo de o usuário ter liberado uma vaga apesar do mínimo (BR-038), e `jobs.released_points`, os pontos liberados. Só esses pontos, enquanto são a exceção do usuário nesta vaga, não a deixam abaixo do mínimo (`fit.points[].released` na API). A nota da empresa não muda; outro ponto que ficar abaixo, pela empresa, por uma nota dada depois só nesta vaga ou porque o mínimo subiu, volta a barrar; liberar de novo não regrava o motivo do ponto já liberado; e apagar a exceção ("Voltar à nota da empresa") tira o ponto dos liberados. Nas vagas liberadas antes, a migração marca só os pontos que a recusa guardada citava, com a mesma nota e um motivo só; na dúvida, o ponto continua barrando. O motivo de um descarte pode ser anotado depois, pelo usuário, em vaga descartada (`PATCH /jobs/{id}` com `discard_reason`).
 
+Migração 0038: `company_sources.last_ok_at` guarda a última leitura boa, até o fim, da página; a falha e a leitura pela metade não a mudam ([[tela-acompanhadas]]). Nas páginas já lidas, só a que deu certo na última vez ganhou a data.
+
 Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fim da lista e `announced_count` guarda quantas vagas a página anuncia (0, não se sabe). Nas respostas, `last_result` e a situação aparecem como `parcial` (BR-051). Uma vaga coletada entra em `found_jobs` com a ficha (`facts`: valor literal e origem) e passa por estes estados:
 
 | Estado | Significado | Quem muda |

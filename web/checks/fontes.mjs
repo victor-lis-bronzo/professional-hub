@@ -126,7 +126,7 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     reset()
     await open('#/empresas')
     await until(`document.querySelectorAll('.queue .row').length === 2`)
-    check((await row('Loja Fictícia')).includes('Sem página de vagas'), `${size}: só com página desativada, a empresa está sem página de vagas`)
+    check((await row('Loja Fictícia')).includes('Falta a página de vagas'), `${size}: só com página desativada, a empresa está sem página de vagas`)
     await open('#/empresas/c-loja')
     await until(`!!${line('loja-sugerida')}`)
     const before = await text('loja-sugerida')
@@ -144,7 +144,7 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     if (mobile) await run(`document.querySelector('.dhead .back').click()`)
     await until(`document.querySelector('.queue').offsetParent !== null`)
     const listed = await row('Loja Fictícia')
-    check(!listed.includes('Sem página'), `${size}: a página ativada aparece em Acompanhadas`, listed)
+    check(!listed.includes('Falta a página'), `${size}: a página ativada aparece em Acompanhadas`, listed)
 
     // na página da empresa
     reset()

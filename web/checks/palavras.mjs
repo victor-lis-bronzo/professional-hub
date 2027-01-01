@@ -136,6 +136,7 @@ function api(req, url, send) {
   if (path === '/applications') return send(200, { applications: apps })
   if (path === '/applications/waiting-resume') return send(200, { items: waiting })
   if ((id = is(/^\/applications\/(\w+)$/))) return send(200, appDetail(apps.find((a) => a.id === id)))
+  if (path === '/companies/match') return send(200, { company: companies[1] })
   if (path === '/companies') return send(200, { companies })
   if ((id = is(/^\/companies\/(\w+)$/))) {
     const c = companies.find((x) => x.id === id)
@@ -297,8 +298,16 @@ await withPage((req, url, send) => {
   await step('^Cancelar')
   await go('#/empresas/c2')
   await go('#/empresas/todas')
-  await press('^Mostrar:')
-  await dialog('^Adicionar empresa')
+  // a caixa "Adicionar empresa": o formulário e o nome repetido
+  await press('^Adicionar empresa')
+  await run(`(() => {
+    const el = document.querySelector('dialog input[name=name]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Casa Brisa')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await step('^Continuar')
+  await step('^Voltar')
+  await step('^Cancelar')
   await go('#/vagas/r1')
   await press('Mais ações')
   await press('^Pedir nova pesquisa', '.menu')

@@ -1,11 +1,14 @@
-// Empresas, aba Acompanhadas: lista, problemas em caramelo, páginas de vagas, formulário
-// Conferir endereço/Salvar, filtro só acompanhadas, estado vazio e celular (390x844 e 360x640).
+// Empresas, aba Acompanhadas: grupos, problemas em caramelo, páginas de vagas, formulário
+// Conferir endereço/Salvar, grupos e frase do topo (tela-acompanhadas), estado vazio e celular (390x844 e 360x640).
 // Dados inventados: Empresa Aurora, Cooperativa Exemplo, Consultoria Horizonte, Instituto Modelo, Loja Fictícia S.A.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { withPage } from './pagina.mjs'
 
 const now = new Date()
 const hoursAgo = (h) => new Date(now.getTime() - h * 3600_000).toISOString()
+// como a tela escreve: com o ano só quando é de outro ano
+const dm = (s) => new Date(s).toLocaleDateString('pt-BR', new Date(s).getFullYear() === now.getFullYear() ? { day: '2-digit', month: '2-digit' } : {})
+const lastGood = dm(hoursAgo(72))
 
 const companies = [
   { id: 'c-aurora', name: 'Empresa Aurora', watched: true, ratings: {}, job_count: 14, application_count: 0, created_at: hoursAgo(48), updated_at: hoursAgo(1) },
@@ -36,6 +39,7 @@ let watchlist = {
           last_result: 'ok',
           last_count: 14,
           usual_count: 14,
+          new_count: 2,
           status: 'em_dia',
           created_at: hoursAgo(48),
         },
@@ -82,6 +86,7 @@ let watchlist = {
           last_count: 0,
           usual_count: 5,
           error_text: 'resposta 404',
+          last_ok_at: hoursAgo(72),
           status: 'com_erro',
           created_at: hoursAgo(48),
         },
@@ -228,29 +233,41 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   // 1. Desktop 1440x900
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   await open('#/empresas')
-  await until(`document.querySelectorAll('.queue .row').length === 5 && document.querySelector('.title h1')?.innerText === 'Empresa Aurora'`)
+  await until(`document.querySelectorAll('.queue .row').length === 5 && document.querySelector('.title h1')?.innerText === 'Consultoria Horizonte'`)
+  check(true, 'no computador, abre a primeira que precisa de atenção')
+  await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Empresa Aurora')).click()`)
+  // as vagas novas de cada página, que a página da empresa conta
+  await until(`document.querySelector('.title h1')?.innerText === 'Empresa Aurora' && !!document.querySelector('.addresses small')`)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
   check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']) && await run(`!document.querySelector('a[href="#/empresas/reavaliar"]')`), 'nav.views está na ordem Acompanhadas, Todas, sem o link da antiga reavaliação', JSON.stringify(views))
 
-  const headText = await run(`document.querySelector('.head').innerText`)
+  const headText = await run(`document.querySelector('.head').innerText.replace(/\\s+/g, ' ')`)
+  check(headText.includes('5 acompanhadas') && headText.includes('O hub lê 3, 1 só com o Claude, 1 sem página'), 'o topo conta as acompanhadas e quem lê cada uma', headText)
+
+  const groups = () => run(`[...document.querySelectorAll('.queue .group')].map((g) => ({ title: g.querySelector('h2').innerText, sub: g.querySelector('.gh p')?.innerText ?? '', rows: [...g.querySelectorAll('.row')].map((r) => r.innerText.split('\\n').map((l) => l.trim()).filter(Boolean)) }))`)
+  const shown = await groups()
   check(
-    headText.includes('2') && headText.includes('páginas com problema') && headText.includes('5 empresas acompanhadas, 4 páginas de vagas. 1 empresa sem página'),
-    'cabeçalho mostra contagem de problemas e subtítulo',
-    headText,
+    JSON.stringify(shown.map((g) => g.title)) === JSON.stringify(['Precisam de atenção, 2', 'O hub lê sozinho, 2', 'Só quando você chamar o Claude, 1']) &&
+      shown[2].sub === 'O hub não consegue abrir estas páginas' && !(await run(`/prioridade|a cada 3 dias/i.test(document.body.innerText)`)),
+    'três grupos, sem filtro nem prioridade',
+    JSON.stringify(shown),
   )
-
-  const groups = await run(`[...document.querySelectorAll('.group .gh')].map((g) => g.innerText.replace(/\\s+/g, ' ').trim())`)
-  check(groups.length === 0 && !(await run(`/prioridade|a cada 3 dias/i.test(document.body.innerText)`)), 'uma lista só, sem grupos nem controle de prioridade', JSON.stringify(groups))
-
-  const queueText = await run(`document.querySelector('.queue').innerText`)
   check(
-    queueText.includes('O hub não consegue ler: o Claude olha quando você pedir') &&
-      queueText.includes('Com erro: resposta 404') &&
-      queueText.includes('Vazia suspeita: costuma ter 20') &&
-      queueText.includes('Sem página de vagas'),
-    'linhas mostram textos exatos de problema em caramelo',
-    queueText,
+    JSON.stringify(shown.flatMap((g) => g.rows)) === JSON.stringify([
+      ['Consultoria Horizonte', 'Não consegui ler', `Última leitura boa: ${lastGood}`],
+      ['Loja Fictícia S.A.', 'Falta a página de vagas'],
+      ['Empresa Aurora', 'Lida hoje. 2 vagas novas'],
+      ['Instituto Modelo', 'Lida hoje. Nenhuma vaga aberta, costuma ter 20'],
+      ['Cooperativa Exemplo', `O Claude viu em ${dm(hoursAgo(96))}`],
+    ]),
+    'cada linha diz o que houve com a página',
+    JSON.stringify(shown),
+  )
+  check(
+    shown[0].title.startsWith('Precisam de atenção') && shown[0].rows[0].join() === `Consultoria Horizonte,Não consegui ler,Última leitura boa: ${lastGood}`,
+    'tela-acompanhadas/T2: a página que falhou põe a empresa em "Precisam de atenção", com a última leitura boa',
+    JSON.stringify(shown[0]),
   )
 
   const bodyText = await run(`document.body.innerText`)
@@ -289,14 +306,13 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await until(`document.querySelectorAll('.queue .row').length === 4`)
   check(watchPuts.length === 1 && watchPuts[0].companyId === 'c-coop' && watchPuts[0].watched === false, 'deixar de acompanhar chama PUT /watch com watched=false', JSON.stringify(watchPuts))
 
-  // Filtro "só acompanhadas" em Todas
+  // Todas traz acompanhadas ou não, sem filtro
   await open('#/empresas/todas')
   await until(`document.querySelectorAll('.queue .row').length === 6`)
-  await run(`document.querySelector('.filtro button.ghost').click()`)
-  await until(`!!document.querySelector('.filtro ul')`)
-  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só acompanhadas').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 5`)
-  check(!(await run(`document.querySelector('.queue').innerText.includes('Estúdio Fora')`)), 'filtro só acompanhadas esconde as não acompanhadas')
+  check(
+    await run(`document.querySelector('.queue').innerText.includes('Estúdio Fora') && !document.querySelector('.queue .filtro')`),
+    'Todas lista toda empresa, acompanhada ou não, sem filtro',
+  )
 
   // Mobile checks (390x844 and 360x640)
   for (const [width, height] of [[390, 844], [360, 640]]) {
@@ -355,7 +371,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   }
   const half = await shows(halfRead('parcial', 60))
   check(
-    half.record.includes('Li 40 vagas, mas a página tem mais') && half.row.includes('Li 40 vagas, mas a página tem mais'),
+    half.record.includes('Li 40 vagas, mas a página tem mais') && half.row.includes('Leitura pela metade') && half.row.includes('Li 40 vagas, mas a página tem mais'),
     'BR-051/E1: a leitura aparece pela metade, com "Li 40 vagas, mas a página tem mais"',
     JSON.stringify(half),
   )
@@ -371,6 +387,35 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     'situação que a tela não conhece não vira "em dia" nem "sem página"',
     JSON.stringify(unknown),
   )
+
+  // 24 empresas lidas pelo hub e 4 só pelo Claude: a frase diz isso e os grupos somam 28
+  const many = Array.from({ length: 28 }, (_, i) => {
+    const hub = i < 24
+    const status = hub ? 'em_dia' : 'sem_adaptador'
+    return {
+      id: `c-n${i}`, name: `Empresa Exemplo ${String(i).padStart(2, '0')}`, watched: true, status,
+      sources: [{
+        id: `s-n${i}`, company_id: `c-n${i}`, url: `https://example.com/${i}`, platform: hub ? 'lever' : 'pagina', active: true, created_by: 'usuario',
+        last_checked_at: hoursAgo(1), last_result: 'ok', last_count: 3, usual_count: 3, status, created_at: hoursAgo(48),
+      }],
+    }
+  })
+  for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
+    watchlist = { companies: many, totals: { watched_companies: 28, sources: 28, problems: 0, without_source: 0 } }
+    await open('#/empresas')
+    await until(`document.querySelectorAll('.queue .row').length === 28`)
+    const head = await run(`document.querySelector('.head').innerText.replace(/\\s+/g, ' ')`)
+    const titles = (await groups()).map((g) => g.title)
+    const total = titles.reduce((n, t) => n + Number(t.split(', ').at(-1)), 0)
+    check(
+      head.includes('28 acompanhadas') && head.includes('O hub lê 24, 4 só com o Claude') && !head.includes('sem página') && total === 28,
+      `tela-acompanhadas/T1: com 24 lidas pelo hub e 4 só pelo Claude, a frase diz isso e os grupos somam 28 (${width}px)`,
+      JSON.stringify({ head, titles }),
+    )
+    check(!await run(`document.documentElement.scrollWidth > document.documentElement.clientWidth`), `${width}px: sem rolagem lateral com os três grupos`)
+  }
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
   // Empty state
   emptyMode = true

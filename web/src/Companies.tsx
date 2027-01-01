@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type Link, type Minimums, type PointKey, type Rules, type WatchlistOverview } from './api'
+import { call, type CompanyDetail, type CompanyRating, type CompanySummary, type Link, type Minimums, type PointKey, type Rules, type WatchlistCompany, type WatchlistOverview } from './api'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { CompanyCard, MyRating, type RatingKind } from './Ratings'
 import { Research } from './Research'
-import { SourcesSection, WatchlistRow } from './Watchlist'
-import { DetailBar, Failure, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, list, plural, statusText } from './ui'
-
-type Filter = 'todas' | 'observadas' | 'sem_nota'
-const filterOptions: { key: Filter; label: string }[] = [
-  { key: 'todas', label: 'todas' },
-  { key: 'observadas', label: 'só acompanhadas' },
-  { key: 'sem_nota', label: 'sem nota' },
-]
+import { SourceDialog } from './SourceDialog'
+import { SourcesSection, WatchlistRow, situation, type Situation } from './Watchlist'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, Toast, ask, capital, dayMonth, list, plural, statusText } from './ui'
 
 type Failed = { companies?: Error; watchlist?: Error; criteria?: Error }
 const emptyWatchlist: WatchlistOverview = {
@@ -19,7 +13,6 @@ const emptyWatchlist: WatchlistOverview = {
   totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 },
 }
 
-const HIGH = 8
 const points: { key: PointKey; minKey: keyof Minimums; name: string }[] = [
   { key: 'horario', minKey: 'hours', name: 'horário' },
   { key: 'beneficios', minKey: 'benefits', name: 'benefícios' },
@@ -33,20 +26,14 @@ function effectiveScore(c: CompanySummary, key: PointKey): number | null {
   return r.score
 }
 
-// A menor nota. Se falta uma nota que tem mínimo, não há nota: as outras podem esconder o problema.
-function rowScore(c: CompanySummary, minimums?: Minimums): number | null {
-  if (points.some((p) => minimums?.[p.minKey] != null && effectiveScore(c, p.key) == null)) return null
-  const scores = points.map((p) => effectiveScore(c, p.key)).filter((s): s is number => s != null)
-  return scores.length ? Math.min(...scores) : null
-}
-
+// Qual ponto ficou abaixo, ou o que falta saber. Nunca um número solto.
 function needLine(c: CompanySummary, minimums?: Minimums): string {
   if (!minimums) return ''
   for (const p of points) {
     const min = minimums[p.minKey]
     const score = effectiveScore(c, p.key)
     if (min != null && score != null && score < min) {
-      return `${capital(p.name)} ${score}, mínimo ${min}`
+      return `${capital(p.name)} ${score}, seu mínimo é ${min}`
     }
   }
   const missing = points.filter((p) => minimums[p.minKey] != null && effectiveScore(c, p.key) == null).map((p) => p.name)
@@ -54,13 +41,36 @@ function needLine(c: CompanySummary, minimums?: Minimums): string {
   return ''
 }
 
+// "Acompanhada. 3 vagas, 1 aprovada".
 function countsText(c: CompanySummary): string {
-  const jobs = c.job_count
-  const apps = c.application_count
-  if (jobs > 0 && apps > 0) return `${plural(jobs, 'vaga', 'vagas')}, ${plural(apps, 'candidatura', 'candidaturas')}`
-  if (jobs > 0) return `${plural(jobs, 'vaga', 'vagas')}, nenhuma candidatura`
-  if (apps > 0) return plural(apps, 'candidatura', 'candidaturas')
-  return 'Nenhuma vaga ainda'
+  const jobs = c.job_count, apps = c.application_count
+  const approved = c.approved_count ?? 0, review = c.review_count ?? 0
+  let what = apps > 0 ? plural(apps, 'candidatura', 'candidaturas') : 'Nenhuma vaga ainda'
+  if (jobs > apps) {
+    const more = apps > 0 ? `, ${what}`
+      : approved > 0 ? `, ${plural(approved, 'aprovada', 'aprovadas')}`
+        : review === jobs ? ' para decidir' : review > 0 ? `, ${review} para decidir` : ''
+    what = plural(jobs, 'vaga', 'vagas') + more
+  }
+  return `${c.watched ? 'Acompanhada' : 'Não acompanhada'}. ${what}`
+}
+
+// Os três grupos de Acompanhadas, na ordem da tela.
+const groups: { key: Situation['group']; title: string; sub?: string }[] = [
+  { key: 'atencao', title: 'Precisam de atenção' },
+  { key: 'hub', title: 'O hub lê sozinho' },
+  { key: 'claude', title: 'Só quando você chamar o Claude', sub: 'O hub não consegue abrir estas páginas' },
+]
+
+// A frase do topo, só com as partes que existem.
+function readersText(companies: WatchlistCompany[]): string {
+  const count = { hub: 0, claude: 0, ninguem: 0 }
+  for (const c of companies) count[situation(c).reader]++
+  return [
+    count.hub && `O hub lê ${count.hub}`,
+    count.claude && `${count.claude} só com o Claude`,
+    count.ninguem && `${count.ninguem} sem página`,
+  ].filter(Boolean).join(', ')
 }
 
 function safeSiteUrl(raw: string): string {
@@ -97,41 +107,6 @@ function otherSectorNotes(c: CompanyDetail): CompanyRating[] {
   return out
 }
 
-function FilterMenu({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const out = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
-    document.addEventListener('pointerdown', out)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc) }
-  }, [open])
-  const current = filterOptions.find((o) => o.key === value)!
-  return (
-    <div className="filtro menu" ref={ref}>
-      <button ref={button} className="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="filter" size={18} />
-        Mostrar: {current.label}
-      </button>
-      {open && (
-        <ul>
-          {filterOptions.map((o) => (
-            <li key={o.key}>
-              <button onClick={() => { onChange(o.key); setOpen(false) }}>
-                {o.key === value ? <Icon name="check" size={18} /> : <i />}
-                <span>{o.label}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
 // A aba de onde se veio: a página da empresa é a mesma em qualquer uma, e a fila ao lado é a da última aberta.
 type Tab = 'acompanhadas' | 'todas'
 let lastTab: Tab | undefined
@@ -141,7 +116,6 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const [companyData, setCompanyData] = useState<CompanySummary[] | null>(null)
   const [watchData, setWatchData] = useState<WatchlistOverview | null>(null)
   const [minimums, setMinimums] = useState<Minimums | undefined>()
-  const [filter, setFilter] = useState<Filter>('todas')
   const [failed, setFailed] = useState<Failed>({})
   const round = useRef(0) // só a carga mais recente vale
   const [detail, setDetail] = useState<CompanyDetail | null>(null)
@@ -150,10 +124,9 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   const [rating, setRating] = useState<RatingKind | null>(null)
   const [actionError, setActionError] = useState('')
   const [toast, setToast] = useState('')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(false) // a caixa "Adicionar empresa" está aberta
   const [researching, setResearching] = useState(false) // envio de link ou anotações em andamento
-  const [addError, setAddError] = useState('')
-  const draft = useRef({ name: '', website: '' }) // uma falha não apaga o que foi digitado
+  const opener = useRef<HTMLElement | null>(null)
   // "#/empresas" é Acompanhadas e "#/empresas/todas", Todas; o resto é a página de uma empresa.
   const itemId = focusId === 'todas' ? undefined : focusId
   if (!focusId) lastTab = 'acompanhadas'
@@ -206,6 +179,10 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   useListScroll('empresas', itemId, !loading)
 
   const watchedCompanies = watchlist.companies.filter((c) => c.watched)
+  const grouped = groups.map((g) => ({
+    ...g,
+    companies: watchedCompanies.filter((c) => situation(c).group === g.key).sort((a, b) => situation(a).order - situation(b).order),
+  }))
 
   useEffect(() => {
     setRating(null)
@@ -288,44 +265,31 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
     if (await saveResearch(c, () => call('PUT', `/companies/${c.id}/notes`, { notes: text }), '#pesquisa-notes')) delete notesDraft.current[c.id]
   }
 
-  // Uma empresa pode entrar sem vaga, para ser observada. Se já existe, abre a que existe.
-  const addCompany = async () => {
-    if (adding) return
-    const form = await ask({
-      title: 'Adicionar empresa',
-      body: (
-        <div className="form">
-          <p>Depois, diga onde ela publica vagas para o hub acompanhar.</p>
-          <label className="f">Nome<input name="name" required autoComplete="off" autoFocus defaultValue={draft.current.name} /></label>
-          <label className="f">Site (opcional)<input name="website" type="url" placeholder="https://example.com" autoComplete="off" defaultValue={draft.current.website} /></label>
-        </div>
-      ),
-      confirm: 'Adicionar',
-    })
-    if (!form) return
-    draft.current = { name: String(form.get('name') ?? '').trim(), website: String(form.get('website') ?? '').trim() }
+  // Uma empresa pode entrar sem vaga, para ser acompanhada. A caixa testa a página antes.
+  const addCompany = () => {
+    opener.current = document.activeElement as HTMLElement | null
     setAdding(true)
-    setAddError('')
-    try {
-      const saved = await call<{ company: { id: string; name: string }; created: boolean; warnings: { message: string }[] }>('POST', '/companies', draft.current)
-      draft.current = { name: '', website: '' }
-      setToast(!saved.created ? `${saved.company.name} já estava no hub.` : saved.warnings.length ? `Empresa adicionada. Atenção: ${saved.warnings[0].message}.` : 'Empresa adicionada.')
-      refreshList()
-      nextFocus.current = ITEM_TITLE
-      openItem('empresas', saved.company.id, openId.current === 'todas' ? undefined : openId.current)
-    } catch (e) { setAddError((e as Error).message) } finally { setAdding(false) }
+  }
+  const focusLater = (selector: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())
+  const closeAdd = (made?: string) => {
+    setAdding(false)
+    opener.current?.focus()
+    if (made) refreshList() // a empresa entrou, a página não
+  }
+  const added = (id: string, msg: string) => {
+    setAdding(false)
+    if (msg) setToast(msg)
+    refreshList()
+    nextFocus.current = ITEM_TITLE
+    if (id === openId.current) focusLater(ITEM_TITLE) // já aberta: o endereço não muda
+    else openItem('empresas', id, openId.current === 'todas' ? undefined : openId.current)
   }
 
   const watchedCount = companies.filter((c) => c.watched).length
-  const visible = companies.filter((c) => {
-    if (filter === 'observadas') return !!c.watched
-    if (filter === 'sem_nota') return rowScore(c, minimums) == null
-    return true
-  })
-  useFirstOpen('empresas', itemId, tab === 'todas' ? visible[0]?.id : watchedCompanies[0]?.id)
+  const sorted = [...companies].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  useFirstOpen('empresas', itemId, tab === 'todas' ? sorted[0]?.id : grouped.flatMap((g) => g.companies)[0]?.id)
 
   const renderRow = (c: CompanySummary) => {
-    const score = rowScore(c, minimums)
     const need = needLine(c, minimums)
     return (
       <button
@@ -338,11 +302,6 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
         <span className="tt">{c.name}</span>
         {need && <span className="need">{need}</span>}
         <span className="me">{countsText(c)}</span>
-        {score == null ? (
-          <span className="score none">sem nota</span>
-        ) : (
-          <span className={score >= HIGH ? 'score high' : 'score'}>{score}</span>
-        )}
       </button>
     )
   }
@@ -378,8 +337,6 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
     text="Não foi possível carregar as notas mínimas dos critérios." />
   // no celular, dentro de um item, a fila some: o aviso aparece no item
   const itemFailure = failure && <div className="only-compact">{failure}</div>
-  const watchTotals = watchlist.totals
-  const watchSub = `${plural(watchTotals.watched_companies, 'empresa acompanhada', 'empresas acompanhadas')}, ${plural(watchTotals.sources, 'página de vagas', 'páginas de vagas')}. ${plural(watchTotals.without_source, 'empresa sem página', 'empresas sem página')}`
 
   const handleWatchChanged = (msg?: string) => {
     if (msg) setToast(msg)
@@ -428,9 +385,9 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
       <section className="queue" aria-label={followed ? 'Empresas acompanhadas' : 'Empresas'}>
         {followed ? (
           <Head
-            n={unsure ? undefined : watchTotals.problems}
-            title={unsure ? 'Acompanhadas' : watchTotals.problems === 1 ? 'página com problema' : 'páginas com problema'}
-            sub={unsure ? '' : watchSub}
+            n={unsure ? undefined : watchedCompanies.length}
+            title={unsure ? 'Acompanhadas' : watchedCompanies.length === 1 ? 'acompanhada' : 'acompanhadas'}
+            sub={unsure ? '' : readersText(watchedCompanies)}
           />
         ) : (
           <Head
@@ -443,36 +400,31 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
           <a href="#/empresas" aria-current={followed ? 'page' : undefined}>Acompanhadas</a>
           <a href="#/empresas/todas" aria-current={!followed ? 'page' : undefined}>Todas</a>
         </nav>
+        <div className="adicionar"><button className="ghost" onClick={addCompany}><Icon name="plus" size={18} />Adicionar empresa</button></div>
         {/* até a tela nova existir, o alcance fica a um toque daqui */}
         {followed && (
           <div className="filtro">
             <a className="ghost" href="#/empresas/cobertura">Ver o alcance da busca</a>
           </div>
         )}
-        {!followed && (<>
-          <div className="adicionar"><button className="ghost" disabled={adding} onClick={() => { void addCompany() }}><Icon name="plus" size={18} />Adicionar empresa</button></div>
-          <Failure text={addError} />
-          <FilterMenu value={filter} onChange={setFilter} />
-        </>)}
         {loading && <p className="empty">Carregando…</p>}
         {failure}
         {known && !followed && (
-          <>
-            {companies.length === 0 ? !unsure && (
-              <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga ou quando você adiciona uma.</p>
-            ) : visible.length === 0 ? (
-              <p className="empty">Nenhuma empresa neste filtro.</p>
-            ) : (
-              <section className="group">{visible.map(renderRow)}</section>
-            )}
-          </>
+          companies.length === 0 ? !unsure && (
+            <p className="empty">Nenhuma empresa ainda. Elas aparecem com a primeira vaga ou quando você adiciona uma.</p>
+          ) : (
+            <section className="group">
+              <div className="gh"><div><h2>De A a Z</h2></div></div>
+              {sorted.map(renderRow)}
+            </section>
+          )
         )}
         {known && followed && (
           watchedCompanies.length === 0 ? !unsure && (
             <p className="empty">Você não acompanha nenhuma empresa. Abra Todas, escolha uma e diga onde ela publica vagas.</p>
-          ) : (
-            <section className="group">
-              {watchedCompanies.map((c) => (
+          ) : grouped.map((g) => (
+            <Group key={g.key} title={g.title} count={g.companies.length} sub={g.sub}>
+              {g.companies.map((c) => (
                 <WatchlistRow
                   key={c.id}
                   company={c}
@@ -480,8 +432,8 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
                   onOpen={() => openItem('empresas', c.id, itemId)}
                 />
               ))}
-            </section>
-          )
+            </Group>
+          ))
         )}
       </section>
       <div className="read">
@@ -576,6 +528,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
           !unsure && <p className="placeholder">{!followed ? 'Escolha uma empresa na lista.' : watchedCompanies.length === 0 ? 'Você não acompanha nenhuma empresa. Abra Todas, escolha uma e diga onde ela publica vagas.' : 'Escolha uma empresa que você acompanha.'}</p>
         )}
       </div>
+      {adding && <SourceDialog onClose={closeAdd} onSaved={(msg, id) => added(id!, msg)} />}
       <Toast text={toast} onEnd={() => setToast('')} />
     </div>
   )

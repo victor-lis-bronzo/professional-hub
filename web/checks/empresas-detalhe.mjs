@@ -215,10 +215,12 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   })()`)
   await run(`${button('Salvar nota')}.click()`)
   await until(`document.querySelector('.company').innerText.includes('Relatos recentes de hora extra.')`)
+  // a fila vem de outra carga, que pode chegar depois do cartão
+  await until(`[...document.querySelectorAll('.queue .row')].some((r) => r.innerText.includes('Empresa Aurora') && r.innerText.includes('Horário 5, seu mínimo é 7'))`)
 
   const queueAfterEdit = await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Empresa Aurora'))?.innerText ?? ''`)
   check(
-    putRatingCalls.length === 1 && putRatingCalls[0].score === 5 && queueAfterEdit.includes('Horário 5, mínimo 7'),
+    putRatingCalls.length === 1 && putRatingCalls[0].score === 5 && queueAfterEdit.includes('Horário 5, seu mínimo é 7'),
     'editar nota atualiza o cartão e a fila',
     JSON.stringify({ putRatingCalls, queueAfterEdit }),
   )
