@@ -38,9 +38,9 @@ function state() {
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/cut-checks/current') {
+    const s = state() // o que havia quando foi pedida: uma leitura lenta chega velha
     await sleep(slowGet)
     if (failGet) return send(500, { error: 'falhou' })
-    const s = state()
     return send(200, s.job ? s : null)
   }
   const [, id] = path.match(/^\/cut-checks\/(\w+)\/answers$/) ?? []
@@ -80,7 +80,7 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   const fits = () => run(`document.documentElement.scrollWidth <= innerWidth`)
   const banned = /\b(fontes?|watchlist|adaptador|plataforma|coletor|coletada|filtrada|lote|funil|triagem|ficha|cobertura|prioridade|foco|reconhecer|lacunas?|MCP|Groq|token)\b|verificada pelo agente/i
   const clean = async () => !banned.test(await run(`document.body.innerText`))
-  const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'titulo' : a.dataset.row ?? a.innerText })()`)
+  const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'titulo' : a.matches('.read .placeholder') ? 'vazio' : a.dataset.row ?? a.innerText })()`)
   const center = (element) => run(`(() => { (${element}).scrollIntoView({ block: 'center' }); const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
   const tapAt = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
   const settled = () => sleep(650)
@@ -227,10 +227,80 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     await title(name(1))
     await sleep(100)
     check(await position() === '1 de 1' && await focus() !== 'body', `${at}: conferência de outra semana dá lugar à de agora`, `${await position()} | ${await focus()}`)
+
+    // a semana acabou e não há conferência agora: a vaga sai, e o foco vai para o aviso
+    reset()
+    await open('#/buscas/conferir')
+    await title(name(1))
+    week++; jobs = []
+    await tap(button('Foi certo'))
+    await until(el('.read .placeholder'))
+    await sleep(100)
+    check(await read('.read .placeholder') === 'Não há vagas para conferir agora.' && await focus() === 'vazio', `${at}: sem conferência agora, o foco vai para o aviso`, `${await read('.read')} | ${await focus()}`)
+
+    // a semana acabou e a releitura falha: a barra diz, e dá para tentar de novo
+    reset()
+    await open('#/buscas/conferir')
+    await title(name(1))
+    week++; jobs = [job(21, 'nivel')]; failGet = true
+    await tap(button('Foi certo'))
+    await sleep(400)
+    check(await read('.read .bar .alert') === 'Não foi possível carregar a conferência de agora. Tentar de novo' && await focus() === 'Foi certo'
+      && await run(`(() => { const r = ${el('.read .bar .alert')}?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight + 1 })()`) && await fits(),
+    `${at}: a releitura que falha aparece na barra`, `${await read('.read .bar')} | ${await focus()}`)
+    if (await run(`!!${el('.read .bar .alert button')}`)) {
+      failGet = false
+      await tap(el('.read .bar .alert button'))
+      await title(name(1))
+      await sleep(100)
+      check(await position() === '1 de 1' && await run(`!${el('.read .bar .alert')}`) && await focus() === 'titulo', `${at}: "Tentar de novo" na barra mostra a conferência de agora`, `${await position()} | ${await focus()}`)
+    }
+
+    // a falha que chega atrasada é da vaga em que aconteceu: não aparece na seguinte
+    reset()
+    await open('#/buscas/conferir')
+    await title(name(1))
+    slowPost = 900; failPost = 500
+    await tap(button('Foi certo'))
+    await sleep(50)
+    answers.f1 = true // respondida em outra aba
+    await open('#/buscas')
+    await until(el('.queue [data-invite]'))
+    await open('#/buscas/conferir')
+    await title(name(2))
+    await sleep(1200)
+    check(await read('.read h1') === name(2) && await run(`!${el('.read .bar .alert')}`), `${at}: o erro de uma vaga não aparece na seguinte`, await read('.read .bar'))
+
+    // uma leitura pedida antes da resposta e que chega depois não volta a vaga
+    reset()
+    await open('#/buscas')
+    await until(el('.queue [data-invite]'))
+    slowGet = 2000
+    await tap(el('.queue [data-invite] .btn'))
+    await title(name(1))
+    await tap(button('Foi certo'))
+    await title(name(2))
+    await sleep(2200)
+    check(calls.join() === 'f1 true' && await read('.read h1') === name(2) && await position() === '2 de 10', `${at}: uma leitura velha não volta a vaga respondida`, `${await read('.read h1')} | ${await position()}`)
   }
 
   // um erro de carga, o convite com uma só e nenhum corte
   await size(390, 844)
+  // sair para a lista com a última resposta a caminho: o convite focado some, e o foco vai ao título
+  reset([job(1, 'nivel')])
+  await open('#/buscas')
+  await until(el('.queue [data-invite]'))
+  await tap(el('.queue [data-invite] .btn'))
+  await title(name(1))
+  slowPost = 1500
+  await tap(button('Foi certo'))
+  await tap(el('.read .back'))
+  await until(el('.queue [data-invite]'))
+  await sleep(100)
+  const before = await focus()
+  await until(`!${el('[data-invite]')}`)
+  await sleep(100)
+  check(before === 'conferir' && await focus() === 'lista', '390x844: o convite some com o foco nele, e o foco vai para o título da lista', `${before} | ${await focus()}`)
   reset([job(1, 'nivel')])
   await open('#/buscas')
   await until(el('.queue [data-invite]'))

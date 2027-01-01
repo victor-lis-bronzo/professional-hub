@@ -261,6 +261,7 @@ function useCutCheck(on: boolean) {
       const next = await call<CutCheck>('POST', `/cut-checks/${check.id}/answers`, { found_id: job, right })
       round.current++ // uma leitura pedida antes da resposta não vale mais
       setCheck(next)
+      setLoadError(null)
     } catch (e) {
       const status = (e as { status?: number }).status
       // a semana acabou ou a conferência não existe mais: mostra a de agora
@@ -281,7 +282,12 @@ function CutCheckPage({ state, onBack }: { state: ReturnType<typeof useCutCheck>
   const shown = job?.id ?? (result ? 'fim' : '')
   const last = useRef('')
   useLayoutEffect(() => {
-    if (!shown) return
+    if (!shown) {
+      // a vaga saiu sem outra no lugar (a semana acabou): o foco vai para o aviso
+      if (last.current) document.querySelector<HTMLElement>('.read .placeholder')?.focus()
+      last.current = ''
+      return
+    }
     // a próxima vaga aparece no mesmo lugar: por um tempo, o segundo toque ou Enter não responde
     holdScreen()
     // depois de uma resposta, o foco vai para o título novo
@@ -303,7 +309,7 @@ function CutCheckPage({ state, onBack }: { state: ReturnType<typeof useCutCheck>
       <div className="scroll">
         <DetailBar onBack={onBack} items={[]} />
         {loadError ? <LoadFailure error={loadError} onRetry={retry} />
-          : <p className="placeholder">{check === undefined ? 'Carregando…' : 'Não há vagas para conferir agora.'}</p>}
+          : <p className="placeholder" tabIndex={-1}>{check === undefined ? 'Carregando…' : 'Não há vagas para conferir agora.'}</p>}
       </div>
     )
   }
@@ -351,6 +357,7 @@ function CutCheckPage({ state, onBack }: { state: ReturnType<typeof useCutCheck>
     </article>
     <div className="bar">
       <Failure text={error} />
+      <LoadFailure error={loadError} text="Não foi possível carregar a conferência de agora." onRetry={retry} />
       <button className="btn" onClick={() => answer(false)}>Foi errado</button>
       <button className="btn dark" onClick={() => answer(true)}>Foi certo</button>
     </div>
@@ -378,6 +385,14 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   useLayoutEffect(() => { openId.current = focusId })
   const checking = focusId === CHECK
   const cutCheck = useCutCheck(checking)
+  // A última resposta pode chegar com o usuário já na lista, e o convite some: se o foco estava
+  // nele, vai para o título.
+  const invited = !!cutCheck.check?.job
+  const wasInvited = useRef(false)
+  useLayoutEffect(() => {
+    if (wasInvited.current && !invited && document.activeElement === document.body) document.querySelector<HTMLElement>('.queue h1')?.focus()
+    wasInvited.current = invited
+  }, [invited])
 
   // Resposta atrasada não regrava o que veio depois: de cada lista, e da busca com a contagem das
   // trazidas de volta, só vale a pedida por último.
