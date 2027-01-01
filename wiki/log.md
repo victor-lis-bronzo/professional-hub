@@ -553,3 +553,9 @@ type: log
 
 ## [2026-12-31] orchestrate | coletor-resumo-e-ordem-das-novas
 - Entregue [[coletor-resumo-e-ordem-das-novas]] (#207, PR #257, cycle 1, ci_retries 0): Resumo curto e ordem explicada para as vagas novas. Wiki delta: [[resumo-e-ordem-das-novas]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).
+
+## [2027-01-01] orchestrate | ui-decidir-opiniao-primeiro
+- Entregue [[ui-decidir-opiniao-primeiro]] (#212, PR #252, cycle 4, ci_retries 0): Decidir com a opinião primeiro e grupos simples. Wiki delta: [[tela-para-decidir]] [[tela-abaixo-do-minimo]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-decidir-abaixo-do-minimo
+- Entregue [[ui-decidir-abaixo-do-minimo]] (#213, PR #252, cycle 4, ci_retries 0): Decidir as vagas de empresas abaixo do mínimo dentro de Decidir. Wiki delta: [[tela-para-decidir]] [[tela-abaixo-do-minimo]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.

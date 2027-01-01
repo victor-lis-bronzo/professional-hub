@@ -1,7 +1,7 @@
 ---
 title: "Decidir as vagas de empresas abaixo do mínimo dentro de Decidir"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: medium
 github_issue: 213
@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[ui-decidir-opiniao-primeiro]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-abaixo-do-minimo]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Decidir as vagas de empresas abaixo do mínimo dentro de Decidir
@@ -20,10 +20,10 @@ Peça 3.3 de [[plano-da-busca]], issue #213. A issue tem o passo a passo e o con
 Especificação: [[tela-abaixo-do-minimo]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
