@@ -379,9 +379,18 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   const checking = focusId === CHECK
   const cutCheck = useCutCheck(checking)
 
+  // Resposta atrasada não regrava o que veio depois: de cada lista, e da busca com a contagem das
+  // trazidas de volta, só vale a pedida por último.
+  const listRound = useRef<Partial<Record<CutKind, number>>>({})
+  const searchRound = useRef(0)
+  const visit = useRef(0) // muda a cada busca aberta: um envio pode terminar depois de sair e voltar
+
   const loadCut = useCallback((id: string, cut: CutKind) => {
-    call<{ items: CutJob[] }>('GET', `/searches/${id}/cuts/${cut}`).then((r) => { if (openId.current === id) setLists((l) => ({ ...l, [cut]: r.items })) })
-      .catch((e: Error) => { if (openId.current === id) setListsFailed((f) => ({ ...f, [cut]: e })) })
+    const mine = (listRound.current[cut] ?? 0) + 1
+    listRound.current[cut] = mine
+    const latest = () => openId.current === id && listRound.current[cut] === mine
+    call<{ items: CutJob[] }>('GET', `/searches/${id}/cuts/${cut}`).then((r) => { if (latest()) setLists((l) => ({ ...l, [cut]: r.items })) })
+      .catch((e: Error) => { if (latest()) setListsFailed((f) => ({ ...f, [cut]: e })) })
   }, [])
 
   const load = useCallback(() => {
@@ -391,6 +400,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   useEffect(load, [load])
 
   useEffect(() => {
+    visit.current++
     setItemError(null)
     setSearch((s) => (s?.id === focusId ? s : null))
     setLists({})
@@ -398,9 +408,11 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     setErrors({})
     if (!focusId || focusId === CHECK) return
     let live = true
+    const mine = ++searchRound.current
     call<Search>('GET', `/searches/${focusId}`).then((s) => {
       if (!live) return
-      setSearch(s)
+      // uma contagem pedida depois desta, e já na tela, fica
+      setSearch((now) => (now?.id === s.id && mine !== searchRound.current ? now : s))
       // sem a lista de um corte, a linha só não diz o que saiu
       for (const [cut] of CUTS.filter(([k]) => s.cuts[k] > 0)) loadCut(focusId, cut)
     }).catch((e: Error) => { if (live) setItemError(e) })
@@ -467,6 +479,9 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     if (!search || !cutKind || sending.current.has(job.id)) return
     sending.current.add(job.id)
     setErrors((e) => ({ ...e, [job.id]: '' }))
+    const since = visit.current
+    // saiu e voltou durante o envio: a lista pedida na volta pode ser de antes dele
+    const reread = () => { if (visit.current !== since && openId.current === search) loadCut(search, cutKind) }
     const follow = (failed?: boolean) => {
       const now = document.activeElement as HTMLElement | null
       if (!now || now === document.body || now.dataset.act === job.id) rowFocus.current = `${job.id}|${failed ? 'failed' : ''}`
@@ -477,20 +492,26 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
       follow()
       setMine((m) => { const next = new Set(m); if (undo) next.delete(job.id); else next.add(job.id); return next })
       setLists((l) => ({ ...l, [cutKind]: l[cutKind]?.map((x) => (x.id === job.id ? { ...x, state: saved.state, brought_back: !undo } : x)) }))
+      reread()
       // a contagem das trazidas de volta, que o hub faz
-      call<Search>('GET', `/searches/${search}`).then((s) => { if (openId.current === search) setSearch(s) }).catch(() => undefined)
+      const mine = ++searchRound.current
+      call<Search>('GET', `/searches/${search}`).then((s) => { if (openId.current === search && mine === searchRound.current) setSearch(s) }).catch(() => undefined)
     } catch (e) {
       // a situação pode ter mudado no hub: a mensagem e a linha nova entram juntas, e o foco é
       // posto uma vez só
       const changed = (e as { status?: number }).status === 422 // o hub recusou: a vaga mudou
       const now = await call<{ items: CutJob[] }>('GET', `/searches/${search}/cuts/${cutKind}`).catch(() => null)
+      // só a linha desta vaga: as outras podem ter mudado enquanto a releitura vinha
+      const row = now?.items.find((x) => x.id === job.id)
       follow(true)
-      if (now && openId.current === search) {
+      if (row && openId.current === search) {
         // na recusa, a volta feita nesta tela já não vale: a linha diz onde a vaga está
         if (changed) setMine((m) => { const next = new Set(m); next.delete(job.id); return next })
-        setLists((l) => ({ ...l, [cutKind]: now.items }))
+        setLists((l) => ({ ...l, [cutKind]: l[cutKind]?.map((x) => (x.id === job.id ? row : x)) }))
       }
-      setErrors((all) => ({ ...all, [job.id]: changed ? 'Esta vaga mudou. Veja acima como ela está.' : (e as Error).message }))
+      reread()
+      const refused = row ? 'Esta vaga mudou. Veja acima como ela está.' : 'Esta vaga mudou, e não consegui atualizar a linha. Recarregue a página para ver como ela está.'
+      setErrors((all) => ({ ...all, [job.id]: changed ? refused : (e as Error).message }))
     } finally { sending.current.delete(job.id) }
   }
   const retryList = () => {

@@ -45,6 +45,8 @@ const cutList = (id, kind) => Array.from({ length: searches[id].cuts[kind] }, (_
 
 let listFail = false, itemFail = false, slow = 0, empty = false
 let states = {}, calls = [], slowPost = 0, refuse = false, cutFail = false, interested = ''
+// atrasos e falhas forçados; a resposta atrasada leva o que o hub tinha quando o pedido chegou
+let slowCut = 0, refused = ''
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/searches') {
@@ -58,7 +60,7 @@ async function api(req, url, send) {
   if (found) {
     calls.push(`${req.method} ${path}`)
     await sleep(slowPost)
-    if (refuse) return send(500, { error: 'o hub não conseguiu gravar' })
+    if (refuse || refused === found) return send(500, { error: 'o hub não conseguiu gravar' })
     const from = states[found] ?? 'filtrada'
     // como o hub: só a cortada volta, e só a própria volta se desfaz
     if (from !== (undo ? 'nova' : 'filtrada') || found === interested) return send(422, { error: `mudança de situação não permitida: a vaga ${found} está ${found === interested ? 'com interesse' : from}` })
@@ -70,7 +72,12 @@ async function api(req, url, send) {
     await sleep(slow)
     if (itemFail) return send(500, { error: 'falhou' })
     if (!searches[id]) return send(404, { error: 'não encontrado' })
-    if (kind) return cutFail ? send(500, { error: 'falhou' }) : send(200, { items: cutList(id, kind) })
+    if (kind) {
+      if (cutFail) return send(500, { error: 'falhou' })
+      const items = cutList(id, kind)
+      await sleep(slowCut)
+      return send(200, { items })
+    }
     // a trazida de volta é contada à parte, por corte
     const back = {}
     for (const k of Object.keys(none)) { const n = cutList(id, k).filter((j) => j.brought_back).length; if (n) back[k] = n }
@@ -320,6 +327,73 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     }
     interested = ''
   }
+
+  // respostas atrasadas não regravam o que veio depois (notas do #223)
+  const line = async (n) => (await rows())[n]
+  const openCutRows = async () => {
+    states = {}; calls = []
+    await open('#/buscas/b7/nivel')
+    await until(`document.querySelectorAll('.cutrows li').length === 4`)
+    await settled()
+  }
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await size(width, height)
+    const tag = `${width}x${height}`
+
+    // 1. a releitura lenta da falha de uma não desfaz a volta de outra
+    await openCutRows()
+    refused = 'nivel-0'; slowCut = 1500
+    await tapAt(await center(act('nivel-0')))
+    await sleep(100)
+    await tapAt(await center(act('nivel-1')))
+    await until(`document.querySelectorAll('.cutrows li')[1].innerText.includes('Desfazer')`)
+    await until(`document.querySelector('.cutrows .alert')`)
+    await sleep(200)
+    check((await line(1)).includes('Desfazer') && await onAct() === 'nivel-1' && (await line(0)).includes('o hub não conseguiu gravar'),
+      `${tag}: a releitura atrasada de uma falha não desfaz a volta da outra nem larga o foco`, `${await line(1)} | ${await onAct()}`)
+    refused = ''; slowCut = 0
+
+    // 2. a contagem antiga, que chega depois, não vale. O atraso é na página: o Chrome enfileira
+    // dois GET iguais, e no servidor a segunda resposta nunca passaria à frente
+    await openCutRows()
+    await run(`(() => { const real = window.fetch; let late = true; window.fetch = async (u, o) => { const r = await real(u, o)
+      if (late && String(u).endsWith('/searches/b7')) { late = false; await new Promise((ok) => setTimeout(ok, 1500)) }
+      return r } })()`)
+    await tapAt(await center(act('nivel-0')))
+    await until(`document.querySelectorAll('.cutrows li')[0].innerText.includes('Desfazer')`)
+    await settled()
+    await tapAt(await center(act('nivel-0')))
+    await until(`document.querySelectorAll('.cutrows li')[0].innerText.includes('Trazer de volta')`)
+    await sleep(1500)
+    await run(`location.hash = '#/buscas/b7'`)
+    await until(`document.querySelector('[data-cut="nivel"]')`)
+    await sleep(100)
+    check(!(await read('[data-cut="nivel"]')).includes('trazida de volta'), `${tag}: a contagem atrasada não volta depois do "Desfazer"`, await read('[data-cut="nivel"]'))
+
+    // 3. sair da busca e voltar durante o envio
+    await openCutRows()
+    slowPost = 700
+    await tapAt(await center(act('nivel-0')))
+    await sleep(100)
+    slowCut = 1500
+    await run(`location.hash = '#/buscas/b6'`)
+    await title('5 vagas para decidir, de 11 lidas')
+    await run(`location.hash = '#/buscas/b7/nivel'`)
+    await sleep(3800) // o Chrome enfileira os dois GET da lista
+    check((await line(0))?.includes('Desfazer') && !(await line(0)).includes('Trazer de volta'),
+      `${tag}: voltar à busca durante o envio não oferece trazer de novo a que já está em Novas`, String(await line(0)))
+    slowPost = 0; slowCut = 0
+
+    // 4. a recusa sem releitura não manda olhar uma linha que não mudou
+    await openCutRows()
+    states['nivel-2'] = 'virou_vaga'; cutFail = true
+    await tapAt(await center(act('nivel-2')))
+    await until(`document.querySelectorAll('.cutrows li')[2].querySelector('.alert')`)
+    check(await read('.cutrows .alert') === 'Esta vaga mudou, e não consegui atualizar a linha. Recarregue a página para ver como ela está.',
+      `${tag}: se a releitura falha, a linha não diz para olhar o que não foi atualizado`, await read('.cutrows .alert'))
+    cutFail = false
+  }
+  states = {}
 
   // uma só escondida: o botão fala no singular
   states = {}
