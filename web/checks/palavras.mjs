@@ -108,6 +108,8 @@ const profile = {
 const preferences = { areas: ['desenvolvimento'], levels: ['junior'], contracts: ['clt'], modes: ['remoto', 'hibrido'], cities: ['Osasco'], saved: false, updated_at: '', updated_by: '' }
 const token = { id: 't1', name: 'claude', scopes: ['vagas:ler'], created_at: now, expires_at: tomorrow }
 
+const searches = ['hub', 'claude'].map((kind, i) => ({ id: `b${i}`, kind, phrase: 'Busca vagas para mim', started_at: now, read: 3, kept: 1, problem: null, running: false }))
+
 let tested // o que o teste de um endereço responde na vez
 let mode = 'full' // full | empty | error | loading
 let pending = 0
@@ -151,6 +153,13 @@ function api(req, url, send) {
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
   if (path === '/coverage') return send(200, coverage)
+  if (path === '/searches') return send(200, { items: searches, next: null })
+  if ((id = is(/^\/searches\/(\w+)$/))) {
+    const s = searches.find((x) => x.id === id)
+    return send(200, { ...s, pages: 2, seen: 1, cuts: { area: 1, nivel: 0, contrato: 0, lugar: 0 }, new: 1, in_doubt: 0, brought_back: {}, claude: s.kind === 'claude' ? { suggested: 1, unfit: 1, left_for_later: 1 } : undefined,
+      pages_with_problem: [{ source_id: 's2', company_name: 'Casa Brisa', url: 'https://example.com/s2', problem: 'failed', read: 0 }, { source_id: 's4', company_name: 'Empresa Aurora', url: 'https://example.com/s4', problem: 'partial', read: 3 }] })
+  }
+  if (is(/^\/searches\/\w+\/cuts\/(\w+)$/)) return send(200, { items: [{ id: 'f2', company_name: 'Empresa Aurora', title: 'Vaga f2', url: 'https://example.com/f2', reason: "O título diz 'Suporte', área que você não marcou", brought_back: false }] })
   if (path === '/sources/test') return send(200, tested)
   if (path === '/collected') return send(200, { items: collected })
   if ((id = is(/^\/collected\/(\w+)$/))) return send(200, collected.find((f) => f.id === id))
@@ -347,6 +356,8 @@ await withPage((req, url, send) => {
   await press('Mais ações')
   await dialog('^Apagar categoria', '.menu')
 
+  await go('#/buscas/b0')
+  await go('#/buscas/b1')
   await go('#/mais')
   await go('#/lixeira')
   await go('#/acesso')
@@ -358,7 +369,7 @@ await withPage((req, url, send) => {
   await read('#/acesso (chaves criadas)')
 
   // vazio, erro e carregando
-  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/lixeira', '#/acesso']
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
   const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
   for (const state of ['empty', 'error', 'loading']) {
     mode = state

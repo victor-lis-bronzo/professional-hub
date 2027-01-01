@@ -8,12 +8,13 @@ import NewJobsPage from './NewJobs'
 import TokensPage from './Tokens'
 import ProfilePage from './Profile'
 import TrashPage from './Trash'
+import SearchesPage from './Searches'
 import MorePage from './More'
 import { claimSession, getToken, logout, startLogin } from './api'
 import { address, useCompact } from './nav'
 import { AskHost, Failure, Icon, Mark, type IconName } from './ui'
 
-type Page = 'jobs' | 'applications' | 'companies' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more'
+type Page = 'jobs' | 'applications' | 'companies' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more' | 'searches'
 const menu: { key: Page; label: string; icon: IconName; desk?: boolean }[] = [
   { key: 'jobs', label: 'Decidir', icon: 'inbox' },
   { key: 'applications', label: 'Candidaturas', icon: 'send' },
@@ -23,7 +24,7 @@ const menu: { key: Page; label: string; icon: IconName; desk?: boolean }[] = [
   { key: 'more', label: 'Mais', icon: 'more' },
 ]
 
-const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', empresas: 'companies', criterio: 'criteria', perfil: 'profile', mais: 'more', lixeira: 'trash', acesso: 'tokens' }
+const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', empresas: 'companies', criterio: 'criteria', perfil: 'profile', mais: 'more', lixeira: 'trash', acesso: 'tokens', buscas: 'searches' }
 
 export default function App() {
   const [down, setDown] = useState(false)
@@ -78,7 +79,7 @@ export default function App() {
     return () => m.removeEventListener('change', on)
   }, [])
   const fresh = page === 'jobs' && focusId === 'novas'
-  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas', 'cobertura'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo')))
+  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas', 'cobertura'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches'))
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -94,7 +95,7 @@ export default function App() {
     )
   }
 
-  const section: Page = page === 'trash' || page === 'tokens' || (phone && page === 'criteria') ? 'more' : page
+  const section: Page = page === 'trash' || page === 'tokens' || page === 'searches' || (phone && page === 'criteria') ? 'more' : page
   return (
     <div className={inItem ? 'shell in-item' : 'shell'}>
       <nav className="rail" aria-label="Principal">
@@ -107,7 +108,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

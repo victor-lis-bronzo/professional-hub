@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -411,7 +412,27 @@ func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error
 		if cur.State != FoundFiltered {
 			return collectedMove{}, refusedMove(cur, "só uma cortada pode voltar às novas")
 		}
-		return collectedMove{state: FoundNew, broughtBack: true}, nil
+		// o histórico guarda o motivo do corte, para o "Desfazer" o devolver
+		return collectedMove{state: FoundNew, broughtBack: true, note: cur.Reason}, nil
+	})
+}
+
+// UndoRecoverCollected desfaz o "Trazer de volta": a vaga volta a ser cortada, com o motivo, e
+// o corte deixa de contar como errado. Só vale se a volta é a última mudança dela: repetido, ou
+// depois de outra escolha, é recusado. Só o usuário pode chamar.
+func (r *Repo) UndoRecoverCollected(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(q querier, cur FoundJob) (collectedMove, error) {
+		refused := refusedMove(cur, "não há volta sua para desfazer nela")
+		if cur.State != FoundNew || cur.Interest {
+			return collectedMove{}, refused
+		}
+		var from, to, actor, reason string
+		err := q.QueryRowContext(ctx, `SELECT from_state, to_state, actor, reason FROM found_job_events
+			WHERE owner_id = ? AND found_id = ? ORDER BY id DESC LIMIT 1`, r.owner, id).Scan(&from, &to, &actor, &reason)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && (from != FoundFiltered || to != FoundNew || actor != ActorUser) {
+			return collectedMove{}, refused
+		}
+		return collectedMove{state: FoundFiltered, reason: reason, unlessRegistered: true, undoRecover: true}, err
 	})
 }
 
@@ -443,7 +464,9 @@ func refusedMove(cur FoundJob, rule string) error {
 type collectedMove struct {
 	state, reason                string
 	interest, unfit, broughtBack bool
-	unlessRegistered             bool // recusa se jobs já tem o endereço
+	unlessRegistered             bool   // recusa se jobs já tem o endereço
+	undoRecover                  bool   // tira a marca de "trazida de volta"
+	note                         string // o que o histórico guarda no lugar de reason
 }
 
 // eventState é o nome da situação no histórico, onde o interesse também conta.
@@ -477,21 +500,25 @@ func (r *Repo) moveCollected(ctx context.Context, id, actor string, plan func(qu
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
 			interest_at = CASE WHEN ?4 THEN COALESCE(NULLIF(interest_at, ''), ?3) ELSE '' END,
 			unfit_at = CASE WHEN ?5 THEN ?3 ELSE '' END,
-			brought_back_at = CASE WHEN ?6 THEN ?3 ELSE brought_back_at END WHERE owner_id = ?7 AND id = ?8`,
-			m.state, m.reason, r.ts(), m.interest, m.unfit, m.broughtBack, r.owner, id); e != nil {
+			brought_back_at = CASE WHEN ?6 THEN ?3 WHEN ?9 THEN '' ELSE brought_back_at END WHERE owner_id = ?7 AND id = ?8`,
+			m.state, m.reason, r.ts(), m.interest, m.unfit, m.broughtBack, r.owner, id, m.undoRecover); e != nil {
 			return e
 		}
 		// a busca continua contando o corte; a volta é contada à parte (BR-049)
-		if cur.State == FoundFiltered {
+		if cur.State == FoundFiltered || m.undoRecover {
+			back := r.ts()
+			if m.undoRecover {
+				back = ""
+			}
 			if _, e = q.ExecContext(ctx, `UPDATE search_jobs SET brought_back_at = ? WHERE owner_id = ? AND found_id = ? AND cut_kind <> ''`,
-				r.ts(), r.owner, id); e != nil {
+				back, r.owner, id); e != nil {
 				return e
 			}
 		}
 		if out, e = r.getFoundJob(ctx, q, id); e != nil {
 			return e
 		}
-		return r.addFoundEvent(ctx, q, id, eventState(cur), eventState(out), actor, m.reason)
+		return r.addFoundEvent(ctx, q, id, eventState(cur), eventState(out), actor, cmp.Or(m.note, m.reason))
 	})
 	return
 }

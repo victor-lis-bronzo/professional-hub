@@ -68,7 +68,7 @@ func TestBuscasRotasSessaoEIsolamento(t *testing.T) {
 		t.Errorf("busca: %d %v", code, b)
 	}
 	code, b = do(t, ts, "GET", path+"/cuts/nivel", "")
-	if list, _ := b["items"].([]any); code != 200 || len(list) != 1 || list[0].(map[string]any)["company_name"] != "Empresa aurora" || list[0].(map[string]any)["brought_back"] != false {
+	if list, _ := b["items"].([]any); code != 200 || len(list) != 1 || list[0].(map[string]any)["company_name"] != "Empresa aurora" || list[0].(map[string]any)["brought_back"] != false || list[0].(map[string]any)["state"] != "filtrada" {
 		t.Errorf("corte: %d %v", code, b)
 	}
 	code, b = do(t, ts, "GET", path+"/cuts/area", "")
