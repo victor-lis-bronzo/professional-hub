@@ -1,7 +1,7 @@
 ---
 title: "Buscar vagas agora, pelo hub ou pelo Claude"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: high
 github_issue: 238

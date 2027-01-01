@@ -3,7 +3,7 @@ title: "O usuário pode escolher um ou dois horários por dia para o hub buscar 
 type: business-rule
 id: BR-058
 rule_type: enablement
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-035-agente-muda-criterio-so-a-pedido]]"]

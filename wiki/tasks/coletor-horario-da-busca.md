@@ -1,7 +1,7 @@
 ---
 title: "Escolher a que horas o hub busca"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: medium
 github_issue: 239

@@ -3,7 +3,7 @@ title: "O usuário pode pedir ao hub uma busca em todas as páginas de vagas a q
 type: business-rule
 id: BR-057
 rule_type: enablement
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-043-falha-de-leitura-fica-visivel]]", "[[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]"]
