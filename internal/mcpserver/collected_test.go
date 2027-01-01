@@ -363,17 +363,20 @@ func TestEscoposDasColetadas(t *testing.T) {
 	}
 }
 
-// #108, passo 4: coletadas, depois as fontes que o hub não lê, depois a busca aberta.
+// #220: primeiro os pedidos de 10 em 10; o resto só a pedido do usuário.
 func TestOrdemDoProtocolo(t *testing.T) {
 	last := -1
-	for _, step := range []string{"1. Coletadas", "consultar_coletadas", "checar_vaga", "found_id", "dispensar_coletada", "2. Watchlist", "only_due=true", "sem_adaptador", "Nunca abra jobs.lever.co", "3. Busca aberta", "6 consultas"} {
+	for _, step := range []string{"1. Chame proximas_vagas", "checar_vaga", "responder_vagas", "Só a pedido do usuário", "dispensar_coletada", "only_due=true", "sem_adaptador", "menos as da Lever", "Busca aberta", "6 consultas"} {
 		i := strings.Index(searchProtocol, step)
 		if i <= last {
 			t.Errorf("%q fora de ordem ou ausente", step)
 		}
 		last = i
 	}
-	open := searchProtocol[strings.Index(searchProtocol, "3. Busca aberta"):]
+	if !strings.Contains(searchProtocol, "Nunca abra jobs.lever.co") {
+		t.Error("o protocolo precisa proibir o site da Lever")
+	}
+	open := searchProtocol[strings.Index(searchProtocol, "Busca aberta"):]
 	if strings.Contains(open, "Lever") {
 		t.Error("a busca aberta não pode mandar o agente ao site da Lever")
 	}

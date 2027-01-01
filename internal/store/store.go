@@ -51,6 +51,9 @@ func New(db *sql.DB) *Store { return &Store{db: db, now: time.Now} }
 // SetClock troca o relógio (testes).
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
+// Now é o relógio do hub.
+func (s *Store) Now() time.Time { return s.now() }
+
 // Repo é o acesso aos dados de um único dono.
 type Repo struct {
 	s     *Store

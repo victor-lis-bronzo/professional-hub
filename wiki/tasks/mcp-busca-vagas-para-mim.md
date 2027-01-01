@@ -9,7 +9,7 @@ implements: [REQ-011]
 depends_on: ["[[coletor-registro-de-cada-busca]]", "[[coletor-resumo-e-ordem-das-novas]]", "[[vagas-novas-interesse-e-nao-serve]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[req-011-receber-as-melhores-vagas-novas]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # "Busca vagas para mim" em poucas chamadas curtas
@@ -25,10 +25,12 @@ Especificação: [[req-011-receber-as-melhores-vagas-novas]].
 - [ ] O texto do anúncio é tratado como dado: uma ordem escrita nele não muda nada.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `REQ-011/C1`: Dado que há 14 vagas novas e o usuário marcou interesse em 2, quando ele pede uma busca, então o agente começa pelas 2 e segue pelas que mais combinam.
-- `REQ-011/C2`: Dado que o agente leu 11 das 14, quando ele termina, então o usuário sabe quantas foram para decidir, quantas não servem, por que, e que faltam 3.
-- `REQ-011/C3`: Dado que nada foi pedido, quando o hub acha vagas novas, então nenhum agente trabalha até o usuário chamar.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `REQ-011/C1` | internal/mcpserver/search_requests_test.go | green | 14 vagas, 2 com interesse |
+| `REQ-011/C2` | internal/mcpserver/search_requests_test.go | green | 11 lidas: 6 para decidir, 5 não servem com motivo, faltam 3 |
+| `REQ-011/C3` | internal/mcpserver/search_requests_test.go | green | vagas novas no hub não abrem busca nem mudam; instruções e protocolo mandam esperar o pedido |
 
 ## Arquivos previstos
 - `internal/mcpserver/search_protocol.go`

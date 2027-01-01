@@ -33,7 +33,7 @@ No servidor desde a peça 2.8 do [[plano-da-busca]]. A marca de interesse veio n
 4. O motivo mostrado é o que mais pontuou: "Júnior e remoto", "Usa Go" ou, nas posições 5 e 10, "Esperando há 8 dias".
 
 ## Como está no hub
-Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`, `shortened`), guardado quando ela é lida. A vaga lida antes disso ganha o resumo na hora de mostrar. Cada vaga nova leva ainda `order` (`position`, `reason`) em `GET /collected` e em `consultar_coletadas`, na mesma ordem; a resposta de uma vaga só não traz `order`.
+Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`, `shortened`), guardado quando ela é lida. A vaga lida antes disso ganha o resumo na hora de mostrar. Cada vaga nova leva ainda `order` (`position`, `reason`) em `GET /collected` e em `consultar_coletadas`, na mesma ordem, que `proximas_vagas` também segue; a resposta de uma vaga só não traz `order`.
 
 - **Partes:** valem as frases sob um título conhecido ("Requisitos", "Benefícios", "What we offer" e parecidos), em português ou inglês. Outro título encerra a parte; uma linha de até 60 caracteres terminada em ":" também conta como título, salvo se for item com marcador ou apresentar um requisito ("Experiência com:", "Domínio de:"), que fica na parte com os itens seguintes. "Diferenciais" e responsabilidades ficam de fora. Uma linha com mais de 400 caracteres é partida em frases, e a frase que ainda passa disso é cortada com "…".
 - **Texto inteiro:** com `split` falso, o resumo não repete o anúncio: o texto inteiro é o `description` da vaga.

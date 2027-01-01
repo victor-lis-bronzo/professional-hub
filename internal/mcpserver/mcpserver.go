@@ -24,7 +24,7 @@ import (
 // Instructions orienta o agente sobre como usar o hub.
 const Instructions = `Professional Hub guarda as vagas, empresas, candidaturas e o perfil profissional do usuário. Você é o agente; as decisões são do usuário.
 
-Busca de vagas (a pedido ou por rotina): siga o campo protocolo_de_busca devolvido por ler_criterio_ativo. Mínimo por rodada: 5 fontes, 12 consultas, 30 anúncios distintos triados e 10 abertos. Não conclua "não achei" antes disso; se uma fonte falhar, troque por outra. A cota é de esforço, nunca de vagas registradas. Termine sempre com o relatório de cobertura.
+Busca de vagas, só quando o usuário pedir (não há rotina): siga o campo protocolo_de_busca de ler_criterio_ativo. Em resumo: proximas_vagas (até 10 resumos por vez) e responder_vagas com o grupo inteiro, no máximo 25 por pedido; sem busca na web nem visita a sites se o usuário não pedir. Termine curto: quantas foram para decidir, quantas não servem e por quê, e quantas faltam.
 
 Fluxo de curadoria:
 1. Chame ler_criterio_ativo e siga como_decidir: todos os obrigatórios valem juntos; tamanho de empresa só ordena. Nunca envie vaga fora disso. Se voltar "não há critério de busca ativo", pare e peça ao usuário que o defina no hub.
@@ -83,6 +83,7 @@ var toolScopes = map[string]string{
 	"consultar_empresa":   auth.ScopeVagasRead,
 	"consultar_watchlist": auth.ScopeVagasRead,
 	"consultar_coletadas": auth.ScopeVagasRead, "dispensar_coletada": auth.ScopeVagasWrite,
+	"proximas_vagas": auth.ScopeVagasWrite, "responder_vagas": auth.ScopeVagasWrite,
 	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
 	"registrar_empresa": auth.ScopeVagasWrite, "avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
@@ -681,6 +682,7 @@ func (s *Server) register(m *mcp.Server) {
 	addPDFTool(m, s)
 	addWatchlistTools(m, s)
 	addCollectedTools(m, s)
+	addSearchRequestTools(m, s)
 
 	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
 		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +
