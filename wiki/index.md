@@ -132,7 +132,7 @@ updated: 2026-12-31
 - [[tela-nomes-e-enderecos]] — Uma palavra para cada coisa em toda tela, e os endereços novos · status: active
 - [[tela-para-decidir]] — O usuário lê a opinião e as notas, e aprova ou descarta · status: active
 - [[tela-abaixo-do-minimo]] — O usuário libera uma vaga boa de empresa barrada, ou a descarta · status: active
-- [[tela-novas]] — O usuário vê o que chegou sem nota e, se quiser, diz o que interessa · status: draft
+- [[tela-novas]] — O usuário vê o que chegou sem nota e, se quiser, diz o que interessa · status: active
 - [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: draft
 - [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: active
 - [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: active
@@ -254,7 +254,7 @@ updated: 2026-12-31
 - [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216
 - [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: completed · issue: #217
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
-- [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: planned · issue: #219
+- [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: in_progress · issue: #219
 - [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: completed · issue: #220
 - [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: planned · issue: #221
 - [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: planned · issue: #222
