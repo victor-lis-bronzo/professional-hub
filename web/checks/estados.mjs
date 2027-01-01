@@ -52,6 +52,8 @@ async function api(req, url, send) {
     if (!m[2]) await sleep(slowItem)
     return send(200, one)
   }
+  // como o hub: 6h por padrão, e a nova tentativa só até as 7h (10h UTC)
+  if (path === '/search-times') return send(200, { times: ['06:00'], next_at: '2027-01-01T06:00:00-03:00', ...(now < Date.parse(at('10:00')) && { next_retry_at: at('10:00') }) })
   if (path === '/watchlist') return send(200, { companies, totals: {} })
   if (path === '/jobs') {
     const status = url.searchParams.get('status')

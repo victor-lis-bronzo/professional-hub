@@ -55,6 +55,7 @@ async function api(req, url, send) {
     if (!(body.found_id in answers)) answers[body.found_id] = body.right
     return send(200, state())
   }
+  if (path === '/search-times') return send(200, { times: ['06:00'], next_at: started })
   if (path === '/searches') return send(200, { items: [{ id: 'b1', kind: 'hub', phrase: '', started_at: started, read: 142, kept: 12, problem: null, running: false }], next: null })
   if (path === '/searches/b1') return send(200, { id: 'b1', kind: 'hub', phrase: '', started_at: started, read: 142, kept: 12, problem: null, running: false, ended_at: started, pages: 1, seen: 130, cuts: { area: 0, nivel: 0, contrato: 0, lugar: 0 }, new: 12, in_doubt: 0, brought_back: {}, pages_with_problem: [] })
   if (path === '/watchlist') return send(200, { companies: [], totals: {} })

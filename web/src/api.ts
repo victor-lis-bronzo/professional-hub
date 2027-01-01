@@ -253,7 +253,14 @@ export type SearchItem = {
   id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string; ended_at: string
   read: number; kept: number; problem: 'few' | 'failed' | null
   running: boolean // a leitura de hoje ainda não acabou
+  stopped?: boolean // o hub reiniciou no meio: "Parou no meio"
+  asked_by?: Asker // só na busca a pedido
+  pages_read?: number // páginas que o hub leu nesta busca
 }
+export type Asker = 'usuario' | 'agente'
+// A busca em andamento agora; `asked_by` vazio, é a do horário.
+export type SearchProgress = { id: string; done: number; pages: number; asked_by: Asker | '' }
+export type SearchList = { items: SearchItem[]; next: string | null; running?: SearchProgress | null; retry_at?: string | null }
 export type CutKind = 'area' | 'nivel' | 'contrato' | 'lugar'
 export type SearchPage = { source_id: string; company_name: string; url: string; problem: string; reason?: string; read: number; announced?: number }
 export type Search = SearchItem & {

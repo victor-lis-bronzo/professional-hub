@@ -88,6 +88,7 @@ async function api(req, url, send) {
     for (const k of Object.keys(none)) { const n = cutList(id, k).filter((j) => j.brought_back).length; if (n) back[k] = n }
     return send(200, { ...searches[id], brought_back: back })
   }
+  if (path === '/search-times') return send(200, { times: ['06:00'], next_at: ago(-1, 6, 0) })
   if (path === '/watchlist') return send(200, { companies: [], totals: {} })
   if (path === '/companies') return send(200, { companies: [] })
   if (path === '/collected') return send(200, { items: [] })
