@@ -1,7 +1,7 @@
 ---
 title: "'Dá uma varrida nas empresas' e adicionar uma empresa citada"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: medium
 github_issue: 228
@@ -9,7 +9,7 @@ implements: [REQ-012]
 depends_on: ["[[coletor-registro-de-cada-busca]]", "[[coletor-leitura-parcial-aparece]]", "[[coletor-leitor-de-pagina-com-teste]]", "[[vagas-novas-interesse-e-nao-serve]]", "[[empresas-sugeridas-pelo-claude]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[req-012-descobrir-e-acompanhar-empresas]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # "Dá uma varrida nas empresas" e adicionar uma empresa citada
@@ -20,9 +20,9 @@ Peça 4.4 de [[plano-da-busca]], issue #228. A issue tem o passo a passo e o con
 Especificação: [[req-012-descobrir-e-acompanhar-empresas]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Cada página devolvida atualiza "O Claude viu em ..." na empresa.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Cada página devolvida atualiza "O Claude viu em ..." na empresa.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
