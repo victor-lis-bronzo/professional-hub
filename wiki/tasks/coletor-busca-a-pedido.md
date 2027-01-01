@@ -1,7 +1,7 @@
 ---
 title: "Buscar vagas agora, pelo hub ou pelo Claude"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 238
@@ -20,10 +20,10 @@ Peça 2.12 de [[plano-da-busca]], issue #238. A issue tem o passo a passo e o co
 Especificação: [[br-057-usuario-pode-buscar-a-qualquer-momento]], [[busca-a-pedido]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] `consultar_busca` nunca devolve o texto do anúncio, e a resposta tem no máximo 2.000 caracteres.
-- [ ] Desligar o servidor no meio de uma busca termina sem erro.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] `consultar_busca` nunca devolve o texto do anúncio, e a resposta tem no máximo 2.000 caracteres.
+- [x] Desligar o servidor no meio de uma busca termina sem erro.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

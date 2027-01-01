@@ -1,7 +1,7 @@
 ---
 title: "Escolher a que horas o hub busca"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: medium
 github_issue: 239
@@ -20,10 +20,10 @@ Peça 2.13 de [[plano-da-busca]], issue #239. A issue tem o passo a passo e o co
 Especificação: [[br-058-usuario-escolhe-o-horario-da-busca]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Os testes usam um relógio falso e cobrem a meia-noite e a virada do dia em São Paulo com o servidor em UTC.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Os testes usam um relógio falso e cobrem a meia-noite e a virada do dia em São Paulo com o servidor em UTC.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

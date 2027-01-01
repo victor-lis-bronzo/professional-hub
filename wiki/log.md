@@ -601,3 +601,9 @@ type: log
 
 ## [2027-01-01] ticket:new | Busca a pedido e horário da busca
 - Criadas 3 tarefas das issues #238 a #240, na ordem de [[plano-da-busca]]: [[coletor-busca-a-pedido]], [[coletor-horario-da-busca]], [[ui-buscar-agora]].
+
+## [2027-01-01] orchestrate | coletor-busca-a-pedido
+- Entregue [[coletor-busca-a-pedido]] (#238, PR #270, cycle 1, ci_retries 0): Buscar vagas agora, pelo hub ou pelo Claude. Wiki delta: [[busca-a-pedido]] [[leitura-diaria]] [[integracoes-e-mcp]] [[modelo-de-dominio]]. UI: na (no screen).
+
+## [2027-01-01] orchestrate | coletor-horario-da-busca
+- Entregue [[coletor-horario-da-busca]] (#239, PR #270, cycle 1, ci_retries 0): Escolher a que horas o hub busca. Wiki delta: [[busca-a-pedido]] [[leitura-diaria]] [[integracoes-e-mcp]] [[modelo-de-dominio]]. UI: na (no screen).

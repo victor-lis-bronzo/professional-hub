@@ -264,8 +264,8 @@ updated: 2026-12-31
 - [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226
 - [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: planned · issue: #227
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
-- [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: in_progress · issue: #238
-- [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: in_progress · issue: #239
+- [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: completed · issue: #238
+- [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
 - [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: planned · issue: #240
 
 ## Fontes
