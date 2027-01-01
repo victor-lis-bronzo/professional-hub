@@ -39,22 +39,37 @@ const dayStart = (t: number) => Math.floor((t - 9 * HOUR) / (24 * HOUR)) * 24 * 
 const latest = (times: (string | undefined)[]) => times.filter((t): t is string => !!t).sort().at(-1)
 const when = (t: string) => `${day(t)}, ${hour(t)}`
 
-// Como foi a leitura do hub (o que o Claude olha não conta): só páginas ativas, de empresa
-// acompanhada e com leitor.
+// A regra do dia, só aqui: o que a tela pode afirmar sobre a leitura do hub (o que o Claude olha
+// não conta). Valem as páginas ativas, com leitor, de empresa acompanhada, também as nunca lidas.
+// "Nada novo" e "não conseguiu ler" só com TODAS lidas no dia do hub; com parte delas, o texto é
+// neutro. Antes das 6h o dia do hub ainda é o de ontem, e a próxima leitura é hoje cedo.
 function reading(w: WatchlistOverview) {
-  const read = (s: WatchlistSource) => s.active && s.platform !== 'pagina' && !!s.collected_at && !Number.isNaN(daysAgo(s.collected_at))
+  const readable = (s: WatchlistSource) => s.active && s.platform !== 'pagina'
+  const seen = (s: WatchlistSource) => !!s.collected_at && !Number.isNaN(daysAgo(s.collected_at))
+  // o Claude muda a situação ao conferir a página: a falha do hub é o `collect_failed`
+  const short = (s: WatchlistSource) => !!s.collect_failed || s.status === 'parcial' || s.status === 'vazia_suspeita'
   const watched = w.companies.filter((c) => c.watched)
-  const pages = watched.flatMap((c) => c.sources).filter(read)
-  const start = dayStart(Date.now())
-  const today = pages.filter((s) => Date.parse(s.collected_at!) >= start)
+  const pages = watched.flatMap((c) => c.sources).filter(readable)
+  const read = pages.filter(seen)
+  const now = Date.now()
+  const start = dayStart(now)
+  const dawn = now >= start + 18 * HOUR // da meia-noite às 6h
+  const today = read.filter((s) => Date.parse(s.collected_at!) >= start)
   const last = latest(today.map((s) => s.collected_at))
-  const failed = today.length > 0 && today.every((s) => s.status === 'com_erro')
-  const retry = !failed ? '' : Date.parse(last!) >= start + HOUR ? 'Vai tentar de novo amanhã cedo.'
-    : Date.now() < start + HOUR ? 'Vai tentar de novo às 7h.' : 'Vai tentar de novo daqui a pouco.'
+  const all = pages.length > 0 && today.length === pages.length
+  const failed = all && today.every((s) => s.collect_failed && s.status === 'com_erro')
+  const incomplete = watched.filter((c) => c.sources.some((s) => readable(s) && seen(s) && short(s))).length
+  const retry = !failed ? '' : dawn ? 'Vai tentar de novo às 6h.' : Date.parse(last!) >= start + HOUR ? 'Vai tentar de novo amanhã cedo.'
+    : now < start + HOUR ? 'Vai tentar de novo às 7h.' : 'Vai tentar de novo daqui a pouco.'
+  const empty = !read.length ? 'Nenhuma vaga nova. Nenhuma página lida ainda.'
+    : all && !incomplete ? `Nada novo ${day(last!)}. ${dawn ? 'Hoje' : 'Amanhã'} cedo o hub procura de novo.` : 'Nenhuma vaga nova.'
+  const before = latest(read.map((s) => s.collected_at))
+  const line = today.length ? `O hub leu ${plural(today.length, 'página', 'páginas')} ${day(last!)}, ${hour(last!)}`
+    : before ? `Última leitura: ${when(before)}` : ''
   return {
-    follows: watched.length > 0, pages: pages.length, today: today.length, last, failed, retry,
-    before: latest(pages.map((s) => s.collected_at)), good: latest(pages.map((s) => s.last_ok_at)),
-    incomplete: watched.filter((c) => c.sources.some((s) => read(s) && ['com_erro', 'parcial', 'vazia_suspeita'].includes(s.status))).length,
+    follows: watched.length > 0, failed, retry, incomplete, empty, line,
+    title: failed ? `O hub não conseguiu ler as páginas ${day(last!)}` : '',
+    good: latest(read.map((s) => s.last_ok_at)),
   }
 }
 
@@ -150,18 +165,18 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const empty = ready && interested.length + fresh.length + doubt.length + unfit.length === 0
   const hub = watch && reading(watch)
   const firstUse = !!hub && !hub.follows && list.length === 0
-  const blank = !ready || !!hub?.failed || (empty && (firstUse || (!watch && !!watchError)))
+  // lista vazia e sem a leitura do hub (carregando ou com erro): nem zero nem vazio
+  const blank = !ready || !!hub?.failed || (empty && (firstUse || !hub))
   const late = fresh.filter((j) => daysAgo(j.created_at) > 7).length
   const warnings = [
     hub?.incomplete ? `${plural(hub.incomplete, 'empresa não foi lida', 'empresas não foram lidas')} por inteiro` : '',
     late ? `${plural(late, 'espera', 'esperam')} há mais de 7 dias` : '',
   ].filter(Boolean).join('. ')
-  const readNews = !empty || !hub || firstUse ? ''
-    : hub.today ? `O hub leu ${plural(hub.today, 'página', 'páginas')} hoje, ${hour(hub.last!)}`
-    : hub.before ? `Última leitura: ${when(hub.before)}` : ''
   const sub = !ready ? (listError ? '' : 'Carregando…')
     : hub?.failed ? (hub.good ? `Última leitura boa: ${when(hub.good)}` : '')
-    : firstUse ? '' : warnings || readNews || 'Ainda sem nota do Claude'
+    : firstUse ? ''
+    : empty && !hub ? (watchError ? '' : 'Carregando…')
+    : warnings || (empty && hub?.line) || 'Ainda sem nota do Claude'
   useFirstOpen(SECTION, focusId, fresh[0]?.id ?? interested[0]?.id)
   useListScroll(SECTION, focusId, ready)
   const nextFocus = useItemFocus(focusId, !!job, ready)
@@ -241,19 +256,14 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   if (!all && fresh.findIndex((j) => j.id === focusId) >= FIRST_ROWS) setAll(true)
   const more = () => { settle(); nextFocus.current = `[data-row="${fresh[FIRST_ROWS].id}"]`; setAll(true) }
 
-  // "Tentar de novo" some: o foco fica num título, ou no voltar enquanto a vaga carrega
+  // "Tentar de novo" some (o foco é do LoadFailure): o segundo toque não aciona o que ficou ali
   const retryList = () => {
     settle()
-    document.querySelector<HTMLElement>('.queue h1')?.focus()
     setListError(null)
     load()
   }
   const retryItem = () => {
     settle()
-    for (const el of document.querySelectorAll<HTMLElement>('.read .back, .queue h1')) {
-      el.focus()
-      if (document.activeElement === el) break
-    }
     nextFocus.current = ITEM_TITLE
     setAttempt((n) => n + 1)
   }
@@ -278,7 +288,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
         <LoadFailure error={listError} text="Não foi possível carregar as vagas." onRetry={retryList} />
         {hub?.failed && (
           <div className="note">
-            <div><b>O hub não conseguiu ler as páginas hoje</b><p>{hub.retry}</p></div>
+            <div><b>{hub.title}</b><p>{hub.retry}</p></div>
             <a className="btn" href="#/buscas">Ver Buscas</a>
           </div>
         )}
@@ -286,7 +296,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
         {empty && !hub?.failed && (
           firstUse ? <div className="first"><p className="empty">Diga quais empresas você quer acompanhar e o hub procura vagas nelas todo dia.</p><a className="btn dark" href="#/empresas/todas">Escolher empresas</a></div>
             : !hub ? <LoadFailure error={watchError} text="Não foi possível carregar a leitura do hub." onRetry={retryList} />
-            : <p className="empty">{hub.today && !hub.incomplete ? 'Nada novo hoje. Amanhã cedo o hub procura de novo.' : hub.pages ? 'Nenhuma vaga nova.' : 'Nenhuma vaga nova. Nenhuma página lida ainda.'}</p>
+            : <p className="empty">{hub.empty}</p>
         )}
         <Group title="Você tem interesse" sub="O Claude começa por estas" count={interested.length}>{interested.map(row)}</Group>
         <Group title="As que mais combinam primeiro" count={fresh.length}>

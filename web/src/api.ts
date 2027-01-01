@@ -115,7 +115,6 @@ export type WatchlistOverview = {
   companies: WatchlistCompany[]
   totals: WatchlistTotals
 }
-export type FoundVia = '' | 'coletor' | 'watchlist' | 'busca_aberta' | 'manual' | 'candidatura'
 export type Company = {
   id: string; name: string; website?: string; notes?: string
   size?: string; size_origin?: string; watched?: boolean

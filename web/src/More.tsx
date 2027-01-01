@@ -11,12 +11,11 @@ export function SubHead({ title, sub }: { title: string; sub: string }) {
   )
 }
 
-export default function MorePage({ down, onLogout }: { down: boolean; onLogout: () => void }) {
+export default function MorePage({ onLogout }: { onLogout: () => void }) {
   return (
     <section className="page">
       <header className="head"><div><h1>Mais</h1><p>O que não faz parte do dia a dia</p></div></header>
       <div className="body">
-        {down && <div role="alert" className="alert err">O servidor não está respondendo. Tente de novo em instantes.</div>}
         <ul className="records menu-list">
           <li><a href="#/buscas" onClick={holdScreen}><Icon name="list" size={24} /><span><b>Buscas</b><small>O que o hub leu, o que ficou e o que cortou</small></span><Icon name="next" /></a></li>
           <li><a href="#/criterio"><Icon name="filter" size={24} /><span><b>Critérios</b><small>O que o hub corta e o que o Claude confere</small></span><Icon name="next" /></a></li>

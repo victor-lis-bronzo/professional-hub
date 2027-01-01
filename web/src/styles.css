@@ -219,7 +219,8 @@ kbd { font: 600 13px/1 var(--sans); padding: 4px 7px; border-radius: 5px; box-sh
 .queue > .alert { margin: 8px 20px; }
 .alert.down, .flow-page > .alert { margin: 12px 20px; }
 .alert .btn { margin-top: 10px; }
-.queue .note { margin: 8px 20px 14px; }
+.queue .note { margin: 8px 20px 14px; background: var(--porcelain); }
+.read:focus { outline: none; }
 .first { padding-bottom: 12px; }
 .first .btn { margin-left: 20px; }
 .page .body > .alert:first-child { margin-top: 16px; }
@@ -527,7 +528,7 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .flow-narrow ol ul { margin-top: 6px; padding-left: 14px; }
 .flow-narrow ul li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 8px; padding: 5px 0; line-height: 1.4; }
 .flow-narrow ul li.off { color: var(--muted); }
-.down { display: flex; align-items: center; gap: 10px; padding: 8px 0 8px 14px; font-weight: 600; }
+p.down { display: flex; align-items: center; gap: 10px; padding: 8px 0 8px 14px; font-weight: 600; }
 .fs { padding: 14px 16px; border: 1px solid var(--edge); border-radius: 12px; background: #fff; }
 .fs > b { display: block; font-size: 17px; }
 .fs dl { margin-top: 8px; }
