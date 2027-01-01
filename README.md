@@ -7,7 +7,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-EC2%20t4g.micro-FF9900)
-![MCP](https://img.shields.io/badge/MCP-38%20ferramentas-6b4f3a)
+![MCP](https://img.shields.io/badge/MCP-40%20ferramentas-6b4f3a)
 
 Um lugar só para acompanhar vagas e candidaturas. O agente de IA (Claude ou outro cliente MCP) procura vagas pelos critérios que eu defino e envia para o hub. Eu aprovo ou descarto, e acompanho cada candidatura até a resposta da empresa.
 
@@ -130,7 +130,7 @@ flowchart TD
     W[Empresa acompanhada] --> F{Tem página de vagas ativa?}
     F -->|sim| K[Hub lê Greenhouse, Lever ou Ashby]
     F -->|não| G[Agente confere a página da empresa e registra a verificação]
-    B[Busca aberta do agente] --> V
+    B[Busca aberta do agente, só a pedido] --> V
     K --> Q[Novas]
     Q -->|na busca ou quando eu peço| V[Agente dá as notas]
     G --> V
@@ -171,12 +171,12 @@ O envio leva a vaga a candidatada a partir de qualquer situação. Depois disso 
 
 ## Ferramentas MCP
 
-São 38 ferramentas, lidas de uma chamada real a `tools/list`.
+São 40 ferramentas, lidas de uma chamada real a `tools/list`.
 
 | Assunto | Ferramentas |
 |---|---|
 | Critérios | `ler_criterio_ativo`, `consultar_criterios`, `salvar_criterio` |
-| Vagas | `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga` |
+| Vagas | `proximas_vagas`, `responder_vagas`, `checar_vaga`, `registrar_vaga`, `avaliar_vaga`, `editar_vaga`, `consultar_vaga`, `consultar_vagas`, `sugerir_descarte_vaga` |
 | Empresas | `registrar_empresa`, `registrar_pesquisa_empresa`, `consultar_empresa`, `avaliar_empresa` |
 | Watchlist e coletor | `consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada` |
 | Currículo | `obter_template_cv`, `validar_curriculo`, `revisar_curriculo_ats`, `ver_pdf_curriculo` |

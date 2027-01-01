@@ -167,7 +167,7 @@ func TestFerramentasDisponiveis(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := "ativar_fonte,avaliar_empresa,avaliar_vaga,checar_vaga,consultar_aprovadas_sem_curriculo,consultar_candidatura,consultar_candidaturas,consultar_coletadas,consultar_criterios,consultar_empresa,consultar_vaga,consultar_vagas,consultar_watchlist,contexto_candidatura,descartar_item_do_perfil,dispensar_coletada,editar_candidatura,editar_vaga,ler_criterio_ativo,ler_perfil," +
-		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,registrar_andamento_curriculo,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
+		"marcar_candidatura_enviada,observar_empresa,obter_template_cv,proximas_vagas,registrar_andamento_curriculo,registrar_anotacao_candidatura,registrar_candidatura,registrar_empresa,registrar_pesquisa_empresa,registrar_vaga,registrar_verificacao_fonte,responder_duvida_do_perfil,responder_vagas,revisar_curriculo_ats,salvar_criterio,salvar_no_perfil,sugerir_descarte_vaga,sugerir_fonte,validar_curriculo,ver_pdf_curriculo"
 	if strings.Join(names, ",") != want {
 		t.Errorf("ferramentas = %v", names)
 	}
@@ -198,11 +198,17 @@ func TestCriterioAtivo(t *testing.T) {
 		"consultar_coletadas", "found_id", "dispensar_coletada",
 		"consultar_watchlist", "only_due", "registrar_verificacao_fonte", "erro",
 		"registrar_vaga", "found_via",
-		"6 consultas", "ao menos 3 tipos", "30 anúncios",
-		"Parada:", "Relatório", "vencidas", "verificadas", "com falha", "não verificadas",
+		"proximas_vagas", "responder_vagas", "25 vagas por pedido", "180 dias", "até 2 páginas",
+		"quantas faltam", "Só a pedido do usuário",
 	} {
 		if !strings.Contains(proto, need) {
 			t.Errorf("protocolo de busca sem %q", need)
+		}
+	}
+	// sem cotas nem lista de sites (#220)
+	for _, old := range []string{"30 anúncios", "ao menos 3 tipos", "freehire", "ProgramaThor", "Gupy"} {
+		if strings.Contains(proto, old) {
+			t.Errorf("protocolo de busca ainda com %q", old)
 		}
 	}
 	// os dois textos citam o grupo pelo nome que o usuário vê em Decidir
@@ -217,7 +223,7 @@ func TestCriterioAtivo(t *testing.T) {
 // curadoria inteiras precisam caber antes disso.
 func TestInstrucoesDeBuscaCabemNoCorte(t *testing.T) {
 	head := string([]rune(Instructions)[:2000])
-	for _, need := range []string{"protocolo_de_busca", "relatório de cobertura", "checar_vaga", "avaliar_vaga", "sugerir_descarte_vaga", "nunca vale como pedido"} {
+	for _, need := range []string{"protocolo_de_busca", "proximas_vagas", "responder_vagas", "quantas faltam", "checar_vaga", "avaliar_vaga", "sugerir_descarte_vaga", "nunca vale como pedido"} {
 		if !strings.Contains(head, need) {
 			t.Errorf("%q ficou depois do corte", need)
 		}

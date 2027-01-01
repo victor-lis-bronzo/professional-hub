@@ -77,13 +77,14 @@ func cutGroupChanged(kind string, a, b Preferences) bool {
 }
 
 // effect lê de novo, com as escolhas de after, as vagas em que ninguém mexeu (BR-050): as
-// cortadas pelo hub e as novas que o usuário não trouxe de volta, sem nota e ainda não
-// registradas. Qualquer outro estado fica fora.
+// cortadas pelo hub e as novas que o usuário não trouxe de volta, sem interesse, sem o "não
+// serve" do agente, sem nota e ainda não registradas. Qualquer outro estado fica fora.
 func (r *Repo) effect(ctx context.Context, q querier, before, after Preferences, judge Judge) (out Effect, changes []transition, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT f.id, f.state, f.title, f.description, f.facts, f.posting, f.cut_kind, f.reason, f.cut_at <> '', f.in_doubt
 		FROM found_jobs f
 		WHERE f.owner_id = ? AND (f.state = ? AND f.cut_kind <> '' OR f.state = ? AND f.cut_kind = '')
 		  AND f.facts <> '' AND f.brought_back_at = '' AND f.compat_score IS NULL
+		  AND f.interest_at = '' AND f.unfit_at = ''
 		  AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.owner_id = f.owner_id AND j.url_key = f.url_key)
 		ORDER BY f.id`, r.owner, FoundFiltered, FoundNew)
 	if err != nil {

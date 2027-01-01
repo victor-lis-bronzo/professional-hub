@@ -236,7 +236,7 @@ func TestRegistroDeCadaBusca(t *testing.T) {
 			t.Errorf("o corte lista %d vagas, %d trazidas de volta", len(after), back)
 		}
 		// recusada depois pelo agente, ela continua contada como trazida de volta
-		if _, err := h.DismissCollected(t.Context(), before[0].ID, "não serve"); err != nil {
+		if _, err := h.SuggestUnfit(t.Context(), before[0].ID, "não serve"); err != nil {
 			t.Fatal(err)
 		}
 		if got := mustSearch(t, h.Repo, id); !reflect.DeepEqual(got.BroughtBack, map[string]int{"nivel": 1}) || got.Cuts["nivel"] != 11 {
@@ -470,7 +470,7 @@ func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := h.DismissCollected(t.Context(), cut[2].ID, "não serve"); err != nil {
+	if _, err := h.DismissCollectedMine(t.Context(), cut[2].ID); err != nil {
 		t.Fatal(err)
 	}
 	texts := func() (out int) {

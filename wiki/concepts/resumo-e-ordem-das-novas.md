@@ -6,14 +6,14 @@ tags: [vagas]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Resumo e ordem das vagas novas
 
 O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra.
 
-No servidor desde a peça 2.8 do [[plano-da-busca]]. A tela que mostra o resumo e o motivo é a [[tela-novas]], ainda não construída, e a marca de interesse também não existe ainda.
+No servidor desde a peça 2.8 do [[plano-da-busca]]. A marca de interesse veio na peça 4.1 ([[br-053-agente-nao-encerra-vaga-nova]]). A tela que mostra o resumo, o motivo e os grupos é a [[tela-novas]], ainda não construída.
 
 ## Regras
 **Resumo**, até 2.000 caracteres, só com palavras do anúncio:
@@ -33,7 +33,7 @@ No servidor desde a peça 2.8 do [[plano-da-busca]]. A tela que mostra o resumo 
 4. O motivo mostrado é o que mais pontuou: "Júnior e remoto", "Usa Go" ou, nas posições 5 e 10, "Esperando há 8 dias".
 
 ## Como está no hub
-Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`, `shortened`), guardado quando ela é lida. A vaga lida antes disso ganha o resumo na hora de mostrar. Cada vaga nova leva ainda `order` (`position`, `reason`) em `GET /collected` e em `consultar_coletadas`, na mesma ordem; a resposta de uma vaga só não traz `order`.
+Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`, `shortened`), guardado quando ela é lida. A vaga lida antes disso ganha o resumo na hora de mostrar. Cada vaga nova leva ainda `order` (`position`, `reason`) em `GET /collected` e em `consultar_coletadas`, na mesma ordem, que `proximas_vagas` também segue; a resposta de uma vaga só não traz `order`.
 
 - **Partes:** valem as frases sob um título conhecido ("Requisitos", "Benefícios", "What we offer" e parecidos), em português ou inglês. Outro título encerra a parte; uma linha de até 60 caracteres terminada em ":" também conta como título, salvo se for item com marcador ou apresentar um requisito ("Experiência com:", "Domínio de:"), que fica na parte com os itens seguintes. "Diferenciais" e responsabilidades ficam de fora. Uma linha com mais de 400 caracteres é partida em frases, e a frase que ainda passa disso é cortada com "…".
 - **Texto inteiro:** com `split` falso, o resumo não repete o anúncio: o texto inteiro é o `description` da vaga.
@@ -41,6 +41,7 @@ Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`
 - **Tecnologias do Perfil:** as da lista fixa da ficha citadas em qualquer item do Perfil, menos os das regras de publicação.
 - **Motivo:** nível e modalidade juntos ("Júnior e remoto"); sem nível, as tecnologias ("Usa Go") se pontuam ao menos o mesmo que a modalidade; depois a modalidade e o contrato. Sem pontos, o motivo é vazio. Nas posições 5, 10, 15 e assim por diante, é a espera ("Esperando há 8 dias"; no primeiro dia, "Esperando desde hoje").
 - **Mais recente:** a que o hub leu por último.
+- **Com interesse:** formam um grupo antes de todas, ordenado pelas mesmas regras; a posição segue numerada no grupo seguinte, e as posições 5 e 10 contam dentro de cada grupo. A que o agente acha que não serve não tem `order`.
 
 ## Testes esperados
 - T1: Dado um anúncio com partes de requisitos e benefícios, quando o hub monta o resumo, então cada parte traz as frases do anúncio, sem reescrever.

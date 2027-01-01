@@ -6,7 +6,7 @@ tags: [vagas]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # O que o usuário quer ver
@@ -45,7 +45,7 @@ Construído na peça 2.5 do [[plano-da-busca]] (issue #204, [[br-050-mudanca-de-
 - `POST /api/preferences/preview` recebe as escolhas, como o `PUT`, e responde `{"back","leave","token"}` sem mudar nada: `back` são as cortadas que voltam às novas, e `leave`, as novas que saem.
 - `PUT /api/preferences` com `apply_to_read: true` e o `token` salva e aplica em uma transação. Se as escolhas, o dono ou as mudanças nas vagas já não forem os da prévia, responde 409 com `error` e os novos `back`, `leave` e `token`, e não grava nada. Sem `apply_to_read`, as vagas já lidas não mudam.
 - O hub passa o mesmo filtro da coleta sobre o título, o texto, a ficha e os campos da plataforma que guardou.
-- Só mudam as vagas lidas pelo coletor que o hub cortou e as novas em que ninguém mexeu. Ficam como estão: a trazida de volta, a dispensada, a registrada (em qualquer situação, também na lixeira), a que tem nota, a recusada pelo agente, a que espera reavaliação e a cortada antes da migração 0030, que não tem o tipo do corte.
+- Só mudam as vagas lidas pelo coletor que o hub cortou e as novas em que ninguém mexeu. Ficam como estão: a trazida de volta, a dispensada, a registrada (em qualquer situação, também na lixeira), a que tem nota, a com interesse, a que o agente acha que não serve, a recusada pelo agente, a que espera reavaliação e a cortada antes da migração 0030, que não tem o tipo do corte.
 - A cortada que agora é barrada por outro motivo continua cortada, com o motivo que vale (salvo as exceções abaixo, em que fica com o antigo); ela não conta em `back` nem em `leave`.
 - Fora do Brasil não depende das escolhas, e a vaga continua cortada.
 - Com o texto já apagado (ou sem texto), a cortada só volta quando as opções do grupo que a cortou mudaram; aí vale a ficha, e o que ela não diz não corta.

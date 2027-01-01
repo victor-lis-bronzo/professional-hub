@@ -6,7 +6,7 @@ tags: [vagas]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: [pipeline-de-vagas, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-21
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Modelo de domínio
@@ -55,12 +55,14 @@ Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fi
 | Estado | Significado | Quem muda |
 |---|---|---|
 | `nova` | Espera a avaliação do agente | coletor; usuário, ao recuperar ou ao aplicar as escolhas às já lidas |
-| `filtrada` | O anúncio contraria um critério, ou o agente avaliou e ela ficou abaixo do mínimo; guarda o motivo | coletor ou agente; usuário, ao aplicar as escolhas às já lidas |
+| `filtrada` | O anúncio contraria um critério; guarda o motivo. A nova que o agente avalia abaixo do mínimo não vem para cá: com compatibilidade 7 ou mais passa a `reavaliar_empresa`; senão, continua `nova` com `unfit_at` (aparece como `acha_que_nao_serve`) | coletor; usuário, ao aplicar as escolhas às já lidas |
 | `reavaliar_empresa` | Barrada só pela nota da empresa | agente, ao registrar |
 | `virou_vaga` | Já está em `jobs`. Com `found_via = coletor`, salvo quando o agente a registrou pelo endereço, com outra origem | agente, ao registrar; usuário, ao liberar em Decidir |
-| `dispensada` | Descartada antes de virar vaga | agente, com motivo; usuário |
+| `dispensada` | Encerrada antes de virar vaga. A encerrada em Novas volta a `nova` quando o usuário quiser; a descartada abaixo do mínimo (tem nota de compatibilidade) só volta para aquele grupo, em Decidir | usuário (as dispensadas pelo agente antes da migração 0036 continuam assim) |
 
 O mesmo endereço nunca entra duas vezes, então outra leitura não desfaz uma escolha. A mesma vaga em outro endereço também não entra; se a conhecida é de um site de vagas e a nova é da página da empresa, o endereço dela, em `found_jobs` e em `jobs`, passa a ser o da página da empresa ([[br-052-mesma-vaga-aparece-uma-vez]], [[leitura-diaria]]). Regras: [[br-041-coletor-nao-inventa-fato]], [[br-042-vaga-filtrada-pode-ser-recuperada]] e [[br-043-falha-de-leitura-fica-visivel]].
+
+Migração 0036. `found_jobs` ganha `interest_at` (o usuário marcou interesse) e `unfit_at` (o agente acha que não serve; o motivo fica em `reason`). Nos dois casos o estado gravado continua `nova`; nas respostas, a que tem `unfit_at` aparece como `acha_que_nao_serve` e sai da lista de avaliação do agente, e a com interesse leva `interest: true`. `found_job_events` guarda quem mudou a situação de uma vaga nova (`agente` ou `usuario`), de qual para qual (`nova`, `com_interesse`, `acha_que_nao_serve`, `filtrada`, `reavaliar_empresa`, `dispensada`), o motivo e a data; tem `owner_id`. Entram as escolhas do usuário, a sugestão do agente (também a recusa de `registrar_vaga` por nota abaixo do mínimo que a deixa em `nova`) e, em Decidir, o descartar e o "Voltar para decidir"; os cortes do hub, o registro da vaga e a passagem para `reavaliar_empresa` não ([[br-053-agente-nao-encerra-vaga-nova]]).
 
 ## Andamento do currículo (2026-12-31)
 Uma linha por vaga em `resume_progress`: estado (`fazendo`, `nao_deu_certo`, `anuncio_fora_do_ar`), motivo, começo e último aviso. `parou` é calculado. A linha some quando a candidatura é registrada e junto com a vaga apagada de vez ([[br-046-curriculo-que-nao-terminou-aparece-com-motivo]], [[integracoes-e-mcp]]).
@@ -75,7 +77,9 @@ Migração 0029. `preferences` tem um registro por dono (`owner_id`), com as esc
 Migração 0030. `found_jobs` ganha `cut_kind` (`area`, `nivel`, `contrato` ou `lugar`; vazio quando o hub não cortou) e `in_doubt` (0 ou 1: a vaga passou, mas o título não diz a área). A frase com a palavra do anúncio continua em `reason`. Trazer a vaga de volta apaga o motivo e mantém `cut_kind`: uma `nova` com tipo de corte foi trazida de volta. Se o agente depois a recusar, o tipo é apagado. Aplicar as escolhas às vagas já lidas também muda o tipo e o motivo, e a que volta assim fica sem eles. Vagas cortadas antes da migração ficam sem tipo ([[criterios-de-corte]], [[br-047-anuncio-com-opcao-desmarcada-e-cortado]], [[br-048-titulo-em-duvida-fica-visivel]]).
 
 ## Registro de cada busca (2026-12-31)
-Migração 0033. `searches` é uma busca (`kind`: `hub`, `claude` ou `varrida`; frase, começo e fim; `day` é o dia da leitura diária). Hoje o hub só grava as do tipo `hub`. `search_pages` tem uma linha por página lida na busca, com quantas vagas contou e o problema (`failed` ou `partial`). `search_jobs` liga cada vaga lida pela primeira vez à busca, com o título, o endereço, o corte, o motivo, a dúvida e quando foi trazida de volta. Os totais saem dessas linhas, que guardam o que aconteceu na leitura mesmo que a vaga em `found_jobs` mude ou a página seja removida. Vagas lidas antes da migração não têm busca. Todas têm `owner_id` ([[leitura-diaria]], [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
+Migração 0033. `searches` é uma busca (`kind`: `hub`, `claude` ou `varrida`; frase, começo e fim; `day` é o dia da leitura diária). As do tipo `hub` são as leituras; as do tipo `claude`, os pedidos ao Claude (abaixo); a varrida ainda não é gravada. `search_pages` tem uma linha por página lida na busca, com quantas vagas contou e o problema (`failed` ou `partial`). `search_jobs` liga cada vaga lida pela primeira vez à busca, com o título, o endereço, o corte, o motivo, a dúvida e quando foi trazida de volta. Os totais saem dessas linhas, que guardam o que aconteceu na leitura mesmo que a vaga em `found_jobs` mude ou a página seja removida. Vagas lidas antes da migração não têm busca. Todas têm `owner_id` ([[leitura-diaria]], [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
+
+Migração 0037. `search_offers` tem uma linha por vaga entregue em um pedido ao Claude, com o resultado (`sugerida`, `nao_serve` ou vazio, sem resposta), o estado devolvido e quando foi respondida; tem `owner_id`. `searches.left_count` são as vagas novas que ficaram para depois, na última chamada do pedido. Nesse tipo de busca, `ended_at` é a última chamada ([[integracoes-e-mcp]]).
 
 O texto do anúncio de uma vaga que o hub cortou, e o resumo, que traz frases dele, são apagados 90 dias depois do corte (`cut_at` na vaga cortada depois de lida; `created_at` nas outras), na limpeza diária do servidor; endereço, título, corte, motivo e ficha ficam. A trazida de volta antes desse prazo mantém o texto; depois dele, o texto já não existe. Se o mesmo endereço for registrado como vaga antes do prazo, o texto fica. Vagas cortadas antes da migração 0030, sem tipo de corte, mantêm o texto.
 

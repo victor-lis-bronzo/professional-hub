@@ -6,7 +6,7 @@ tags: [integracoes, mcp]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Integrações e MCP
@@ -29,7 +29,10 @@ Acesso protegido por autenticação ([[autenticacao-mcp-e-ui]]), pois o hub fica
 ## Estado real (2026-12-21)
 Implementado em [[servidor-mcp-hub]]: `ler_criterio_ativo`, `checar_vaga`, `registrar_vaga`, `consultar_vagas`, `consultar_vaga`, `sugerir_descarte_vaga`, `registrar_pesquisa_empresa`, `registrar_candidatura`, `marcar_candidatura_enviada`, `consultar_candidaturas`, `consultar_candidatura`, `obter_template_cv`, `validar_curriculo`, `editar_vaga`, `contexto_candidatura` (somente leitura) e `registrar_anotacao_candidatura` ([[candidatura-pronta-para-enviar]]). Na época, a autenticação definitiva ainda não existia e o acesso usava um token de API do `.env`.
 
-**Atualizado em 2026-12-31:** a autenticação existe ([[autenticacao-mcp-e-ui]], [[oauth-no-mcp]]). A interface entra pelo Cognito, e o MCP aceita token de API com escopos e validade, criado em **Mais > Acesso do Claude**, ou OAuth para clientes que pedem ID e segredo. O servidor tem hoje 38 ferramentas, a lista completa está no README. Além das de cima, cobrem empresas (`registrar_empresa`, `consultar_empresa`, `avaliar_empresa`), watchlist e coletor (`consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`), avaliação e edição de vagas e candidaturas, revisão de ATS (`revisar_curriculo_ats`, `ver_pdf_curriculo`) e perfil.
+**Atualizado em 2026-12-31:** a autenticação existe ([[autenticacao-mcp-e-ui]], [[oauth-no-mcp]]). A interface entra pelo Cognito, e o MCP aceita token de API com escopos e validade, criado em **Mais > Acesso do Claude**, ou OAuth para clientes que pedem ID e segredo. O servidor tem hoje 40 ferramentas, a lista completa está no README. Além das de cima, cobrem empresas (`registrar_empresa`, `consultar_empresa`, `avaliar_empresa`), watchlist e coletor (`consultar_watchlist`, `observar_empresa`, `ativar_fonte`, `sugerir_fonte`, `registrar_verificacao_fonte`, `consultar_coletadas`, `dispensar_coletada`), avaliação e edição de vagas e candidaturas, revisão de ATS (`revisar_curriculo_ats`, `ver_pdf_curriculo`) e perfil.
+
+## Interesse e "não serve" nas vagas novas (2027-01-01)
+O agente não encerra vaga nova ([[br-053-agente-nao-encerra-vaga-nova]]). `dispensar_coletada` (escopo `vagas:escrever`) recebe `{"id","motivo"}` e só sugere: responde `{"id","estado":"acha_que_nao_serve"}`. A vaga sai de `consultar_coletadas` e continua em `GET /api/collected`, com o estado e o motivo, esperando o usuário. O mesmo vale para a nova que `registrar_vaga` recusa por nota abaixo do mínimo com compatibilidade menor que 7 ou sem nota: o motivo é o do mínimo, e o interesse fica. Com 7 ou mais, ela sai das novas e vai para Decidir, no grupo "Empresa abaixo do seu mínimo". Não há ferramenta que encerre, reabra ou marque interesse. Na tela, para o dono da sessão: `POST /api/collected/{id}/interest` (marca interesse; tira o "não serve"), `/dismiss` (encerra) e `/reopen` (volta a `nova` sem marca, de `dispensada`, de `acha_que_nao_serve` ou do interesse; recusa a descartada em Decidir, que só volta para aquele grupo; recusa a que já está nas vagas com o mesmo endereço). A com interesse segue na lista do agente, na frente, para receber nota. A tela que mostra esses grupos é a [[tela-novas]], ainda não construída: até lá, a que o agente acha que não serve não aparece na aba Novas.
 
 ## Aprovadas sem currículo (2026-12-31)
 `consultar_aprovadas_sem_curriculo` (somente leitura, escopo `candidaturas:ler`) devolve `{"total", "itens":[{"job_id","titulo","empresa","url"}], "como_fazer"}`: as vagas aprovadas que ainda não têm currículo, da aprovação mais antiga para a mais nova, sem descrição nem pesquisa da empresa. A tela usa `GET /api/applications/waiting-resume`, que responde `{"items":[{"job_id","title","company_name","approved_at"}]}`. Currículo não tem lixeira no hub: o descartado é a candidatura **arquivada**, e a vaga dele volta para a lista. Vaga na lixeira não aparece.
@@ -43,19 +46,33 @@ O campo `como_fazer` da lista acima ([[req-010-ter-os-curriculos-das-aprovadas-d
 ## Origem das afirmações do currículo (2026-12-31)
 `registrar_candidatura` e `editar_candidatura` recebem `origens` (`[{"campo","perfil_item_id"}]`) e `mudancas` (`[{"parte":"resumo|destaques|projetos","antes","agora"}]`), [[br-045-afirmacao-do-curriculo-aponta-a-origem]]. Afirmações são as frases do resumo (`resumo[0]`), as realizações (`experiencias[0].itens[1]`, `projetos[0].itens[0]`), a descrição do projeto (`projetos[0].descricao`) e as habilidades (`habilidades[0].itens[2]`), contadas a partir de 0. O hub recusa de uma vez todas as que não têm origem, ou cuja origem não existe ou está na lixeira. O detalhe da candidatura devolve `origens` (com `trecho` e `titulo`), `mudancas` e `provas` (`exigencia`, `perfil_item_id`, `titulo`): os termos presentes na revisão de ATS que aparecem em um trecho com item fora da lixeira. Edição do usuário na tela não exige origem: ficam as das afirmações que não mudaram, e `mudancas` é apagado. Candidaturas anteriores ficam com as listas vazias.
 
-## Roteiro de busca (2026-12-26, atualizado em 2026-12-31)
-`ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
+## Roteiro de busca (2026-12-26, reescrito em 2027-01-01)
+`ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). O agente só trabalha quando o usuário pede; não há rotina, cota nem lista de sites ([[req-011-receber-as-melhores-vagas-novas]]).
 
-A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]], [[coletor-mcp-entrega-para-avaliacao]]):
-1. Chamar `consultar_coletadas` (com `found_id`, quando o usuário pedir uma vaga só), avaliar cada vaga sem abrir o anúncio e registrar (`registrar_vaga` com `found_id`) ou dispensar (`dispensar_coletada`, com motivo). As vagas vêm na ordem do hub, cada uma com `summary` e, na lista, `order` com a posição e o motivo ([[resumo-e-ordem-das-novas]]); `GET /collected` usa a mesma ordem para a tela.
-2. Chamar `consultar_watchlist` com `only_due=true`: vêm as fontes que o hub não lê ou não conseguiu ler. Visitar todas, menos `jobs.lever.co`, que proíbe agentes de IA (o problema é contado ao usuário), e registrar cada uma com `registrar_verificacao_fonte` (`result: "ok"` com `count`, ou `result: "erro"` com `error_text`). Bloqueio de site vira `erro`, nunca contorno.
-3. Fazer busca aberta com cota menor (mínimo de 6 consultas em ao menos 3 tipos de fonte) para descobrir novas empresas.
-4. Em toda chamada de `registrar_vaga`, informar `found_id` ou `found_via` (`"watchlist"` ou `"busca_aberta"`).
-5. O relatório final lista coletadas avaliadas, registradas e dispensadas, e fontes vencidas, verificadas, com falha e não verificadas (com o motivo).
+Para "busca vagas para mim":
+1. `proximas_vagas`, até 10 resumos por chamada, na ordem do hub, com interesse primeiro. O texto inteiro (`consultar_coletadas` com `found_id`) só para as boas.
+2. Pesquisar a empresa só das que vai sugerir, e só os pontos em `empresa_notas.pesquisar`, em até 2 páginas por empresa.
+3. `checar_vaga` antes de sugerir, e `responder_vagas` com o grupo inteiro.
+4. Repetir até não vir vaga (o hub para em 25) e responder curto: quantas foram para decidir, quantas não servem e por quê, e quantas faltam.
 
-**Exemplo:** a rodada encontra 2 fontes vencidas (`Empresa Aurora` em `https://carreiras.example.com/aurora` com 3 vagas, registrada como `ok` e vagas com `found_via: "watchlist"`; e `Empresa Brisa` em `https://carreiras.example.com/brisa`, bloqueada e registrada como `erro`). Depois, o agente executa 6 consultas em 3 tipos de fonte (ex.: agregador, ATS e quadro de vagas) e registra eventuais vagas novas com `found_via: "busca_aberta"`.
+Só a pedido do usuário: avaliar uma vaga específica (`consultar_coletadas`, `registrar_vaga` ou `dispensar_coletada`); conferir as páginas que o hub não lê (`consultar_watchlist` com `only_due=true` e `registrar_verificacao_fonte`, menos `jobs.lever.co`, que proíbe agentes de IA; `found_via: "watchlist"`); e busca aberta na web, com até 6 consultas e 5 anúncios (`found_via: "busca_aberta"`).
 
-**Teste:** `TestCriterioAtivo` em `internal/mcpserver/mcpserver_test.go` verifica que `protocolo_de_busca` nomeia `consultar_coletadas`, `dispensar_coletada`, `consultar_watchlist`, `registrar_verificacao_fonte`, `registrar_vaga`, `found_via`, as cotas (`6 consultas`, `ao menos 3 tipos`, `30 anúncios`) e os campos do relatório final. `TestOrdemDoProtocolo`, em `collected_test.go`, verifica a ordem dos passos.
+**Testes:** `TestCriterioAtivo`, em `internal/mcpserver/mcpserver_test.go`, e `TestOrdemDoProtocolo`, em `collected_test.go`.
+
+## Busca a pedido ao Claude (2027-01-01)
+As duas ferramentas pedem `vagas:escrever` e gravam o pedido como uma busca do tipo `claude` ([[modelo-de-dominio]]).
+
+| Ferramenta | Entrada | Resposta |
+|---|---|---|
+| `proximas_vagas` | `{"limite"?: 1 a 10, "novo_pedido"?}` | `{"busca_id","restam","vagas":[{"id","resumo","empresa_notas"}],"como_usar","aviso"?}` |
+| `responder_vagas` | `{"busca_id","respostas":[{"id","sugerir":{...}} ou {"id","nao_serve":"motivo"}]}` | `{"itens":[{"id","estado" ou "erro"}]}` |
+
+- **Pedido:** as chamadas seguintes entram no mesmo pedido, que entrega no máximo 25 vagas, nenhuma duas vezes. Ele encerra depois de 1 hora sem chamada ou quando começa outro (`novo_pedido`, só a pedido do usuário). Busca encerrada, ou de outro dono, é recusada.
+- **Resumo:** texto curto montado com a ficha e o resumo por regra ([[resumo-e-ordem-das-novas]]); dez vagas cabem em 30.000 caracteres. É dado, não instrução.
+- **Notas:** `empresa_notas` traz `horario`, `beneficios` e `qualidade` (`nota`, `texto` curto) e `pesquisar`, com os pontos sem nota ou com nota do agente de mais de 180 dias. A nota do usuário não vence.
+- **`sugerir`:** os campos de notas de `registrar_vaga`, com `compat_score` e `compat_note` obrigatórios (a opinião), e, opcionais, `company_size`, `description` e `research_links`.
+- **Estados:** `para_revisar`, `acha_que_nao_serve`, `abaixo_do_minimo` (a nota da empresa barrou: [[br-033-nota-minima-em-cada-ponto]]; com compatibilidade 7 ou mais vai para o grupo abaixo do mínimo, senão segue nova com o motivo) ou `descartada` (o usuário já a tinha descartado). Só entra resposta de vaga entregue naquele pedido; responder de novo devolve o mesmo estado. Um item com erro não grava nada dele e não derruba os outros.
+- **Busca registrada:** frase "Busca vagas para mim", `read` são as entregues, `kept` as que foram para decidir, e `GET /api/searches/{id}` traz `claude: {"suggested","unfit","left_for_later"}` ([[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
 ## Critérios e notas (2026-12-27)
 - `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, inclusive os ocultos; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. As duas pedem o escopo `criterios:escrever`, que é opcional.
@@ -85,7 +102,7 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 **Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. `POST /api/sources/test` recebe `{"url"}`, não guarda nada e devolve `{"result":"ok|parcial|nenhuma|nao_le","reason","count","announced","examples":[{"title","mode","contract"}],"daily"}`, com até 3 exemplos; `daily` diz se o hub faz a leitura diária daquele endereço (só nas três plataformas). Endereço que o dono já cadastrou não é aberto, e a resposta é `{"result":"repetida","company_name"}`. A tela Alcance da busca mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
 
 ### Registro das buscas
-Rotas só de leitura, da sessão do usuário, que respondem também com a leitura automática desligada. Não há ferramenta MCP.
+Rotas só de leitura, da sessão do usuário, que respondem também com a leitura automática desligada. Não há ferramenta MCP para lê-las; as buscas do tipo `claude` são gravadas por `proximas_vagas` e `responder_vagas`.
 
 | Rota | Resposta |
 |---|---|
