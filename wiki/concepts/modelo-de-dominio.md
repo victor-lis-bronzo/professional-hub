@@ -93,6 +93,9 @@ Migração 0034. `found_jobs` ganha `brought_back_at` (quando o usuário devolve
 ## Resumo da vaga nova (2026-12-31)
 Migração 0035. `found_jobs` ganha `summary` (JSON do resumo montado por regra quando a vaga é lida; vazio nas lidas antes, que o ganham na hora de mostrar). A ordem e o motivo não são guardados: saem, a cada pedido, das escolhas, do Perfil e da data ([[resumo-e-ordem-das-novas]]).
 
+## Conferência dos cortes (2027-01-01)
+Migração 0042. `cut_checks` é a conferência de uma semana (`week`: a segunda-feira, no horário de São Paulo; uma por dono e semana; `finished_at` quando a última vaga é respondida). `cut_check_jobs` guarda as até 10 vagas sorteadas, na ordem em que são perguntadas, com o corte no dia do sorteio e a resposta (`certo`, `errado` ou vazia). Entram as que estão cortadas, com tipo de corte, há 7 dias ou menos. "Errado" devolve a vaga às novas como o "Trazer de volta"; nenhuma regra de corte muda sozinha. Todas têm `owner_id` ([[tela-conferir-cortes]]).
+
 ## Contradições e incertezas
 > Abertas: reenvio do mesmo CV vira nova versão? Qual limiar de similaridade de nome de empresa dispara o aviso?
 

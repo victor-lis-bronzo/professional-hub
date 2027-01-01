@@ -112,6 +112,8 @@ Rotas da sessão do usuário, que respondem também com a leitura automática de
 | `GET /api/searches/{id}/cuts/{kind}` | `{"items":[{"id","company_name","title","url","reason","brought_back","state","facts","work_mode","job_id","text_deleted"}]}`; `id` é o da vaga lida. `state` é a situação dela agora; `text_deleted`, que o anúncio passou dos 90 dias e foi apagado |
 | `POST /api/collected/{id}/recover` | Devolve a cortada às novas e conta o corte como errado (`brought_back`); 422 se ela não está cortada |
 | `POST /api/collected/{id}/recover/undo` | Desfaz essa volta: a vaga volta a ser cortada, com o motivo. Só se a volta é a última mudança dela; senão, 422 |
+| `GET /api/cut-checks/current` | A conferência da semana por terminar, sorteada no primeiro pedido: `{"id","total","answered","job"}`, com `job` como a vaga coletada; `null` quando não há o que conferir |
+| `POST /api/cut-checks/{id}/answers` | Corpo `{"found_id","right"}`; com `right` falso, a vaga volta às novas como no `recover`. Devolve a conferência; na última, `job` é `null` e vem `result` (`right`, `wrong`, `change_cuts`: 2 ou mais erros do mesmo corte). Repetida não conta de novo; 404 fora do sorteio; 422 em semana que acabou. Não tem ferramenta MCP |
 
 `problem` é `failed` quando nenhuma vaga foi lida e todas as páginas falharam, sem nenhuma leitura boa delas na busca; `few` quando leu zero, ou menos da metade da média das 7 buscas anteriores do mesmo tipo (as que falharam inteiras ficam fora da média); senão, `null`. `running` é verdadeiro na busca do hub de hoje enquanto há página no prazo para ler (a leitura das 6h e a nova tentativa das 7h): aí `problem` é `null`. Entre as duas, uma falha já aparece ([[leitura-diaria]]).
 

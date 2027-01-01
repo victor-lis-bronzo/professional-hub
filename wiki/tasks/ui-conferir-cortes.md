@@ -26,12 +26,19 @@ Especificação: [[tela-conferir-cortes]].
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `tela-conferir-cortes/T1`: Dados 40 cortes na semana, quando o usuário abre o convite, então são 10, sorteados, e não mudam se ele sair e voltar.
-- `tela-conferir-cortes/T2`: Dado que o usuário parou na 3ª, quando ele volta, então continua na 4ª.
-- `tela-conferir-cortes/T3`: Dada uma vaga boa cortada, quando o usuário toca em "Foi errado", então ela entra em Novas e conta no resultado.
-- `tela-conferir-cortes/T4`: Dados 2 erros no corte de área, quando a conferência termina, então aparece "Mudar o que é cortado".
-- `tela-conferir-cortes/T5`: Dada uma conferência terminada, quando o usuário volta a Buscas, então o convite só aparece na semana seguinte.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-conferir-cortes/T1` | internal/store/cut_checks_test.go | green | |
+| `tela-conferir-cortes/T1` | web/checks/conferir-cortes.mjs | green | |
+| `tela-conferir-cortes/T2` | internal/store/cut_checks_test.go | green | |
+| `tela-conferir-cortes/T2` | web/checks/conferir-cortes.mjs | green | |
+| `tela-conferir-cortes/T3` | internal/store/cut_checks_test.go | green | |
+| `tela-conferir-cortes/T3` | web/checks/conferir-cortes.mjs | green | |
+| `tela-conferir-cortes/T4` | internal/store/cut_checks_test.go | green | |
+| `tela-conferir-cortes/T4` | web/checks/conferir-cortes.mjs | green | |
+| `tela-conferir-cortes/T5` | internal/store/cut_checks_test.go | green | |
+| `tela-conferir-cortes/T5` | web/checks/conferir-cortes.mjs | green | |
 
 ## Arquivos previstos
 - `internal/db/migrations/` (next free number)
