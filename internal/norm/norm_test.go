@@ -177,6 +177,15 @@ func TestMesmoLugar(t *testing.T) {
 		"remota e híbrida x só remota":     {"Recife", "Recife", "Remote / Hybrid", "Remote", false},
 		"forma dita contra nada dito":      {"Recife", "Recife", "Hybrid", "", true},
 		"Franca com a UF é cidade":         {"Franca, SP", "Franca - SP", "", "", true},
+		"remota ou híbrida sem cidade":     {"Remoto ou híbrido", "Remoto ou híbrido", "", "", false},
+		"remota ou presencial sem cidade":  {"", "", "Remote / On-site", "Remote / On-site", false},
+		"remota ou híbrida na cidade":      {"Recife", "Recife", "Remote / Hybrid", "Remote / Hybrid", true},
+		"estado por extenso não é cidade":  {"Minas Gerais, Brazil", "Minas Gerais, Brazil", "On-site", "On-site", false},
+		"estado de São Paulo":              {"Estado de São Paulo", "Estado de São Paulo", "", "", false},
+		"todo o Brasil":                    {"Todo o Brasil", "Todo o Brasil", "", "", false},
+		"qualquer lugar":                   {"Qualquer lugar", "Qualquer lugar", "", "", false},
+		"não informado":                    {"Não informado", "Não informado", "", "", false},
+		"Brasil e Paraguai":                {"Brasil, Paraguai", "Paraguai", "Remote", "Remote", false},
 		"remotas em português e em inglês": {"Teletrabalho - Brasil", "Fully Remote", "", "Remote", false},
 	} {
 		if got := SamePlace(PlaceOf(tc.a, tc.modeA), PlaceOf(tc.b, tc.modeB)); got != tc.same {

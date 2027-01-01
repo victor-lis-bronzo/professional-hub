@@ -36,9 +36,16 @@ var (
 	stateOnly  = regexp.MustCompile(`(?:^| )(ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$`)
 	// palavras que, sozinhas, não dizem cidade: "Modelo híbrido", "3x por semana", "A combinar"
 	vagueWords = regexp.MustCompile(`\b(?:\d+x?|x|a|e|ou|and|or|de|da|do|em|in|por|per|modelo|modalidade|regime|formato|trabalho|work|` +
-		`model|vaga|local|localidades?|location|locations|dias?|days?|vezes|semana|week|combinar|definir|multiple|several|various|varios|varias)\b`)
+		`model|vaga|local|localidades?|location|locations|dias?|days?|vezes|semana|week|combinar|definir|multiple|several|various|varios|varias|todo|toda|o|qualquer|lugar|mundo|nao|informado|informada)\b`)
+	// estados por extenso, sem São Paulo e Rio de Janeiro, que também são cidades
+	stateName = regexp.MustCompile(`^(?:estado .*|acre|alagoas|amapa|amazonas|bahia|ceara|distrito federal|espirito santo|goias|maranhao|` +
+		`mato grosso|mato grosso do sul|minas gerais|para|paraiba|parana|pernambuco|piaui|rio grande do norte|rio grande do sul|` +
+		`rondonia|roraima|santa catarina|sergipe|tocantins)$`)
 	abroadName = regexp.MustCompile(`\b(?:` + foldedAlternatives(append([]string{"latam", "america latina", "latin america",
-		"america do sul", "south america", "americas", "europa", "europe", "emea", "apac", "anywhere", "worldwide", "global"},
+		"america do sul", "south america", "americas", "europa", "europe", "emea", "apac", "anywhere", "worldwide", "global",
+		// países que só separam aqui: a lista do corte "fora do Brasil" é a ForeignCountries
+		"paraguai", "paraguay", "bolivia", "equador", "ecuador", "venezuela", "panama", "costa rica", "guatemala", "honduras",
+		"nicaragua", "el salvador", "republica dominicana", "cuba", "porto rico", "puerto rico", "angola", "mocambique"},
 		ForeignCountries...)) + `)\b`)
 )
 
@@ -108,7 +115,8 @@ func PlaceOf(location, mode string) Place {
 	for _, c := range slices.Compact(cities) {
 		where, states = append(where, c.name), append(states, c.uf)
 		// sem acento, "França" é a cidade de Franca: com a UF, é a cidade
-		if c.name == "franca" && c.uf != "" || Text(vagueWords.ReplaceAllString(abroadName.ReplaceAllString(c.name, " "), " ")) != "" {
+		rest := Text(vagueWords.ReplaceAllString(abroadName.ReplaceAllString(c.name, " "), " "))
+		if c.name == "franca" && c.uf != "" || rest != "" && (c.uf != "" || !stateName.MatchString(c.name)) {
 			p.noPlace = false
 		}
 	}
@@ -138,7 +146,8 @@ func sameStates(a, b string) bool {
 	return true
 }
 
-// SamePlace só afirma o que dá para saber: sem cidade, só duas remotas são do mesmo lugar.
+// SamePlace só afirma o que dá para saber: sem cidade, só duas vagas apenas remotas são do
+// mesmo lugar.
 // Remota e não remota, formas de trabalho diferentes (mesmo que ditas só no texto), UFs
 // diferentes e o Brasil citado em um só ao lado de outro país separam.
 func SamePlace(a, b Place) bool {
@@ -151,7 +160,7 @@ func SamePlace(a, b Place) bool {
 		return false
 	case a.abroad && a.brazil != b.brazil:
 		return false
-	case remote:
+	case remote && x|y == modeRemote: // remota que também é híbrida ou presencial pede a cidade
 		return true
 	}
 	return a.where != "" && !a.noPlace

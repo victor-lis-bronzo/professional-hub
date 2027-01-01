@@ -171,6 +171,8 @@ func TestRepetidaComQuemENaDuvida(t *testing.T) {
 		"remoto e presencial, só no texto":      {first(junior, "São Paulo, Brazil", "", textRemote), second(junior, "São Paulo, Brazil", "", textOffice), false},
 		"híbrido e presencial, só no texto":     {first(junior, "Recife", "", textHybrid), second(junior, "Recife", "", textOffice), false},
 		"a mesma forma no texto e no campo":     {first(junior, "Recife", "", textOffice), second(junior, "Recife", "On-site", fits), true},
+		"o campo diz duas formas e o outro uma": {first(junior, "Recife", "Hybrid / On-site", fits), second(junior, "Recife", "Hybrid", fits), false},
+		"o campo diz as mesmas duas formas":     {first(junior, "Recife", "Hybrid / On-site", fits), second(junior, "Recife", "On-site / Hybrid", fits), true},
 		"C++ não é C#":                          {first(junior+" C++", "Recife", "", fits), second(junior+" C#", "Recife", "", fits), false},
 		"textos diferentes":                     {first(junior, "Recife", "", fits+" Time de pagamentos."), second(junior, "Recife, PE", "", fits+" Time de dados."), true},
 	} {

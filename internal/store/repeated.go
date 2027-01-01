@@ -18,8 +18,9 @@ type listing struct {
 type listings map[string][]*listing
 
 // vacancyPlace lê o lugar de uma vaga. A forma de trabalho da ficha que vem de um campo ou
-// do título vale; a dita só no texto não afirma nada, mas separa de outra forma.
-func vacancyPlace(location, facts string) norm.Place {
+// do título vale; a dita só no texto não afirma nada, mas separa de outra forma. O mesmo vale
+// para o campo que se contradiz, como "Hybrid / On-site", e deixa a ficha vazia.
+func vacancyPlace(location, facts, posting string) norm.Place {
 	var f struct {
 		WorkMode struct{ Value, Origin string } `json:"work_mode"`
 	}
@@ -29,6 +30,15 @@ func vacancyPlace(location, facts string) norm.Place {
 	if f.WorkMode.Origin == "texto" {
 		return norm.PlaceOf(location, "").Said(f.WorkMode.Value)
 	}
+	if f.WorkMode.Value == "" {
+		var seen struct {
+			WorkMode string `json:"work_mode"`
+		}
+		if json.Unmarshal([]byte(posting), &seen) != nil {
+			seen.WorkMode = "" // vaga sem os campos guardados
+		}
+		return norm.PlaceOf(location, "").Said(seen.WorkMode)
+	}
 	return norm.PlaceOf(location, f.WorkMode.Value)
 }
 
@@ -37,10 +47,10 @@ func vacancyPlace(location, facts string) norm.Place {
 func (r *Repo) companyListings(ctx context.Context, q querier, src CompanySource) (listings, error) {
 	const same = `SELECT c.id FROM companies c JOIN companies s ON s.owner_id = c.owner_id AND (s.id = c.id OR s.name_key = c.name_key)
 		WHERE s.owner_id = ?1 AND s.id = ?2`
-	rows, err := q.QueryContext(ctx, `SELECT id, title, location, facts, url, 0
+	rows, err := q.QueryContext(ctx, `SELECT id, title, location, facts, posting, url, 0
 		FROM found_jobs WHERE owner_id = ?1 AND company_id IN (`+same+`)
 		UNION ALL
-		SELECT id, title, location, '', url, 1
+		SELECT id, title, location, '', '', url, 1
 		FROM jobs j WHERE owner_id = ?1 AND company_id IN (`+same+`)
 			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.url_key = j.url_key)
 			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.job_id = j.id)`,
@@ -52,11 +62,11 @@ func (r *Repo) companyListings(ctx context.Context, q querier, src CompanySource
 	out := listings{}
 	for rows.Next() {
 		var l listing
-		var title, location, facts string
-		if err := rows.Scan(&l.id, &title, &location, &facts, &l.url, &l.registered); err != nil {
+		var title, location, facts, posting string
+		if err := rows.Scan(&l.id, &title, &location, &facts, &posting, &l.url, &l.registered); err != nil {
 			return nil, err
 		}
-		l.place = vacancyPlace(location, facts)
+		l.place = vacancyPlace(location, facts, posting)
 		out.add(title, &l)
 	}
 	return out, rows.Err()
@@ -70,7 +80,7 @@ func (ls listings) add(title string, l *listing) {
 // match devolve a vaga que é a mesma de j, ou nil: título e lugar, dentro da empresa. O texto
 // não entra na comparação. A da página da empresa vale mais que a de um site de vagas.
 func (ls listings) match(j CollectedJob) (found *listing) {
-	place := vacancyPlace(j.Location, j.Facts)
+	place := vacancyPlace(j.Location, j.Facts, j.Posting)
 	for _, l := range ls[norm.SameTitleKey(j.Title)] {
 		if !norm.SamePlace(place, l.place) {
 			continue
