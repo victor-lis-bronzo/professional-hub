@@ -128,7 +128,9 @@ func run(ctx context.Context, dir, bin string, args ...string) ([]byte, error) {
 	// sem o prlimit (util-linux) roda sem o teto de memória
 	name := filepath.Base(bin)
 	if limit, err := exec.LookPath("prlimit"); err == nil {
-		args = append([]string{"--as=" + strconv.Itoa(maxMemory), bin}, args...)
+		// --core=1: estourar o teto faz o Typst abortar. Com 1 o kernel não chama o coletor
+		// de crash: nada de core (com dados do currículo) nem aviso de programa quebrado
+		args = append([]string{"--as=" + strconv.Itoa(maxMemory), "--core=1", bin}, args...)
 		bin = limit
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
