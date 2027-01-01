@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { call, type CutJob, type CutKind, type Search, type SearchItem } from './api'
+import { call, type CutCheck, type CutJob, type CutKind, type Search, type SearchItem } from './api'
 import { contractText } from './FactSheet'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
 import { holdScreen } from './SourceDialog'
@@ -7,6 +7,7 @@ import { DetailBar, Failure, Icon, LoadFailure, capital, day, dayMonth, daysAgo,
 
 // "Mais › Buscas" (tela-buscas): o que foi lido, o que ficou e por que o resto saiu.
 const SECTION = 'buscas'
+const CHECK = 'conferir' // o endereço da conferência (#/buscas/conferir), no lugar do id de uma busca
 
 // Os cortes, na ordem em que o hub os aplica.
 const CUTS: [CutKind, string][] = [['area', 'de outra área'], ['nivel', 'de nível que você não quer'], ['contrato', 'com contrato que você não quer'], ['lugar', 'longe demais']]
@@ -232,6 +233,130 @@ function CutRows({ jobs, mine, errors, onAct }: { jobs: CutJob[]; mine: Set<stri
   )
 }
 
+// O corte como a conferência o chama.
+const cutNames: Record<CutKind, string> = { area: 'outra área', nivel: 'outro nível', contrato: 'outro contrato', lugar: 'longe demais' }
+
+// A conferência da semana, para o convite e para a tela. `on`: a tela dela está aberta; entrar
+// e sair dela lê o hub de novo.
+function useCutCheck(on: boolean) {
+  const [check, setCheck] = useState<CutCheck | null>() // undefined: carregando
+  const [loadError, setLoadError] = useState<Error | null>(null)
+  const [failed, setFailed] = useState({ job: '', text: '' }) // a falha é da vaga em que aconteceu
+  const round = useRef(0) // só a resposta mais nova vale
+  const sending = useRef(false)
+  const load = useCallback(() => {
+    const mine = ++round.current
+    call<CutCheck | null>('GET', '/cut-checks/current').then((c) => { if (mine === round.current) { setCheck(c); setLoadError(null) } })
+      .catch((e: Error) => { if (mine === round.current) setLoadError(e) })
+  }, [])
+  useEffect(() => { setFailed({ job: '', text: '' }); load() }, [on, load])
+
+  // A resposta leva o id da vaga: repetida ou atrasada, o hub não conta de novo nem pula outra.
+  async function answer(right: boolean) {
+    const job = check?.job?.id
+    if (!check || !job || sending.current) return
+    sending.current = true
+    setFailed({ job, text: '' })
+    try {
+      const next = await call<CutCheck>('POST', `/cut-checks/${check.id}/answers`, { found_id: job, right })
+      round.current++ // uma leitura pedida antes da resposta não vale mais
+      setCheck(next)
+    } catch (e) {
+      const status = (e as { status?: number }).status
+      // a semana acabou ou a conferência não existe mais: mostra a de agora
+      if (status === 404 || status === 422) load()
+      else setFailed({ job, text: (e as Error).message })
+    } finally { sending.current = false }
+  }
+  return { check, loadError, error: failed.job === check?.job?.id ? failed.text : '', load, answer }
+}
+
+// Uma vaga cortada por vez, com "Foi errado" e "Foi certo"; no fim, o resultado.
+function CutCheckPage({ state, onBack }: { state: ReturnType<typeof useCutCheck>; onBack: () => void }) {
+  const { check, loadError, error, load, answer } = state
+  const compact = useCompact()
+  const [ad, setAd] = useState('') // a vaga com o texto do anúncio aberto
+  const job = check?.job
+  const result = check?.result
+  const shown = job?.id ?? (result ? 'fim' : '')
+  const last = useRef('')
+  useLayoutEffect(() => {
+    if (!shown) return
+    // a próxima vaga aparece no mesmo lugar: por um tempo, o segundo toque ou Enter não responde
+    holdScreen()
+    // depois de uma resposta, o foco vai para o título novo
+    if (last.current && last.current !== shown) {
+      if (compact) window.scrollTo(0, 0)
+      document.querySelector<HTMLElement>('.read h1')?.focus()
+    }
+    last.current = shown
+  }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const retry = () => {
+    holdScreen()
+    const target = document.querySelector<HTMLElement>('.read .scroll')
+    if (target) { target.tabIndex = -1; target.focus() }
+    load()
+  }
+  if (!job && !result) {
+    return (
+      <div className="scroll">
+        <DetailBar onBack={onBack} items={[]} />
+        {loadError ? <LoadFailure error={loadError} onRetry={retry} />
+          : <p className="placeholder">{check === undefined ? 'Carregando…' : 'Não há vagas para conferir agora.'}</p>}
+      </div>
+    )
+  }
+  if (!job) {
+    return (
+      <article className="scroll">
+        <DetailBar onBack={onBack} items={[]} />
+        <header className="title"><h1 tabIndex={-1}>Pronto. {plural(result!.right, 'certo', 'certos')}, {plural(result!.wrong, 'errado', 'errados')}</h1></header>
+        {result!.change_cuts && <div><a className="btn" href="#/criterio" onClick={leave}>Mudar o que é cortado</a></div>}
+      </article>
+    )
+  }
+  const position = `${check!.answered + 1} de ${check!.total}`
+  const f = job.facts ?? {}
+  const facts = [
+    ['Empresa', job.company_name],
+    ['Modalidade', job.work_mode && modes[job.work_mode]],
+    ['Contrato', f.contract && contractText(f.contract.value)],
+    ['Nível', f.level && capital(f.level.value)],
+  ].filter(([, value]) => value)
+  const asks = job.summary?.asks ?? []
+  const reason = (job.reason ?? '').replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => `“${a ?? b}”`)
+  return (<>
+    <article className="scroll" key={job.id}>
+      <DetailBar onBack={onBack} position={position} items={[]} />
+      <header className="title">
+        <p className="check-pos">{position}</p>
+        <p>Este corte foi certo?</p>
+        <h1 tabIndex={-1}>{job.title}</h1>
+      </header>
+      <div className="note"><div><b>Cortada por: {cutNames[job.cut_kind]}</b>{reason && <p>{reason}.</p>}</div></div>
+      <section><dl className="facts2">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
+      {asks.length > 0 && (
+        <section className="pair"><div>
+          <h2>O que a vaga pede</h2>
+          <ul className="ticks">{asks.map((a) => <li key={a}><span className="dot" /><div>{a}</div></li>)}</ul>
+        </div></section>
+      )}
+      <section className="adtext">
+        {job.description
+          ? <button className="ghost flush" aria-expanded={ad === job.id} onClick={() => setAd(ad === job.id ? '' : job.id)}><Icon name="next" size={18} />Ver o texto do anúncio</button>
+          : <p className="help">Sem o texto do anúncio. <a href={job.url} target="_blank" rel="noreferrer noopener">Abrir o anúncio</a></p>}
+        {ad === job.id && <p className="long">{job.description}</p>}
+      </section>
+    </article>
+    <div className="bar">
+      <Failure text={error} />
+      <button className="btn" onClick={() => answer(false)}>Foi errado</button>
+      <button className="btn dark" onClick={() => answer(true)}>Foi certo</button>
+    </div>
+  </>)
+}
+
 export default function SearchesPage({ focusId, kind }: { focusId?: string; kind?: string }) {
   const compact = useCompact()
   const [items, setItems] = useState<SearchItem[] | null>(null)
@@ -251,6 +376,8 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   const rowFocus = useRef('')
   const openId = useRef(focusId)
   useLayoutEffect(() => { openId.current = focusId })
+  const checking = focusId === CHECK
+  const cutCheck = useCutCheck(checking)
 
   const loadCut = useCallback((id: string, cut: CutKind) => {
     call<{ items: CutJob[] }>('GET', `/searches/${id}/cuts/${cut}`).then((r) => { if (openId.current === id) setLists((l) => ({ ...l, [cut]: r.items })) })
@@ -269,7 +396,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     setLists({})
     setListsFailed({})
     setErrors({})
-    if (!focusId) return
+    if (!focusId || focusId === CHECK) return
     let live = true
     call<Search>('GET', `/searches/${focusId}`).then((s) => {
       if (!live) return
@@ -323,7 +450,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
 
   const back = () => { holdScreen(); closeItem(kind ? `${SECTION}/${focusId}` : SECTION) }
   const pick = (id: string) => {
-    if (compact) holdScreen()
+    if (compact || id === CHECK) holdScreen()
     if (id === focusId && kind) closeItem(`${SECTION}/${id}`)
     else openItem(SECTION, id, focusId)
   }
@@ -423,6 +550,15 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
         </header>
         <LoadFailure error={listError} onRetry={retryList} />
         {!ready && !listError && <p className="empty">Carregando…</p>}
+        {cutCheck.check?.job && (
+          <div className="note invite" data-invite>
+            <div>
+              <b>Confira {plural(cutCheck.check.total, 'vaga cortada', 'vagas cortadas')}</b>
+              <p>Uma vez por semana, para o hub não jogar fora vaga boa. Leva 2 minutos.</p>
+            </div>
+            <button className="btn" data-row={CHECK} aria-current={checking || undefined} onClick={() => pick(CHECK)}>Conferir</button>
+          </div>
+        )}
         {ready && items.length === 0 && <p className="empty">Nenhuma busca ainda. A primeira aparece depois que o hub ler uma página ou você pedir ao Claude.</p>}
         {recent.length > 0 && (
           <section className="group">
@@ -444,7 +580,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
       </section>
 
       <div className="read">
-        {open ? (
+        {checking ? <CutCheckPage state={cutCheck} onBack={back} /> : open ? (
           <article className="scroll" key={`${open.id}/${kind ?? ''}`}>
             <DetailBar onBack={back} position={dayName(open.started_at)} items={[]} />
             {!kind ? (byClaude(open) ? <ClaudeSearch search={open} /> : <HubSearch search={open} lists={lists} onCut={openCut} />)
