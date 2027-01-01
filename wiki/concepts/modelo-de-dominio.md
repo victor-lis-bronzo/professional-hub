@@ -57,7 +57,7 @@ Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fi
 | Estado | Significado | Quem muda |
 |---|---|---|
 | `nova` | Espera a avaliação do agente | coletor; usuário, ao recuperar ou ao aplicar as escolhas às já lidas |
-| `filtrada` | O anúncio contraria um critério; guarda o motivo. A nova que o agente avalia abaixo do mínimo não vem para cá: com compatibilidade 7 ou mais passa a `reavaliar_empresa`; senão, continua `nova` com `unfit_at` (aparece como `acha_que_nao_serve`) | coletor; usuário, ao aplicar as escolhas às já lidas |
+| `filtrada` | O anúncio contraria um critério; guarda o motivo. A nova que o agente avalia abaixo do mínimo não vem para cá: com compatibilidade 7 ou mais passa a `reavaliar_empresa`; senão, continua `nova` com `unfit_at` (aparece como `acha_que_nao_serve`) | coletor; usuário, ao aplicar as escolhas às já lidas ou ao desfazer uma recuperação |
 | `reavaliar_empresa` | Barrada só pela nota da empresa | agente, ao registrar |
 | `virou_vaga` | Já está em `jobs`. Com `found_via = coletor`, salvo quando o agente a registrou pelo endereço, com outra origem | agente, ao registrar; usuário, ao liberar em Decidir |
 | `dispensada` | Encerrada antes de virar vaga. A encerrada em Novas volta a `nova` quando o usuário quiser; a descartada abaixo do mínimo (tem nota de compatibilidade) só volta para aquele grupo, em Decidir | usuário (as dispensadas pelo agente antes da migração 0036 continuam assim) |

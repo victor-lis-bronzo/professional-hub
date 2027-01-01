@@ -25,11 +25,13 @@ Especificação: [[tela-cortadas]].
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `tela-cortadas/T1`: Dados 11 cortadas pelo nível, quando o usuário abre o corte, então cada linha traz a palavra do título que cortou.
-- `tela-cortadas/T2`: Dada uma cortada, quando o usuário a traz de volta, então ela entra em Novas e a linha mostra "Desfazer".
-- `tela-cortadas/T3`: Dada uma vaga trazida de volta, quando o hub lê a página de novo, então ela continua em Novas.
-- `tela-cortadas/T4`: Dada uma cortada há mais de 90 dias, quando o usuário a abre, então o motivo e o link continuam, e o texto diz que foi apagado.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-cortadas/T1` | web/checks/buscas.mjs | green | |
+| `tela-cortadas/T2` | web/checks/buscas.mjs | green | |
+| `tela-cortadas/T3` | internal/store/searches_test.go | green | |
+| `tela-cortadas/T4` | web/checks/buscas.mjs | green | |
 
 ## Arquivos previstos
 - `web/src/Searches.tsx`

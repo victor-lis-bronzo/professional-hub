@@ -1,4 +1,5 @@
-// "Mais › Buscas" (tela-buscas, #221): a lista, o caminho de cada busca e o que não foi lido.
+// "Mais › Buscas" (tela-buscas, #221, e tela-cortadas, #222): a lista, o caminho de cada busca, o que
+// não foi lido e as vagas de um corte, com "Trazer de volta" e "Desfazer".
 // A API falsa responde com os campos do hub. Dados inventados: Empresa Aurora, example.com.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
@@ -36,10 +37,14 @@ const words = { area: ['Vendas', 'Financeiro', 'Atendimento'], nivel: ['Sênior'
 const whats = { area: 'área', nivel: 'nível', contrato: 'contrato', lugar: 'lugar' }
 const cutList = (id, kind) => Array.from({ length: searches[id].cuts[kind] }, (_, i) => {
   const word = words[kind][i % words[kind].length]
-  return { id: `${kind}-${i}`, company_name: 'Empresa Aurora', title: `Vaga ${word} ${i + 1}`, url: `https://example.com/${kind}/${i}`, reason: `O título diz '${word}', ${whats[kind]} que você não marcou`, brought_back: false }
+  const key = `${kind}-${i}`
+  const state = states[key] ?? 'filtrada'
+  return { id: key, company_name: 'Empresa Aurora', title: `Vaga ${word} ${i + 1}`, url: `https://example.com/${kind}/${i}`, reason: `O título diz '${word}', ${whats[kind]} que você não marcou`,
+    brought_back: state === 'nova', state, facts: { contract: { value: 'clt' } }, work_mode: 'remoto', ...(i === 1 && kind === 'nivel' && { text_deleted: true }), ...(state === 'virou_vaga' && { job_id: 'j1' }) }
 })
 
 let listFail = false, itemFail = false, slow = 0, empty = false
+let states = {}, calls = [], slowPost = 0, refuse = false, cutFail = false
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/searches') {
@@ -49,12 +54,27 @@ async function api(req, url, send) {
     const rows = [main, claude, sweep, few, failed, running]
     return url.searchParams.get('before') === 'b2' ? send(200, { items: [oldest], next: null }) : send(200, { items: rows, next: 'b2' })
   }
+  const [, found, undo] = path.match(/^\/collected\/([\w-]+)\/recover(\/undo)?$/) ?? []
+  if (found) {
+    calls.push(`${req.method} ${path}`)
+    await sleep(slowPost)
+    if (refuse) return send(500, { error: 'o hub não conseguiu gravar' })
+    const from = states[found] ?? 'filtrada'
+    // como o hub: só a cortada volta, e só a própria volta se desfaz
+    if (from !== (undo ? 'nova' : 'filtrada')) return send(422, { error: 'a vaga mudou' })
+    states[found] = undo ? 'filtrada' : 'nova'
+    return send(200, { id: found, state: states[found] })
+  }
   const [, id, kind] = path.match(/^\/searches\/(\w+)(?:\/cuts\/(\w+))?$/) ?? []
   if (id) {
     await sleep(slow)
     if (itemFail) return send(500, { error: 'falhou' })
     if (!searches[id]) return send(404, { error: 'não encontrado' })
-    return send(200, kind ? { items: cutList(id, kind) } : searches[id])
+    if (kind) return cutFail ? send(500, { error: 'falhou' }) : send(200, { items: cutList(id, kind) })
+    // a trazida de volta é contada à parte, por corte
+    const back = {}
+    for (const k of Object.keys(none)) { const n = cutList(id, k).filter((j) => j.brought_back).length; if (n) back[k] = n }
+    return send(200, { ...searches[id], brought_back: back })
   }
   if (path === '/watchlist') return send(200, { companies: [], totals: {} })
   if (path === '/companies') return send(200, { companies: [] })
@@ -80,7 +100,7 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   const banned = /\b(fontes?|watchlist|adaptador|plataforma|coletor|coletada|filtrada|lote|funil|triagem|ficha|cobertura|prioridade|foco|reconhecer|lacunas?|MCP|Groq|token)\b|verificada pelo agente/i
   const clean = async () => !banned.test(await run(`document.body.innerText`))
   const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'busca' : a.dataset.row ?? a.outerHTML.slice(0, 80) })()`)
-  const center = (element) => run(`(() => { const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  const center = (element) => run(`(() => { (${element}).scrollIntoView({ block: 'center' }); const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
   const tapAt = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
   const settled = () => sleep(650)
   const el = (selector) => `document.querySelector('${selector}')`
@@ -194,6 +214,112 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   await sleep(100)
   await enter()
   check(await focus() === 'busca' && await run(`location.hash`) === '#/buscas/b6', '390: Enter abre a busca, e o segundo não faz nada', await focus())
+
+  // as vagas de um corte (tela-cortadas)
+  const rows = () => all('.cutrows li')
+  const act = (id) => `document.querySelector('[data-act="${id}"]')`
+  const onAct = () => run(`document.activeElement?.dataset.act ?? document.activeElement?.tagName`)
+  const twice = async (element) => { const at = await center(element); await tapAt(at); await sleep(80); await tapAt(at); await sleep(100) }
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await size(width, height)
+    const tag = `${width}x${height}`
+    const wide = width > 1000
+    states = {}; calls = []
+    await open('#/buscas/b7')
+    await until(`document.querySelector('[data-cut="nivel"] small')`)
+    await settled()
+    await tapAt(await center(el('[data-cut="nivel"]')))
+    await title('11 de nível que você não quer')
+    await until(`document.querySelectorAll('.cutrows li').length === 4`)
+    await shot(`Cortadas-${width}`)
+    check(await run(`location.hash`) === '#/buscas/b7/nivel' && await focus() === 'busca' && await read('.read .title > p') === 'Busca de hoje, 6h10'
+      && (await read('.read')).includes('Saíram porque o título pede um nível que você não marcou em Critérios.'), `${tag}: o corte abre com o título e a regra que cortou`, await read('.read'))
+    await settled()
+    await tapAt(await center(`[...document.querySelectorAll('.read button')].find((b) => b.innerText === 'Mostrar as outras 7')`))
+    await until(`document.querySelectorAll('.cutrows li').length === 11`)
+    const eleven = await rows()
+    check(eleven.every((r, i) => r.includes(`O título diz “${words.nivel[i % 3]}”`) && r.includes('Empresa Aurora. Remoto, CLT') && r.includes(`Vaga ${words.nivel[i % 3]} ${i + 1}`))
+      && await onAct() === 'nivel-4', `tela-cortadas/T1 ${tag}: cada uma das 11 linhas traz a palavra do título que cortou`, `${JSON.stringify(eleven)} ${await onAct()}`)
+    // T4
+    check(eleven[1].includes('O título diz “Especialista”') && eleven[1].includes('O texto não está mais guardado') && await run(`document.querySelectorAll('.cutrows li')[1].querySelector('a').href`) === 'https://example.com/nivel/1'
+      && eleven.filter((r) => r.includes('não está mais guardado')).length === 1,
+    `tela-cortadas/T4 ${tag}: a cortada há mais de 90 dias mantém o motivo e o link, e diz que o texto foi apagado`, eleven[1])
+    check(await fits() && await clean(), `${tag}: o corte não vaza para o lado nem usa palavra proibida`)
+
+    // T2, com o segundo toque no mesmo ponto
+    await settled()
+    await twice(act('nivel-0'))
+    await until(`document.querySelector('.cutrows li').innerText.includes('Desfazer')`)
+    await sleep(100)
+    const back = (await rows())[0]
+    check(calls.join() === 'POST /collected/nivel-0/recover' && back === 'Vaga Sênior 1 Está em Novas. O hub anotou que este corte foi errado. Desfazer' && await onAct() === 'nivel-0',
+      `tela-cortadas/T2 BR-042 ${tag}: a vaga entra em Novas, a linha fica no lugar com "Desfazer", e o segundo toque não a desfaz`, `${calls} | ${back} | ${await onAct()}`)
+    await shot(`Cortadas-volta-${width}`)
+    // o segundo Enter também não
+    await settled()
+    await enter(); await sleep(80); await enter()
+    await until(`document.querySelector('.cutrows li').innerText.includes('Trazer de volta')`)
+    await sleep(200)
+    check(calls.join() === 'POST /collected/nivel-0/recover,POST /collected/nivel-0/recover/undo' && await onAct() === 'nivel-0', `${tag}: "Desfazer" devolve ao corte uma vez só, com o foco no botão`, `${calls} | ${await onAct()}`)
+    // a busca conta a trazida de volta
+    await settled()
+    await enter()
+    await until(`document.querySelector('.cutrows li').innerText.includes('Desfazer')`)
+    await settled()
+    if (wide) await run(`document.querySelector('[data-row="b7"]').click()`)
+    else await tapAt(await center(el('.read .back')))
+    await title('12 vagas ficaram, de 142')
+    await until(`document.querySelector('[data-cut="nivel"]')?.innerText.includes('1 trazida de volta')`)
+    await sleep(100)
+    check((await read('[data-cut="nivel"]')).startsWith('−11 ') && (wide || await run(`document.activeElement?.dataset.cut`) === 'nivel') && await focus() !== 'body',
+      `${tag}: o número do corte não muda, a linha diz "1 trazida de volta" e o foco volta a ela`, `${await read('[data-cut="nivel"]')} | ${await focus()}`)
+    // a volta continua desfazível enquanto a tela está aberta
+    await settled()
+    await tapAt(await center(el('[data-cut="nivel"]')))
+    await until(`document.querySelector('.cutrows li')?.innerText.includes('Desfazer')`)
+
+    // falha: a mensagem fica à vista, e o foco não cai
+    await settled()
+    await tapAt(await center(`[...document.querySelectorAll('.read button')].find((b) => b.innerText === 'Mostrar as outras 7')`))
+    await until(`document.querySelectorAll('.cutrows li').length === 11`)
+    refuse = true
+    await run(`${act('nivel-10')}.scrollIntoView({ block: 'end' })`)
+    await settled()
+    await tapAt(await center(act('nivel-10')))
+    await until(`document.querySelector('.cutrows .alert')`)
+    await sleep(100)
+    check(await run(`(() => { const r = document.querySelector('.cutrows .alert').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 })()`) && await onAct() === 'nivel-10',
+      `${tag}: a falha aparece dentro da janela, na linha`, await onAct() + ' ' + await run(`JSON.stringify([document.querySelector('.cutrows .alert').getBoundingClientRect(), innerHeight, document.querySelector('.read .scroll').scrollTop, scrollY])`))
+    refuse = false
+    // mudou em outra aba: o hub recusa, e a linha passa a dizer como a vaga está
+    states['nivel-2'] = 'virou_vaga'
+    await run(`${act('nivel-2')}.focus()`)
+    await settled()
+    await enter()
+    await until(`document.querySelectorAll('.cutrows li')[2].innerText.includes('Já virou vaga')`)
+    await sleep(100)
+    check(!(await rows())[2].includes('Trazer de volta') && await focus() !== 'body', `${tag}: a que virou vaga não oferece o que o hub recusa, e o foco não cai`, `${(await rows())[2]} | ${await focus()}`)
+  }
+
+  // ao reabrir a tela não há mais "Desfazer", e a situação de cada uma aparece
+  states = { 'nivel-0': 'nova', 'nivel-1': 'dispensada', 'nivel-2': 'acha_que_nao_serve' }
+  await size(390, 844)
+  await open('#/buscas/b7/nivel')
+  await until(`document.querySelectorAll('.cutrows li').length === 4`)
+  const later = await rows()
+  check(later[0].includes('Está em Novas') && later[1].includes('Você disse que não serve') && later[2].includes('O Claude acha que não serve') && !later.join().includes('Desfazer'),
+    'depois de reabrir a tela, a linha diz onde a vaga está, sem "Desfazer"', JSON.stringify(later))
+  cutFail = true
+  await open('#/buscas/b7/nivel')
+  await until(`document.querySelector('.read .alert')`)
+  cutFail = false
+  await tapAt(await center(el('.read .alert button')))
+  await until(`document.querySelectorAll('.cutrows li').length === 4`)
+  await sleep(100)
+  check(await focus() === 'busca', '"Tentar de novo" do corte deixa o foco no título', await focus())
+  await open('#/buscas/b7/vista')
+  await until(`document.querySelector('.read .alert')`)
+  check(await read('.read .alert') === 'Este item não existe mais.', 'corte que não existe', await read('.read'))
 
   // de Mais para Buscas, e de volta
   await open('#/mais')

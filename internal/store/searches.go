@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -84,6 +85,11 @@ type CutJob struct {
 	URL         string `json:"url"`
 	Reason      string `json:"reason"`
 	BroughtBack bool   `json:"brought_back"`
+	// State é a situação da vaga agora, que pode ter mudado desde o corte.
+	State       string          `json:"state"`
+	JobID       string          `json:"job_id,omitempty"`
+	Facts       json.RawMessage `json:"facts,omitempty"`
+	TextDeleted bool            `json:"text_deleted,omitempty"` // passou do prazo de guardar o anúncio
 }
 
 // pageReading é o que uma leitura de uma página acrescenta à busca do dia.
@@ -339,20 +345,25 @@ func (r *Repo) ListSearchCuts(ctx context.Context, id, kind string) (out []CutJo
 		default:
 			return fmt.Errorf("%w: corte %q", ErrNotFound, kind)
 		}
-		rows, e := q.QueryContext(ctx, `SELECT j.found_id, c.name, j.title, j.url, j.reason, j.brought_back_at <> ''
+		cut := r.s.now().UTC().Add(-cutTextRetention).Format("2006-01-02T15:04:05.000Z")
+		rows, e := q.QueryContext(ctx, `SELECT j.found_id, c.name, j.title, j.url, j.reason, j.brought_back_at <> '',
+				`+foundState+`, COALESCE(f.job_id, ''), f.facts,
+				f.description = '' AND COALESCE(NULLIF(f.cut_at, ''), f.created_at) < ?
 			FROM search_jobs j
 			JOIN found_jobs f ON f.owner_id = j.owner_id AND f.id = j.found_id
 			JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
-			WHERE j.owner_id = ? AND j.search_id = ? AND j.cut_kind = ? ORDER BY j.found_id`, r.owner, id, kind)
+			WHERE j.owner_id = ? AND j.search_id = ? AND j.cut_kind = ? ORDER BY j.found_id`, cut, r.owner, id, kind)
 		if e != nil {
 			return e
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var j CutJob
-			if e := rows.Scan(&j.ID, &j.CompanyName, &j.Title, &j.URL, &j.Reason, &j.BroughtBack); e != nil {
+			var facts string
+			if e := rows.Scan(&j.ID, &j.CompanyName, &j.Title, &j.URL, &j.Reason, &j.BroughtBack, &j.State, &j.JobID, &facts, &j.TextDeleted); e != nil {
 				return e
 			}
+			j.Facts = json.RawMessage(facts)
 			out = append(out, j)
 		}
 		return rows.Err()

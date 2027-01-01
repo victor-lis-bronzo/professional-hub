@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário vê o que saiu por um motivo e traz de volta o que quiser.
 
-Ainda não construído: peça 3.10 do [[plano-da-busca]].
+Construída na peça 3.10 do [[plano-da-busca]] (`web/src/Searches.tsx`, issue #222).
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -32,6 +32,15 @@ Regras completas da área: [buscas](../../docs/design/busca/regras/buscas.md). P
 | Linha | título, empresa e o motivo com a palavra: `O título diz "Sênior"` |
 | Botão | `Trazer de volta`; depois, `Está em Novas` e `Desfazer` na mesma linha |
 | Texto apagado | `O texto não está mais guardado`, com o link do anúncio |
+
+## Como está na tela
+- **Caminho:** cada linha de corte em [[tela-buscas]] abre as vagas dele, no endereço `#/buscas/ID/CORTE`. A lista de buscas continua à esquerda no computador.
+- **Título:** a contagem e o corte, como nas imagens: `11 de nível que você não quer`. Embaixo, a regra que cortou.
+- **Linhas:** as 4 primeiras; "Mostrar as outras N" abre o resto. O motivo aparece como `O título diz “Sênior”`.
+- **Trazer de volta:** a linha fica no lugar com "Está em Novas. O hub anotou que este corte foi errado." e "Desfazer". A busca passa a dizer "1 trazida de volta" no corte, sem mudar o número cortado.
+- **Desfazer:** só enquanto a tela está aberta, e só desfaz a própria volta ([[br-042-vaga-filtrada-pode-ser-recuperada]]). Depois de interesse, "Não serve", nota do Claude ou outra mudança, o hub recusa e a linha mostra como a vaga está.
+- **Reaberta:** a que não está mais cortada diz onde está, sem botão.
+- **Cortes fora de uma busca:** os feitos ao mudar os Critérios, e os anteriores ao registro das buscas, voltam pelo grupo "Cortadas" de [[tela-novas]].
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

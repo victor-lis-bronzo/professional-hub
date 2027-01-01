@@ -591,3 +591,166 @@ func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 	}
 	purge(at(1, 6, 0).AddDate(1, 0, 0), 0)
 }
+
+// cortada lê uma página com uma vaga de nível que o usuário não quer e devolve a busca e a vaga.
+func (h *searchHub) cortada() (search string, job store.CutJob) {
+	h.t.Helper()
+	h.page("aurora")
+	h.b.jobs["aurora"] = postings(0, 1, "Desenvolvedor Sênior", fits)
+	h.read(at(30, 6, 0))
+	search = h.latest().ID
+	return search, h.cut(search, "nivel")[0]
+}
+
+func TestTrazerDeVoltaEDesfazer(t *testing.T) {
+	marks := func(h *searchHub, id string) (found, inSearch bool) {
+		h.t.Helper()
+		if err := h.db.QueryRow(`SELECT f.brought_back_at <> '', s.brought_back_at <> '' FROM found_jobs f
+			JOIN search_jobs s ON s.owner_id = f.owner_id AND s.found_id = f.id WHERE f.id = ?`, id).Scan(&found, &inSearch); err != nil {
+			h.t.Fatal(err)
+		}
+		return
+	}
+
+	t.Run("tela-cortadas/T3 a trazida de volta continua em Novas quando o hub lê a página de novo", func(t *testing.T) {
+		h := newSearchHub(t)
+		_, j := h.cortada()
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+		h.read(at(31, 6, 0))
+		got, err := h.GetCollected(t.Context(), j.ID)
+		if err != nil || got.State != store.FoundNew || got.Reason != "" {
+			t.Errorf("%+v %v", got, err)
+		}
+		if s := h.latest(); s.Seen != 1 || s.Cuts["nivel"] != 0 {
+			t.Errorf("segunda leitura: %+v", s)
+		}
+	})
+
+	t.Run("desfazer devolve ao corte, com o motivo, e apaga a marca de corte errado", func(t *testing.T) {
+		h := newSearchHub(t)
+		search, j := h.cortada()
+		before, err := h.GetCollected(t.Context(), j.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+		if found, inSearch := marks(h, j.ID); !found || !inSearch {
+			t.Errorf("depois de trazer: %v %v", found, inSearch)
+		}
+		if c := h.cut(search, "nivel")[0]; c.State != store.FoundNew || !c.BroughtBack {
+			t.Errorf("na lista do corte: %+v", c)
+		}
+		got, err := h.UndoRecoverCollected(t.Context(), j.ID)
+		if err != nil || got.State != store.FoundFiltered || got.Reason != before.Reason || got.Reason == "" || got.CutKind != "nivel" {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if found, inSearch := marks(h, j.ID); found || inSearch {
+			t.Errorf("depois de desfazer: %v %v", found, inSearch)
+		}
+		if s := mustSearch(t, h.Repo, search); len(s.BroughtBack) != 0 || s.Cuts["nivel"] != 1 {
+			t.Errorf("busca: %+v", s)
+		}
+		if _, err := h.UndoRecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrTransition) {
+			t.Errorf("repetido: %v", err)
+		}
+		// e dá para trazer outra vez
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("desfazer não apaga outra escolha", func(t *testing.T) {
+		for name, change := range map[string]func(h *searchHub, id string) error{
+			"nunca foi trazida": nil,
+			"interesse": func(h *searchHub, id string) error {
+				_, err := h.MarkCollectedInterest(t.Context(), id)
+				return err
+			},
+			"interesse tirado": func(h *searchHub, id string) error {
+				if _, err := h.MarkCollectedInterest(t.Context(), id); err != nil {
+					return err
+				}
+				_, err := h.ReopenCollected(t.Context(), id)
+				return err
+			},
+			"não serve": func(h *searchHub, id string) error {
+				_, err := h.DismissCollectedMine(t.Context(), id)
+				return err
+			},
+			"não serve desfeito": func(h *searchHub, id string) error {
+				if _, err := h.DismissCollectedMine(t.Context(), id); err != nil {
+					return err
+				}
+				_, err := h.UndoCollected(t.Context(), id)
+				return err
+			},
+			"o Claude acha que não serve": func(h *searchHub, id string) error {
+				_, err := h.SuggestUnfit(t.Context(), id, "Pede inglês fluente.")
+				return err
+			},
+			"nota do Claude": func(h *searchHub, id string) error {
+				_, err := h.CreateJob(t.Context(), store.JobInput{FoundID: id, Origin: store.OriginAgent})
+				return err
+			},
+			"mesmo endereço registrado como vaga": func(h *searchHub, id string) error {
+				_, err := h.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://jobs.lever.co/aurora/0", CompanyName: "Empresa aurora"})
+				return err
+			},
+		} {
+			h := newSearchHub(t)
+			_, j := h.cortada()
+			if change != nil {
+				if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+					t.Fatal(err)
+				}
+				if err := change(h, j.ID); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+			}
+			before, err := h.GetCollected(t.Context(), j.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.UndoRecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrTransition) {
+				t.Errorf("%s: %v", name, err)
+			}
+			if after, err := h.GetCollected(t.Context(), j.ID); err != nil || after.State != before.State || after.Interest != before.Interest {
+				t.Errorf("%s: mudou de %q para %q, %v", name, before.State, after.State, err)
+			}
+		}
+	})
+
+	t.Run("outro dono não traz nem desfaz", func(t *testing.T) {
+		h := newSearchHub(t)
+		_, j := h.cortada()
+		other := h.st.ForOwner("outro")
+		if _, err := other.RecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("trazer: %v", err)
+		}
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := other.UndoRecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("desfazer: %v", err)
+		}
+	})
+
+	t.Run("o corte diz a situação, a ficha e se o texto já foi apagado", func(t *testing.T) {
+		h := newSearchHub(t)
+		search, j := h.cortada()
+		if j.State != store.FoundFiltered || j.TextDeleted || !strings.Contains(string(j.Facts), "clt") && !strings.Contains(string(j.Facts), "CLT") {
+			t.Errorf("no dia: %+v %s", j, j.Facts)
+		}
+		h.now = at(30, 6, 0).AddDate(0, 0, 91)
+		if _, err := h.st.PurgeCutTexts(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if c := h.cut(search, "nivel")[0]; !c.TextDeleted || c.Reason != j.Reason || c.URL != j.URL {
+			t.Errorf("depois de 90 dias: %+v", c)
+		}
+	})
+}

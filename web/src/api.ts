@@ -263,4 +263,8 @@ export type Search = SearchItem & {
   claude?: { suggested: number; unfit: number; left_for_later: number }
   suggested_companies?: number // da varrida, que o hub ainda não registra
 }
-export type CutJob = { id: string; company_name: string; title: string; url: string; reason: string; brought_back: boolean }
+export type CutJob = {
+  id: string; company_name: string; title: string; url: string; reason: string; brought_back: boolean
+  state: string // a situação agora: pode ter mudado desde o corte
+  job_id?: string; facts?: Facts; work_mode?: WorkMode; text_deleted?: boolean
+}

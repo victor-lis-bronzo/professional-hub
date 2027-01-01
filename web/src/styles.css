@@ -677,9 +677,15 @@ form.read { margin: 0; }
 .fun a.end:hover { background: #ebe2d5; }
 .fun .end .n { font-size: 40px; }
 .fun .nx { color: var(--muted); }
-.read .help + .help, .fun + .help { margin-top: 14px; }
+.fun + .help { margin-top: 14px; }
+.cutrows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 16px 0; border-top: 1px solid var(--line); scroll-margin-block: 64px 16px; }
+.cutrows li > div:first-child { flex: 1 1 260px; min-width: 0; }
+.cutrows .why { color: var(--caramel); font-weight: 600; font-size: 15px; }
+.cutrows .alert { flex: 1 0 100%; }
+.cutrows + .rest { border-top: 1px solid var(--line); padding-top: 8px; }
 @media (max-width: 760px) {
   .fun li > * { grid-template-columns: 48px minmax(0, 1fr) 24px; gap: 2px 12px; }
   .fun .cut { padding-left: 8px; }
   .fun .end { padding-right: 12px; }
+  .cutrows .btn { width: 100%; }
 }

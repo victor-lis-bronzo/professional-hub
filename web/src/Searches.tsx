@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { call, type CutJob, type CutKind, type Search, type SearchItem } from './api'
+import { contractText } from './FactSheet'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
 import { holdScreen } from './SourceDialog'
-import { DetailBar, Icon, LoadFailure, capital, day, dayMonth, daysAgo, hour, plural, toDate } from './ui'
+import { DetailBar, Failure, Icon, LoadFailure, capital, day, dayMonth, daysAgo, hour, plural, toDate } from './ui'
 
 // "Mais › Buscas" (tela-buscas): o que foi lido, o que ficou e por que o resto saiu.
 const SECTION = 'buscas'
@@ -10,6 +11,32 @@ const SECTION = 'buscas'
 // Os cortes, na ordem em que o hub os aplica.
 const CUTS: [CutKind, string][] = [['area', 'de outra área'], ['nivel', 'de nível que você não quer'], ['contrato', 'com contrato que você não quer'], ['lugar', 'longe demais']]
 type Lists = Partial<Record<CutKind, CutJob[]>>
+
+// A regra que cortou, em uma frase.
+const rules: Record<CutKind, string> = {
+  area: 'Saíram porque o título diz uma área que você não marcou em Critérios.',
+  nivel: 'Saíram porque o título pede um nível que você não marcou em Critérios.',
+  contrato: 'Saíram porque o anúncio diz um contrato que você não marcou em Critérios.',
+  lugar: 'Saíram porque o lugar ou a forma de trabalho não é o que você aceita em Critérios.',
+}
+const FIRST_ROWS = 4 // o resto fica atrás de "Mostrar as outras N"
+const modes = { remoto: 'Remoto', hibrido: 'Híbrido', presencial: 'Presencial' }
+// O motivo com a palavra que cortou, como a tela o escreve: O título diz “Sênior”.
+function why(reason: string) {
+  const said = reason.match(/^(O título|O anúncio) diz '(.+)', [^']+ que você não marcou$/)
+  return said ? `${said[1]} diz “${said[2]}”` : reason.replace(/"([^"]*)"/g, '“$1”')
+}
+// Empresa e o que o anúncio diz da forma de trabalho e do contrato.
+function about(j: CutJob) {
+  const f = j.facts ?? {}
+  const city = (f.location?.value ?? '').split(/[,;/(|]| - /)[0].trim()
+  const onSite = j.work_mode === 'hibrido' || j.work_mode === 'presencial'
+  const facts = [
+    j.work_mode && modes[j.work_mode] + (onSite && city && !/^(brasil|remoto|híbrido|presencial)\b/i.test(city) ? ` em ${city}` : ''),
+    f.contract && contractText(f.contract.value),
+  ].filter(Boolean).join(', ')
+  return [j.company_name, capital(facts)].filter(Boolean).join('. ')
+}
 
 // "Hoje", "Ontem", o dia da semana, ou "29/12" depois de uma semana.
 function dayName(s: string) {
@@ -61,14 +88,14 @@ function leave() {
 }
 
 // Uma linha do caminho: o número, o que ele é e a barra. Com `href`, abre o que ela conta.
-function Step({ n, total, title, sub, href, onClick, kind }: { n: number; total?: number; title: string; sub?: ReactNode; href?: string; onClick?: () => void; kind?: 'cut' | 'end' }) {
+function Step({ n, total, title, sub, href, onClick, kind, cut }: { n: number; total?: number; title: string; sub?: ReactNode; href?: string; onClick?: (e: ReactMouseEvent) => void; kind?: 'cut' | 'end'; cut?: CutKind }) {
   const body = (<>
     <span className="n">{kind === 'cut' ? `−${n}` : n}</span>
     <span className="t">{title}{sub && <small>{sub}</small>}</span>
     <span className="nx">{href && <Icon name="next" size={18} />}</span>
     {!!total && <span className="w"><i style={{ width: `${(100 * n) / total}%` }} /></span>}
   </>)
-  return <li>{href ? <a className={kind} href={href} onClick={onClick}>{body}</a> : <div className={kind}>{body}</div>}</li>
+  return <li>{href ? <a className={kind} href={href} data-cut={cut} onClick={onClick}>{body}</a> : <div className={kind}>{body}</div>}</li>
 }
 
 function Problems({ search }: { search: Search }) {
@@ -92,7 +119,7 @@ function Problems({ search }: { search: Search }) {
   )
 }
 
-function HubSearch({ search, lists }: { search: Search; lists: Lists }) {
+function HubSearch({ search, lists, onCut }: { search: Search; lists: Lists; onCut: (kind: CutKind) => void }) {
   const { read, new: fresh, in_doubt: doubt, running } = search
   const kept = fresh + doubt
   const failed = search.problem === 'failed' && !running
@@ -114,13 +141,18 @@ function HubSearch({ search, lists }: { search: Search; lists: Lists }) {
         <ul className="fun">
           <Step n={read} total={read} title="vagas lidas" sub={`Em ${plural(search.pages, 'página de empresa', 'páginas de empresas')}`} />
           {search.seen > 0 && <Step kind="cut" n={search.seen} total={read} title="você já tinha visto" sub="Apareceram em outro dia" />}
-          {CUTS.filter(([kind]) => search.cuts[kind] > 0).map(([kind, title]) => (
-            <Step key={kind} kind="cut" n={search.cuts[kind]} total={read} title={title} sub={cutWords(kind, lists[kind])} />
-          ))}
+          {CUTS.filter(([kind]) => search.cuts[kind] > 0).map(([kind, title]) => {
+            const back = search.brought_back[kind] ?? 0
+            const sub = [cutWords(kind, lists[kind]), back > 0 && plural(back, 'trazida de volta', 'trazidas de volta')].filter(Boolean).join('. ')
+            return (
+              <Step key={kind} kind="cut" cut={kind} n={search.cuts[kind]} total={read} title={title} sub={sub}
+                href={`#/${SECTION}/${search.id}/${kind}`} onClick={(e) => { e.preventDefault(); onCut(kind) }} />
+            )
+          })}
           <Step kind="end" n={kept} total={read} title={kept === 1 ? 'ficou para você' : 'ficaram para você'} sub={keptSub ? `${keptSub}, em Novas` : 'Nenhuma desta vez'}
             href={kept > 0 ? '#/vagas/novas' : undefined} onClick={leave} />
         </ul>
-        {cut && <p className="help">Se o anúncio não diz o nível, o contrato ou o local, a vaga não é cortada por isso.</p>}
+        {cut && <p className="help">Toque em um corte para ver as vagas e trazer alguma de volta. Se o anúncio não diz o nível, o contrato ou o local, a vaga não é cortada por isso.</p>}
       </section>
     )}
     <div><a className="ghost flush" href="#/criterio" onClick={leave}><Icon name="filter" size={18} />Mudar o que é cortado</a></div>
@@ -155,7 +187,52 @@ function ClaudeSearch({ search }: { search: Search }) {
   </>)
 }
 
-export default function SearchesPage({ focusId }: { focusId?: string }) {
+// Onde está a vaga cortada que não dá mais para trazer (nem para desfazer).
+function Where({ job }: { job: CutJob }) {
+  if (job.state === 'virou_vaga') return <small>Já virou vaga. {job.job_id && <a href={`#/vagas/${job.job_id}`} onClick={leave}>Abrir a vaga</a>}</small>
+  if (job.state === 'reavaliar_empresa') return <small>A empresa está abaixo do seu mínimo. <a href="#/vagas" onClick={leave}>Abrir Para decidir</a></small>
+  const text = job.state === 'dispensada' ? 'Você disse que não serve' : job.state === 'acha_que_nao_serve' ? 'Está em Novas. O Claude acha que não serve' : 'Está em Novas'
+  return <small>{text}</small>
+}
+
+// As vagas de um corte (tela-cortadas). A linha trazida de volta fica no lugar, com "Desfazer",
+// enquanto a tela está aberta (`mine`).
+function CutRows({ jobs, mine, errors, onAct }: { jobs: CutJob[]; mine: Set<string>; errors: Record<string, string>; onAct: (job: CutJob, undo: boolean) => void }) {
+  const [all, setAll] = useState(false)
+  const first = useRef<HTMLLIElement>(null)
+  // "Mostrar as outras" some: o foco vai para a primeira que apareceu
+  useLayoutEffect(() => {
+    if (all) first.current?.querySelector<HTMLElement>('button, a')?.focus()
+  }, [all])
+  return (
+    <div>
+      <ul className="cutrows">
+        {(all ? jobs : jobs.slice(0, FIRST_ROWS)).map((j, i) => {
+          const back = j.state === 'nova' && mine.has(j.id)
+          return (
+            <li key={j.id} ref={i === FIRST_ROWS ? first : undefined}>
+              <div>
+                <b>{j.title}</b>
+                {back ? <small role="status">Está em Novas. O hub anotou que este corte foi errado.</small> : (<>
+                  <small>{about(j)}</small>
+                  <p className="why">{why(j.reason)}</p>
+                  {j.text_deleted && <small>O texto não está mais guardado. <a href={j.url} target="_blank" rel="noreferrer noopener">Abrir o anúncio</a></small>}
+                  {j.state !== 'filtrada' && <Where job={j} />}
+                </>)}
+              </div>
+              {j.state === 'filtrada' && <button key="recover" data-act={j.id} className="btn" onClick={() => onAct(j, false)}>Trazer de volta</button>}
+              {back && <button key="undo" data-act={j.id} className="ghost" onClick={() => onAct(j, true)}><Icon name="undo" size={18} />Desfazer</button>}
+              <Failure text={errors[j.id] ?? ''} />
+            </li>
+          )
+        })}
+      </ul>
+      {!all && jobs.length > FIRST_ROWS && <div className="rest"><button className="ghost flush" onClick={() => { holdScreen(); setAll(true) }}>Mostrar as outras {jobs.length - FIRST_ROWS}</button></div>}
+    </div>
+  )
+}
+
+export default function SearchesPage({ focusId, kind }: { focusId?: string; kind?: string }) {
   const compact = useCompact()
   const [items, setItems] = useState<SearchItem[] | null>(null)
   const [next, setNext] = useState<string | null>(null)
@@ -167,6 +244,18 @@ export default function SearchesPage({ focusId }: { focusId?: string }) {
   const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a busca outra vez
   const [older, setOlder] = useState(false) // "Semanas anteriores"
   const busy = useRef(false)
+  const [listsFailed, setListsFailed] = useState<Partial<Record<CutKind, Error>>>({})
+  const [mine, setMine] = useState(() => new Set<string>()) // as trazidas de volta nesta tela
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const sending = useRef(new Set<string>())
+  const rowFocus = useRef('')
+  const openId = useRef(focusId)
+  useLayoutEffect(() => { openId.current = focusId })
+
+  const loadCut = useCallback((id: string, cut: CutKind) => {
+    call<{ items: CutJob[] }>('GET', `/searches/${id}/cuts/${cut}`).then((r) => { if (openId.current === id) setLists((l) => ({ ...l, [cut]: r.items })) })
+      .catch((e: Error) => { if (openId.current === id) setListsFailed((f) => ({ ...f, [cut]: e })) })
+  }, [])
 
   const load = useCallback(() => {
     call<{ items: SearchItem[]; next: string | null }>('GET', '/searches')
@@ -178,18 +267,18 @@ export default function SearchesPage({ focusId }: { focusId?: string }) {
     setItemError(null)
     setSearch((s) => (s?.id === focusId ? s : null))
     setLists({})
+    setListsFailed({})
+    setErrors({})
     if (!focusId) return
     let live = true
     call<Search>('GET', `/searches/${focusId}`).then((s) => {
       if (!live) return
       setSearch(s)
       // sem a lista de um corte, a linha só não diz o que saiu
-      for (const [kind] of CUTS.filter(([k]) => s.cuts[k] > 0)) {
-        call<{ items: CutJob[] }>('GET', `/searches/${focusId}/cuts/${kind}`).then((r) => { if (live) setLists((l) => ({ ...l, [kind]: r.items })) }).catch(() => undefined)
-      }
+      for (const [cut] of CUTS.filter(([k]) => s.cuts[k] > 0)) loadCut(focusId, cut)
     }).catch((e: Error) => { if (live) setItemError(e) })
     return () => { live = false }
-  }, [focusId, attempt])
+  }, [focusId, attempt, loadCut])
   const open = search && search.id === focusId ? search : null
 
   const ready = items !== null
@@ -198,14 +287,27 @@ export default function SearchesPage({ focusId }: { focusId?: string }) {
 
   // O foco acompanha a troca de tela e nunca fica no body: o destino pode aparecer só depois.
   const pending = useRef('')
-  const before = useRef<{ id?: string } | null>(null)
+  const before = useRef<{ id?: string; kind?: string } | null>(null)
   useLayoutEffect(() => {
     const was = before.current
-    before.current = { id: focusId }
-    if (focusId) pending.current = '.read h1'
+    before.current = { id: focusId, kind }
+    // de um corte de volta à busca, o foco vai para a linha dele
+    if (focusId) pending.current = was?.kind && !kind && was.id === focusId ? `[data-cut="${was.kind}"]|.read h1` : '.read h1'
     else if (compact && was?.id) pending.current = `[data-row="${was.id}"]|.queue h1`
     else pending.current = '.queue h1'
-  }, [focusId]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (compact && was && focusId) window.scrollTo(0, 0)
+  }, [focusId, kind]) // eslint-disable-line react-hooks/exhaustive-deps
+  // O botão de uma linha cortada troca de função ou some: o foco fica na linha, ou no título. A
+  // falha aparece à vista.
+  useLayoutEffect(() => {
+    if (!rowFocus.current) return
+    const [selector, id] = rowFocus.current.split('|')
+    rowFocus.current = ''
+    const button = document.querySelector<HTMLElement>(selector)
+    const row = button?.closest('li')
+    ;(button ?? document.querySelector<HTMLElement>('.read h1'))?.focus()
+    if (id === 'failed') row?.querySelector('.alert')?.scrollIntoView({ block: 'nearest' })
+  }, [lists, errors])
   useLayoutEffect(() => {
     if (!pending.current) return
     const now = document.activeElement
@@ -220,10 +322,45 @@ export default function SearchesPage({ focusId }: { focusId?: string }) {
     if (focusId) document.querySelector<HTMLElement>('.read .back')?.focus()
   })
 
-  const back = () => { holdScreen(); closeItem(SECTION) }
+  const back = () => { holdScreen(); closeItem(kind ? `${SECTION}/${focusId}` : SECTION) }
   const pick = (id: string) => {
     if (compact) holdScreen()
-    openItem(SECTION, id, focusId)
+    if (id === focusId && kind) closeItem(`${SECTION}/${id}`)
+    else openItem(SECTION, id, focusId)
+  }
+  const openCut = (cut: CutKind) => {
+    holdScreen()
+    openItem(`${SECTION}/${focusId}`, cut)
+  }
+  const cut = CUTS.find(([k]) => k === kind)
+
+  // "Trazer de volta" e "Desfazer". O foco acompanha a linha se estava no botão dela.
+  async function act(job: CutJob, undo: boolean) {
+    const search = focusId
+    const cutKind = cut?.[0]
+    if (!search || !cutKind || sending.current.has(job.id)) return
+    sending.current.add(job.id)
+    setErrors((e) => ({ ...e, [job.id]: '' }))
+    const follow = (failed?: boolean) => {
+      const now = document.activeElement as HTMLElement | null
+      if (!now || now === document.body || now.dataset.act === job.id) rowFocus.current = `[data-act="${job.id}"]|${failed ? 'failed' : ''}`
+    }
+    try {
+      const saved = await call<{ state: string }>('POST', `/collected/${job.id}/recover${undo ? '/undo' : ''}`)
+      holdScreen()
+      follow()
+      setMine((m) => { const next = new Set(m); if (undo) next.delete(job.id); else next.add(job.id); return next })
+      setLists((l) => ({ ...l, [cutKind]: l[cutKind]?.map((x) => (x.id === job.id ? { ...x, state: saved.state, brought_back: !undo } : x)) }))
+      // a contagem das trazidas de volta, que o hub faz
+      call<Search>('GET', `/searches/${search}`).then((s) => { if (openId.current === search) setSearch(s) }).catch(() => undefined)
+    } catch (e) {
+      // a situação pode ter mudado no hub: a mensagem e a linha nova entram juntas, e o foco é
+      // posto uma vez só
+      const now = await call<{ items: CutJob[] }>('GET', `/searches/${search}/cuts/${cutKind}`).catch(() => null)
+      follow(true)
+      if (now && openId.current === search) setLists((l) => ({ ...l, [cutKind]: now.items }))
+      setErrors((all) => ({ ...all, [job.id]: (e as Error).message }))
+    } finally { sending.current.delete(job.id) }
   }
   const retryList = () => {
     holdScreen()
@@ -300,9 +437,19 @@ export default function SearchesPage({ focusId }: { focusId?: string }) {
 
       <div className="read">
         {open ? (
-          <article className="scroll" key={open.id}>
+          <article className="scroll" key={`${open.id}/${kind ?? ''}`}>
             <DetailBar onBack={back} position={dayName(open.started_at)} items={[]} />
-            {byClaude(open) ? <ClaudeSearch search={open} /> : <HubSearch search={open} lists={lists} />}
+            {!kind ? (byClaude(open) ? <ClaudeSearch search={open} /> : <HubSearch search={open} lists={lists} onCut={openCut} />)
+              : !cut || byClaude(open) ? <Failure text="Este item não existe mais." /> : (<>
+                <header className="title">
+                  <p>Busca de {dayName(open.started_at).toLowerCase()}, {hour(open.started_at)}</p>
+                  <h1 tabIndex={-1}>{open.cuts[cut[0]] === 0 ? `Nenhuma vaga ${cut[1]}` : `${open.cuts[cut[0]]} ${cut[1]}`}</h1>
+                </header>
+                <p className="long">{rules[cut[0]]}</p>
+                {lists[cut[0]] ? <CutRows jobs={lists[cut[0]]!} mine={mine} errors={errors} onAct={act} />
+                  : listsFailed[cut[0]] ? <LoadFailure error={listsFailed[cut[0]]!} onRetry={retryItem} />
+                    : open.cuts[cut[0]] > 0 && <p className="placeholder">Carregando…</p>}
+              </>)}
           </article>
         ) : (
           <div className="scroll">
