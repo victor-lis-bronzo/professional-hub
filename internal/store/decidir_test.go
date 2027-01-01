@@ -35,7 +35,7 @@ func TestVagaLiberadaEntraNaFila(t *testing.T) {
 	if job.Fit.Group == GroupBelow || job.ReleaseReason != "conheço o time" {
 		t.Fatalf("liberada: grupo %q, motivo %q", job.Fit.Group, job.ReleaseReason)
 	}
-	c, err := s.r.GetCompanyDetail(ctx, job.CompanyID, "")
+	c, err := s.r.GetCompanyDetail(ctx, job.CompanyID)
 	if err != nil || *c.Ratings[RatingHours].Score != 3 {
 		t.Fatalf("a nota da empresa mudou: %+v %v", c.Ratings, err)
 	}
@@ -168,7 +168,7 @@ func TestLiberarVagaDaFilaAbaixoDoMinimo(t *testing.T) {
 		if err != nil || got.Fit.Group == GroupBelow || got.Status != JobToReview || got.HoursNote != "conheço o time" {
 			t.Fatalf("%+v %v", got, err)
 		}
-		c, err := s.r.GetCompanyDetail(ctx, got.CompanyID, "")
+		c, err := s.r.GetCompanyDetail(ctx, got.CompanyID)
 		if err != nil || *c.Ratings[RatingHours].Score != 3 {
 			t.Fatalf("a nota da empresa mudou: %+v %v", c.Ratings, err)
 		}

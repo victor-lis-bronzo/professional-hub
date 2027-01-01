@@ -102,7 +102,7 @@ func (a *API) matchCompany(w http.ResponseWriter, r *http.Request, repo *store.R
 }
 
 func (a *API) getCompany(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	d, err := repo.GetCompanyDetail(r.Context(), r.PathValue("id"), "")
+	d, err := repo.GetCompanyDetail(r.Context(), r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return

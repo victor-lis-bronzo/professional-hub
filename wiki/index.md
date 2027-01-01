@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Índice
 
-> Última atualização: 2026-12-31 · 198 páginas · 11 fontes
+> Última atualização: 2027-01-01 · 198 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
