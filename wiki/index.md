@@ -249,8 +249,8 @@ updated: 2026-12-31
 - [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: completed · issue: #211
 - [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: completed · issue: #212
 - [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: completed · issue: #213
-- [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: in_progress · issue: #214
-- [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: in_progress · issue: #215
+- [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: completed · issue: #214
+- [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: completed · issue: #215
 - [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216
 - [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: planned · issue: #217
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
