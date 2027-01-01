@@ -80,9 +80,28 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 | Resposta | Das plataformas, até 50 MiB; resposta que falha, cortada ou fora do formato é erro. O teste de uma página tem limites próprios ([[leitor-de-pagina]]) |
 | Fim da lista | Sem prova do fim, a leitura é `parcial` ("pela metade"): guarda as vagas, marca a página e não conta como leitura boa (BR-051). Greenhouse: total ausente ou maior que o lido. Lever: lista que mudou no meio ou páginas demais. Ashby: a resposta inteira é o fim. Página testada: ver [[leitor-de-pagina]] |
 | Rede | Só `https`. A leitura diária visita só os endereços das três plataformas; o teste de um endereço visita também o site digitado, na porta 443 ([[leitor-de-pagina]]). Endereço de rede interna é recusado |
-| Filtro | Nível no título, modalidade, contrato PJ e país. Só barra o que o anúncio afirma |
+| Filtro | Área, nível, contrato e lugar, conforme o que o usuário quer ver. Só corta o que o anúncio afirma ([[criterios-de-corte]]) |
 
 **Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. `POST /api/sources/test` recebe `{"url"}`, não guarda nada e devolve `{"result":"ok|parcial|nenhuma|nao_le","reason","count","announced","examples":[{"title","mode","contract"}]}`, com até 3 exemplos. A tela Alcance da busca mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
+
+### Registro das buscas
+Rotas só de leitura, da sessão do usuário, que respondem também com a leitura automática desligada. Não há ferramenta MCP.
+
+| Rota | Resposta |
+|---|---|
+| `GET /api/searches?before=ID` | `{"items":[{"id","kind","phrase","started_at","read","kept","problem"}],"next"}`, 30 por vez, da mais nova para a mais antiga. `next` é o `before` da parte seguinte, ou `null` |
+| `GET /api/searches/{id}` | O mesmo, com `ended_at`, `seen`, `cuts` (`area`, `nivel`, `contrato`, `lugar`), `new`, `in_doubt`, `brought_back` (por corte) e `pages_with_problem` (`source_id`, `company_name`, `url`, `problem`: `failed` ou `partial`, e `reason` na falha) |
+| `GET /api/searches/{id}/cuts/{kind}` | `{"items":[{"id","company_name","title","url","reason","brought_back"}]}`; `id` é o da vaga lida |
+
+`problem` é `failed` quando nenhuma vaga foi lida e todas as páginas falharam; `few` quando leu zero, ou menos da metade da média das 7 buscas anteriores do mesmo tipo (as que falharam inteiras ficam fora da média); senão, `null`. A busca do dia ainda em andamento pode aparecer como `few` até terminar ([[leitura-diaria]]).
+
+### Escolhas e vagas já lidas
+Rotas da sessão do usuário, sem ferramenta MCP ([[criterios-de-corte]]).
+
+| Rota | Resposta |
+|---|---|
+| `POST /api/preferences/preview` com `{"areas","levels","contracts","modes","cities"}` | `{"back","leave","token"}`, sem mudar nada |
+| `PUT /api/preferences` com os mesmos campos, `apply_to_read: true` e `token` | As escolhas salvas, com as vagas já lidas atualizadas; 409 com `{"error","back","leave","token"}` se a prévia não vale mais |
 
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |

@@ -512,7 +512,7 @@ func (p *page) add(m map[string]any) {
 	if !ok {
 		places = []any{m["jobLocation"]}
 	}
-	for _, place := range places[:min(maxPlaces, len(places))] {
+	for i, place := range places[:min(maxPlaces, len(places))] {
 		where, _ := place.(map[string]any)
 		address, ok := where["address"].(map[string]any)
 		if !ok {
@@ -521,7 +521,8 @@ func (p *page) add(m map[string]any) {
 		}
 		field := func(key string) string { return cut(str(address[key]), maxField) }
 		f.Locations = append(f.Locations, strings.Join(nonEmpty(field("addressLocality"), field("addressRegion"), field("addressCountry")), ", "))
-		if f.Country == "" {
+		// o país do anúncio é o do primeiro local: o de outro não vale para os demais (BR-047)
+		if i == 0 {
 			f.Country = field("addressCountry")
 		}
 	}

@@ -56,4 +56,4 @@
 ## Código que já existe
 
 - `Collected.tsx` e `Coverage.tsx` saem; os motivos por vaga já são guardados.
-- Falta criar: registro de cada busca, contagem por corte, corte por área, conferência semanal.
+- Já existem o registro de cada busca do hub, a contagem por corte e o corte por área. Falta criar: a tela de Buscas, o registro das buscas feitas pelo Claude, o Desfazer do “Trazer de volta” e a conferência semanal.

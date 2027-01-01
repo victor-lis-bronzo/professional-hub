@@ -3,7 +3,7 @@ title: "A mesma vaga não pode aparecer duas vezes entre as novas"
 type: business-rule
 id: BR-052
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-006-repeticao-so-avisa]]", "[[br-009-agente-confere-se-vaga-ja-existe]]"]

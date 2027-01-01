@@ -538,3 +538,15 @@ type: log
 
 ## [2026-12-31] orchestrate | ui-nomes-e-enderecos
 - Entregue [[ui-nomes-e-enderecos]] (#211, PR #251, cycle 1, ci_retries 0): Uma palavra para cada coisa, com abas e endereços novos. Wiki delta: [[tela-nomes-e-enderecos]], [[integracoes-e-mcp]], [[pipeline-de-vagas]]. UI: pass.
+
+## [2026-12-31] orchestrate | coletor-corta-so-o-que-o-anuncio-diz
+- Travada em needs-human: [[coletor-corta-so-o-que-o-anuncio-diz]] (#202, PR #248, cycle 2, ci_retries 0). O QA reprovou pela terceira vez: o teste BR-047/E3 não confere o contrato "não informado", e [[criterios-de-corte]] diz "nunca corta" para títulos que o código corta. Falta decidir se há mais uma correção.
+
+## [2026-12-31] orchestrate | coletor-registro-de-cada-busca
+- Entregue [[coletor-registro-de-cada-busca]] (#203, PR #253, cycle 0, ci_retries 0): Guardar o registro de cada busca. Wiki delta: [[coletor-registro-de-cada-busca]] [[leitura-diaria]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).
+
+## [2026-12-31] orchestrate | coletor-reaplica-criterios
+- Entregue [[coletor-reaplica-criterios]] (#204, PR #254, cycle 2, ci_retries 0): Aplicar a mudança das escolhas nas vagas já lidas. Wiki delta: [[coletor-reaplica-criterios]] [[coletor-mesma-vaga-uma-vez]] [[criterios-de-corte]] [[leitura-diaria]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).
+
+## [2026-12-31] orchestrate | coletor-mesma-vaga-uma-vez
+- Entregue [[coletor-mesma-vaga-uma-vez]] (#210, PR #254, cycle 2, ci_retries 0): Contar a mesma vaga uma vez só. Wiki delta: [[coletor-reaplica-criterios]] [[coletor-mesma-vaga-uma-vez]] [[criterios-de-corte]] [[leitura-diaria]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: na (sem mudança de tela).

@@ -3,7 +3,7 @@ title: "Uma vaga cujo título não diz a área não pode ser cortada pela área"
 type: business-rule
 id: BR-048
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-042-vaga-filtrada-pode-ser-recuperada]]"]

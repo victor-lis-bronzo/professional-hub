@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
 func campo(v string) Fact  { return Fact{v, OriginField} }
@@ -252,20 +254,22 @@ func TestFichaEmJSON(t *testing.T) {
 }
 
 func TestFiltro(t *testing.T) {
-	wants := Conditions{Remote: true, CLT: true}
+	// escolhas não salvas, como o padrão com um critério de CLT e remoto
+	wants := saved(unsaved, levels("estagio", "junior", "pleno"), contracts("clt", "estagio", "temporario"), modes("remoto"))
+	none := saved(unsaved, levels("estagio", "junior", "pleno"))
 	for _, tc := range []struct {
 		name string
 		p    Posting
-		c    Conditions
+		c    store.Preferences
 		want string // vazio = passa
 	}{
-		{"senior", Posting{Title: "Senior Software Engineer"}, Conditions{}, `O título pede nível "Senior"`},
-		{"sênior", Posting{Title: "Pessoa Desenvolvedora Sênior"}, Conditions{}, `O título pede nível "Sênior"`},
-		{"staff", Posting{Title: "Staff Engineer"}, Conditions{}, `O título pede nível "Staff"`},
-		{"lead", Posting{Title: "Tech Lead"}, Conditions{}, `O título pede nível "Lead"`},
-		{"principal", Posting{Title: "Principal Engineer"}, Conditions{}, `O título pede nível "Principal"`},
-		{"especialista", Posting{Title: "Especialista em Dados"}, Conditions{}, `O título pede nível "Especialista"`},
-		{"dois níveis altos", Posting{Title: "Senior Staff Engineer"}, Conditions{}, `O título pede nível "Senior"`},
+		{"senior", Posting{Title: "Senior Software Engineer"}, none, "O título diz 'Senior', nível que você não marcou"},
+		{"sênior", Posting{Title: "Pessoa Desenvolvedora Sênior"}, none, "O título diz 'Sênior', nível que você não marcou"},
+		{"staff", Posting{Title: "Staff Engineer"}, none, "O título diz 'Staff', nível que você não marcou"},
+		{"lead", Posting{Title: "Tech Lead"}, none, "O título diz 'Lead', nível que você não marcou"},
+		{"principal", Posting{Title: "Principal Engineer"}, none, "O título diz 'Principal', nível que você não marcou"},
+		{"especialista", Posting{Title: "Especialista em Dados"}, none, "O título diz 'Especialista', nível que você não marcou"},
+		{"dois níveis altos", Posting{Title: "Senior Staff Engineer"}, none, "O título diz 'Senior', nível que você não marcou"},
 		{"júnior/pleno", Posting{Title: "Dev Júnior/Pleno"}, wants, ""},
 		{"júnior", Posting{Title: "Dev Júnior"}, wants, ""},
 		{"nível desconhecido", Posting{Title: "Software Engineer II"}, wants, ""},
@@ -273,40 +277,40 @@ func TestFiltro(t *testing.T) {
 		{"nível alto só no texto", Posting{Title: "Dev", Text: "Nível: sênior"}, wants, ""},
 		{"lead de vendas não é nível", Posting{Title: "Lead Generation Analyst"}, wants, ""},
 
-		{"híbrido", Posting{Title: "Dev", WorkMode: "hybrid"}, wants, `O critério pede remoto; o anúncio diz "hybrid"`},
-		{"presencial", Posting{Title: "Dev", Text: "Trabalho presencial"}, wants, `O critério pede remoto; o anúncio diz "presencial"`},
-		{"híbrido sem critério", Posting{Title: "Dev", WorkMode: "hybrid"}, Conditions{CLT: true}, ""},
+		{"híbrido", Posting{Title: "Dev", WorkMode: "hybrid"}, wants, "O anúncio diz 'hybrid', forma de trabalho que você não marcou"},
+		{"presencial", Posting{Title: "Dev", Text: "Trabalho presencial"}, wants, "O anúncio diz 'presencial', forma de trabalho que você não marcou"},
+		{"híbrido sem critério", Posting{Title: "Dev", WorkMode: "hybrid"}, saved(unsaved, contracts("clt")), ""},
 		{"remoto", Posting{Title: "Dev", WorkMode: "Remote"}, wants, ""},
 		{"modalidade desconhecida", Posting{Title: "Dev"}, wants, ""},
 		{"modalidade contraditória", Posting{Title: "Dev", Text: "Modelo híbrido ou remoto"}, wants, ""},
 
-		{"PJ", Posting{Title: "Dev", Text: "Contratação PJ"}, wants, `O critério pede CLT; o anúncio diz "PJ"`},
-		{"PJ sem critério", Posting{Title: "Dev", Text: "Contratação PJ"}, Conditions{Remote: true}, ""},
+		{"PJ", Posting{Title: "Dev", Text: "Contratação PJ"}, wants, "O anúncio diz 'PJ', contrato que você não marcou"},
+		{"PJ sem critério", Posting{Title: "Dev", Text: "Contratação PJ"}, saved(unsaved, modes("remoto")), ""},
 		{"CLT ou PJ", Posting{Title: "Dev", Text: "Contratação CLT ou PJ"}, wants, ""},
 		{"contrato que não é PJ", Posting{Title: "Dev", Contract: "Contract"}, wants, ""},
 
-		{"país de fora", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin"}}, Conditions{}, `A vaga é fora do Brasil: "US"`},
-		{"país de fora por extenso", Posting{Title: "Dev", Country: "Portugal"}, Conditions{}, `A vaga é fora do Brasil: "Portugal"`},
-		{"país só no local", Posting{Title: "Dev", Locations: []string{"Berlin, Germany"}}, Conditions{}, `A vaga é fora do Brasil: "Germany"`},
-		{"todos os locais fora", Posting{Title: "Dev", Locations: []string{"Berlin, Germany", "Remote - US"}}, Conditions{}, `A vaga é fora do Brasil: "Germany"`},
-		{"Brasil", Posting{Title: "Dev", Country: "BR", Locations: []string{"Recife"}}, Conditions{}, ""},
-		{"Brasil por extenso", Posting{Title: "Dev", Country: "Brasil"}, Conditions{}, ""},
-		{"Brasil no segundo local", Posting{Title: "Dev", Country: "Portugal", Locations: []string{"Portugal", "Brasil"}}, Conditions{}, ""},
-		{"cidade brasileira no segundo local", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin", "São Paulo"}}, Conditions{}, ""},
-		{"segundo local desconhecido", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin", "Cidade Exemplo"}}, Conditions{}, ""},
-		{"remoto no Brasil", Posting{Title: "Dev (Remote, Brazil)", Country: "US"}, Conditions{}, ""},
-		{"remoto no Brasil, no texto", Posting{Title: "Dev", Country: "US", Text: "Remote in Brazil is welcome."}, Conditions{}, ""},
-		{"remoto na América Latina", Posting{Title: "Dev", Country: "US", Text: "Remote, LATAM."}, Conditions{}, ""},
-		{"remoto nas Américas", Posting{Title: "Dev", Country: "US", Locations: []string{"Remote - Americas"}}, Conditions{}, ""},
-		{"cidade sem país", Posting{Title: "Dev", Locations: []string{"Austin"}}, Conditions{}, ""},
-		{"país irreconhecível", Posting{Title: "Dev", Country: "Global"}, Conditions{}, ""},
-		{"estado com nome de país", Posting{Title: "Dev", Locations: []string{"Santa Fe, New Mexico"}}, Conditions{}, ""},
+		{"país de fora", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin"}}, none, `A vaga é fora do Brasil: "US"`},
+		{"país de fora por extenso", Posting{Title: "Dev", Country: "Portugal"}, none, `A vaga é fora do Brasil: "Portugal"`},
+		{"país só no local", Posting{Title: "Dev", Locations: []string{"Berlin, Germany"}}, none, `A vaga é fora do Brasil: "Germany"`},
+		{"todos os locais fora", Posting{Title: "Dev", Locations: []string{"Berlin, Germany", "Remote - US"}}, none, `A vaga é fora do Brasil: "Germany"`},
+		{"Brasil", Posting{Title: "Dev", Country: "BR", Locations: []string{"Recife"}}, none, ""},
+		{"Brasil por extenso", Posting{Title: "Dev", Country: "Brasil"}, none, ""},
+		{"Brasil no segundo local", Posting{Title: "Dev", Country: "Portugal", Locations: []string{"Portugal", "Brasil"}}, none, ""},
+		{"cidade brasileira no segundo local", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin", "São Paulo"}}, none, ""},
+		{"segundo local desconhecido", Posting{Title: "Dev", Country: "US", Locations: []string{"Austin", "Cidade Exemplo"}}, none, ""},
+		{"remoto no Brasil", Posting{Title: "Dev (Remote, Brazil)", Country: "US"}, none, ""},
+		{"remoto no Brasil, no texto", Posting{Title: "Dev", Country: "US", Text: "Remote in Brazil is welcome."}, none, ""},
+		{"remoto na América Latina", Posting{Title: "Dev", Country: "US", Text: "Remote, LATAM."}, none, ""},
+		{"remoto nas Américas", Posting{Title: "Dev", Country: "US", Locations: []string{"Remote - Americas"}}, none, ""},
+		{"cidade sem país", Posting{Title: "Dev", Locations: []string{"Austin"}}, none, ""},
+		{"país irreconhecível", Posting{Title: "Dev", Country: "Global"}, none, ""},
+		{"estado com nome de país", Posting{Title: "Dev", Locations: []string{"Santa Fe, New Mexico"}}, none, ""},
 
-		{"dois motivos", Posting{Title: "Dev Sênior", WorkMode: "hybrid"}, wants, `O título pede nível "Sênior". O critério pede remoto; o anúncio diz "hybrid"`},
+		{"o primeiro corte decide", Posting{Title: "Dev Sênior", WorkMode: "hybrid"}, wants, "O título diz 'Sênior', nível que você não marcou"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Filter(tc.p, extract(t, tc.p), tc.c); got != tc.want {
-				t.Errorf("motivo = %q, quer %q", got, tc.want)
+			if got, _ := Filter(tc.p, extract(t, tc.p), tc.c); got.Reason != tc.want {
+				t.Errorf("motivo = %q, quer %q", got.Reason, tc.want)
 			}
 		})
 	}
@@ -315,22 +319,22 @@ func TestFiltro(t *testing.T) {
 func TestCondicoesDosCriterios(t *testing.T) {
 	for _, tc := range []struct {
 		params []string
-		want   Conditions
+		want   store.CutConditions
 	}{
-		{nil, Conditions{}},
-		{[]string{`{}`}, Conditions{}},
-		{[]string{`{"contrato":"","remoto":false}`}, Conditions{}},
-		{[]string{`{"contrato":"CLT","remoto":true,"nivel":"junior","stack":["Go"]}`}, Conditions{Remote: true, CLT: true}},
-		{[]string{`{"contrato":" clt "}`, `{"remoto":true}`}, Conditions{Remote: true, CLT: true}},
-		{[]string{`{"contrato":"PJ"}`}, Conditions{}},
+		{nil, store.CutConditions{}},
+		{[]string{`{}`}, store.CutConditions{}},
+		{[]string{`{"contrato":"","remoto":false}`}, store.CutConditions{}},
+		{[]string{`{"contrato":"CLT","remoto":true,"nivel":"junior","stack":["Go"]}`}, store.CutConditions{Remote: true, CLT: true}},
+		{[]string{`{"contrato":" clt "}`, `{"remoto":true}`}, store.CutConditions{Remote: true, CLT: true}},
+		{[]string{`{"contrato":"PJ"}`}, store.CutConditions{}},
 		// a tela aceita qualquer objeto: tipo inesperado não vira condição nem apaga as outras
-		{[]string{`{"contrato":5,"remoto":true}`, `[]`, ``}, Conditions{Remote: true}},
+		{[]string{`{"contrato":5,"remoto":true}`, `[]`, ``}, store.CutConditions{Remote: true}},
 	} {
 		var raw []json.RawMessage
 		for _, p := range tc.params {
 			raw = append(raw, json.RawMessage(p))
 		}
-		if got := ConditionsFrom(raw...); got != tc.want {
+		if got := store.ConditionsFrom(raw...); got != tc.want {
 			t.Errorf("%q = %+v, quer %+v", tc.params, got, tc.want)
 		}
 	}

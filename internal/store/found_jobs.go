@@ -30,6 +30,10 @@ type FoundJob struct {
 	Description string `json:"description,omitempty"`
 	State       string `json:"state"`
 	Reason      string `json:"reason,omitempty"`
+	// CutKind é o tipo do corte do coletor (area, nivel, contrato, lugar) e fica quando o
+	// usuário traz a vaga de volta. InDoubt: o título não diz a área (BR-048).
+	CutKind     string `json:"cut_kind,omitempty"`
+	InDoubt     bool   `json:"in_doubt,omitempty"`
 	CompatScore *int   `json:"compat_score,omitempty"`
 	CompatNote  string `json:"compat_note,omitempty"`
 	JobID       string `json:"job_id,omitempty"`
@@ -42,7 +46,7 @@ type FoundJob struct {
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	f.state, f.reason, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.created_at, f.updated_at`
+	f.state, f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.created_at, f.updated_at`
 const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
 	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id `
 
@@ -50,7 +54,7 @@ func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
 	var facts string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Reason, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &f.CreatedAt, &f.UpdatedAt)
+		&f.State, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &f.CreatedAt, &f.UpdatedAt)
 	f.Facts = json.RawMessage(facts)
 	return f, err
 }
@@ -77,6 +81,7 @@ func (r *Repo) upsertFoundJobReview(ctx context.Context, q querier, companyID st
 			description = excluded.description,
 			state = excluded.state,
 			reason = excluded.reason,
+			cut_kind = '',
 			compat_score = excluded.compat_score,
 			compat_note = excluded.compat_note,
 			updated_at = excluded.updated_at

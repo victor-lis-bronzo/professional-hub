@@ -3,7 +3,7 @@ title: "Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área,
 type: business-rule
 id: BR-047
 rule_type: derivation
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-041-coletor-nao-inventa-fato]]", "[[br-042-vaga-filtrada-pode-ser-recuperada]]", "[[br-022-criterios-em-uso-ligados-ou-ocultos]]"]

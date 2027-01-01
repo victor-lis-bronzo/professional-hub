@@ -1,7 +1,7 @@
 ---
 title: "Guardar o registro de cada busca"
 type: task
-status: planned
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 203
@@ -20,16 +20,18 @@ Peça 2.4 de [[plano-da-busca]], issue #203. A issue tem o passo a passo e o con
 Especificação: [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] lidas − já vistas − cortadas = novas + em dúvida, em toda busca do hub no teste.
-- [ ] A limpeza do texto antigo é testada com relógio falso.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] lidas − já vistas − cortadas = novas + em dúvida, em toda busca do hub no teste.
+- [x] A limpeza do texto antigo é testada com relógio falso.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-049/E1`: Dado que o hub leu 142 vagas hoje, quando o usuário abre a busca de hoje, então ele vê 96 já vistas, 14 de outra área, 11 de outro nível, 5 de outro contrato, 4 longe demais e 12 que ficaram.
-- `BR-049/E2`: Dado que uma vaga é de outra área e de outro nível, quando o usuário abre a busca, então ela conta uma vez só, no primeiro motivo da ordem: já vista, área, nível, contrato, lugar.
-- `BR-049/E3`: Dado que 11 vagas saíram pelo nível e o usuário trouxe 1 de volta, quando ele abre a mesma busca de novo, então ela continua mostrando 11, com o aviso "1 trazida de volta".
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-049/E1` | internal/store/searches_test.go | green | |
+| `BR-049/E2` | internal/store/searches_test.go | green | |
+| `BR-049/E3` | internal/store/searches_test.go | green | O hub devolve o número em `brought_back`; o texto "1 trazida de volta" é da tela (#221). |
 
 ## Arquivos previstos
 - `internal/db/migrations/` (next free number)

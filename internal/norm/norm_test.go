@@ -132,3 +132,65 @@ func TestCompanySite(t *testing.T) {
 		t.Errorf("PublishAddress do LinkedIn = %q", got)
 	}
 }
+
+func TestMesmoLugar(t *testing.T) {
+	for name, tc := range map[string]struct {
+		a, b, modeA, modeB string
+		same               bool
+	}{
+		"remota sem local e remota no Brasil": {"", "Remote - Brazil", "Remote", "", true},
+		"cidade com e sem país":               {"Recife, Brasil", "Recife", "", "", true},
+		"ordem dos locais":                    {"Recife; Natal", "Natal; Recife", "", "", true},
+		"cidades diferentes":                  {"São Paulo", "Recife", "", "", false},
+		"só a UF":                             {"SP", "SP", "", "", false},
+		"UF dita em um só":                    {"Recife, PE", "Recife - Brasil", "", "", true},
+		"UFs diferentes":                      {"Santa Maria, RS", "Santa Maria, DF", "", "", false},
+		"nada":                                {"", "", "", "", false},
+		"remota e presencial":                 {"Recife", "Recife", "Remote", "On-site", false},
+		"híbrida e presencial":                {"Recife", "Recife", "Hybrid", "Presencial", false},
+		"híbrida sem cidade":                  {"", "", "Hybrid", "Hybrid", false},
+		// só a UF: não é cidade, mas UFs diferentes separam
+		"remotas de UFs diferentes":        {"Remoto - SP", "Remoto - RJ", "", "", false},
+		"UF no campo remoto":               {"SP", "RJ", "Remote", "Remote", false},
+		"remotas da mesma UF":              {"Remoto - SP", "Home office - SP", "", "", true},
+		"UF dita em uma remota":            {"Remote - SP", "Remote", "", "", true},
+		"listas de UF diferentes":          {"Remote - SP; Remote - RJ", "Remote - SP", "", "", false},
+		"duas UFs no mesmo trecho":         {"SP/RJ", "SP/RJ", "On-site", "On-site", false},
+		"UF solta ao lado da cidade":       {"Recife; SP", "Recife; RJ", "", "", false},
+		"cidade e UF com barra":            {"Recife/PE", "Recife, PE", "", "", true},
+		"cidade, UF e país":                {"São Paulo, SP, Brasil", "São Paulo - SP", "", "", true},
+		"UF entre parênteses":              {"Recife (PE)", "Recife (PB)", "", "", false},
+		"estado por extenso e sigla":       {"Remote - São Paulo", "Remote - SP", "", "", false},
+		"Brasil entre outros países":       {"Brasil, Argentina", "Argentina", "Remote", "Remote", false},
+		"Brasil e outro país em lista":     {"Brazil; Portugal", "Portugal", "Remote", "Remote", false},
+		"Brasil e a região":                {"Remote - LATAM, Brazil", "Remote - LATAM", "", "", false},
+		"os mesmos países":                 {"Brasil, Argentina", "Argentina, Brazil", "Remote", "Remote", true},
+		"remotas do mesmo país":            {"Remote - US", "Remote - US", "", "", true},
+		"remotas de países diferentes":     {"Remote - US", "Remote - UK", "", "", false},
+		"só um país estrangeiro":           {"Argentina", "Argentina", "On-site", "On-site", false},
+		"só a região":                      {"LATAM", "LATAM", "", "", false},
+		"modelo no lugar da cidade":        {"Modelo híbrido", "Modelo híbrido", "", "", false},
+		"100% presencial":                  {"100% presencial", "100% presencial", "", "", false},
+		"dias por semana":                  {"Híbrido (3x por semana)", "Híbrido (3x por semana)", "", "", false},
+		"a combinar":                       {"A combinar", "A combinar", "", "", false},
+		"vários locais":                    {"Multiple locations", "Multiple locations", "", "", false},
+		"remota e híbrida x só remota":     {"Recife", "Recife", "Remote / Hybrid", "Remote", false},
+		"forma dita contra nada dito":      {"Recife", "Recife", "Hybrid", "", true},
+		"Franca com a UF é cidade":         {"Franca, SP", "Franca - SP", "", "", true},
+		"remota ou híbrida sem cidade":     {"Remoto ou híbrido", "Remoto ou híbrido", "", "", false},
+		"remota ou presencial sem cidade":  {"", "", "Remote / On-site", "Remote / On-site", false},
+		"remota ou híbrida na cidade":      {"Recife", "Recife", "Remote / Hybrid", "Remote / Hybrid", true},
+		"estado por extenso não é cidade":  {"Minas Gerais, Brazil", "Minas Gerais, Brazil", "On-site", "On-site", false},
+		"estado por extenso com a UF":      {"Minas Gerais, MG", "Minas Gerais, MG", "On-site", "On-site", false},
+		"estado de São Paulo":              {"Estado de São Paulo", "Estado de São Paulo", "", "", false},
+		"todo o Brasil":                    {"Todo o Brasil", "Todo o Brasil", "", "", false},
+		"qualquer lugar":                   {"Qualquer lugar", "Qualquer lugar", "", "", false},
+		"não informado":                    {"Não informado", "Não informado", "", "", false},
+		"Brasil e Paraguai":                {"Brasil, Paraguai", "Paraguai", "Remote", "Remote", false},
+		"remotas em português e em inglês": {"Teletrabalho - Brasil", "Fully Remote", "", "Remote", false},
+	} {
+		if got := SamePlace(PlaceOf(tc.a, tc.modeA), PlaceOf(tc.b, tc.modeB)); got != tc.same {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

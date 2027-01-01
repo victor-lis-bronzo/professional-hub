@@ -283,8 +283,8 @@ func TestColetaGuardaNovasEFiltradas(t *testing.T) {
 	for _, x := range filtered {
 		reasons[x.URL] = x.Reason + "|" + x.Location
 	}
-	if reasons["https://jobs.lever.co/aurora/2"] != `O título pede nível "Sênior"|` ||
-		reasons["https://jobs.lever.co/aurora/3"] != `O critério pede remoto; o anúncio diz "hybrid"|Recife; Olinda` {
+	if reasons["https://jobs.lever.co/aurora/2"] != "O título diz 'Sênior', nível que você não marcou|" ||
+		reasons["https://jobs.lever.co/aurora/3"] != "O anúncio diz 'hybrid', forma de trabalho que você não marcou|Recife; Olinda" {
 		t.Errorf("motivos = %v", reasons)
 	}
 	if s := h.status(src.ID); s.LastCount != 3 || s.UsualCount != 3 || s.LastResult != "ok" || s.LastCheckedAt == "" || s.Status != store.SourceStatusUpToDate {

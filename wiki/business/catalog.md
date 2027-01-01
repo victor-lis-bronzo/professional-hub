@@ -92,12 +92,12 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-044 | [[br-044-aceite-vale-para-o-que-o-usuario-viu]] — O aceite do que falta em um currículo só pode valer para os itens que o usuário viu. | constraint | active |
 | BR-045 | [[br-045-afirmacao-do-curriculo-aponta-a-origem]] — Toda experiência, habilidade ou resultado escrito no currículo deve apontar o item do perfil que o comprova. | constraint | active |
 | BR-046 | [[br-046-curriculo-que-nao-terminou-aparece-com-motivo]] — Um currículo pedido que não ficou pronto deve aparecer para o usuário com o motivo. | constraint | active |
-| BR-047 | [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou. | derivation | draft |
-| BR-048 | [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área. | constraint | draft |
-| BR-049 | [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram. | constraint | draft |
-| BR-050 | [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu. | constraint | draft |
+| BR-047 | [[br-047-anuncio-com-opcao-desmarcada-e-cortado]] — Uma vaga lida pelo hub deve ser cortada quando o anúncio diz uma área, um nível, um contrato ou um lugar que o usuário não marcou. | derivation | active |
+| BR-048 | [[br-048-titulo-em-duvida-fica-visivel]] — Uma vaga cujo título não diz a área não pode ser cortada pela área. | constraint | active |
+| BR-049 | [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]] — Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por que as outras saíram. | constraint | active |
+| BR-050 | [[br-050-mudanca-de-criterio-nao-desfaz-decisao]] — Uma mudança no que o usuário quer ver não pode mexer em vaga que ele já marcou ou decidiu. | constraint | active |
 | BR-051 | [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa. | constraint | active |
-| BR-052 | [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas. | constraint | draft |
+| BR-052 | [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas. | constraint | active |
 | BR-053 | [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim. | constraint | draft |
 | BR-054 | [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu. | constraint | draft |
 | BR-055 | [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo. | constraint | draft |

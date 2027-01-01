@@ -3,7 +3,7 @@ title: "Toda busca deve mostrar quantas vagas foram lidas, quantas ficaram e por
 type: business-rule
 id: BR-049
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-042-vaga-filtrada-pode-ser-recuperada]]", "[[br-043-falha-de-leitura-fica-visivel]]"]

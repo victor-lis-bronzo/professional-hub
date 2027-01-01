@@ -112,8 +112,8 @@ func TestTestarNaoGrava(t *testing.T) {
 	t.Cleanup(ts.Close)
 
 	// o banco inteiro, de todos os donos
-	count := func() (out [4]int) {
-		for i, table := range []string{"companies", "company_sources", "jobs", "found_jobs"} {
+	count := func() (out [7]int) {
+		for i, table := range []string{"companies", "company_sources", "jobs", "found_jobs", "searches", "search_pages", "search_jobs"} {
 			if err := d.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&out[i]); err != nil {
 				t.Fatal(err)
 			}
