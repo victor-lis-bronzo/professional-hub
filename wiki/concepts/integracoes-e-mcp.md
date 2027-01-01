@@ -99,7 +99,7 @@ O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a eur
 | Rede | Só `https`. A leitura diária visita só os endereços das três plataformas; o teste de um endereço visita também o site digitado, na porta 443 ([[leitor-de-pagina]]). Endereço de rede interna é recusado |
 | Filtro | Área, nível, contrato e lugar, conforme o que o usuário quer ver. Só corta o que o anúncio afirma ([[criterios-de-corte]]) |
 
-**Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. `POST /api/sources/test` recebe `{"url"}`, não guarda nada e devolve `{"result":"ok|parcial|nenhuma|nao_le","reason","count","announced","examples":[{"title","mode","contract"}]}`, com até 3 exemplos. A tela Alcance da busca mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
+**Não há garantia** para vaga não publicada, fechada entre duas leituras ou em fonte não cadastrada. `POST /api/sources/test` recebe `{"url"}`, não guarda nada e devolve `{"result":"ok|parcial|nenhuma|nao_le","reason","count","announced","examples":[{"title","mode","contract"}],"daily"}`, com até 3 exemplos; `daily` diz se o hub faz a leitura diária daquele endereço (só nas três plataformas). Endereço que o dono já cadastrou não é aberto, e a resposta é `{"result":"repetida","company_name"}`. A tela Alcance da busca mostra as fontes com problema e as vagas que o coletor não achou. `HUB_COLLECTOR=0` desliga a leitura (ver `docs/deploy.md`).
 
 ### Registro das buscas
 Rotas só de leitura, da sessão do usuário, que respondem também com a leitura automática desligada. Não há ferramenta MCP para lê-las; as buscas do tipo `claude` são gravadas por `proximas_vagas` e `responder_vagas`.

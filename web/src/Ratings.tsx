@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { call, type CompanyDetail, type CompanyRating, type Job, type Minimums, type Point, type PointKey, type RatingScope } from './api'
-import { Failure, Icon, ask, dayMonth, plural } from './ui'
+import { Failure, Icon, ask, dayMonth } from './ui'
 import { isBelow, pointName } from './Why'
 import { opinionTitle } from './queue'
 
@@ -73,16 +73,6 @@ function jobSummary(points: Point[]) {
   return held.length === 3 ? 'Acima do seu mínimo nos três' : 'Acima do seu mínimo'
 }
 
-// Resumo do cartão da empresa, pela regra de hoje.
-function summaryPoints(points: Point[]) {
-  const held = points.filter((p) => p.min != null)
-  const low = held.filter(isBelow).length, blank = held.filter((p) => p.score == null).length
-  if (!held.length) return ''
-  if (low) return `${plural(low, 'ponto', 'pontos')} abaixo do mínimo de hoje`
-  if (blank) return `Falta confirmar ${plural(blank, 'ponto', 'pontos')}`
-  return held.length === 3 ? 'Passou nos três pontos' : 'Passou nos pontos exigidos'
-}
-
 function ratingMeta(origin: string | undefined, scope: RatingScope | undefined, ratedAt: string | undefined) {
   return [origin === 'usuario' ? 'Corrigida por você' : (scope ? scopeNames[scope] : ''), ratedAt ? dayMonth(ratedAt) : ''].filter(Boolean).join(' · ')
 }
@@ -137,7 +127,6 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
     return { k, p, isException: false, score, note, meta }
   })
 
-  const cardPoints = job ? (job.fit?.points ?? []) : resolved.map((r) => r.p).filter((p): p is Point => !!p)
   const exceptions = resolved.filter((r) => r.isException)
   const fixingItem = resolved.find((r) => r.k === fixing)
   const revert = (k: PointKey) => {
@@ -147,7 +136,7 @@ export function CompanyCard({ job, company, companyRatings, minimums, saveBase, 
   }
   return (
     <section className="company" aria-labelledby="company-title">
-      <div className="sum"><h2 id="company-title">A empresa</h2><span>{job ? jobSummary(resolved.map((r) => r.p ?? { key: r.k, score: r.score ?? null, min: null })) : summaryPoints(cardPoints)}</span></div>
+      <div className="sum"><h2 id="company-title">{job ? 'A empresa' : 'O que dizem dela'}</h2><span>{jobSummary(resolved.map((r) => r.p ?? { key: r.k, score: r.score ?? null, min: null }))}</span></div>
       <Failure text={revertError} />
       <dl>{resolved.map(({ k, p, isException, score, note, meta }) => (
         <div key={k}>
@@ -212,14 +201,23 @@ export function Compat({ job, editing, onEdit, onChange }: Props) {
   )
 }
 
+// Minha nota, embaixo do nome da empresa.
 export function MyRating({ path, score, note, editing, onEdit, onChange }: { path: string; score?: number | null; note?: string; editing: RatingKind | null; onEdit: (k: RatingKind | null) => void; onChange: () => void }) {
-  if (editing === 'minha') return <RatingForm path={path} kind="minha" score={score} note={note} onDone={onChange} onCancel={() => onEdit(null)} />
-  if (score == null) return <button className="ghost flush" onClick={() => onEdit('minha')}><Icon name="plus" size={18} />Dar minha nota</button>
+  const open = editing === 'minha'
+  const button = useRef<HTMLButtonElement>(null)
+  const was = useRef(open)
+  // fechado o formulário, o foco volta ao botão que o abriu
+  useEffect(() => {
+    if (was.current && !open && document.activeElement === document.body) button.current?.focus()
+    was.current = open
+  }, [open])
+  if (open) return <RatingForm path={path} kind="minha" score={score} note={note} onDone={onChange} onCancel={() => onEdit(null)} />
   return (
-    <>
-      <p><b className="score">{score}</b> {note}</p>
-      <button className="ghost flush" onClick={() => onEdit('minha')}>Editar minha nota</button>
-    </>
+    <div className="mynote">
+      {score == null ? <button ref={button} className="ghost flush" onClick={() => onEdit('minha')}><Icon name="plus" size={18} />Dar minha nota</button>
+        : <><span>Minha nota <b>{score}</b></span><button ref={button} className="ghost" onClick={() => onEdit('minha')}>Mudar</button></>}
+      {score != null && note && <p>{note}</p>}
+    </div>
   )
 }
 

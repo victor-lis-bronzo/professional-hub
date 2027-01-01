@@ -18,11 +18,11 @@ import (
 
 func TestVerificarETestarFonte(t *testing.T) {
 	fetch := func(_ context.Context, s collector.Source) (collector.Reading, error) {
-		if s.Identifier == "sumiu" {
+		if strings.HasPrefix(s.Identifier, "sumiu") {
 			return collector.Reading{}, collector.ErrNotFound
 		}
 		return collector.Reading{Postings: []collector.Posting{{ID: "1", Title: "Dev", URL: "https://jobs.lever.co/aurora/1"}},
-			Complete: s.Identifier != "metade"}, nil
+			Complete: s.Identifier != "metade"}, nil // o teste usa endereços que o hub ainda não tem
 	}
 	ts, st := srvWith(t, "alice", collector.NewRunner(fetch))
 	r := st.ForOwner("alice")
@@ -56,14 +56,14 @@ func TestVerificarETestarFonte(t *testing.T) {
 	test := func(url string) (int, map[string]any) {
 		return do(t, ts, "POST", "/api/sources/test", `{"url":"`+url+`"}`)
 	}
-	if code, b := test("https://jobs.lever.co/aurora"); code != 200 || b["result"] != "ok" || b["count"] != 1.0 || b["reason"] != "" {
+	if code, b := test("https://boards.greenhouse.io/aurora-nova"); code != 200 || b["result"] != "ok" || b["count"] != 1.0 || b["reason"] != "" {
 		t.Errorf("testar: %d %v", code, b)
 	}
 	if code, b := test("https://jobs.lever.co/metade"); code != 200 || b["result"] != "parcial" {
 		t.Errorf("testar pela metade: %d %v", code, b)
 	}
 	// falha de leitura é um resultado do teste, com o motivo
-	if code, b := test("https://jobs.lever.co/sumiu"); code != 200 || b["result"] != "nao_le" || b["reason"] != collector.ErrNotFound.Error() {
+	if code, b := test("https://boards.greenhouse.io/sumiu-nova"); code != 200 || b["result"] != "nao_le" || b["reason"] != collector.ErrNotFound.Error() {
 		t.Errorf("testar com erro: %d %v", code, b)
 	}
 	for _, body := range []string{`{"url":"http://jobs.lever.co/aurora"}`, `{"url":"javascript:alert(1)"}`, `{}`, `x`} {
@@ -141,6 +141,55 @@ func TestTestarNaoGrava(t *testing.T) {
 			t.Errorf("antes %v, depois %v", before, after)
 		}
 	})
+}
+
+func TestTestarEnderecoJaCadastrado(t *testing.T) {
+	read := 0
+	fetch := func(context.Context, collector.Source) (collector.Reading, error) {
+		read++
+		return collector.Reading{Postings: []collector.Posting{{ID: "1", Title: "Dev", URL: "https://aurora.example.com/1"}}, Complete: true}, nil
+	}
+	ts, st := srvWith(t, "alice", collector.NewRunner(fetch))
+	add := func(owner, company, url string) {
+		j, err := st.ForOwner(owner).CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: url + "/1", CompanyName: company})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.ForOwner(owner).AddCompanySource(t.Context(), j.Company.ID, url, store.ActorUser); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("alice", "Empresa Aurora", "https://aurora.example.com/vagas")
+	add("bob", "Empresa Brisa", "https://brisa.example.com/vagas")
+	test := func(url string) map[string]any {
+		code, b := do(t, ts, "POST", "/api/sources/test", `{"url":"`+url+`"}`)
+		if code != 200 {
+			t.Fatalf("%s: %d %v", url, code, b)
+		}
+		return b
+	}
+
+	t.Run("tela-adicionar-pagina/T5 o teste diz de que empresa é o endereço", func(t *testing.T) {
+		// o mesmo endereço, escrito de outro jeito
+		for _, url := range []string{"https://aurora.example.com/vagas", "https://www.aurora.example.com/vagas/?utm_source=x"} {
+			if b := test(url); b["result"] != "repetida" || b["company_name"] != "Empresa Aurora" {
+				t.Errorf("%s: %v", url, b)
+			}
+		}
+		if read != 0 {
+			t.Errorf("a página repetida foi aberta %d vezes", read)
+		}
+		// o endereço de outro dono não aparece
+		if b := test("https://brisa.example.com/vagas"); b["result"] != "ok" || b["company_name"] != nil {
+			t.Errorf("outro dono: %v", b)
+		}
+	})
+	// só das três plataformas o hub faz a leitura diária
+	for url, daily := range map[string]bool{"https://jobs.lever.co/aurora": true, "https://aurora.example.com/outra": false} {
+		if b := test(url); b["daily"] != daily {
+			t.Errorf("%s: %v", url, b)
+		}
+	}
 }
 
 type roundTrip func(*http.Request) (*http.Response, error)

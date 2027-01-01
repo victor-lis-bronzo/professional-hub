@@ -92,7 +92,7 @@ export function AskHost() {
 
 /* ---------- menu de ações secundárias ---------- */
 export type Action = { label: string; run: () => void; danger?: boolean; compact?: boolean }
-export function Menu({ items, label = 'Mais ações' }: { items: Action[]; label?: string }) {
+export function Menu({ items, label = 'Mais ações', disabled }: { items: Action[]; label?: string; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -107,7 +107,7 @@ export function Menu({ items, label = 'Mais ações' }: { items: Action[]; label
   if (!items.length) return null
   return (
     <div className={items.every((a) => a.compact) ? 'menu only-compact' : 'menu'} ref={ref}>
-      <button ref={button} className="ghost" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" size={24} /></button>
+      <button ref={button} className="ghost" aria-label={label} aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}><Icon name="more" size={24} /></button>
       {open && (
         <ul>{items.map((a) => (
           <li key={a.label} className={a.compact ? 'only-compact' : undefined}>
@@ -116,6 +116,30 @@ export function Menu({ items, label = 'Mais ações' }: { items: Action[]; label
         ))}</ul>
       )}
     </div>
+  )
+}
+
+/* ---------- lista de endereços ---------- */
+// O endereço como se lê: sem o "https://" e sem a barra do fim.
+export const shortUrl = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+
+// Páginas de vagas e pesquisa da empresa têm o mesmo desenho: o link, uma linha de
+// situação e o menu "⋯".
+export type Address = { id: string; href: string; label: string; status: string; note?: string; actions: Action[] }
+export function Addresses({ items, disabled }: { items: Address[]; disabled?: boolean }) {
+  return (
+    <ul className="addresses">
+      {items.map((a) => (
+        <li key={a.id}>
+          <div>
+            <a href={a.href} target="_blank" rel="noreferrer noopener">{a.label}</a>
+            <small>{a.status}</small>
+            {a.note && <small>{a.note}</small>}
+          </div>
+          <Menu items={a.actions} label={`Mais ações de ${a.label}`} disabled={disabled} />
+        </li>
+      ))}
+    </ul>
   )
 }
 

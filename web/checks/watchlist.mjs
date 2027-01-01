@@ -1,6 +1,7 @@
 // Empresas, aba Acompanhadas: lista, problemas em caramelo, páginas de vagas, formulário
 // Conferir endereço/Salvar, filtro só acompanhadas, estado vazio e celular (390x844 e 360x640).
 // Dados inventados: Empresa Aurora, Cooperativa Exemplo, Consultoria Horizonte, Instituto Modelo, Loja Fictícia S.A.
+import { setTimeout as sleep } from 'node:timers/promises'
 import { withPage } from './pagina.mjs'
 
 const now = new Date()
@@ -161,6 +162,13 @@ async function api(req, url, send) {
     if (!found) return send(404, { error: 'não encontrada' })
     return send(200, { ...found, rating_history: [], jobs: [], applications: [] })
   }
+  // o teste do endereço não salva nada
+  if (url.pathname === '/api/sources/test' && req.method === 'POST') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    const daily = JSON.parse(body).url.includes('greenhouse.io')
+    return send(200, { result: daily ? 'ok' : 'nao_le', reason: '', count: daily ? 1 : 0, announced: 0, examples: daily ? [{ title: 'Desenvolvedora Júnior', mode: '', contract: '' }] : [], daily })
+  }
   const srcMatch = url.pathname.match(/^\/api\/companies\/([\w-]+)\/sources$/)
   if (srcMatch && req.method === 'POST') {
     let body = ''
@@ -249,50 +257,32 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   check(!bodyText.includes('Verificar agora') && bodyText.includes('Ver o alcance da busca'), 'leva ao alcance da busca, e o que está fora do escopo não aparece')
 
   // Detail has status tag and a single switch
-  const tagText = await run(`document.querySelector('.records .tag')?.innerText.trim()`)
-  check(tagText === 'em dia', 'detalhe mostra tag de status em dia', tagText)
-  check(await run(`document.querySelectorAll('.switch').length === 1 && document.querySelector('.switch').innerText.trim() === 'Acompanhar' && !document.body.innerText.includes('Deixar de acompanhar')`), 'um controle só: Acompanhar')
+  const lineText = await run(`document.querySelector('.addresses small')?.innerText`)
+  check(/^Lida (hoje|ontem), /.test(lineText), 'detalhe mostra quando a página foi lida', lineText)
+  check(await run(`document.querySelectorAll('.switch').length === 1 && document.querySelector('.switch').innerText.startsWith('Acompanhar esta empresa') && !document.body.innerText.includes('Deixar de acompanhar')`), 'um controle só: Acompanhar')
 
-  // Test source recognition for Greenhouse and save
+  // Adiciona uma página do Greenhouse: testa antes e salva
+  const box = `document.querySelector('dialog[open]')`
+  // um toque logo depois de a caixa mudar não vale
+  const tap = async (label) => { await sleep(650); await run(`[...${box}.querySelectorAll('button')].find((b) => b.innerText === '${label}').click()`) }
+  await run(`${button('Adicionar página')}.click()`)
+  await until(`!!${box}`)
   await run(`(() => {
-    const el = document.querySelector('input[type="url"]')
+    const el = ${box}.querySelector('input')
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://boards.greenhouse.io/aurora-novo')
     el.dispatchEvent(new Event('input', { bubbles: true }))
   })()`)
-  const status = `[...document.querySelectorAll('.read [role=status]')]`
-  await run(`(window.regioes = ${status}).length`)
-  await run(`${button('Conferir endereço')}.click()`)
-  await until(`document.querySelector('.note')?.innerText.includes('Endereço conferido: Greenhouse')`)
-  check(await run(`window.regioes.some((r) => r.isConnected && r.innerText.includes('Endereço conferido: Greenhouse'))`), 'o resultado de "Conferir endereço" entra numa região de status que já existia')
-  await run(`${button('Salvar página')}.click()`)
-  await until(`document.querySelectorAll('.records li').length === 2`)
-  check(sourcePosts.length === 1 && sourcePosts[0].url === 'https://boards.greenhouse.io/aurora-novo', 'POST /sources salva a página do Greenhouse conferida', JSON.stringify(sourcePosts))
-
-  // Lever Europa (issue #105)
-  await run(`(() => {
-    const el = document.querySelector('input[type="url"]')
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://jobs.eu.lever.co/aurora-exemplo')
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-  })()`)
-  await run(`${button('Conferir endereço')}.click()`)
-  await until(`document.querySelector('.note')?.innerText.includes('Endereço conferido: Lever')`)
-  check(true, 'endereço europeu do Lever é conferido')
-
-  // Test source recognition for custom page ("pagina")
-  await run(`(() => {
-    const el = document.querySelector('input[type="url"]')
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://example.com/carreiras')
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-  })()`)
-  await run(`${button('Conferir endereço')}.click()`)
-  await until(`document.querySelector('.note')?.innerText.includes('O hub não consegue ler este site')`)
-  check(true, 'URL genérica é uma página que o hub não lê')
+  await tap('Testar')
+  await until(`${box}.querySelector('h2').innerText === 'Achei 1 vaga'`)
+  await tap('Adicionar')
+  await until(`!${box} && document.querySelectorAll('.addresses li').length === 2`)
+  check(sourcePosts.length === 1 && sourcePosts[0].url === 'https://boards.greenhouse.io/aurora-novo', 'POST /sources salva a página do Greenhouse testada', JSON.stringify(sourcePosts))
 
   // Verify Cooperativa Exemplo detail shows exact pagina label
   await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Cooperativa Exemplo')).click()`)
   await until(`document.querySelector('.title h1')?.innerText === 'Cooperativa Exemplo'`)
-  const coopText = await run(`document.querySelector('.records').innerText`)
-  check(coopText.includes('O hub não consegue ler: o Claude olha quando você pedir'), 'página que o hub não lê é dita no detalhe', coopText)
+  const coopText = await run(`document.querySelector('#fontes .addresses').innerText`)
+  check(coopText.includes('Só quando você chamar o Claude'), 'página que o hub não lê é dita no detalhe', coopText)
 
   // Deixa de acompanhar
   await run(`document.querySelector('.switch input').click()`)
@@ -360,24 +350,24 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     watchlist = data
     await open('#/empresas/todas')
     await open('#/empresas/c-exemplo')
-    await until(`!!document.querySelector('.records .tag') && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo'`)
-    return run(`({ tag: document.querySelector('.records .tag').innerText.trim(), record: document.querySelector('.records').innerText, row: document.querySelector('.queue .row').innerText })`)
+    await until(`!!document.querySelector('.addresses li') && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo'`)
+    return run(`({ record: document.querySelector('#fontes .addresses').innerText, row: document.querySelector('.queue .row').innerText })`)
   }
   const half = await shows(halfRead('parcial', 60))
   check(
-    half.tag === 'pela metade' && half.record.includes('Li 40 vagas, mas a página tem mais.') && half.row.includes('Li 40 vagas, mas a página tem mais'),
-    'BR-051/E1: a leitura aparece como "pela metade", com "Li 40 vagas, mas a página tem mais"',
+    half.record.includes('Li 40 vagas, mas a página tem mais') && half.row.includes('Li 40 vagas, mas a página tem mais'),
+    'BR-051/E1: a leitura aparece pela metade, com "Li 40 vagas, mas a página tem mais"',
     JSON.stringify(half),
   )
   const unknownTotal = await shows(halfRead('parcial', undefined))
   check(
-    unknownTotal.tag === 'pela metade' && unknownTotal.record.includes('Pela metade. 40 vagas lidas.') && !unknownTotal.record.includes('tem mais'),
+    unknownTotal.record.includes('Leitura pela metade. 40 vagas lidas') && !unknownTotal.record.includes('tem mais'),
     'BR-051/E2: sem total anunciado, aparece "pela metade" sem afirmar quantas faltam',
     JSON.stringify(unknownTotal),
   )
   const unknown = await shows(halfRead('outra_coisa', 0))
   check(
-    unknown.tag === 'situação desconhecida' && unknown.row.includes('Situação desconhecida') && !/vagas lidas|atrasada|sem página/i.test(unknown.record),
+    unknown.record.includes('Situação desconhecida') && unknown.row.includes('Situação desconhecida') && !/vagas lidas|atrasada|sem página/i.test(unknown.record),
     'situação que a tela não conhece não vira "em dia" nem "sem página"',
     JSON.stringify(unknown),
   )

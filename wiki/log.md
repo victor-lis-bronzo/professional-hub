@@ -565,3 +565,9 @@ type: log
 
 ## [2027-01-01] orchestrate | mcp-busca-vagas-para-mim
 - Entregue [[mcp-busca-vagas-para-mim]] (#220, PR #259, cycle 1, ci_retries 0): "Busca vagas para mim" em poucas chamadas curtas. Wiki delta: [[req-011-receber-as-melhores-vagas-novas]] [[integracoes-e-mcp]] [[modelo-de-dominio]] [[pipeline-de-vagas]] [[resumo-e-ordem-das-novas]]. UI: na (sem mudança de tela).
+
+## [2027-01-01] orchestrate | ui-empresa-minha-nota-no-topo
+- Entregue [[ui-empresa-minha-nota-no-topo]] (#214, PR #260, cycle 1, ci_retries 0): Página da empresa com a minha nota no topo e um formato só para links. Wiki delta: [[tela-empresa]] [[tela-adicionar-pagina]] [[integracoes-e-mcp]] [[leitor-de-pagina]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-adicionar-pagina-passo-a-passo
+- Entregue [[ui-adicionar-pagina-passo-a-passo]] (#215, PR #260, cycle 1, ci_retries 0): Adicionar uma página de vagas passo a passo. Wiki delta: [[tela-empresa]] [[tela-adicionar-pagina]] [[integracoes-e-mcp]] [[leitor-de-pagina]]. UI: pass.

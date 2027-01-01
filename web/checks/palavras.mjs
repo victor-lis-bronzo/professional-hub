@@ -105,6 +105,7 @@ const profile = {
 }
 const token = { id: 't1', name: 'claude', scopes: ['vagas:ler'], created_at: now, expires_at: tomorrow }
 
+let tested // o que o teste de um endereço responde na vez
 let mode = 'full' // full | empty | error | loading
 let pending = 0
 const held = []
@@ -144,6 +145,7 @@ function api(req, url, send) {
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
   if (path === '/coverage') return send(200, coverage)
+  if (path === '/sources/test') return send(200, tested)
   if (path === '/collected') return send(200, { items: collected })
   if ((id = is(/^\/collected\/(\w+)$/))) return send(200, collected.find((f) => f.id === id))
   if (path === '/criteria') return send(200, { criteria, rules })
@@ -258,27 +260,37 @@ await withPage((req, url, send) => {
   await go('#/empresas/c1')
   await dialog('^Adicionar link')
   await dialog('^(Editar|Escrever) anotações')
-  await dialog('^Apagar o anexo|^Remover o link')
+  await press('^Mais ações de Avaliações')
+  await dialog('^Remover$', '.menu')
+  for (const id of ['s1', 's4', 's7']) { await press(`^Mais ações de example.com/${id}`); await press(`^Mais ações de example.com/${id}`) }
+  await press('^Mais ações de example.com/s2')
+  await dialog('^Remover$', '.menu')
   await press('^Corrigir uma nota')
   await press('^Cancelar', 'form')
   await press('^Dar minha nota')
   await press('^Cancelar', 'form')
   await press('Mais ações')
   await dialog('^Unir duplicada', '.menu')
-  await run(`(() => {
-    const el = document.querySelector('.read input[type="url"]')
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://boards.greenhouse.io/aurora-exemplo')
+  // cada passo de "Adicionar página de vagas"; um toque logo depois de a caixa mudar não vale
+  const step = async (name) => { await sleep(650); await press(name, 'dialog') }
+  const address = (value) => run(`(() => {
+    const el = document.querySelector('dialog input')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${value}')
     el.dispatchEvent(new Event('input', { bubbles: true }))
-    el.form.requestSubmit()
   })()`)
-  await read('#/empresas/c1 (endereço conferido)')
-  await run(`(() => {
-    const el = document.querySelector('.read input[type="url"]')
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://example.com/carreiras')
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-    el.form.requestSubmit()
-  })()`)
-  await read('#/empresas/c1 (página própria)')
+  await press('^Adicionar página')
+  await address('http://example.com')
+  await step('^Testar')
+  const answer = (result, more) => ({ result, reason: '', count: 0, announced: 0, examples: [], daily: true, ...more })
+  const some = { count: 2, examples: [{ title: 'Desenvolvedora', mode: 'Remoto', contract: 'CLT' }] }
+  for (const t of [answer('ok', some), answer('ok', { ...some, daily: false }), answer('parcial', { ...some, announced: 9 }), answer('parcial', { ...some, daily: false }),
+    answer('nenhuma'), answer('nao_le', { reason: 'o site demorou demais para responder' }), answer('nao_le', { daily: false }), { result: 'repetida', company_name: 'Casa Brisa' }]) {
+    tested = t
+    await address('https://example.com/nova')
+    await step('^Testar')
+    if (t.result !== 'repetida') await step('^Voltar')
+  }
+  await step('^Cancelar')
   await go('#/empresas/c2')
   await go('#/empresas/todas')
   await press('^Mostrar:')

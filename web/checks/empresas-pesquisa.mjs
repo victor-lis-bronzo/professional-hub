@@ -131,13 +131,33 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await until(`${research}`)
 
   // remover link
-  await run(`${research}.querySelector('button[aria-label^="Remover o link"]').click()`)
+  await run(`${research}.querySelector('button[aria-label^="Mais ações de"]').click()`)
+  await until(`${research}.querySelector('.menu ul button')`)
+  await run(`${research}.querySelector('.menu ul button').click()`)
   await until(`${dialog}`)
   await submit('Remover link')
   await until(`!${research}.querySelector('a[href="https://reviews.example.com/aurora"]')`)
   await until(`document.activeElement === ${research}.querySelector('h2')`)
   check(true, 'depois de remover um link, o foco vai ao título da pesquisa')
   check(links.length === 0, 'o link sai da pesquisa')
+
+  // o menu aberto de um link fica por cima dos "⋯" dos links de baixo
+  links = ['um', 'dois', 'tres'].map((n) => ({ id: 'm' + n, label: n, url: `https://example.com/${n}`, purpose: 'pesquisa', origin: 'usuario' }))
+  for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    await size(width, height, mobile)
+    await open('#/empresas/c1')
+    await until(`${research}?.querySelectorAll('.menu').length === 3`)
+    await run(`${research}.querySelector('.menu > button').click()`)
+    await until(`${research}.querySelector('.menu ul button')`)
+    const covered = await run(`(() => {
+      ${research}.querySelector('.menu ul').scrollIntoView({ block: 'center' })
+      return [...${research}.querySelectorAll('.menu li button')].filter((b) => {
+        const r = b.getBoundingClientRect()
+        return [0.1, 0.5, 0.9].some((x) => document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)?.closest('button') !== b)
+      }).map((b) => b.innerText)
+    })()`)
+    check(covered.length === 0, `${width}px: o toque em cada item do menu aberto de um link é dele`, covered.join())
+  }
 
   // celular: sem rolagem lateral e alvos de 44 px
   links = [{ id: 'l9', label: 'Avaliações', url: 'https://reviews.example.com/aurora', purpose: 'pesquisa', origin: 'usuario' }]

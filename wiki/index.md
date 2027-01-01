@@ -134,8 +134,8 @@ updated: 2026-12-31
 - [[tela-abaixo-do-minimo]] — O usuário libera uma vaga boa de empresa barrada, ou a descarta · status: active
 - [[tela-novas]] — O usuário vê o que chegou sem nota e, se quiser, diz o que interessa · status: draft
 - [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: draft
-- [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: draft
-- [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: draft
+- [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: active
+- [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: active
 - [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: draft
 - [[tela-buscas]] — O usuário confere o que foi lido, o que ficou e por que o resto saiu · status: draft
 - [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: draft
@@ -249,8 +249,8 @@ updated: 2026-12-31
 - [[ui-nomes-e-enderecos]] — Uma palavra para cada coisa, com abas e endereços novos · vertical: base · status: completed · issue: #211
 - [[ui-decidir-opiniao-primeiro]] — Decidir com a opinião primeiro e grupos simples · vertical: vagas · status: completed · issue: #212
 - [[ui-decidir-abaixo-do-minimo]] — Decidir as vagas de empresas abaixo do mínimo dentro de Decidir · vertical: vagas · status: completed · issue: #213
-- [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: planned · issue: #214
-- [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: planned · issue: #215
+- [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: completed · issue: #214
+- [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: completed · issue: #215
 - [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216
 - [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: planned · issue: #217
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
