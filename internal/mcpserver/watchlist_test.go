@@ -889,27 +889,27 @@ func TestVarridaDuraEnquantoHaChamadas(t *testing.T) {
 // vira "não li nenhuma página".
 func TestVarridaFalhaEVagasDaMesmaPagina(t *testing.T) {
 	for _, c := range []struct {
-		name     string
-		readLast bool
-		problem  string
-		pages    int
+		name  string
+		calls string // f é falha, v é a página vista, sem vaga aberta
+		pages int    // com problema
 	}{
-		{"falha e depois as vagas", true, store.ProblemFew, 0},
-		{"lida sem vaga e depois a falha", false, store.ProblemFew, 1},
+		{"falha e depois as vagas", "fv", 0},
+		{"lida e depois a falha", "vf", 1},
+		{"falha, lida e falha de novo", "fvf", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := setup(t)
 			r := e.st.ForOwner("dono-1")
 			_, src := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
-			calls := []map[string]any{{"id": src.ID, "falha": "pede login"}, seen(src.ID)}
-			if !c.readLast {
-				slices.Reverse(calls)
-			}
-			for _, call := range calls {
-				sweepSend(t, e, call)
+			for _, call := range c.calls {
+				if call == 'f' {
+					sweepSend(t, e, map[string]any{"id": src.ID, "falha": "pede login"})
+				} else {
+					sweepSend(t, e, seen(src.ID))
+				}
 			}
 			s := sweeps(t, r)
-			if len(s) != 1 || len(s[0].PagesWithProblem) != c.pages || s[0].Problem == nil || *s[0].Problem != c.problem {
+			if len(s) != 1 || len(s[0].PagesWithProblem) != c.pages || s[0].Problem == nil || *s[0].Problem != store.ProblemFew {
 				t.Errorf("busca = %+v", s)
 			}
 		})
