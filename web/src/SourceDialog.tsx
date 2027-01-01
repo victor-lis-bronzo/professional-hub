@@ -80,6 +80,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
   const heading = useRef<HTMLHeadingElement>(null)
   const round = useRef(0) // só vale a resposta do teste mais recente
   const busy = useRef(false)
+  const left = useRef(false) // a caixa já saiu por leave: o "close" dela não avisa de novo
   // a caixa troca os botões no mesmo lugar: um segundo toque logo depois não é do novo
   const changed = useRef(0)
   const settled = () => Date.now() - changed.current >= SETTLE
@@ -106,7 +107,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
   }, [tested, existing])
 
   // fechada antes de sair da tela: com a caixa aberta, o resto não recebe o foco
-  const leave = (then: () => void) => { round.current++; dialog.current?.close(); then() }
+  const leave = (then: () => void) => { left.current = true; round.current++; dialog.current?.close(); then() }
   const close = () => leave(() => onClose(made.current))
   const back = () => { round.current++; setTesting(false); setTested(null); setExisting(null); setError('') }
 
@@ -236,6 +237,13 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
   return (
     <dialog ref={dialog} className="ask source" aria-labelledby="source-title"
       onCancel={(e) => { e.preventDefault(); if (!saving) close() }}
+      // um segundo Esc fecha a caixa sem perguntar: no meio do envio ela volta, para o erro aparecer
+      onClose={() => {
+        if (left.current) return
+        if (!saving) return close()
+        dialog.current?.showModal()
+        heading.current?.focus()
+      }}
       onClick={(e) => { if (e.target === e.currentTarget && settled() && !saving) close() }}>
       <form noValidate onSubmit={(e) => {
         e.preventDefault()

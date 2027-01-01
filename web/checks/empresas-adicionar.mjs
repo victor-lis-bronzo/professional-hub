@@ -131,6 +131,24 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
   )
   await until(`document.activeElement === document.querySelector('.read h1')`)
   check(true, 'o foco vai para o título da empresa nova')
+  await until(`document.querySelector('.read').innerText.includes('Adicionar página')`)
+  check(await run(`document.querySelector('.read').innerText.includes('Acompanhar')`), 'a empresa nova abre pronta para receber a página de vagas')
+  await ask()
+  const empty = await run(`[...${box}.querySelectorAll('input[name=name], input[type=url]')].map((i) => i.value)`)
+  check(JSON.stringify(empty) === '["",""]', 'depois de um cadastro, a caixa reaberta começa vazia', JSON.stringify(empty))
+
+  // falha ao criar sem endereço
+  reset()
+  await todas()
+  await ask()
+  await fill('Porto Névoa')
+  failing = '/companies'
+  await tap('Continuar')
+  await until(`${box}.querySelector('[role=alert]')?.innerText.includes('erro inventado ao salvar')`)
+  check(
+    await run(`${box}.querySelector('input[name=name]').value`) === 'Porto Névoa' && companies.length === 1,
+    'a falha ao criar a empresa aparece na caixa e mantém o nome digitado',
+  )
 
   // com endereço: o teste roda antes
   reset()
@@ -197,6 +215,97 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
   await tap('Adicionar')
   await until(`!${box} && ${title} === 'Porto Névoa' && document.querySelector('.addresses li')`)
   check(companies.length === 2 && sources.length === 1, 'repetir depois da falha não duplica a empresa', `${companies.length} ${sources.length}`)
+
+  // Esc duas vezes durante um envio lento: o segundo fecha o <dialog> do navegador sem pedir
+  const esc = async () => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }) }
+  // clique de verdade num botão da caixa: sem gesto da pessoa, o Chrome não trata o Esc do mesmo jeito
+  const press = async (label) => {
+    await sleep(650)
+    const at = await run(`(() => { const r = [...${box}.querySelectorAll('button')].find((b) => b.innerText === '${label}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+    for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 })
+  }
+  const sendAndEscape = async (label) => {
+    slow = 800
+    await press(label)
+    await until(`${box}?.querySelector('button[type=submit]').innerText === 'Salvando…'`)
+    await esc()
+    await sleep(100)
+    await esc()
+  }
+  // leva a caixa até o botão que envia
+  const ready = async (route) => {
+    reset()
+    await todas()
+    await ask()
+    await fill('Porto Névoa', route === '/sources' ? 'https://jobs.example.com/porto' : '')
+    if (route !== '/sources') return 'Continuar'
+    await press('Continuar')
+    await until(`${heading} === 'Achei 2 vagas'`)
+    return 'Adicionar'
+  }
+  const shownError = `${box}?.querySelector('[role=alert]')?.innerText.includes('erro inventado ao salvar') && ${box}.querySelector('button[type=submit]').innerText !== 'Salvando…'`
+  for (const route of ['/companies', '/sources']) {
+    const post = route === '/sources' ? 'POST /companies/{id}/sources' : 'POST /companies'
+    const confirm = await ready(route)
+    failing = route
+    await sendAndEscape(confirm)
+    await sleep(3000) // até três envios lentos em fila
+    check(
+      await run(`!!(${shownError}) && ${box}.matches(':modal') && document.activeElement !== document.body`),
+      `${post} falha depois de dois Esc: a caixa fica aberta com o erro e o foco`,
+      await run(`document.querySelector('dialog')?.outerHTML.slice(0, 200) ?? 'sem caixa'`),
+    )
+    slow = 0
+    await esc()
+    await sleep(300)
+    const rows = route === '/sources' ? 2 : 1 // com a empresa já criada, a lista a mostra
+    check(
+      await run(`!${box} && document.querySelectorAll('.queue .row').length === ${rows}`) && (await focused()).includes('Adicionar empresa'),
+      `${post}: depois do erro, Esc fecha a caixa e a tela é avisada`,
+      await focused(),
+    )
+    await ask()
+    check(await run(`${box}.querySelector('input[name=name]').value === ''`), `${post}: a caixa pode ser reaberta`)
+
+    const again = await ready(route)
+    await sendAndEscape(again)
+    await until(`!${box} && ${title} === 'Porto Névoa' && ${toast('Empresa adicionada.')}`)
+    await sleep(300)
+    check(
+      companies.length === 2 && calls.filter((c) => c.route === 'POST /companies').length === 1 &&
+        await run(`!${box} && document.activeElement === document.querySelector('.read h1')`),
+      `${post} lento que dá certo, com dois Esc, termina normalmente`,
+      `${routes()} ${await focused()}`,
+    )
+  }
+
+  // a mesma caixa na página da empresa
+  reset()
+  await open('#/empresas/c1')
+  await until(`document.querySelector('#pagina-adicionar')`)
+  await run(`document.querySelector('#pagina-adicionar').click()`)
+  await until(`${box}?.querySelector('input[type=url]')`)
+  await type('input[type=url]', 'https://jobs.example.com/modelo')
+  await press('Testar')
+  await until(`${heading} === 'Achei 2 vagas'`)
+  failing = '/sources'
+  await sendAndEscape('Adicionar')
+  await sleep(1200)
+  check(
+    await run(`!!(${shownError}) && document.activeElement !== document.body`),
+    'na página da empresa, a falha depois de dois Esc aparece na caixa',
+  )
+  slow = 0
+  await esc()
+  await sleep(300)
+  check(
+    await run(`!${box} && document.activeElement?.id === 'pagina-adicionar'`),
+    'na página da empresa, depois do erro, Esc fecha a caixa e o foco volta ao botão',
+    await focused(),
+  )
+  await run(`document.querySelector('#pagina-adicionar').click()`)
+  await until(`${box}?.querySelector('input[type=url]')`)
+  check(true, 'na página da empresa, a caixa pode ser reaberta')
 
   // sem acompanhar, página que o hub não lê e nome parecido
   reset()

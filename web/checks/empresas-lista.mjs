@@ -145,6 +145,13 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     'tela-acompanhadas/T6: em Todas, a linha da empresa abaixo do mínimo diz qual ponto ficou abaixo, sem número solto',
     JSON.stringify(lines),
   )
+  const needOf = (name) => run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('${name}')).querySelector('.need')?.innerText ?? ''`)
+  const missing = [await needOf('Ateliê Dados'), await needOf('Oficina Sol')]
+  check(
+    JSON.stringify(missing) === JSON.stringify(['Falta saber: horário', 'Falta saber: reputação']),
+    'uma nota só faltando, ou de outro setor, a linha diz qual',
+    JSON.stringify(missing),
+  )
   const names = await run(`[...document.querySelectorAll('.queue .row .tt')].map((e) => e.innerText).join()`)
   check(names === 'Ateliê Dados,Consultoria Horizonte,Cooperativa Exemplo,Empresa Aurora,Loja Fictícia S.A.,Oficina Sol', 'Todas em ordem alfabética, acompanhadas ou não', names)
   const counts = await run(`[...document.querySelectorAll('.queue .row .me')].map((e) => e.innerText)`)
