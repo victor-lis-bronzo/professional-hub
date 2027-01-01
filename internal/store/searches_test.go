@@ -372,7 +372,7 @@ func TestBuscaDoDia(t *testing.T) {
 		check(at(30, 16, 0))
 		check(at(31, 5, 0)) // antes das 6h ainda é a busca do dia 30
 		s := h.latest()
-		if len(h.searches()) != 1 || s.Read != 7 || s.Seen != 0 || s.New != 7 || s.StartedAt != "2026-12-30T09:00:00.000Z" || s.EndedAt != "2026-12-31T08:00:00.000Z" {
+		if len(h.searches()) != 1 || s.Read != 7 || s.Seen != 0 || s.New != 7 || s.StartedAt != "2026-12-30T09:00:00.000Z" || s.EndedAt != "2026-12-31T08:00:00.000Z" || h.searches()[0].EndedAt != s.EndedAt {
 			t.Errorf("busca: %+v", s)
 		}
 		// a falha depois de uma leitura boa mantém os números

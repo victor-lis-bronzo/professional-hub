@@ -29,11 +29,11 @@ const application = (id) => ({
 })
 
 // `broken`: true derruba tudo; uma lista derruba só aquelas rotas. `slow`: atraso em ms por rota.
-let items, companies, jobs, apps, waiting, broken, slowItem, slow, calls
+let items, companies, jobs, apps, waiting, broken, slowItem, slow, searches, calls
 const reset = () => {
   items = many(3); companies = pages(); jobs = ['j1', 'j2', 'j3'].map(job); apps = ['a1', 'a2'].map(application)
   waiting = ['w1', 'w2'].map((id) => ({ job_id: id, title: `Aprovada ${id}`, company_name: 'Porto Névoa', approved_at: at('09:10') }))
-  broken = false; slowItem = 0; slow = {}; calls = []
+  broken = false; slowItem = 0; slow = {}; searches = []; calls = []
 }
 reset()
 
@@ -80,7 +80,11 @@ async function api(req, url, send) {
   if (path === '/companies/c0') return send(200, { id: 'c0', name: 'Empresa Aurora', watched: true, ratings: {}, jobs: [], applications: [], links: [], files: [], rating_history: [] })
   if (path === '/companies/suggested') return send(200, { items: [] })
   if (path === '/criteria') return send(200, { criteria: [], rules: { must: [], minimums: {}, by_size: false, first: [], later: [] } })
-  if (path === '/searches') return send(200, { items: [], next: null })
+  if (path === '/searches') return send(200, { items: searches, next: null })
+  if ((m = path.match(/^\/searches\/([\w-]+)$/))) {
+    await sleep(slowItem)
+    return send(200, { ...searches.find((x) => x.id === m[1]), pages: 1, seen: 0, cuts: { area: 0, nivel: 0, contrato: 0, lugar: 0 }, new: 0, in_doubt: 0, brought_back: {}, pages_with_problem: [] })
+  }
   if (path === '/trash') return send(200, { items: [] })
   if (path === '/tokens') return send(200, { tokens: [], scopes: [] })
   if (path === '/oauth-clients') return send(200, { clients: [] })
@@ -353,6 +357,56 @@ await withPage(api, async ({ cdp, run, until: wait, open, enter, check }) => {
       }
     }
   })
+
+  await part('Buscas, a leitura do dia falhou inteira', async () => {
+    const search = (id, kind, started, more = {}) => ({ id, kind, phrase: 'Busca vagas para mim', started_at: started, ended_at: started, read: 0, kept: 0, problem: 'failed', running: false, ...more })
+    const row = (id) => text(`[data-row="${id}"]`)
+    await size(390, 844)
+    const cases = [
+      ['antes das 7h', early, {}, 'O hub vai tentar de novo às 7h'],
+      ['entre 7h e a segunda tentativa', '2026-12-31T10:30:00Z', {}, 'O hub vai tentar de novo daqui a pouco'],
+      ['depois da segunda tentativa', noon, { ended_at: at('10:05') }, 'O hub vai tentar de novo amanhã cedo'],
+      ['à 1h do dia seguinte', dawn, { ended_at: at('10:05') }, 'O hub vai tentar de novo às 6h'],
+      ['no dia seguinte, depois das 6h', '2027-01-01T12:00:00Z', {}, ''],
+    ]
+    for (const [name, time, more, want] of cases) {
+      reset(); await setNow(time)
+      searches = [search('b1', 'hub', at('09:10'), more), search('b2', 'hub', at('09:10', 1)), search('b3', 'claude', at('09:15'), { problem: null })]
+      await show('#/buscas', `document.querySelector('[data-row="b2"]')`)
+      const got = await row('b1')
+      check(got.includes('Não consegui ler nenhuma página') && (want ? got.endsWith(want) : !got.includes('tentar de novo')) && !(await row('b2')).includes('tentar de novo') && !(await row('b3')).includes('tentar de novo'),
+        `Buscas: ${name}, a linha da busca que falhou diz quando o hub tenta de novo`, got)
+    }
+    // enquanto a busca carrega, o foco não espera em um botão
+    reset(); await setNow(early)
+    searches = [search('b1', 'hub', at('09:10'))]
+    await show('#/buscas', `document.querySelector('[data-row="b1"]')`)
+    await sleep(700)
+    slowItem = 1800
+    await run(`document.querySelector('[data-row="b1"]').focus()`)
+    await enter()
+    await sleep(900)
+    const during = await focus()
+    await enter()
+    await sleep(1500)
+    check(await run('location.hash') === '#/buscas/b1' && during !== 'body' && !/^(BUTTON|A) /.test(during), '390: Buscas, o segundo Enter com a busca carregando não volta à lista', `${during} -> ${await run('location.hash')}`)
+    // e o "Tentar de novo" da busca não larga o foco
+    const retry = `document.querySelector('.read [role=alert] button')`
+    for (const width of [1440, 390]) {
+      await size(width, 844)
+      reset(); searches = [search('b1', 'hub', at('09:10'))]; broken = ['/searches/b1']
+      await show('#/buscas/b1', retry)
+      await sleep(700)
+      await run(`${retry}.focus()`)
+      broken = false; slowItem = 800
+      await enter()
+      await sleep(100)
+      const loading = await focus()
+      await sleep(1200)
+      check(loading !== 'body' && !/^(BUTTON|A) /.test(loading) && (await focus()).startsWith('H1 '), `${width}: "Tentar de novo" da busca leva o foco ao título`, `${loading} | ${await focus()}`)
+    }
+  })
+  await setNow(early)
 
   await part('tela-estados/T5', async () => {
     // T5: o aviso é lido (a região já estava na tela) e o "Desfazer" é alcançável pelo teclado

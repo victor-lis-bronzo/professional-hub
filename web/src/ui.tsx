@@ -45,6 +45,15 @@ export function day(s: string) {
   if (n === 1) return 'ontem'
   return toDate(s).getFullYear() === new Date().getFullYear() ? dayMonth(s) : toDate(s).toLocaleDateString('pt-BR')
 }
+// O dia do hub começa às 6h de São Paulo (9h UTC); a leitura que falhou é tentada de novo às 7h.
+const HOUR = 3600000
+export const dayStart = (t: number) => Math.floor((t - 9 * HOUR) / (24 * HOUR)) * 24 * HOUR + 9 * HOUR
+export const beforeDawn = (now = Date.now()) => now >= dayStart(now) + 18 * HOUR // da meia-noite às 6h
+// Quando o hub tenta de novo a leitura do dia que falhou, dada a hora da última tentativa.
+export function nextTry(last: number, now = Date.now()) {
+  const retry = dayStart(now) + HOUR
+  return beforeDawn(now) ? 'às 6h' : last >= retry ? 'amanhã cedo' : now < retry ? 'às 7h' : 'daqui a pouco'
+}
 // "a", "a e b", "a, b e c".
 export const list = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0] ?? ''
 // A situação como a tela a escreve.

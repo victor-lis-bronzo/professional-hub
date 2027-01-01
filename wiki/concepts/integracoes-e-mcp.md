@@ -107,8 +107,8 @@ Rotas da sessão do usuário, que respondem também com a leitura automática de
 
 | Rota | Resposta |
 |---|---|
-| `GET /api/searches?before=ID` | `{"items":[{"id","kind","phrase","started_at","read","kept","problem","running"}],"next"}`, 30 por vez, da mais nova para a mais antiga. `next` é o `before` da parte seguinte, ou `null` |
-| `GET /api/searches/{id}` | O mesmo, com `ended_at`, `pages` (páginas lidas ou tentadas), `seen`, `cuts` (`area`, `nivel`, `contrato`, `lugar`), `new`, `in_doubt`, `brought_back` (por corte) e `pages_with_problem` (`source_id`, `company_name`, `url`, `problem`: `failed` ou `partial`, `reason` na falha, `read` com as vagas que ela mostrou e `announced` quando a lida pela metade anuncia quantas tem) |
+| `GET /api/searches?before=ID` | `{"items":[{"id","kind","phrase","started_at","ended_at","read","kept","problem","running"}],"next"}`, 30 por vez, da mais nova para a mais antiga. `next` é o `before` da parte seguinte, ou `null` |
+| `GET /api/searches/{id}` | O mesmo, com `pages` (páginas lidas ou tentadas), `seen`, `cuts` (`area`, `nivel`, `contrato`, `lugar`), `new`, `in_doubt`, `brought_back` (por corte) e `pages_with_problem` (`source_id`, `company_name`, `url`, `problem`: `failed` ou `partial`, `reason` na falha, `read` com as vagas que ela mostrou e `announced` quando a lida pela metade anuncia quantas tem) |
 | `GET /api/searches/{id}/cuts/{kind}` | `{"items":[{"id","company_name","title","url","reason","brought_back","state","facts","work_mode","job_id","text_deleted"}]}`; `id` é o da vaga lida. `state` é a situação dela agora; `text_deleted`, que o anúncio passou dos 90 dias e foi apagado |
 | `POST /api/collected/{id}/recover` | Devolve a cortada às novas e conta o corte como errado (`brought_back`); 422 se ela não está cortada |
 | `POST /api/collected/{id}/recover/undo` | Desfaz essa volta: a vaga volta a ser cortada, com o motivo. Só se a volta é a última mudança dela; senão, 422 |

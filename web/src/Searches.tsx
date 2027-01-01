@@ -3,7 +3,7 @@ import { call, type CutCheck, type CutJob, type CutKind, type Search, type Searc
 import { contractText } from './FactSheet'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
 import { holdScreen } from './SourceDialog'
-import { DetailBar, Failure, Icon, LoadFailure, capital, day, dayMonth, daysAgo, hour, plural, toDate } from './ui'
+import { DetailBar, Failure, Icon, LoadFailure, capital, day, dayMonth, dayStart, daysAgo, hour, nextTry, plural, toDate } from './ui'
 
 // "Mais › Buscas" (tela-buscas): o que foi lido, o que ficou e por que o resto saiu.
 const SECTION = 'buscas'
@@ -58,7 +58,8 @@ function trouble(s: SearchItem) {
 
 function summary(s: SearchItem) {
   if (byClaude(s)) return `Você pediu: “${s.phrase}”`
-  if (s.problem === 'failed' && !s.running) return ''
+  // a leitura do dia que falhou inteira diz quando o hub tenta de novo
+  if (s.problem === 'failed' && !s.running) return s.kind === 'hub' && Date.parse(s.started_at) >= dayStart(Date.now()) ? `O hub vai tentar de novo ${nextTry(Date.parse(s.ended_at))}` : ''
   if (!s.read) return s.running ? '' : 'Nenhuma vaga lida'
   return `${plural(s.read, 'vaga lida', 'vagas lidas')}, ${s.kept === 0 ? 'nenhuma ficou' : s.kept === 1 ? '1 ficou' : `${s.kept} ficaram`}`
 }
@@ -471,8 +472,10 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
       el?.focus()
       if (el && document.activeElement === el) { pending.current = ''; return }
     }
-    // enquanto a busca carrega, o foco espera no voltar
-    if (focusId) document.querySelector<HTMLElement>('.read .back')?.focus()
+    // enquanto a busca carrega, o foco espera na área da leitura: num botão, o segundo Enter
+    // faria outra coisa
+    const box = focusId ? document.querySelector<HTMLElement>('.read .scroll') : null
+    if (box) { box.tabIndex = -1; box.focus() }
   })
 
   const back = () => { holdScreen(); closeItem(kind ? `${SECTION}/${focusId}` : SECTION) }
@@ -531,7 +534,6 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   }
   const retryList = () => {
     holdScreen()
-    document.querySelector<HTMLElement>('.queue h1')?.focus()
     setListError(null)
     load()
   }

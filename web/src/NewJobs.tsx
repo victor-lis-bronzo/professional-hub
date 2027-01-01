@@ -5,7 +5,7 @@ import { DecideViews, loadCollected } from './DecideViews'
 import { AdSummary, contractText } from './FactSheet'
 import { ITEM_TITLE, closeItem, openItem, useCompact, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { untouched } from './queue'
-import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, capital, day, daysAgo, hour, plural } from './ui'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, beforeDawn, capital, day, dayStart, daysAgo, hour, nextTry, plural } from './ui'
 
 const SECTION = 'vagas/novas'
 const FIRST_ROWS = 5 // o resto do segundo grupo fica atrás de "Mostrar mais"
@@ -33,9 +33,6 @@ function foundBy(j: CollectedJob): string {
   return j.facts && j.found_by !== 'claude' ? `O hub achou ${on}, ${hour(j.created_at)}` : `O Claude achou ${on}`
 }
 
-const HOUR = 3600000
-// O dia do hub começa às 6h de São Paulo (9h UTC); a leitura que falhou é tentada de novo às 7h.
-const dayStart = (t: number) => Math.floor((t - 9 * HOUR) / (24 * HOUR)) * 24 * HOUR + 9 * HOUR
 const latest = (times: (string | undefined)[]) => times.filter((t): t is string => !!t).sort().at(-1)
 const when = (t: string) => `${day(t)}, ${hour(t)}`
 
@@ -53,14 +50,13 @@ function reading(w: WatchlistOverview) {
   const read = pages.filter(seen)
   const now = Date.now()
   const start = dayStart(now)
-  const dawn = now >= start + 18 * HOUR // da meia-noite às 6h
+  const dawn = beforeDawn(now)
   const today = read.filter((s) => Date.parse(s.collected_at!) >= start)
   const last = latest(today.map((s) => s.collected_at))
   const all = pages.length > 0 && today.length === pages.length
   const failed = all && today.every((s) => s.collect_failed && s.status === 'com_erro')
   const incomplete = watched.filter((c) => c.sources.some((s) => readable(s) && seen(s) && short(s))).length
-  const retry = !failed ? '' : dawn ? 'Vai tentar de novo às 6h.' : Date.parse(last!) >= start + HOUR ? 'Vai tentar de novo amanhã cedo.'
-    : now < start + HOUR ? 'Vai tentar de novo às 7h.' : 'Vai tentar de novo daqui a pouco.'
+  const retry = !failed ? '' : `Vai tentar de novo ${nextTry(Date.parse(last!))}.`
   const empty = !read.length ? 'Nenhuma vaga nova. Nenhuma página lida ainda.'
     : all && !incomplete ? `Nada novo ${day(last!)}. ${dawn ? 'Hoje' : 'Amanhã'} cedo o hub procura de novo.` : 'Nenhuma vaga nova.'
   const before = latest(read.map((s) => s.collected_at))

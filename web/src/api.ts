@@ -250,14 +250,14 @@ export type ItemChange = { id: string; action: string; actor: string; title: str
 
 // Busca: uma rodada de leitura do hub, ou um pedido ao Claude (tela-buscas).
 export type SearchItem = {
-  id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string
+  id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string; ended_at: string
   read: number; kept: number; problem: 'few' | 'failed' | null
   running: boolean // a leitura de hoje ainda não acabou
 }
 export type CutKind = 'area' | 'nivel' | 'contrato' | 'lugar'
 export type SearchPage = { source_id: string; company_name: string; url: string; problem: string; reason?: string; read: number; announced?: number }
 export type Search = SearchItem & {
-  ended_at: string; pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
+  pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
   brought_back: Partial<Record<CutKind, number>>; pages_with_problem: SearchPage[]
   claude?: { suggested: number; unfit: number; left_for_later: number }
   suggested_companies?: number // da varrida
