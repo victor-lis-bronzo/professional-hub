@@ -240,7 +240,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await until(`document.querySelector('.title h1')?.innerText === 'Empresa Aurora' && !!document.querySelector('.addresses small')`)
 
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
-  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']) && await run(`!document.querySelector('a[href="#/empresas/reavaliar"]')`), 'nav.views está na ordem Acompanhadas, Todas, sem o link da antiga reavaliação', JSON.stringify(views))
+  check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Sugeridas', 'Todas']) && await run(`!document.querySelector('a[href="#/empresas/reavaliar"]')`), 'nav.views está na ordem Acompanhadas, Sugeridas, Todas, sem o link da antiga reavaliação', JSON.stringify(views))
 
   const headText = await run(`document.querySelector('.head').innerText.replace(/\\s+/g, ' ')`)
   check(headText.includes('5 acompanhadas') && headText.includes('O hub lê 3, 1 só com o Claude, 1 sem página'), 'o topo conta as acompanhadas e quem lê cada uma', headText)

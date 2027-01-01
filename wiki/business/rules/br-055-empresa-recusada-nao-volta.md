@@ -3,7 +3,7 @@ title: "Uma empresa sugerida que o usuário recusou não pode ser sugerida de no
 type: business-rule
 id: BR-055
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-005-empresa-igual-por-nome-site-links]]"]

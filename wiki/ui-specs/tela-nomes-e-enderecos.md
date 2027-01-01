@@ -23,7 +23,7 @@ Regras completas da área: [palavras](../../docs/design/busca/regras/palavras.md
 Esta especificação vale para **todas** as telas. As duas folhas trazem a lista completa de palavras e de endereços.
 
 - Só o texto muda: nomes no código, no banco e no MCP continuam.
-- Decidir tem as abas `Para decidir N` e `Novas N`; Empresas tem `Acompanhadas` e `Todas`, e `Sugeridas N` quando a tela existir.
+- Decidir tem as abas `Para decidir N` e `Novas N`; Empresas tem `Acompanhadas`, `Sugeridas N` (sem número quando não há nenhuma) e `Todas`.
 - Enquanto a tela nova de uma aba não existe, a aba abre a tela atual equivalente. Em Acompanhadas, os links provisórios saíram: `Reavaliar` virou um grupo em Decidir (ver [[tela-abaixo-do-minimo]]) e o alcance da busca deu lugar a [[tela-buscas]]; `#/empresas/cobertura` ainda abre a tela antiga, sem link para ela. A linha de uma empresa abre a página dela, `#/empresas/ID`, a mesma em qualquer aba; `#/empresas/watchlist/ID` leva para lá.
 - Endereço antigo leva ao novo e troca o endereço no navegador, sem criar passo no "voltar".
 

@@ -12,20 +12,22 @@ import (
 
 // Company é uma empresa com a pesquisa guardada.
 type Company struct {
-	ID             string       `json:"id"`
-	Name           string       `json:"name"`
-	Website        string       `json:"website,omitempty"`
-	Notes          string       `json:"notes,omitempty"`
-	Size           string       `json:"size,omitempty"`
-	SizeOrigin     string       `json:"size_origin,omitempty"`
-	Watched        bool         `json:"watched"`
-	WatchChangedBy string       `json:"watch_changed_by,omitempty"` // vazio: desconhecido
-	MyScore        *int         `json:"my_score,omitempty"`
-	MyNote         string       `json:"my_note,omitempty"`
-	Links          []Link       `json:"links,omitempty"`
-	Files          []Attachment `json:"files,omitempty"`
-	CreatedAt      string       `json:"created_at"`
-	UpdatedAt      string       `json:"updated_at"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Website        string `json:"website,omitempty"`
+	Notes          string `json:"notes,omitempty"`
+	Size           string `json:"size,omitempty"`
+	SizeOrigin     string `json:"size_origin,omitempty"`
+	Watched        bool   `json:"watched"`
+	WatchChangedBy string `json:"watch_changed_by,omitempty"` // vazio: desconhecido
+	MyScore        *int   `json:"my_score,omitempty"`
+	MyNote         string `json:"my_note,omitempty"`
+	// Suggestion: "sugerida" ou "recusada"; vazio, nenhuma das duas.
+	Suggestion string       `json:"suggestion,omitempty"`
+	Links      []Link       `json:"links,omitempty"`
+	Files      []Attachment `json:"files,omitempty"`
+	CreatedAt  string       `json:"created_at"`
+	UpdatedAt  string       `json:"updated_at"`
 }
 
 // Link é um link de pesquisa ou de divulgação de vagas da empresa.
@@ -67,9 +69,9 @@ func (r *Repo) companyRows(ctx context.Context, q querier) ([]companyRow, error)
 func (r *Repo) getCompany(ctx context.Context, q querier, id string) (Company, error) {
 	var c Company
 	var watched int
-	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, watched, watch_changed_by, my_score, my_note, created_at, updated_at
+	err := q.QueryRowContext(ctx, `SELECT id, name, website, notes, size, size_origin, watched, watch_changed_by, my_score, my_note, created_at, updated_at, `+suggestionField+`
 		FROM companies WHERE owner_id = ? AND id = ?`, r.owner, id).
-		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &watched, &c.WatchChangedBy, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt)
+		Scan(&c.ID, &c.Name, &c.Website, &c.Notes, &c.Size, &c.SizeOrigin, &watched, &c.WatchChangedBy, &c.MyScore, &c.MyNote, &c.CreatedAt, &c.UpdatedAt, &c.Suggestion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Company{}, fmt.Errorf("%w: empresa %s", ErrNotFound, id)
 	}
@@ -267,7 +269,8 @@ func (r *Repo) CreateCompany(ctx context.Context, name, website string) (c Compa
 }
 
 // FindCompanyByName devolve a empresa que já tem este nome, ou nil. Não cria nem altera
-// nada: é o nome que CreateCompany, sem site, trataria como a mesma (BR-005).
+// nada: é o nome que CreateCompany, sem site, trataria como a mesma (BR-005). A sugerida e a
+// recusada não contam: adicioná-las vale como acompanhar (AddCompanyByUser).
 func (r *Repo) FindCompanyByName(ctx context.Context, name string) (out *Company, err error) {
 	name = norm.Text(name)
 	if norm.IsEmpty(name) {
@@ -284,6 +287,9 @@ func (r *Repo) FindCompanyByName(ctx context.Context, name string) (out *Company
 				c, e := r.getCompany(ctx, q, row.ID)
 				if e != nil {
 					return e
+				}
+				if c.Suggestion != "" {
+					continue
 				}
 				out = &c
 				return nil
@@ -400,6 +406,23 @@ func (r *Repo) MergeCompanies(ctx context.Context, keepID, dropID string) (d Com
 			keepID, r.owner, dropID); e != nil {
 			return e
 		}
+		// A recusa vale para a empresa que fica, e a sugestão em aberto passa para ela (BR-055).
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET (suggestion, suggestion_reason, suggestion_page, suggested_at, refused_at) =
+			(SELECT CASE WHEN d.refused_at <> '' OR companies.refused_at <> '' THEN '' ELSE d.suggestion END, d.suggestion_reason,
+				d.suggestion_page, d.suggested_at, CASE WHEN companies.refused_at <> '' THEN companies.refused_at ELSE d.refused_at END
+				FROM companies d WHERE d.owner_id = ?1 AND d.id = ?2)
+			WHERE owner_id = ?1 AND id = ?3 AND suggestion = ''`, r.owner, dropID, keepID); e != nil {
+			return e
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET
+			refused_at = CASE WHEN refused_at <> '' THEN refused_at ELSE (SELECT refused_at FROM companies WHERE owner_id = ?1 AND id = ?2) END
+			WHERE owner_id = ?1 AND id = ?3`, r.owner, dropID, keepID); e != nil {
+			return e
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE companies SET suggestion = '' WHERE owner_id = ? AND id = ? AND suggestion = ? AND refused_at <> ''`,
+			r.owner, keepID, suggestionOpen); e != nil {
+			return e
+		}
 		// Observada se qualquer uma for.
 		watch := keep
 		if drop.Watched && !keep.Watched {
@@ -408,6 +431,11 @@ func (r *Repo) MergeCompanies(ctx context.Context, keepID, dropID string) (d Com
 		if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_changed_by = ?, updated_at = ?
 			WHERE owner_id = ? AND id = ?`, watch.Watched, watch.WatchChangedBy, r.ts(), r.owner, keepID); e != nil {
 			return e
+		}
+		if watch.Watched {
+			if e = r.endSuggestion(ctx, q, keepID); e != nil {
+				return e
+			}
 		}
 		if _, e = q.ExecContext(ctx, `DELETE FROM companies WHERE owner_id = ? AND id = ?`, r.owner, dropID); e != nil {
 			return e

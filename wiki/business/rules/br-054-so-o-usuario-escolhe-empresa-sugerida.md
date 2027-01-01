@@ -3,7 +3,7 @@ title: "Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu
 type: business-rule
 id: BR-054
 rule_type: constraint
-status: draft
+status: active
 tags: [business]
 sources: []
 related: ["[[catalog]]", "[[2026-12-31-busca-em-lotes-auditaveis]]", "[[br-039-so-o-usuario-decide-a-vaga]]"]

@@ -67,7 +67,8 @@ func (a *API) testSource(w http.ResponseWriter, r *http.Request, repo *store.Rep
 	}{result, platform != store.SourcePlatformPage})
 }
 
-// companyWithPage é o nome da empresa do dono que já tem o endereço; vazio, nenhuma.
+// companyWithPage é o nome da empresa do dono que já tem o endereço; vazio, nenhuma. A sugerida
+// e a recusada não contam, como em FindCompanyByName: o usuário ainda pode adicioná-las.
 func companyWithPage(ctx context.Context, repo *store.Repo, url string) (string, error) {
 	key, err := norm.URLKey(url)
 	if err != nil {
@@ -80,7 +81,13 @@ func companyWithPage(ctx context.Context, repo *store.Repo, url string) (string,
 	for _, c := range watch.Companies {
 		for _, s := range c.Sources {
 			if other, err := norm.URLKey(s.URL); err == nil && other == key {
-				return c.Name, nil
+				company, err := repo.GetCompany(ctx, c.ID)
+				if err != nil {
+					return "", err
+				}
+				if company.Suggestion == "" {
+					return c.Name, nil
+				}
 			}
 		}
 	}

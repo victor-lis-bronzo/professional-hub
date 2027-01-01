@@ -142,9 +142,10 @@ function api(req, url, send) {
   if ((id = is(/^\/applications\/(\w+)$/))) return send(200, appDetail(apps.find((a) => a.id === id)))
   if (path === '/companies/match') return send(200, { company: companies[1] })
   if (path === '/companies') return send(200, { companies })
+  if (path === '/companies/suggested') return send(200, { companies: [{ id: 'c3', name: 'Instituto Modelo', reason: 'Motivo inventado.', job_page: 'https://example.com/vagas', daily: false, suggested_at: now, ratings: {} }] })
   if ((id = is(/^\/companies\/(\w+)$/))) {
     const c = companies.find((x) => x.id === id)
-    return send(200, { ...c, links: [link], files: [file], rating_history: [rating('qualidade', 3, 'outro_setor')], jobs: [jobs[0]], applications: [apps[4]] })
+    return send(200, { ...c, ...(c.id === 'c3' && { suggestion: 'sugerida' }), links: [link], files: [file], rating_history: [rating('qualidade', 3, 'outro_setor')], jobs: [jobs[0]], applications: [apps[4]] })
   }
   if (path === '/watchlist') return send(200, { companies: [{ id: 'c1', name: 'Empresa Aurora', watched: true, status: 'sem_adaptador', sources }, { id: 'c2', name: 'Casa Brisa', watched: true, status: 'sem_fonte', sources: [] }], totals: { watched_companies: 2, sources: 7, problems: 1, without_source: 1 } })
   if (path === '/review') {
@@ -271,6 +272,10 @@ await withPage((req, url, send) => {
   await dialog('^Reprovada|^Marcar como', '.bar')
   for (const id of ['j4', 'w1', 'w2', 'w3', 'w4']) await go('#/candidaturas/vaga/' + id)
 
+  await go('#/empresas/sugeridas')
+  // a página da sugerida
+  await go('#/empresas/c3')
+  check(await run(`document.querySelectorAll('.bar .btn').length`) === 2, 'o roteiro abriu a página da sugerida')
   await go('#/empresas')
   await go('#/empresas/c1')
   await dialog('^Adicionar link')

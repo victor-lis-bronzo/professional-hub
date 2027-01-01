@@ -52,6 +52,8 @@ Migração 0032: `jobs.release_reason` guarda o motivo de o usuário ter liberad
 
 Migração 0038: `company_sources.last_ok_at` guarda a última leitura boa, até o fim, da página; a falha e a leitura pela metade não a mudam ([[tela-acompanhadas]]). Nas páginas já lidas, só a que deu certo na última vez ganhou a data.
 
+Migração 0039: `companies` ganha a sugestão do Claude ([[br-054-so-o-usuario-escolhe-empresa-sugerida]], [[br-055-empresa-recusada-nao-volta]]): `suggestion` (vazio, `sugerida`, `aceita` ou `recusada`), `suggestion_reason`, `suggestion_page`, `suggested_at`, `suggestion_new` (a sugestão criou o cadastro; volta a zero quando o usuário a adiciona ou a acompanha por outro caminho), `suggestion_choice` e `suggestion_source` (a escolha que o desfazer pode reverter) e `refused_at`, que fica mesmo se o usuário adicionar a empresa depois. As três notas vão para `company_ratings` e a página para `company_sources`, desligada. A sugerida não entra em `GET /api/companies` nem em `GET /api/watchlist`; a recusada que só existia pela sugestão também não, enquanto não tiver vaga nem for acompanhada ou adicionada; depois de adicionada, ela continua em Todas mesmo sem acompanhamento.
+
 Migração 0031: `company_sources.partial` marca a leitura que não chegou ao fim da lista e `announced_count` guarda quantas vagas a página anuncia (0, não se sabe). Nas respostas, `last_result` e a situação aparecem como `parcial` (BR-051). Uma vaga coletada entra em `found_jobs` com a ficha (`facts`: valor literal e origem) e passa por estes estados:
 
 | Estado | Significado | Quem muda |

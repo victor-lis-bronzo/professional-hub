@@ -74,8 +74,8 @@ updated: 2026-12-31
 - [[br-051-leitura-incompleta-nao-parece-completa]] — Uma leitura que não chegou ao fim da lista de vagas não pode aparecer como completa · BR-051 · status: active
 - [[br-052-mesma-vaga-aparece-uma-vez]] — A mesma vaga não pode aparecer duas vezes entre as novas · BR-052 · status: active
 - [[br-053-agente-nao-encerra-vaga-nova]] — O agente não pode encerrar uma vaga nova que avaliou e achou ruim · BR-053 · status: active
-- [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu · BR-054 · status: draft
-- [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo · BR-055 · status: draft
+- [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu · BR-054 · status: active
+- [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo · BR-055 · status: active
 - [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga · BR-056 · status: draft
 - [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento · BR-057 · status: draft
 - [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas · BR-058 · status: draft
@@ -136,7 +136,7 @@ updated: 2026-12-31
 - [[tela-acompanhadas]] — O usuário vê o que é lido, o que precisa de atenção e adiciona uma empresa · status: active
 - [[tela-empresa]] — Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa · status: active
 - [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: active
-- [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: draft
+- [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: active
 - [[tela-buscas]] — O usuário confere o que foi lido, o que ficou e por que o resto saiu · status: active
 - [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: draft
 - [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: active
@@ -259,8 +259,8 @@ updated: 2026-12-31
 - [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: in_progress · issue: #221
 - [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: in_progress · issue: #222
 - [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
-- [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: planned · issue: #224
-- [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: planned · issue: #225
+- [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: completed · issue: #224
+- [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225
 - [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226
 - [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: planned · issue: #227
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: planned · issue: #228
