@@ -255,3 +255,23 @@ export type ProfileQuestion = {
 }
 export type Profile = { categories: ProfileCategory[]; items: ProfileItem[]; questions: ProfileQuestion[]; imports: { id: string; label: string; items: number; created_at: string }[] }
 export type ItemChange = { id: string; action: string; actor: string; title: string; body?: string; proof?: string; status: string; visibility: string; at: string }
+
+// Busca: uma rodada de leitura do hub, ou um pedido ao Claude (tela-buscas).
+export type SearchItem = {
+  id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string
+  read: number; kept: number; problem: 'few' | 'failed' | null
+  running: boolean // a leitura de hoje ainda não acabou
+}
+export type CutKind = 'area' | 'nivel' | 'contrato' | 'lugar'
+export type SearchPage = { source_id: string; company_name: string; url: string; problem: string; reason?: string; read: number; announced?: number }
+export type Search = SearchItem & {
+  ended_at: string; pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
+  brought_back: Partial<Record<CutKind, number>>; pages_with_problem: SearchPage[]
+  claude?: { suggested: number; unfit: number; left_for_later: number }
+  suggested_companies?: number // da varrida
+}
+export type CutJob = {
+  id: string; company_name: string; title: string; url: string; reason: string; brought_back: boolean
+  state: string // a situação agora: pode ter mudado desde o corte
+  job_id?: string; facts?: Facts; work_mode?: WorkMode; text_deleted?: boolean
+}

@@ -24,7 +24,7 @@ Esta especificação vale para **todas** as telas. As duas folhas trazem a lista
 
 - Só o texto muda: nomes no código, no banco e no MCP continuam.
 - Decidir tem as abas `Para decidir N` e `Novas N`; Empresas tem `Acompanhadas`, `Sugeridas N` (sem número quando não há nenhuma) e `Todas`.
-- Enquanto a tela nova de uma aba não existe, a aba abre a tela atual equivalente. Em Acompanhadas, o link `Ver o alcance da busca` abre a tela que ainda não tem outro lugar (o de `Reavaliar` saiu: virou um grupo em Decidir, ver [[tela-abaixo-do-minimo]]). A linha de uma empresa abre a página dela, `#/empresas/ID`, a mesma em qualquer aba; `#/empresas/watchlist/ID` leva para lá.
+- Enquanto a tela nova de uma aba não existe, a aba abre a tela atual equivalente. Em Acompanhadas, os links provisórios saíram: `Reavaliar` virou um grupo em Decidir (ver [[tela-abaixo-do-minimo]]) e o alcance da busca deu lugar a [[tela-buscas]]; `#/empresas/cobertura` ainda abre a tela antiga, sem link para ela. A linha de uma empresa abre a página dela, `#/empresas/ID`, a mesma em qualquer aba; `#/empresas/watchlist/ID` leva para lá.
 - Endereço antigo leva ao novo e troca o endereço no navegador, sem criar passo no "voltar".
 
 ## Estados, acessibilidade e tamanhos

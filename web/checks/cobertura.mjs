@@ -1,4 +1,4 @@
-// Tela Cobertura (#110): caminho pela Watchlist, vaga que escapou, metas, problemas, período vazio, falha e celular.
+// Tela Cobertura (#110), já sem link para ela (a tela Buscas a substitui): vaga que escapou, metas, problemas, período vazio, falha e celular.
 // Dados inventados: Empresa Aurora, Instituto Modelo, example.com.
 import { writeFileSync } from 'node:fs'
 import { withPage } from './pagina.mjs'
@@ -44,12 +44,10 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
   const link = (label) => `[...document.querySelectorAll('a')].find((a) => a.innerText.trim() === '${label}')`
 
   await size(1440, 900, false)
-  await open('#/empresas')
-  await until(link('Ver o alcance da busca'))
-  await run(`${link('Ver o alcance da busca')}.click()`)
+  await open('#/empresas/cobertura')
   await until(`document.querySelector('.page .num')?.innerText === '8/11'`)
   await shot('Cobertura')
-  check((await text('.head')).endsWith('páginas em dia Alcance da busca nos últimos 30 dias'), 'Acompanhadas leva ao alcance da busca, com as páginas em dia', await text('.head'))
+  check((await text('.head')).endsWith('páginas em dia Alcance da busca nos últimos 30 dias'), 'o endereço antigo do alcance da busca mostra as páginas em dia', await text('.head'))
   check(await text('.note') === '1 vaga que o hub não achou Front-end Júnior da Empresa Aurora veio da busca aberta. Ver a vaga' && await run(`${link('Ver a vaga')}.getAttribute('href')`) === '#/vagas/j1', 'vaga que escapou, com o caminho para ela', await text('.note'))
   const [registered, approved, problems] = await run(`[...document.querySelectorAll('.body section')].map((s) => s.innerText.replace(/\\s+/g, ' ').trim())`)
   check(registered === 'Vagas registradas: 86% Meta do hub: 85 a 90%. Dentro da meta. Hub 86% Acompanhadas, pelo Claude 9% Busca aberta 5%', 'registradas dentro da meta', registered)
@@ -58,7 +56,7 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
   check((await text('.body')).endsWith('Não há garantia para vaga não publicada, fechada entre verificações ou em página de vagas não cadastrada.'), 'rodapé diz o que não é garantido')
   check(await run(`document.querySelector('.meter i').getBoundingClientRect().width / document.querySelector('.meter').getBoundingClientRect().width`).then((w) => Math.abs(w - 0.86) < 0.01), 'barra no tamanho da parcela')
   await run(`${link('Acompanhadas')}.click()`)
-  await until(link('Ver o alcance da busca'))
+  await until(`document.querySelector('nav.views [aria-current]')`)
   check((await run('location.hash')).startsWith('#/empresas') && await run(`document.querySelector('nav.views [aria-current]').innerText`) === 'Acompanhadas', 'volta para Acompanhadas')
 
   for (const [width, height] of [[390, 844], [360, 640]]) {

@@ -383,6 +383,81 @@ func TestBuscaDoDia(t *testing.T) {
 		}
 	})
 
+	t.Run("leitura boa sem vagas seguida de falha no mesmo dia não é busca que falhou inteira", func(t *testing.T) {
+		h := newSearchHub(t)
+		src := h.page("aurora")
+		h.read(at(30, 6, 0))
+		h.b.fail["aurora"] = errors.New("fora do ar")
+		h.now = at(30, 15, 0)
+		if _, err := h.run.Check(t.Context(), h.Repo, src.ID); err != nil {
+			t.Fatal(err)
+		}
+		if s := h.latest(); problem(s.Problem) != "few" || len(s.PagesWithProblem) != 1 || s.Pages != 1 {
+			t.Errorf("%q %+v", problem(s.Problem), s)
+		}
+	})
+
+	t.Run("leitura boa sem vagas que falhou depois continua na média", func(t *testing.T) {
+		h := newSearchHub(t)
+		src := h.page("aurora")
+		h.read(at(29, 6, 0)) // leu e não achou nada
+		h.b.fail["aurora"] = errors.New("fora do ar")
+		h.now = at(29, 15, 0)
+		if _, err := h.run.Check(t.Context(), h.Repo, src.ID); err != nil {
+			t.Fatal(err)
+		}
+		delete(h.b.fail, "aurora")
+		for i, n := range []int{10, 4} {
+			h.b.jobs["aurora"] = postings(0, n, "Desenvolvedor Júnior", fits)
+			h.read(at(30+i, 6, 0))
+		}
+		// média de 0 e 10 é 5, e 4 não é menos da metade; sem a de zero, seria
+		if s := h.latest(); s.Problem != nil {
+			t.Errorf("4: %q", problem(s.Problem))
+		}
+	})
+
+	t.Run("enquanto a leitura das 6h roda, a busca do dia não é dada como errada", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		h.page("brisa")
+		h.b.fail["aurora"] = errors.New("fora do ar")
+		h.b.fail["brisa"] = errors.New("fora do ar")
+		var during []store.SearchItem
+		h.b.hook = func() {
+			if items := h.searches(); len(items) > 0 {
+				during = items
+			}
+		}
+		h.read(at(30, 6, 0))
+		if len(during) != 1 || !during[0].Running || during[0].Problem != nil {
+			t.Fatalf("durante: %+v", during)
+		}
+		if s := h.latest(); s.Running || problem(s.Problem) != "failed" || s.Pages != 2 {
+			t.Errorf("depois: %q %+v", problem(s.Problem), s)
+		}
+		// a nova tentativa das 7h roda de novo; a busca de um dia passado não está rodando
+		h.now = at(30, 7, 0)
+		if s := h.latest(); !s.Running || s.Problem != nil {
+			t.Errorf("às 7h: %+v", s)
+		}
+		h.now = at(31, 8, 0)
+		if s := h.latest(); s.Running || problem(s.Problem) != "failed" {
+			t.Errorf("no dia seguinte: %+v", s)
+		}
+	})
+
+	t.Run("a página pela metade diz quantas vagas leu e quantas anuncia", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		h.b.jobs["aurora"] = postings(0, 3, "Desenvolvedor Júnior", fits)
+		h.b.half["aurora"] = true
+		h.read(at(30, 6, 0))
+		if p := h.latest().PagesWithProblem; len(p) != 1 || p[0].Read != 3 || p[0].Announced != 0 {
+			t.Errorf("%+v", p)
+		}
+	})
+
 	t.Run("os números não mudam quando a página é removida", func(t *testing.T) {
 		h := newSearchHub(t)
 		src := h.page("aurora")
@@ -535,4 +610,167 @@ func TestTextoDaVagaCortadaSaiDepoisDe90Dias(t *testing.T) {
 		t.Errorf("o corte continua: %+v", got)
 	}
 	purge(at(1, 6, 0).AddDate(1, 0, 0), 0)
+}
+
+// cortada lê uma página com uma vaga de nível que o usuário não quer e devolve a busca e a vaga.
+func (h *searchHub) cortada() (search string, job store.CutJob) {
+	h.t.Helper()
+	h.page("aurora")
+	h.b.jobs["aurora"] = postings(0, 1, "Desenvolvedor Sênior", fits)
+	h.read(at(30, 6, 0))
+	search = h.latest().ID
+	return search, h.cut(search, "nivel")[0]
+}
+
+func TestTrazerDeVoltaEDesfazer(t *testing.T) {
+	marks := func(h *searchHub, id string) (found, inSearch bool) {
+		h.t.Helper()
+		if err := h.db.QueryRow(`SELECT f.brought_back_at <> '', s.brought_back_at <> '' FROM found_jobs f
+			JOIN search_jobs s ON s.owner_id = f.owner_id AND s.found_id = f.id WHERE f.id = ?`, id).Scan(&found, &inSearch); err != nil {
+			h.t.Fatal(err)
+		}
+		return
+	}
+
+	t.Run("tela-cortadas/T3 a trazida de volta continua em Novas quando o hub lê a página de novo", func(t *testing.T) {
+		h := newSearchHub(t)
+		_, j := h.cortada()
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+		h.read(at(31, 6, 0))
+		got, err := h.GetCollected(t.Context(), j.ID)
+		if err != nil || got.State != store.FoundNew || got.Reason != "" {
+			t.Errorf("%+v %v", got, err)
+		}
+		if s := h.latest(); s.Seen != 1 || s.Cuts["nivel"] != 0 {
+			t.Errorf("segunda leitura: %+v", s)
+		}
+	})
+
+	t.Run("desfazer devolve ao corte, com o motivo, e apaga a marca de corte errado", func(t *testing.T) {
+		h := newSearchHub(t)
+		search, j := h.cortada()
+		before, err := h.GetCollected(t.Context(), j.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+		if found, inSearch := marks(h, j.ID); !found || !inSearch {
+			t.Errorf("depois de trazer: %v %v", found, inSearch)
+		}
+		if c := h.cut(search, "nivel")[0]; c.State != store.FoundNew || !c.BroughtBack {
+			t.Errorf("na lista do corte: %+v", c)
+		}
+		got, err := h.UndoRecoverCollected(t.Context(), j.ID)
+		if err != nil || got.State != store.FoundFiltered || got.Reason != before.Reason || got.Reason == "" || got.CutKind != "nivel" {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if found, inSearch := marks(h, j.ID); found || inSearch {
+			t.Errorf("depois de desfazer: %v %v", found, inSearch)
+		}
+		if s := mustSearch(t, h.Repo, search); len(s.BroughtBack) != 0 || s.Cuts["nivel"] != 1 {
+			t.Errorf("busca: %+v", s)
+		}
+		if _, err := h.UndoRecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrTransition) {
+			t.Errorf("repetido: %v", err)
+		}
+		// e dá para trazer outra vez
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("desfazer não apaga outra escolha", func(t *testing.T) {
+		for name, change := range map[string]func(h *searchHub, id string) error{
+			"nunca foi trazida": nil,
+			"interesse": func(h *searchHub, id string) error {
+				_, err := h.MarkCollectedInterest(t.Context(), id)
+				return err
+			},
+			"interesse tirado": func(h *searchHub, id string) error {
+				if _, err := h.MarkCollectedInterest(t.Context(), id); err != nil {
+					return err
+				}
+				_, err := h.ReopenCollected(t.Context(), id)
+				return err
+			},
+			"não serve": func(h *searchHub, id string) error {
+				_, err := h.DismissCollectedMine(t.Context(), id)
+				return err
+			},
+			"não serve desfeito": func(h *searchHub, id string) error {
+				if _, err := h.DismissCollectedMine(t.Context(), id); err != nil {
+					return err
+				}
+				_, err := h.UndoCollected(t.Context(), id)
+				return err
+			},
+			"o Claude acha que não serve": func(h *searchHub, id string) error {
+				_, err := h.SuggestUnfit(t.Context(), id, "Pede inglês fluente.")
+				return err
+			},
+			"nota do Claude": func(h *searchHub, id string) error {
+				_, err := h.CreateJob(t.Context(), store.JobInput{FoundID: id, Origin: store.OriginAgent})
+				return err
+			},
+			"mesmo endereço registrado como vaga": func(h *searchHub, id string) error {
+				_, err := h.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://jobs.lever.co/aurora/0", CompanyName: "Empresa aurora"})
+				return err
+			},
+		} {
+			h := newSearchHub(t)
+			_, j := h.cortada()
+			if change != nil {
+				if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+					t.Fatal(err)
+				}
+				if err := change(h, j.ID); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+			}
+			before, err := h.GetCollected(t.Context(), j.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.UndoRecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrTransition) {
+				t.Errorf("%s: %v", name, err)
+			}
+			if after, err := h.GetCollected(t.Context(), j.ID); err != nil || after.State != before.State || after.Interest != before.Interest {
+				t.Errorf("%s: mudou de %q para %q, %v", name, before.State, after.State, err)
+			}
+		}
+	})
+
+	t.Run("outro dono não traz nem desfaz", func(t *testing.T) {
+		h := newSearchHub(t)
+		_, j := h.cortada()
+		other := h.st.ForOwner("outro")
+		if _, err := other.RecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("trazer: %v", err)
+		}
+		if _, err := h.RecoverCollected(t.Context(), j.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := other.UndoRecoverCollected(t.Context(), j.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("desfazer: %v", err)
+		}
+	})
+
+	t.Run("o corte diz a situação, a ficha e se o texto já foi apagado", func(t *testing.T) {
+		h := newSearchHub(t)
+		search, j := h.cortada()
+		if j.State != store.FoundFiltered || j.TextDeleted || !strings.Contains(string(j.Facts), "clt") && !strings.Contains(string(j.Facts), "CLT") {
+			t.Errorf("no dia: %+v %s", j, j.Facts)
+		}
+		h.now = at(30, 6, 0).AddDate(0, 0, 91)
+		if _, err := h.st.PurgeCutTexts(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if c := h.cut(search, "nivel")[0]; !c.TextDeleted || c.Reason != j.Reason || c.URL != j.URL {
+			t.Errorf("depois de 90 dias: %+v", c)
+		}
+	})
 }

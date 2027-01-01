@@ -63,6 +63,16 @@ func TestColetadas(t *testing.T) {
 	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/recover", ""); code != 422 {
 		t.Errorf("recuperar uma nova: %d", code)
 	}
+	// desfazer devolve ao corte, uma vez só
+	if code, b := do(t, ts, "POST", "/api/collected/"+barred+"/recover/undo", ""); code != 200 || b["state"] != "filtrada" || b["reason"] != `O título pede nível "Sênior"` {
+		t.Errorf("desfazer: %d %v", code, b)
+	}
+	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/recover/undo", ""); code != 422 {
+		t.Errorf("desfazer de novo: %d", code)
+	}
+	if code, _ := do(t, ts, "POST", "/api/collected/"+barred+"/recover", ""); code != 200 {
+		t.Errorf("trazer outra vez: %d", code)
+	}
 	// a leitura seguinte traz o mesmo anúncio, com o mesmo motivo, e não desfaz a escolha
 	again := func(want string) {
 		t.Helper()

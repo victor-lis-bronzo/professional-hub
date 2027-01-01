@@ -39,6 +39,7 @@ func TestPalavrasDoServidor(t *testing.T) {
 			{"POST", company + "/sources", `{"url":"https://boards.greenhouse.io/aurora"}`},
 			{"PATCH", "/api/sources/nada", `{"active":false}`},
 			{"POST", "/api/collected/" + found + "/recover", ""},
+			{"POST", "/api/collected/" + found + "/recover/undo", ""},
 			{"POST", "/api/tokens", `{"name":"","scopes":["vagas:ler"],"days":1}`},
 			{"DELETE", "/api/tokens/nada", ""},
 		} {

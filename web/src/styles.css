@@ -674,3 +674,33 @@ form.read { margin: 0; }
 .views + .group { margin-top: 10px; }
 /* a falha do envio fica na barra, que está sempre à vista */
 .bar .alert { flex-basis: 100%; }
+
+/* ---------- buscas (tela-buscas) ---------- */
+.fun { margin-top: 8px; }
+.fun li > * { display: grid; grid-template-columns: 64px minmax(0, 1fr) 24px; gap: 2px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.fun a:hover { background: var(--paper); }
+.fun a:focus-visible { outline: 2px solid var(--caramel); outline-offset: -2px; }
+.fun .n { font: 600 28px/1 var(--serif); text-align: right; }
+.fun .t { line-height: 1.35; font-weight: 600; }
+.fun .t small { font-weight: 400; }
+.fun .w { grid-column: 2; height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; margin-top: 4px; }
+.fun .w i { display: block; height: 100%; background: var(--espresso); border-radius: 5px; }
+.fun .cut { padding-left: 24px; }
+.fun .cut .n, .fun .cut .w i { color: var(--caramel); }
+.fun .cut .w i { background: var(--caramel); }
+.fun .end { background: var(--paper); border-radius: 12px; border-top: 0; padding: 16px 16px 16px 0; }
+.fun a.end:hover { background: #ebe2d5; }
+.fun .end .n { font-size: 40px; }
+.fun .nx { color: var(--muted); }
+.fun + .help { margin-top: 14px; }
+.cutrows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 16px 0; border-top: 1px solid var(--line); scroll-margin-block: 64px 16px; }
+.cutrows li > div:first-child { flex: 1 1 260px; min-width: 0; }
+.cutrows .why { color: var(--caramel); font-weight: 600; font-size: 15px; }
+.cutrows .alert { flex: 1 0 100%; }
+.cutrows + .rest { border-top: 1px solid var(--line); padding-top: 8px; }
+@media (max-width: 760px) {
+  .fun li > * { grid-template-columns: 48px minmax(0, 1fr) 24px; gap: 2px 12px; }
+  .fun .cut { padding-left: 8px; }
+  .fun .end { padding-right: 12px; }
+  .cutrows .btn { width: 100%; }
+}

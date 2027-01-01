@@ -255,7 +255,8 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
         <Group id="novas-duvida" title="O título não diz se serve" sub="Olhe rápido: pode ter vaga boa aqui" count={doubt.length} force={holds(doubt)}>{doubt.map(row)}</Group>
         <Group id="novas-recusadas" title="O Claude acha que não servem" sub="Você confirma ou traz de volta" count={unfit.length} force={holds(unfit)}>{unfit.map(row)}</Group>
         <Group id="novas-dispensadas" title="Você disse que não servem" count={dismissed.length} force={holds(dismissed)}>{dismissed.map(row)}</Group>
-        {/* até a tela de vagas cortadas existir, elas voltam por aqui (BR-042) */}
+        {/* Buscas mostra os cortes de cada leitura; o corte feito ao mudar os Critérios e o de antes
+            do registro das buscas não estão em nenhuma, e voltam por aqui (BR-042) */}
         <Group id="novas-cortadas" title="Cortadas" count={cut.length} force={holds(cut)}>{cut.map(row)}</Group>
       </section>
 

@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
@@ -28,10 +30,21 @@ func (a *API) getSearch(w http.ResponseWriter, r *http.Request, repo *store.Repo
 }
 
 func (a *API) listSearchCuts(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	items, err := repo.ListSearchCuts(r.Context(), r.PathValue("id"), r.PathValue("kind"))
+	cuts, err := repo.ListSearchCuts(r.Context(), r.PathValue("id"), r.PathValue("kind"))
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	// a modalidade em uma palavra, como na lista das vagas lidas
+	type cutJob struct {
+		store.CutJob
+		WorkMode string `json:"work_mode,omitempty"`
+	}
+	items := make([]cutJob, len(cuts))
+	for i, c := range cuts {
+		var facts collector.Facts
+		_ = json.Unmarshal(c.Facts, &facts) // ficha vazia ou ilegível: modalidade não informada
+		items[i] = cutJob{c, collector.WorkModeClass(facts.WorkMode.Value)}
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }

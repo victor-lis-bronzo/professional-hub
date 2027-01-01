@@ -586,3 +586,9 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-sugeridas
 - Entregue [[ui-sugeridas]] (#225, PR #264, cycle 2, ci_retries 0): Escolher entre as empresas que o Claude sugeriu. Wiki delta: [[modelo-de-dominio]] [[integracoes-e-mcp]] [[tela-sugeridas]] [[tela-nomes-e-enderecos]] [[tela-acompanhadas]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-buscas
+- Entregue [[ui-buscas]] (#221, PR #265, cycle 1, ci_retries 0): Buscas mostra o que foi lido e por que o resto saiu. Wiki delta: [[tela-buscas]] [[tela-cortadas]] [[tela-novas]] [[tela-acompanhadas]] [[tela-nomes-e-enderecos]] [[integracoes-e-mcp]] [[leitura-diaria]] [[modelo-de-dominio]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-cortadas
+- Entregue [[ui-cortadas]] (#222, PR #265, cycle 1, ci_retries 0): Ver as vagas cortadas e trazer uma de volta. Wiki delta: [[tela-buscas]] [[tela-cortadas]] [[tela-novas]] [[tela-acompanhadas]] [[tela-nomes-e-enderecos]] [[integracoes-e-mcp]] [[leitura-diaria]] [[modelo-de-dominio]]. UI: pass.
