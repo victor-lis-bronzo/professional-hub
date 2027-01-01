@@ -350,15 +350,16 @@ func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, e
 }
 
 // ReopenCollected desfaz a última escolha: a vaga volta a ser uma nova sem marca. Serve para
-// a dispensada, a que o agente acha que não serve e a com interesse. Só o usuário pode chamar.
+// a dispensada, a que o agente acha que não serve e a com interesse. Recusa a que já está nas
+// vagas pelo mesmo endereço: apareceria duas vezes. Só o usuário pode chamar.
 func (r *Repo) ReopenCollected(ctx context.Context, id string) (FoundJob, error) {
 	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
 		switch {
 		// sem ficha é a barrada pela empresa que o usuário manteve: não veio do coletor
 		case cur.State == FoundDismissed && len(cur.Facts) > 0, cur.State == FoundUnfit:
-			return collectedMove{state: FoundNew, broughtBack: true}, nil
+			return collectedMove{state: FoundNew, broughtBack: true, unlessRegistered: true}, nil
 		case cur.State == FoundNew && cur.Interest:
-			return collectedMove{state: FoundNew}, nil
+			return collectedMove{state: FoundNew, unlessRegistered: true}, nil
 		}
 		return collectedMove{}, refused(cur, "não há o que desfazer nela")
 	})
@@ -403,6 +404,7 @@ func refused(cur FoundJob, rule string) error {
 type collectedMove struct {
 	state, reason                string
 	interest, unfit, broughtBack bool
+	unlessRegistered             bool // recusa se jobs já tem o endereço
 }
 
 // eventState é o nome da situação no histórico, onde o interesse também conta.
@@ -422,6 +424,16 @@ func (r *Repo) moveCollected(ctx context.Context, id, actor string, plan func(Fo
 		m, e := plan(cur)
 		if e != nil {
 			return e
+		}
+		if m.unlessRegistered {
+			var registered bool
+			if e = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM found_jobs f JOIN jobs j ON j.owner_id = f.owner_id AND j.url_key = f.url_key
+				WHERE f.owner_id = ? AND f.id = ?)`, r.owner, id).Scan(&registered); e != nil {
+				return e
+			}
+			if registered {
+				return fmt.Errorf("%w: a vaga %s já está nas vagas do hub, com este mesmo endereço", ErrTransition, id)
+			}
 		}
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
 			interest_at = CASE WHEN ?4 THEN COALESCE(NULLIF(interest_at, ''), ?3) ELSE '' END,

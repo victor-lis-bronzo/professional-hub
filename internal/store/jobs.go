@@ -281,11 +281,7 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 				return e
 			}
 		}
-		// a coletada recusada sai da lista de avaliação, ou voltaria a cada rodada. A que o agente
-		// disse que não serve já saiu, e continua esperando o usuário (BR-053)
-		_, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, cut_kind = '', updated_at = ? WHERE owner_id = ? AND url_key = ? AND state = ? AND unfit_at = ''`,
-			FoundFiltered, below, r.ts(), r.owner, urlKey, FoundNew)
-		return e
+		return r.unfitBelowMinimum(ctx, q, urlKey, below)
 	})
 	if preserveErr != nil {
 		return JobResult{}, preserveErr
@@ -294,6 +290,31 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 		return JobResult{}, fmt.Errorf("%w: %s. Não há média: um ponto abaixo do mínimo barra a vaga. A vaga não entrou na fila, mas foi guardada para você reavaliar", ErrBelowMinimum, below)
 	}
 	return JobResult{}, err
+}
+
+// unfitBelowMinimum tira a coletada recusada da lista de avaliação, ou voltaria a cada rodada.
+// Registrar abaixo do mínimo é o agente dizendo que ela não serve: quem encerra é o usuário, e
+// o interesse dele fica (BR-053). A que já espera o usuário não muda.
+func (r *Repo) unfitBelowMinimum(ctx context.Context, q querier, urlKey, below string) error {
+	var id string
+	err := q.QueryRowContext(ctx, `SELECT id FROM found_jobs WHERE owner_id = ? AND url_key = ? AND state = ? AND unfit_at = ''`,
+		r.owner, urlKey, FoundNew).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cur, err := r.getFoundJob(ctx, q, id)
+	if err != nil {
+		return err
+	}
+	now := r.ts()
+	if _, err = q.ExecContext(ctx, `UPDATE found_jobs SET reason = ?, cut_kind = '', unfit_at = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
+		below, now, now, r.owner, id); err != nil {
+		return err
+	}
+	return r.addFoundEvent(ctx, q, id, eventState(cur), FoundUnfit, ActorAgent, below)
 }
 
 func (r *Repo) resolveCompanyForJob(ctx context.Context, q querier, in JobInput) (Company, bool, []Warning, error) {

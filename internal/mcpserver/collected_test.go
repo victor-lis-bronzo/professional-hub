@@ -156,19 +156,26 @@ func TestRegistrarPeloEnderecoTiraDasColetadas(t *testing.T) {
 	}
 }
 
-// Recusa por nota mínima segue o estágio 1, e a vaga não volta na rodada seguinte.
+// Recusa por nota mínima segue o estágio 1, e a vaga não volta na rodada seguinte. A nova
+// recusada não é encerrada pelo agente: espera o usuário (BR-053).
 func TestRegistrarColetadaAbaixoDoMinimo(t *testing.T) {
 	seven := 7
 	for _, c := range []struct {
-		compat int
-		state  string
-	}{{8, store.FoundReview}, {5, store.FoundFiltered}} {
+		compat   int
+		interest bool
+		state    string
+	}{{8, false, store.FoundReview}, {5, false, store.FoundUnfit}, {5, true, store.FoundUnfit}} {
 		e := setup(t)
 		if _, err := e.st.ForOwner("dono-1").SaveCriteria(ctx, store.CriteriaInput{Name: "Horário", Description: "horário bom", Activate: true, Minimums: &store.Minimums{Hours: &seven}}); err != nil {
 			t.Fatal(err)
 		}
 		collect(t, e, collected("Dev Go", "1"))
 		id := foundIn(t, e, store.FoundNew)[0].ID
+		if c.interest {
+			if _, err := e.st.ForOwner("dono-1").MarkCollectedInterest(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
 		before := jobCount(t, e)
 		args := withNotes(map[string]any{"found_id": id, "compat_score": c.compat, "compat_note": "stack igual"})
 		args["hours_score"] = 3
@@ -176,11 +183,14 @@ func TestRegistrarColetadaAbaixoDoMinimo(t *testing.T) {
 			t.Fatalf("compat %d: %q", c.compat, msg)
 		}
 		f := foundIn(t, e, c.state)
-		if len(f) != 1 || f[0].ID != id || !strings.Contains(f[0].Reason, "horário 3, mínimo 7") || f[0].Description != collectedText || f[0].SourceID == "" {
-			t.Errorf("compat %d: coletada = %+v", c.compat, f)
+		if len(f) != 1 || f[0].ID != id || f[0].Interest != c.interest || !strings.Contains(f[0].Reason, "horário 3, mínimo 7") || f[0].Description != collectedText || f[0].SourceID == "" {
+			t.Errorf("compat %d, interesse %v: coletada = %+v", c.compat, c.interest, f)
 		}
 		if jobCount(t, e) != before {
 			t.Errorf("compat %d: a vaga entrou na fila", c.compat)
+		}
+		if out := e.mustCall(t, "consultar_coletadas", nil); out["total"] != 0.0 {
+			t.Errorf("compat %d: voltou para o agente: %v", c.compat, out)
 		}
 		if _, msg := e.call(t, "registrar_vaga", args); !strings.Contains(msg, c.state) {
 			t.Errorf("compat %d: segunda tentativa = %q", c.compat, msg)
@@ -230,7 +240,7 @@ func TestNaoServe(t *testing.T) {
 				id = f.ID
 			}
 		}
-		out := e.mustCall(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "exige inglês fluente"})
+		out := e.mustCall(t, "dispensar_coletada", map[string]any{"id": id, "motivo": "exige inglês fluente"})
 		if want := map[string]any{"id": id, "estado": "acha_que_nao_serve"}; !reflect.DeepEqual(out, want) {
 			t.Fatalf("resposta = %v, queria %v", out, want)
 		}
@@ -255,7 +265,7 @@ func TestNaoServe(t *testing.T) {
 		if ids, total := listed(t, e); total != 1.0 || slices.Contains(ids, id) || len(foundIn(t, e, store.FoundDismissed)) != 0 {
 			t.Errorf("novas = %v %v", ids, total)
 		}
-		if _, msg := e.call(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "de novo"}); !strings.Contains(msg, "não serve") {
+		if _, msg := e.call(t, "dispensar_coletada", map[string]any{"id": id, "motivo": "de novo"}); !strings.Contains(msg, "não serve") {
 			t.Errorf("segunda vez: %q", msg)
 		}
 		if _, msg := e.call(t, "registrar_vaga", withNotes(map[string]any{"found_id": id})); !strings.Contains(msg, "acha_que_nao_serve") {
@@ -314,7 +324,7 @@ func TestNaoServe(t *testing.T) {
 		e := setup(t)
 		collect(t, e, collected("Dev Go", "1"))
 		id := foundIn(t, e, store.FoundNew)[0].ID
-		for _, args := range []map[string]any{{"found_id": id}, {"found_id": id, "motivo": " "}} {
+		for _, args := range []map[string]any{{"id": id}, {"id": id, "motivo": " "}} {
 			if _, msg := e.call(t, "dispensar_coletada", args); !strings.Contains(msg, "motivo") {
 				t.Errorf("%v: %q", args, msg)
 			}
@@ -330,13 +340,13 @@ func TestDispensarColetada(t *testing.T) {
 	e := setup(t)
 	collect(t, e, collected("Dev Go", "1"))
 	id := foundIn(t, e, store.FoundNew)[0].ID
-	if _, msg := e.call(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": " "}); !strings.Contains(msg, "motivo") {
+	if _, msg := e.call(t, "dispensar_coletada", map[string]any{"id": id, "motivo": " "}); !strings.Contains(msg, "motivo") {
 		t.Errorf("sem motivo: %q", msg)
 	}
 	if _, err := e.st.ForOwner("dono-1").DismissCollectedMine(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, msg := e.call(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "de novo"}); !strings.Contains(msg, "dispensada") {
+	if _, msg := e.call(t, "dispensar_coletada", map[string]any{"id": id, "motivo": "de novo"}); !strings.Contains(msg, "dispensada") {
 		t.Errorf("sugerir uma dispensada: %q", msg)
 	}
 	if _, msg := e.call(t, "registrar_vaga", withNotes(map[string]any{"found_id": id})); !strings.Contains(msg, "dispensada") {
