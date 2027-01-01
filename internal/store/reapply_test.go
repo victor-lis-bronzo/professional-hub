@@ -482,6 +482,63 @@ func TestAplicarComCorteIncertoEmVagaSemCamposGuardados(t *testing.T) {
 		}
 	})
 
+	// o corte "lugar" gravado por uma aplicação vale, na seguinte, como país conferido: a que
+	// pode ser de fora não passa a ele, qualquer que seja o grupo que a cortou
+	t.Run("duas aplicações: a de fora continua com o primeiro corte", func(t *testing.T) {
+		for _, cut := range []struct {
+			kind, title, contract, reason string
+			choose                        func(*store.PreferencesInput)
+		}{
+			{"nivel", "Desenvolvedor Pleno", "", levelReason,
+				func(in *store.PreferencesInput) { in.Levels = []string{"junior", "pleno"} }},
+			{"area", "Analista de Suporte Júnior", "", "O título diz 'Suporte', área que você não marcou",
+				func(in *store.PreferencesInput) { in.Areas = []string{"desenvolvimento", "suporte"} }},
+			{"contrato", "Desenvolvedor Júnior", "PJ", "O anúncio diz 'PJ', contrato que você não marcou",
+				func(in *store.PreferencesInput) { in.Contracts = []string{"clt", "pj"} }},
+		} {
+			for _, mode := range []struct{ word, option string }{{"On-site", "presencial"}, {"Hybrid", "hibrido"}} {
+				for _, place := range []struct {
+					country, city string
+					back          bool
+				}{{"US", "Austin", false}, {"US", "", false}, {"BR", "Joinville", true}} {
+					name := fmt.Sprintf("%s %s %q", cut.kind, mode.word, place.city)
+					h := newSearchHub(t)
+					h.page("aurora")
+					p := job(cut.contract, place.country, mode.word, place.city, "Vaga.")
+					p.Title = cut.title
+					h.b.jobs["aurora"] = []collector.Posting{p}
+					h.read(at(1, 6, 0))
+					if _, err := h.db.Exec(`UPDATE found_jobs SET posting = ''`); err != nil {
+						t.Fatal(err)
+					}
+					kind, reason := cut.kind, cut.reason
+					if f := h.byURL(0); f.CutKind != kind || f.Reason != reason {
+						t.Fatalf("%s, cenário: %+v", name, f)
+					}
+					if place.back {
+						kind, reason = "lugar", "O anúncio diz '"+mode.word+"', forma de trabalho que você não marcou"
+					}
+					in := wanted("junior")
+					cut.choose(&in)
+					e := h.apply(in)
+					if f := h.byURL(0); e.Back != 0 || f.State != store.FoundFiltered || f.CutKind != kind || f.Reason != reason {
+						t.Errorf("%s, marcar a opção: %+v %+v", name, e, f)
+					}
+					in.Modes = []string{"remoto", mode.option}
+					e = h.apply(in)
+					f := h.byURL(0)
+					if place.back {
+						if e.Back != 1 || f.State != store.FoundNew || f.Reason != "" {
+							t.Errorf("%s, marcar %s: devia voltar: %+v %+v", name, mode.option, e, f)
+						}
+					} else if e.Back != 0 || f.State != store.FoundFiltered || f.CutKind != cut.kind || f.Reason != cut.reason {
+						t.Errorf("%s, marcar %s: devia ficar como estava: %+v %+v", name, mode.option, e, f)
+					}
+				}
+			}
+		}
+	})
+
 	// o corte por lugar que não é o de fora do Brasil já passou por essa conferência
 	t.Run("a cortada pela forma de trabalho volta", func(t *testing.T) {
 		h := newSearchHub(t)

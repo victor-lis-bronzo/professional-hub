@@ -21,7 +21,8 @@ type platformFields struct {
 // Recheck passa o mesmo Filter da coleta sobre o que o hub guardou de uma vaga lida. A vaga
 // lida antes de os campos serem guardados os tira da ficha, e, sem o texto, a ficha vale no
 // lugar dele. Fora do Brasil não depende das escolhas: o corte fica como está. Sem os campos
-// guardados, o corte de uma já cortada também fica quando o filtro não tem certeza.
+// guardados, o corte de uma já cortada também fica quando o filtro não tem certeza, e a que
+// pode ser de fora não volta nem passa a "lugar".
 func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 	if strings.HasPrefix(j.Reason, abroadReason) {
 		return store.Verdict{CutKind: j.CutKind, Reason: j.Reason}, nil
@@ -66,7 +67,7 @@ func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 			if unsure(cut, p, f) {
 				cut = Cut{}
 			}
-		case unsure(cut, p, f), cut.Kind == "" && mayBeAbroad(j, p):
+		case unsure(cut, p, f), (cut.Kind == "" || cut.Kind == CutPlace) && mayBeAbroad(j, p):
 			return store.Verdict{CutKind: j.CutKind, Reason: j.Reason}, nil
 		}
 	}
@@ -74,7 +75,8 @@ func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 }
 
 // mayBeAbroad diz se o país, que não foi guardado, pode tirar do Brasil uma cortada que o
-// filtro deixaria passar. A que passou pela leitura, ou foi cortada pelo lugar, já teve essa
+// filtro deixaria passar ou cortaria pelo lugar: gravado, esse corte valeria depois como país
+// conferido. A que passou pela leitura, ou foi cortada pelo lugar, já teve essa
 // conferência com o país à mão, e chega aqui como do Brasil.
 func mayBeAbroad(j store.ReadJob, p Posting) bool {
 	if j.CutLater || j.CutKind == CutPlace || len(p.Locations) == 0 {
