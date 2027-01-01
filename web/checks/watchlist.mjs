@@ -249,11 +249,16 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   check(!bodyText.includes('Verificar agora') && bodyText.includes('Ver o alcance da busca'), 'leva ao alcance da busca, e o que está fora do escopo não aparece')
 
   // Detail has status tag and a single switch
-  const tagText = await run(`document.querySelector('.records .tag')?.innerText.trim()`)
-  check(tagText === 'em dia', 'detalhe mostra tag de status em dia', tagText)
-  check(await run(`document.querySelectorAll('.switch').length === 1 && document.querySelector('.switch').innerText.trim() === 'Acompanhar' && !document.body.innerText.includes('Deixar de acompanhar')`), 'um controle só: Acompanhar')
+  const lineText = await run(`document.querySelector('.addresses small')?.innerText`)
+  check(/^Lida (hoje|ontem), /.test(lineText), 'detalhe mostra quando a página foi lida', lineText)
+  check(await run(`document.querySelectorAll('.switch').length === 1 && document.querySelector('.switch').innerText.startsWith('Acompanhar esta empresa') && !document.body.innerText.includes('Deixar de acompanhar')`), 'um controle só: Acompanhar')
 
   // Test source recognition for Greenhouse and save
+  const addPage = async () => {
+    await run(`${button('Adicionar página')}.click()`)
+    await until(`!!document.querySelector('input[type="url"]')`)
+  }
+  await addPage()
   await run(`(() => {
     const el = document.querySelector('input[type="url"]')
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://boards.greenhouse.io/aurora-novo')
@@ -265,10 +270,11 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await until(`document.querySelector('.note')?.innerText.includes('Endereço conferido: Greenhouse')`)
   check(await run(`window.regioes.some((r) => r.isConnected && r.innerText.includes('Endereço conferido: Greenhouse'))`), 'o resultado de "Conferir endereço" entra numa região de status que já existia')
   await run(`${button('Salvar página')}.click()`)
-  await until(`document.querySelectorAll('.records li').length === 2`)
+  await until(`document.querySelectorAll('.addresses li').length === 2`)
   check(sourcePosts.length === 1 && sourcePosts[0].url === 'https://boards.greenhouse.io/aurora-novo', 'POST /sources salva a página do Greenhouse conferida', JSON.stringify(sourcePosts))
 
   // Lever Europa (issue #105)
+  await addPage()
   await run(`(() => {
     const el = document.querySelector('input[type="url"]')
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'https://jobs.eu.lever.co/aurora-exemplo')
@@ -291,8 +297,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   // Verify Cooperativa Exemplo detail shows exact pagina label
   await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Cooperativa Exemplo')).click()`)
   await until(`document.querySelector('.title h1')?.innerText === 'Cooperativa Exemplo'`)
-  const coopText = await run(`document.querySelector('.records').innerText`)
-  check(coopText.includes('O hub não consegue ler: o Claude olha quando você pedir'), 'página que o hub não lê é dita no detalhe', coopText)
+  const coopText = await run(`document.querySelector('#fontes .addresses').innerText`)
+  check(coopText.includes('Só quando você chamar o Claude'), 'página que o hub não lê é dita no detalhe', coopText)
 
   // Deixa de acompanhar
   await run(`document.querySelector('.switch input').click()`)
@@ -360,24 +366,24 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     watchlist = data
     await open('#/empresas/todas')
     await open('#/empresas/c-exemplo')
-    await until(`!!document.querySelector('.records .tag') && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo'`)
-    return run(`({ tag: document.querySelector('.records .tag').innerText.trim(), record: document.querySelector('.records').innerText, row: document.querySelector('.queue .row').innerText })`)
+    await until(`!!document.querySelector('.addresses li') && document.querySelector('.title h1')?.innerText === 'Empresa Exemplo'`)
+    return run(`({ record: document.querySelector('#fontes .addresses').innerText, row: document.querySelector('.queue .row').innerText })`)
   }
   const half = await shows(halfRead('parcial', 60))
   check(
-    half.tag === 'pela metade' && half.record.includes('Li 40 vagas, mas a página tem mais.') && half.row.includes('Li 40 vagas, mas a página tem mais'),
-    'BR-051/E1: a leitura aparece como "pela metade", com "Li 40 vagas, mas a página tem mais"',
+    half.record.includes('Li 40 vagas, mas a página tem mais') && half.row.includes('Li 40 vagas, mas a página tem mais'),
+    'BR-051/E1: a leitura aparece pela metade, com "Li 40 vagas, mas a página tem mais"',
     JSON.stringify(half),
   )
   const unknownTotal = await shows(halfRead('parcial', undefined))
   check(
-    unknownTotal.tag === 'pela metade' && unknownTotal.record.includes('Pela metade. 40 vagas lidas.') && !unknownTotal.record.includes('tem mais'),
+    unknownTotal.record.includes('Leitura pela metade. 40 vagas lidas') && !unknownTotal.record.includes('tem mais'),
     'BR-051/E2: sem total anunciado, aparece "pela metade" sem afirmar quantas faltam',
     JSON.stringify(unknownTotal),
   )
   const unknown = await shows(halfRead('outra_coisa', 0))
   check(
-    unknown.tag === 'situação desconhecida' && unknown.row.includes('Situação desconhecida') && !/vagas lidas|atrasada|sem página/i.test(unknown.record),
+    unknown.record.includes('Situação desconhecida') && unknown.row.includes('Situação desconhecida') && !/vagas lidas|atrasada|sem página/i.test(unknown.record),
     'situação que a tela não conhece não vira "em dia" nem "sem página"',
     JSON.stringify(unknown),
   )

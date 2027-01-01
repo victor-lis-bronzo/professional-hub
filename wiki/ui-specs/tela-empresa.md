@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Uma página só, com minha nota no topo e as páginas de vagas iguais à pesquisa.
 
-Ainda não construído: peça 3.6 do [[plano-da-busca]].
+Peça 3.6 do [[plano-da-busca]] (issue #214), construída.
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -35,6 +35,14 @@ Ordem: nome e site, minha nota, aviso de problema, chave Acompanhar, O que dizem
 | Chave | `Acompanhar esta empresa` e uma frase: `O hub procura vagas nela todo dia`, `O Claude olha quando você pedir` ou `Falta a página de vagas` |
 | Situação da página | `Lida hoje, 6h10. 12 vagas abertas, 2 novas`; as outras estão na folha de regras |
 | Menu da página | `Testar agora`, `Trocar o endereço`, `Remover` |
+
+Como ficou (o que o desenho não dizia ou o hub não tem como mostrar):
+
+- A linha de um link da pesquisa mostra o endereço: o hub não guarda a data em que o link entrou.
+- Uma página ativada ou desativada diz quem mudou, como antes ("Ativada pelo Claude"). A desativada troca "Testar agora" por "Ativar"; a que o hub não lê não oferece "Testar agora".
+- "desde" no aviso vem do registro das buscas do hub. Sem registro da falha, o aviso sai sem a data.
+- Uma página que o hub ainda não leu diz "A primeira leitura sai em alguns minutos" (ver [[leitura-diaria]]).
+- Com a chave desligada, a frase é "O hub não procura vagas nela" e a página aparece como "Pausada".
 
 Saem o formulário aberto "Adicionar fonte / Reconhecer", o nome do sistema que hospeda a página e a prioridade.
 

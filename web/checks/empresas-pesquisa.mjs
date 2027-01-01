@@ -131,7 +131,9 @@ await withPage(api, async ({ cdp, run, until: wait, button, open, check }) => {
   await until(`${research}`)
 
   // remover link
-  await run(`${research}.querySelector('button[aria-label^="Remover o link"]').click()`)
+  await run(`${research}.querySelector('button[aria-label^="Mais ações de"]').click()`)
+  await until(`${research}.querySelector('.menu ul button')`)
+  await run(`${research}.querySelector('.menu ul button').click()`)
   await until(`${dialog}`)
   await submit('Remover link')
   await until(`!${research}.querySelector('a[href="https://reviews.example.com/aurora"]')`)

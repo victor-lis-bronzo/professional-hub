@@ -348,7 +348,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   }
 
   const currentDetail = detail && detail.id === itemId ? detail : null
-  // "#/empresas/ID/fontes": a página abre em "Fontes de vagas", como "Ver as fontes" faz com a pesquisa.
+  // "#/empresas/ID/fontes": a página abre em "Páginas de vagas", como "Ver a pesquisa" faz com a pesquisa.
   const detailId = currentDetail?.id
   useEffect(() => {
     if (!detailId || section !== 'fontes') return
@@ -503,31 +503,51 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
                   <span>Abrir site</span>
                 </a>
               )}
+              <MyRating
+                path={`/companies/${currentDetail.id}/my-rating`}
+                score={currentDetail.my_score}
+                note={currentDetail.my_note}
+                editing={rating}
+                onEdit={setRating}
+                onChange={() => refreshDetail(currentDetail.id)}
+              />
             </header>
-            {(currentDetail.applications ?? []).length > 0 && (
-              <div className="note">
-                <div>
-                  <b>Você já se candidatou {plural(currentDetail.applications.length, 'vez', 'vezes')}</b>
-                  <p>É só um aviso, não bloqueia.</p>
-                </div>
-              </div>
-            )}
-            <CompanyCard
-              company={currentDetail}
-              minimums={minimums}
-              editing={rating}
-              onEdit={setRating}
-              onChange={() => refreshDetail(currentDetail.id)}
-              extraActions={<button type="button" className="ghost flush" onClick={showResearch}>Ver a pesquisa</button>}
-            />
-            {otherComments.map((r) => (
-              <p key={r.id} className="help">
-                Crítica de outro setor, {dayMonth(r.created_at)}: {r.note ? `${r.note} Registrada, não barra vaga.` : 'registrada, não barra vaga.'}
-              </p>
-            ))}
+            <SourcesSection
+              companyId={currentDetail.id}
+              companyName={currentDetail.name}
+              watched={detailWatch?.watched ?? !!currentDetail.watched}
+              sources={watchData ? detailWatch?.sources ?? [] : undefined}
+              loadError={failed.watchlist}
+              onRetry={retry}
+              onChanged={handleWatchChanged}
+            >
+              <CompanyCard
+                company={currentDetail}
+                minimums={minimums}
+                editing={rating}
+                onEdit={setRating}
+                onChange={() => refreshDetail(currentDetail.id)}
+                extraActions={<button type="button" className="ghost flush" onClick={showResearch}>Ver a pesquisa</button>}
+              />
+              {otherComments.map((r) => (
+                <p key={r.id} className="help">
+                  Crítica de outro setor, {dayMonth(r.created_at)}: {r.note ? `${r.note} Registrada, não barra vaga.` : 'registrada, não barra vaga.'}
+                </p>
+              ))}
+            </SourcesSection>
+            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} busy={researching}
+              onAdd={() => { void addLink(currentDetail) }} onEditNotes={() => { void editNotes(currentDetail) }} onRemove={(l) => { void removeLink(currentDetail, l) }} /></div>
             <section className="pair">
               <div>
                 <h2>Vagas e candidaturas</h2>
+                {(currentDetail.applications ?? []).length > 0 && (
+                  <div className="note">
+                    <div>
+                      <b>Você já se candidatou {plural(currentDetail.applications.length, 'vez', 'vezes')}</b>
+                      <p>É só um aviso, não bloqueia.</p>
+                    </div>
+                  </div>
+                )}
                 {(currentDetail.applications ?? []).length === 0 && unappliedJobs.length === 0 ? (
                   <p className="none">Nenhuma vaga ou candidatura ainda.</p>
                 ) : (
@@ -545,30 +565,7 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
                   </ul>
                 )}
               </div>
-              <div>
-                <h2>Minha nota</h2>
-                <div className="mine">
-                  <MyRating
-                    path={`/companies/${currentDetail.id}/my-rating`}
-                    score={currentDetail.my_score}
-                    note={currentDetail.my_note}
-                    editing={rating}
-                    onEdit={setRating}
-                    onChange={() => refreshDetail(currentDetail.id)}
-                  />
-                </div>
-              </div>
             </section>
-            <div className="pair"><Research id="pesquisa" notes={currentDetail.notes} links={currentDetail.links} busy={researching}
-              onAdd={() => { void addLink(currentDetail) }} onEditNotes={() => { void editNotes(currentDetail) }} onRemove={(l) => { void removeLink(currentDetail, l) }} /></div>
-            <SourcesSection
-              companyId={currentDetail.id}
-              watched={detailWatch?.watched ?? !!currentDetail.watched}
-              sources={watchData ? detailWatch?.sources ?? [] : undefined}
-              loadError={failed.watchlist}
-              onRetry={retry}
-              onChanged={handleWatchChanged}
-            />
           </article>
         ) : hasItem ? (
           <div className="scroll">
