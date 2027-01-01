@@ -281,8 +281,9 @@ func (r *Repo) CreateJob(ctx context.Context, in JobInput) (res JobResult, err e
 				return e
 			}
 		}
-		// a coletada recusada sai da lista de avaliação, ou voltaria a cada rodada
-		_, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, cut_kind = '', updated_at = ? WHERE owner_id = ? AND url_key = ? AND state = ?`,
+		// a coletada recusada sai da lista de avaliação, ou voltaria a cada rodada. A que o agente
+		// disse que não serve já saiu, e continua esperando o usuário (BR-053)
+		_, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, reason = ?, cut_kind = '', updated_at = ? WHERE owner_id = ? AND url_key = ? AND state = ? AND unfit_at = ''`,
 			FoundFiltered, below, r.ts(), r.owner, urlKey, FoundNew)
 		return e
 	})

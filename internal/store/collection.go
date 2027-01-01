@@ -284,8 +284,8 @@ func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []
 	return
 }
 
-// ListCollectedStates devolve as vagas lidas pelo coletor que ainda não viraram vaga: novas,
-// filtradas e dispensadas. As novas vêm primeiro, na ordem do hub; as outras, a mais
+// ListCollectedStates devolve as vagas lidas pelo coletor que ainda não viraram vaga: novas
+// (com as que o agente acha que não servem), filtradas e dispensadas. As novas vêm primeiro, na ordem do hub; as outras, a mais
 // recente primeiro. O texto do anúncio não vem.
 func (r *Repo) ListCollectedStates(ctx context.Context, arrange Arrange) (out []FoundJob, err error) {
 	// o texto só é lido para a vaga guardada antes de existir o resumo. facts <> '': uma vaga
@@ -313,24 +313,66 @@ func (r *Repo) GetCollected(ctx context.Context, id string) (out FoundJob, err e
 	return
 }
 
-// DismissCollected tira uma vaga coletada da lista de avaliação, com o motivo.
-func (r *Repo) DismissCollected(ctx context.Context, id, reason string) (out FoundJob, err error) {
+// SuggestUnfit guarda que o agente acha que a vaga nova não serve, com o motivo. Ela sai da
+// lista de avaliação e espera o usuário: o agente não encerra (BR-053).
+func (r *Repo) SuggestUnfit(ctx context.Context, id, reason string) (FoundJob, error) {
 	reason = norm.Text(reason)
 	if norm.IsEmpty(reason) {
-		return FoundJob{}, invalid("informe o motivo para dispensar a vaga")
+		return FoundJob{}, invalid("informe o motivo para dizer que a vaga não serve")
 	}
-	return r.moveCollected(ctx, id, FoundNew, FoundDismissed, reason)
+	return r.moveCollected(ctx, id, ActorAgent, func(cur FoundJob) (collectedMove, error) {
+		if cur.State != FoundNew {
+			return collectedMove{}, refused(cur, "só uma nova pode ser marcada como \"não serve\"")
+		}
+		return collectedMove{state: FoundNew, reason: reason, interest: cur.Interest, unfit: true}, nil
+	})
 }
 
-// DismissCollectedMine dispensa a pedido do usuário, que não precisa explicar.
+// MarkCollectedInterest põe a vaga na frente das novas, para o agente dar nota. Vale também
+// para a que o agente acha que não serve. Só o usuário pode chamar: não tem ferramenta MCP.
+func (r *Repo) MarkCollectedInterest(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+		if cur.State != FoundUnfit && (cur.State != FoundNew || cur.Interest) {
+			return collectedMove{}, refused(cur, "só uma nova sem interesse pode ser marcada")
+		}
+		return collectedMove{state: FoundNew, interest: true, broughtBack: cur.State == FoundUnfit}, nil
+	})
+}
+
+// DismissCollectedMine encerra a vaga a pedido do usuário, que não precisa explicar.
 func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, FoundNew, FoundDismissed, "")
+	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+		if cur.State != FoundNew && cur.State != FoundUnfit {
+			return collectedMove{}, refused(cur, "só uma nova pode ser dispensada")
+		}
+		return collectedMove{state: FoundDismissed}, nil
+	})
+}
+
+// ReopenCollected desfaz a última escolha: a vaga volta a ser uma nova sem marca. Serve para
+// a dispensada, a que o agente acha que não serve e a com interesse. Só o usuário pode chamar.
+func (r *Repo) ReopenCollected(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+		switch {
+		// sem ficha é a barrada pela empresa que o usuário manteve: não veio do coletor
+		case cur.State == FoundDismissed && len(cur.Facts) > 0, cur.State == FoundUnfit:
+			return collectedMove{state: FoundNew, broughtBack: true}, nil
+		case cur.State == FoundNew && cur.Interest:
+			return collectedMove{state: FoundNew}, nil
+		}
+		return collectedMove{}, refused(cur, "não há o que desfazer nela")
+	})
 }
 
 // RecoverCollected devolve às novas uma vaga filtrada. Só o usuário pode chamar: não tem
 // ferramenta MCP.
 func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, FoundFiltered, FoundNew, "")
+	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+		if cur.State != FoundFiltered {
+			return collectedMove{}, refused(cur, "só uma cortada pode voltar às novas")
+		}
+		return collectedMove{state: FoundNew, broughtBack: true}, nil
+	})
 }
 
 // stateName é a situação de uma vaga lida como o usuário a lê.
@@ -338,6 +380,8 @@ func stateName(s string) string {
 	switch s {
 	case FoundNew:
 		return "nova"
+	case FoundUnfit:
+		return "marcada pelo Claude como \"não serve\""
 	case FoundFiltered:
 		return "cortada"
 	case FoundDismissed:
@@ -346,30 +390,57 @@ func stateName(s string) string {
 	return "já registrada"
 }
 
-func (r *Repo) moveCollected(ctx context.Context, id, from, to, reason string) (out FoundJob, err error) {
+func refused(cur FoundJob, rule string) error {
+	name := stateName(cur.State)
+	if cur.State == FoundNew && cur.Interest {
+		name = "com interesse"
+	}
+	return fmt.Errorf("%w: a vaga %s está %s, e %s", ErrTransition, cur.ID, name, rule)
+}
+
+// collectedMove é a situação em que a vaga fica. state é o valor gravado; broughtBack: o
+// usuário a devolveu às novas, e ela não é cortada de novo (BR-050).
+type collectedMove struct {
+	state, reason                string
+	interest, unfit, broughtBack bool
+}
+
+// eventState é o nome da situação no histórico, onde o interesse também conta.
+func eventState(f FoundJob) string {
+	if f.State == FoundNew && f.Interest {
+		return "com_interesse"
+	}
+	return f.State
+}
+
+func (r *Repo) moveCollected(ctx context.Context, id, actor string, plan func(FoundJob) (collectedMove, error)) (out FoundJob, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		cur, e := r.getFoundJob(ctx, q, id)
 		if e != nil {
 			return e
 		}
-		if cur.State != from {
-			return fmt.Errorf("%w: a vaga nova %s está %s, e só uma %s pode passar para %s", ErrTransition, id, stateName(cur.State), stateName(from), stateName(to))
+		m, e := plan(cur)
+		if e != nil {
+			return e
 		}
-		// quem o usuário devolve às novas não é cortada de novo (BR-050)
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
-			brought_back_at = CASE WHEN ?4 THEN ?3 ELSE brought_back_at END WHERE owner_id = ?5 AND id = ?6`,
-			to, reason, r.ts(), from == FoundFiltered, r.owner, id); e != nil {
+			interest_at = CASE WHEN ?4 THEN COALESCE(NULLIF(interest_at, ''), ?3) ELSE '' END,
+			unfit_at = CASE WHEN ?5 THEN ?3 ELSE '' END,
+			brought_back_at = CASE WHEN ?6 THEN ?3 ELSE brought_back_at END WHERE owner_id = ?7 AND id = ?8`,
+			m.state, m.reason, r.ts(), m.interest, m.unfit, m.broughtBack, r.owner, id); e != nil {
 			return e
 		}
 		// a busca continua contando o corte; a volta é contada à parte (BR-049)
-		if from == FoundFiltered {
+		if cur.State == FoundFiltered {
 			if _, e = q.ExecContext(ctx, `UPDATE search_jobs SET brought_back_at = ? WHERE owner_id = ? AND found_id = ? AND cut_kind <> ''`,
 				r.ts(), r.owner, id); e != nil {
 				return e
 			}
 		}
-		out, e = r.getFoundJob(ctx, q, id)
-		return e
+		if out, e = r.getFoundJob(ctx, q, id); e != nil {
+			return e
+		}
+		return r.addFoundEvent(ctx, q, id, eventState(cur), eventState(out), actor, m.reason)
 	})
 	return
 }

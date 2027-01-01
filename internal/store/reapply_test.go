@@ -123,23 +123,22 @@ func TestMudancaDeCriterioNasJaLidas(t *testing.T) {
 	})
 
 	t.Run("BR-050/E2 desmarcar Pleno e aplicar não tira a vaga Pleno que o usuário marcou", func(t *testing.T) {
-		// o hub ainda não tem o botão de interesse (#218): a marca de hoje é trazer de volta
 		h := newSearchHub(t)
 		h.page("aurora")
 		h.b.jobs["aurora"] = postings(0, 1, "Desenvolvedor Pleno", fits)
 		h.read(at(29, 6, 0))
 		marked := h.byURL(0)
-		if _, err := h.RecoverCollected(t.Context(), marked.ID); err != nil {
+		h.apply(wanted("junior", "pleno"))
+		if _, err := h.MarkCollectedInterest(t.Context(), marked.ID); err != nil {
 			t.Fatal(err)
 		}
-		h.apply(wanted("junior", "pleno"))
 		h.b.jobs["aurora"] = append(postings(0, 1, "Desenvolvedor Pleno", fits), postings(1, 1, "Desenvolvedor Pleno", fits)...)
 		h.read(at(30, 6, 0))
 		e := h.apply(wanted("junior"))
 		if e.Leave != 1 || e.Back != 0 {
 			t.Fatalf("prévia: %+v", e)
 		}
-		if f := h.one(marked.ID); f.State != store.FoundNew || f.Reason != "" || f.CutKind != "nivel" {
+		if f := h.one(marked.ID); f.State != store.FoundNew || f.Reason != "" || f.CutKind != "" || !f.Interest {
 			t.Errorf("a marcada saiu: %+v", f)
 		}
 		// a que o usuário não marcou sai, com o motivo
@@ -170,9 +169,10 @@ func TestAplicarNaoMexeEmVagaMarcadaOuDecidida(t *testing.T) {
 	h := newSearchHub(t)
 	h.page("aurora")
 	// as ímpares são cortadas pelo nível; as pares ficam novas
-	for i := range 12 {
+	// 12, 14 e 15 são Júnior; 13 é Pleno
+	for i := range 16 {
 		title := "Desenvolvedor Júnior"
-		if i%2 == 1 {
+		if i%2 == 1 && i != 15 {
 			title = "Desenvolvedor Pleno"
 		}
 		h.b.jobs["aurora"] = append(h.b.jobs["aurora"], postings(i, 1, title, fits)...)
@@ -194,10 +194,22 @@ func TestAplicarNaoMexeEmVagaMarcadaOuDecidida(t *testing.T) {
 	// trazida de volta
 	back(1)
 	// dispensada: uma que era nova e uma que era cortada
-	_, err := h.DismissCollected(t.Context(), h.byURL(2).ID, "não serve")
+	_, err := h.DismissCollectedMine(t.Context(), h.byURL(2).ID)
 	must(err)
-	_, err = h.DismissCollected(t.Context(), back(3), "não serve")
+	_, err = h.DismissCollectedMine(t.Context(), back(3))
 	must(err)
+	// com interesse, e que o Claude acha que não serve
+	_, err = h.MarkCollectedInterest(t.Context(), h.byURL(12).ID)
+	must(err)
+	_, err = h.SuggestUnfit(t.Context(), h.byURL(15).ID, "não serve")
+	must(err)
+	// à espera de reavaliação da empresa
+	_, err = h.db.Exec(`UPDATE found_jobs SET state = ? WHERE id = ?`, store.FoundReview, h.byURL(13).ID)
+	must(err)
+	// registrada e mandada para a lixeira
+	trashed, err := h.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: h.byURL(14).URL, CompanyName: "Empresa aurora"})
+	must(err)
+	must(h.DeleteJob(t.Context(), trashed.Job.ID))
 	// registrada (decidida e com nota): uma de cada lado
 	for _, n := range []int{4, 5} {
 		res, err := h.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: h.byURL(n).URL, CompanyName: "Empresa aurora"})
@@ -214,13 +226,13 @@ func TestAplicarNaoMexeEmVagaMarcadaOuDecidida(t *testing.T) {
 
 	snapshot := func() (out []string) {
 		t.Helper()
-		for n := range 10 {
+		for _, n := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15} {
 			f := h.byURL(n)
 			score := -1
 			if f.CompatScore != nil {
 				score = *f.CompatScore
 			}
-			out = append(out, fmt.Sprint(n, f.State, f.CutKind, f.Reason, f.InDoubt, score, f.JobID, f.UpdatedAt))
+			out = append(out, fmt.Sprint(n, f.State, f.CutKind, f.Reason, f.InDoubt, f.Interest, score, f.JobID, f.UpdatedAt))
 		}
 		return
 	}
@@ -235,7 +247,7 @@ func TestAplicarNaoMexeEmVagaMarcadaOuDecidida(t *testing.T) {
 		t.Fatalf("voltar: %+v", e)
 	}
 	after := snapshot()
-	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 9} {
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 14, 15} {
 		if after[n] != before[n] {
 			t.Errorf("vaga %d mudou: %s → %s", n, before[n], after[n])
 		}

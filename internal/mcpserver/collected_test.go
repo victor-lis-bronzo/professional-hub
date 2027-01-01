@@ -1,6 +1,8 @@
 package mcpserver
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -211,7 +213,119 @@ func TestRegistrarColetadaRecusas(t *testing.T) {
 	}
 }
 
-// #108, passo 3.
+// BR-053: o agente só diz que a vaga não serve; encerrar é do usuário.
+func TestNaoServe(t *testing.T) {
+	// suggested lê uma vaga que pede inglês fluente e faz o agente dizer que ela não serve
+	suggested := func(t *testing.T) (*env, string) {
+		t.Helper()
+		e := setup(t)
+		junior := collected("Dev Júnior", "1")
+		other := collected("Dev Go", "2")
+		other.Description = "Exige inglês fluente."
+		other.Facts = `{}`
+		collect(t, e, junior, other)
+		var id string
+		for _, f := range foundIn(t, e, store.FoundNew) {
+			if f.Title == "Dev Go" {
+				id = f.ID
+			}
+		}
+		out := e.mustCall(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "exige inglês fluente"})
+		if want := map[string]any{"id": id, "estado": "acha_que_nao_serve"}; !reflect.DeepEqual(out, want) {
+			t.Fatalf("resposta = %v, queria %v", out, want)
+		}
+		return e, id
+	}
+	listed := func(t *testing.T, e *env) (ids []string, total any) {
+		t.Helper()
+		out := e.mustCall(t, "consultar_coletadas", nil)
+		for _, j := range out["jobs"].([]any) {
+			ids = append(ids, str(j.(map[string]any), "id"))
+		}
+		return ids, out["total"]
+	}
+
+	t.Run("BR-053/E1 a vaga vai para o grupo das que o Claude acha que não servem, com o motivo", func(t *testing.T) {
+		e, id := suggested(t)
+		unfit := foundIn(t, e, store.FoundUnfit)
+		if len(unfit) != 1 || unfit[0].ID != id || unfit[0].Reason != "exige inglês fluente" || unfit[0].State != "acha_que_nao_serve" {
+			t.Errorf("grupo = %+v", unfit)
+		}
+		// sai da conta das novas, e nada foi encerrado
+		if ids, total := listed(t, e); total != 1.0 || slices.Contains(ids, id) || len(foundIn(t, e, store.FoundDismissed)) != 0 {
+			t.Errorf("novas = %v %v", ids, total)
+		}
+		if _, msg := e.call(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "de novo"}); !strings.Contains(msg, "não serve") {
+			t.Errorf("segunda vez: %q", msg)
+		}
+		if _, msg := e.call(t, "registrar_vaga", withNotes(map[string]any{"found_id": id})); !strings.Contains(msg, "acha_que_nao_serve") {
+			t.Errorf("registrar: %q", msg)
+		}
+		// nenhuma ferramenta marca interesse, reabre ou encerra de vez
+		var tools []string
+		for name := range toolScopes {
+			if strings.Contains(name, "coletada") || strings.Contains(name, "interesse") || strings.Contains(name, "reabrir") {
+				tools = append(tools, name)
+			}
+		}
+		slices.Sort(tools)
+		if !slices.Equal(tools, []string{"consultar_coletadas", "dispensar_coletada"}) {
+			t.Errorf("ferramentas = %v", tools)
+		}
+	})
+
+	t.Run("BR-053/E2 o usuário diz que não serve: a vaga é encerrada e pode voltar", func(t *testing.T) {
+		e, id := suggested(t)
+		r := e.st.ForOwner("dono-1")
+		f, err := r.DismissCollectedMine(ctx, id)
+		if err != nil || f.State != store.FoundDismissed {
+			t.Fatalf("encerrar: %+v %v", f, err)
+		}
+		if ids, _ := listed(t, e); slices.Contains(ids, id) || len(foundIn(t, e, store.FoundUnfit)) != 0 {
+			t.Errorf("encerrada ainda aparece: %v", ids)
+		}
+		f, err = r.ReopenCollected(ctx, id)
+		if err != nil || f.State != store.FoundNew || f.Reason != "" || f.Interest {
+			t.Fatalf("voltar: %+v %v", f, err)
+		}
+		if ids, total := listed(t, e); total != 2.0 || !slices.Contains(ids, id) {
+			t.Errorf("novas = %v %v", ids, total)
+		}
+	})
+
+	t.Run("BR-053/E3 com interesse a vaga vai para o começo das novas e o agente a avalia de novo", func(t *testing.T) {
+		e, id := suggested(t)
+		f, err := e.st.ForOwner("dono-1").MarkCollectedInterest(ctx, id)
+		if err != nil || f.State != store.FoundNew || !f.Interest || f.Reason != "" {
+			t.Fatalf("interesse: %+v %v", f, err)
+		}
+		out := e.mustCall(t, "consultar_coletadas", map[string]any{"limit": 1})
+		first := out["jobs"].([]any)[0].(map[string]any)
+		if str(first, "id") != id || first["interest"] != true || first["order"].(map[string]any)["position"] != 1.0 || out["total"] != 2.0 {
+			t.Fatalf("primeira = %v", out)
+		}
+		e.mustCall(t, "registrar_vaga", withNotes(map[string]any{"found_id": id}))
+		if jobCount(t, e) != 2 { // a da empresa observada e esta
+			t.Error("a vaga com interesse não foi avaliada")
+		}
+	})
+
+	t.Run("BR-053/E4 sem explicar, o hub recusa e pede o motivo", func(t *testing.T) {
+		e := setup(t)
+		collect(t, e, collected("Dev Go", "1"))
+		id := foundIn(t, e, store.FoundNew)[0].ID
+		for _, args := range []map[string]any{{"found_id": id}, {"found_id": id, "motivo": " "}} {
+			if _, msg := e.call(t, "dispensar_coletada", args); !strings.Contains(msg, "motivo") {
+				t.Errorf("%v: %q", args, msg)
+			}
+		}
+		if len(foundIn(t, e, store.FoundNew)) != 1 || len(foundIn(t, e, store.FoundUnfit)) != 0 {
+			t.Error("a vaga mudou sem motivo")
+		}
+	})
+}
+
+// #108, passo 3: a vaga que o usuário encerrou não volta para o agente.
 func TestDispensarColetada(t *testing.T) {
 	e := setup(t)
 	collect(t, e, collected("Dev Go", "1"))
@@ -219,12 +333,11 @@ func TestDispensarColetada(t *testing.T) {
 	if _, msg := e.call(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": " "}); !strings.Contains(msg, "motivo") {
 		t.Errorf("sem motivo: %q", msg)
 	}
-	out := e.mustCall(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "exige inglês fluente"})
-	if str(out, "state") != "dispensada" || str(out, "reason") != "exige inglês fluente" {
-		t.Errorf("dispensada = %v", out)
+	if _, err := e.st.ForOwner("dono-1").DismissCollectedMine(ctx, id); err != nil {
+		t.Fatal(err)
 	}
 	if _, msg := e.call(t, "dispensar_coletada", map[string]any{"found_id": id, "motivo": "de novo"}); !strings.Contains(msg, "dispensada") {
-		t.Errorf("segunda vez: %q", msg)
+		t.Errorf("sugerir uma dispensada: %q", msg)
 	}
 	if _, msg := e.call(t, "registrar_vaga", withNotes(map[string]any{"found_id": id})); !strings.Contains(msg, "dispensada") {
 		t.Errorf("registrar dispensada: %q", msg)

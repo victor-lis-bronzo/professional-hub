@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -253,3 +254,94 @@ func TestFoundJobsOwnerIsolation(t *testing.T) {
 		t.Errorf("expected ErrNotFound for cross-owner Release, got %v", err)
 	}
 }
+
+// BR-053: cada mudança feita na vaga nova guarda quem fez, e tem volta; outro dono não mexe.
+func TestMarcasDaVagaNovaGuardamQuemFez(t *testing.T) {
+	s := newScene(t)
+	j, err := s.r.CreateJob(ctx, JobInput{Title: "Outra", URL: "https://vagas.example.com/aurora/outra", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := s.r.AddCompanySource(ctx, j.Job.CompanyID, "https://boards.greenhouse.io/aurora", ActorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.r.RecordCollection(ctx, src.ID, 1, []CollectedJob{{Title: "Dev Go", URL: "https://boards.greenhouse.io/aurora/jobs/1", Facts: `{}`}}); err != nil {
+		t.Fatal(err)
+	}
+	found, err := s.r.ListFound(ctx, FoundNew)
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+	id := found[0].ID
+
+	other := s.r.s.ForOwner("u2")
+	for name, err := range map[string]error{
+		"sugerir":   second(other.SuggestUnfit(ctx, id, "não serve")),
+		"interesse": second(other.MarkCollectedInterest(ctx, id)),
+		"dispensar": second(other.DismissCollectedMine(ctx, id)),
+		"reabrir":   second(other.ReopenCollected(ctx, id)),
+	} {
+		if !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s de outro dono: %v", name, err)
+		}
+	}
+
+	must := func(_ FoundJob, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// nova sem marca não tem para onde voltar
+	if _, err := s.r.ReopenCollected(ctx, id); !errors.Is(err, ErrTransition) {
+		t.Errorf("reabrir uma nova: %v", err)
+	}
+	must(s.r.SuggestUnfit(ctx, id, "exige inglês fluente"))
+	// registrar o mesmo endereço abaixo do mínimo não a tira do grupo: ela espera o usuário
+	if _, err := s.r.CreateJob(ctx, JobInput{Title: "Dev Go", URL: "https://boards.greenhouse.io/aurora/jobs/1", CompanyName: "Empresa Aurora",
+		CompanySize: s.big.ID, Ratings: ratingsWithCompat(n(3), n(8), n(8), n(5), "encaixe fraco")}); !errors.Is(err, ErrBelowMinimum) {
+		t.Fatalf("abaixo do mínimo: %v", err)
+	}
+	if f, err := s.r.GetCollected(ctx, id); err != nil || f.State != FoundUnfit || f.Reason != "exige inglês fluente" {
+		t.Fatalf("saiu do grupo: %+v %v", f, err)
+	}
+	must(s.r.ReopenCollected(ctx, id)) // o usuário discorda, sem marcar interesse
+	must(s.r.MarkCollectedInterest(ctx, id))
+	if _, err := s.r.MarkCollectedInterest(ctx, id); !errors.Is(err, ErrTransition) {
+		t.Errorf("interesse de novo: %v", err)
+	}
+	must(s.r.ReopenCollected(ctx, id)) // tira da lista de interesse
+	must(s.r.DismissCollectedMine(ctx, id))
+	if _, err := s.r.MarkCollectedInterest(ctx, id); !errors.Is(err, ErrTransition) {
+		t.Errorf("interesse em uma dispensada: %v", err)
+	}
+	must(s.r.ReopenCollected(ctx, id))
+
+	rows, err := s.r.s.db.QueryContext(ctx, `SELECT from_state, to_state, actor, reason FROM found_job_events WHERE owner_id = ? AND found_id = ? ORDER BY id`, s.r.owner, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var from, to, actor, reason string
+		if err := rows.Scan(&from, &to, &actor, &reason); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, strings.Join([]string{from, to, actor, reason}, "|"))
+	}
+	want := []string{
+		"nova|acha_que_nao_serve|agente|exige inglês fluente",
+		"acha_que_nao_serve|nova|usuario|",
+		"nova|com_interesse|usuario|",
+		"com_interesse|nova|usuario|",
+		"nova|dispensada|usuario|",
+		"dispensada|nova|usuario|",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("histórico = %q", got)
+	}
+}
+
+func second(_ FoundJob, err error) error { return err }
