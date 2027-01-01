@@ -408,13 +408,16 @@ func (r *Repo) UndoCollected(ctx context.Context, id string) (FoundJob, error) {
 // RecoverCollected devolve às novas uma vaga filtrada. Só o usuário pode chamar: não tem
 // ferramenta MCP.
 func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, ActorUser, func(_ querier, cur FoundJob) (collectedMove, error) {
-		if cur.State != FoundFiltered {
-			return collectedMove{}, refusedMove(cur, "só uma cortada pode voltar às novas")
-		}
-		// o histórico guarda o motivo do corte, para o "Desfazer" o devolver
-		return collectedMove{state: FoundNew, broughtBack: true, note: cur.Reason}, nil
-	})
+	return r.moveCollected(ctx, id, ActorUser, recoverPlan)
+}
+
+// recoverPlan é a regra da volta, a mesma no "Trazer de volta" e no "Foi errado" da conferência.
+func recoverPlan(_ querier, cur FoundJob) (collectedMove, error) {
+	if cur.State != FoundFiltered {
+		return collectedMove{}, refusedMove(cur, "só uma cortada pode voltar às novas")
+	}
+	// o histórico guarda o motivo do corte, para o "Desfazer" o devolver
+	return collectedMove{state: FoundNew, broughtBack: true, note: cur.Reason}, nil
 }
 
 // UndoRecoverCollected desfaz o "Trazer de volta": a vaga volta a ser cortada, com o motivo, e
@@ -478,49 +481,55 @@ func eventState(f FoundJob) string {
 }
 
 func (r *Repo) moveCollected(ctx context.Context, id, actor string, plan func(querier, FoundJob) (collectedMove, error)) (out FoundJob, err error) {
-	err = r.tx(ctx, func(q querier) error {
-		cur, e := r.getFoundJob(ctx, q, id)
-		if e != nil {
-			return e
-		}
-		m, e := plan(q, cur)
-		if e != nil {
-			return e
-		}
-		if m.unlessRegistered {
-			var registered bool
-			if e = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM found_jobs f JOIN jobs j ON j.owner_id = f.owner_id AND j.url_key = f.url_key
-				WHERE f.owner_id = ? AND f.id = ?)`, r.owner, id).Scan(&registered); e != nil {
-				return e
-			}
-			if registered {
-				return fmt.Errorf("%w: a vaga %s já está nas vagas do hub, com este mesmo endereço", ErrTransition, id)
-			}
-		}
-		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
-			interest_at = CASE WHEN ?4 THEN COALESCE(NULLIF(interest_at, ''), ?3) ELSE '' END,
-			unfit_at = CASE WHEN ?5 THEN ?3 ELSE '' END,
-			brought_back_at = CASE WHEN ?6 THEN ?3 WHEN ?9 THEN '' ELSE brought_back_at END WHERE owner_id = ?7 AND id = ?8`,
-			m.state, m.reason, r.ts(), m.interest, m.unfit, m.broughtBack, r.owner, id, m.undoRecover); e != nil {
-			return e
-		}
-		// a busca continua contando o corte; a volta é contada à parte (BR-049)
-		if cur.State == FoundFiltered || m.undoRecover {
-			back := r.ts()
-			if m.undoRecover {
-				back = ""
-			}
-			if _, e = q.ExecContext(ctx, `UPDATE search_jobs SET brought_back_at = ? WHERE owner_id = ? AND found_id = ? AND cut_kind <> ''`,
-				back, r.owner, id); e != nil {
-				return e
-			}
-		}
-		if out, e = r.getFoundJob(ctx, q, id); e != nil {
-			return e
-		}
-		return r.addFoundEvent(ctx, q, id, eventState(cur), eventState(out), actor, cmp.Or(m.note, m.reason))
+	err = r.tx(ctx, func(q querier) (e error) {
+		out, e = r.moveCollectedIn(ctx, q, id, actor, plan)
+		return e
 	})
 	return
+}
+
+// moveCollectedIn é a mudança dentro de uma transação já aberta.
+func (r *Repo) moveCollectedIn(ctx context.Context, q querier, id, actor string, plan func(querier, FoundJob) (collectedMove, error)) (out FoundJob, err error) {
+	cur, e := r.getFoundJob(ctx, q, id)
+	if e != nil {
+		return out, e
+	}
+	m, e := plan(q, cur)
+	if e != nil {
+		return out, e
+	}
+	if m.unlessRegistered {
+		var registered bool
+		if e = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM found_jobs f JOIN jobs j ON j.owner_id = f.owner_id AND j.url_key = f.url_key
+			WHERE f.owner_id = ? AND f.id = ?)`, r.owner, id).Scan(&registered); e != nil {
+			return out, e
+		}
+		if registered {
+			return out, fmt.Errorf("%w: a vaga %s já está nas vagas do hub, com este mesmo endereço", ErrTransition, id)
+		}
+	}
+	if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?1, reason = ?2, updated_at = ?3,
+		interest_at = CASE WHEN ?4 THEN COALESCE(NULLIF(interest_at, ''), ?3) ELSE '' END,
+		unfit_at = CASE WHEN ?5 THEN ?3 ELSE '' END,
+		brought_back_at = CASE WHEN ?6 THEN ?3 WHEN ?9 THEN '' ELSE brought_back_at END WHERE owner_id = ?7 AND id = ?8`,
+		m.state, m.reason, r.ts(), m.interest, m.unfit, m.broughtBack, r.owner, id, m.undoRecover); e != nil {
+		return out, e
+	}
+	// a busca continua contando o corte; a volta é contada à parte (BR-049)
+	if cur.State == FoundFiltered || m.undoRecover {
+		back := r.ts()
+		if m.undoRecover {
+			back = ""
+		}
+		if _, e = q.ExecContext(ctx, `UPDATE search_jobs SET brought_back_at = ? WHERE owner_id = ? AND found_id = ? AND cut_kind <> ''`,
+			back, r.owner, id); e != nil {
+			return out, e
+		}
+	}
+	if out, e = r.getFoundJob(ctx, q, id); e != nil {
+		return out, e
+	}
+	return out, r.addFoundEvent(ctx, q, id, eventState(cur), eventState(out), actor, cmp.Or(m.note, m.reason))
 }
 
 // fromCollected completa in com os dados da vaga coletada in.FoundID: eles valem mais que
