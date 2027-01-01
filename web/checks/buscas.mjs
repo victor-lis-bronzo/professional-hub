@@ -317,6 +317,37 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   await until(`document.querySelectorAll('.cutrows li').length === 4`)
   await sleep(100)
   check(await focus() === 'busca', '"Tentar de novo" do corte deixa o foco no título', await focus())
+  // "Tentar de novo" pelo teclado, nas duas larguras: o foco não cai no body nem durante a carga
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await size(width, height)
+    for (const cut of [true, false]) {
+      const what = `${width}x${height}: "Tentar de novo" ${cut ? 'do corte' : 'da busca'} pelo teclado`
+      if (cut) cutFail = true; else itemFail = true
+      await open(cut ? '#/buscas/b7/nivel' : '#/buscas/b7')
+      await until(`document.querySelector('.read .alert button')`)
+      await settled()
+      await run(`${el('.read .alert button')}.focus()`)
+      slow = 500
+      // falha de novo: o foco continua na tela
+      await enter()
+      await sleep(150)
+      const during = await focus()
+      await until(`document.querySelector('.read .alert button')`)
+      await sleep(200)
+      check(during !== 'body' && await focus() !== 'body', `${what}, com nova falha, não larga o foco`, `${during} | ${await focus()}`)
+      cutFail = false; itemFail = false
+      await settled()
+      await run(`${el('.read .alert button')}.focus()`)
+      await enter()
+      await sleep(150)
+      const loading = await focus()
+      if (cut) await until(`document.querySelectorAll('.cutrows li').length === 4`)
+      else await title('12 vagas ficaram, de 142')
+      await sleep(100)
+      check(loading !== 'body' && await focus() === 'busca', `${what} deixa o foco no título, sem passar pelo body`, `${loading} | ${await focus()}`)
+      slow = 0
+    }
+  }
   await open('#/buscas/b7/vista')
   await until(`document.querySelector('.read .alert')`)
   check(await read('.read .alert') === 'Este item não existe mais.', 'corte que não existe', await read('.read'))

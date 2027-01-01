@@ -312,7 +312,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     if (!pending.current) return
     const now = document.activeElement
     // no computador a lista continua à vista, e o foco que está nela fica
-    if (!compact && now && now !== document.body) { pending.current = ''; return }
+    if (!compact && now && now !== document.body && !now.matches('.read .scroll')) { pending.current = ''; return }
     for (const selector of pending.current.split('|')) {
       const el = document.querySelector<HTMLElement>(selector)
       el?.focus()
@@ -371,6 +371,10 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   const retryItem = () => {
     holdScreen()
     pending.current = '.read h1'
+    // o botão some com a carga: o foco sai dele antes, para o título; se a busca não abriu e não
+    // há título, para a área da leitura, que fica até ela chegar
+    const target = document.querySelector<HTMLElement>('.read h1') ?? document.querySelector<HTMLElement>('.read .scroll')
+    if (target) { target.tabIndex = -1; target.focus() }
     setAttempt((n) => n + 1)
   }
   const more = async () => {
