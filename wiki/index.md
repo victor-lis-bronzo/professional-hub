@@ -259,8 +259,8 @@ updated: 2026-12-31
 - [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: planned · issue: #221
 - [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: planned · issue: #222
 - [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
-- [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: in_progress · issue: #224
-- [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: in_progress · issue: #225
+- [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: completed · issue: #224
+- [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225
 - [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226
 - [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: planned · issue: #227
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: planned · issue: #228

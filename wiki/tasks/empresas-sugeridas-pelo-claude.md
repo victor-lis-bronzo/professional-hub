@@ -1,7 +1,7 @@
 ---
 title: "Empresas sugeridas pelo Claude e escolhidas pelo usuário"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: medium
 github_issue: 224
@@ -9,7 +9,7 @@ implements: [BR-054, BR-055]
 depends_on: ["[[coletor-leitor-de-pagina-com-teste]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[br-054-so-o-usuario-escolhe-empresa-sugerida]]", "[[br-055-empresa-recusada-nao-volta]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Empresas sugeridas pelo Claude e escolhidas pelo usuário
@@ -20,9 +20,9 @@ Peça 4.3 de [[plano-da-busca]], issue #224. A issue tem o passo a passo e o con
 Especificação: [[br-054-so-o-usuario-escolhe-empresa-sugerida]], [[br-055-empresa-recusada-nao-volta]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |

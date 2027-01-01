@@ -580,3 +580,9 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-novas
 - Entregue [[ui-novas]] (#219, PR #263, cycle 1, ci_retries 0): Novas: o que chegou e ainda não tem nota. Wiki delta: [[tela-novas]] [[resumo-e-ordem-das-novas]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] orchestrate | empresas-sugeridas-pelo-claude
+- Entregue [[empresas-sugeridas-pelo-claude]] (#224, PR #264, cycle 2, ci_retries 0): Empresas sugeridas pelo Claude e escolhidas pelo usuário. Wiki delta: [[modelo-de-dominio]] [[integracoes-e-mcp]] [[tela-sugeridas]] [[tela-nomes-e-enderecos]] [[tela-acompanhadas]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-sugeridas
+- Entregue [[ui-sugeridas]] (#225, PR #264, cycle 2, ci_retries 0): Escolher entre as empresas que o Claude sugeriu. Wiki delta: [[modelo-de-dominio]] [[integracoes-e-mcp]] [[tela-sugeridas]] [[tela-nomes-e-enderecos]] [[tela-acompanhadas]]. UI: pass.
