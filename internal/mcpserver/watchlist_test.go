@@ -901,10 +901,12 @@ func TestVarridaFalhaEVagasDaMesmaPagina(t *testing.T) {
 		name  string
 		calls string // f é falha, v é a página vista, sem vaga aberta
 		pages int    // com problema
+		want  string // o aviso da busca
 	}{
-		{"falha e depois as vagas", "fv", 0},
-		{"lida e depois a falha", "vf", 1},
-		{"falha, lida e falha de novo", "fvf", 1},
+		{"só a falha", "f", 1, store.ProblemFailed},
+		{"falha e depois as vagas", "fv", 0, store.ProblemFew},
+		{"lida e depois a falha", "vf", 1, store.ProblemFew},
+		{"falha, lida e falha de novo", "fvf", 1, store.ProblemFew},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := setup(t)
@@ -918,7 +920,7 @@ func TestVarridaFalhaEVagasDaMesmaPagina(t *testing.T) {
 				}
 			}
 			s := sweeps(t, r)
-			if len(s) != 1 || len(s[0].PagesWithProblem) != c.pages || s[0].Problem == nil || *s[0].Problem != store.ProblemFew {
+			if len(s) != 1 || len(s[0].PagesWithProblem) != c.pages || s[0].Problem == nil || *s[0].Problem != c.want {
 				t.Errorf("busca = %+v", s)
 			}
 		})
@@ -962,6 +964,25 @@ func TestVagaDaVarridaQueViraVaga(t *testing.T) {
 		t.Errorf("cobertura = %+v %v", c.Escapes, err)
 	}
 	register(store.FoundFiltered)
+}
+
+// A vaga da varrida que a nota da empresa barra e o usuário libera continua achada pelo Claude.
+func TestVagaDaVarridaBarradaELiberada(t *testing.T) {
+	e, big, _, _ := regras(t)
+	r := e.st.ForOwner("dono-1")
+	_, src := watchedPage(t, r, "Empresa Aurora", "https://example.com/aurora")
+	counts(t, sweepSend(t, e, seen(src.ID, "Desenvolvedora Go Júnior"))[0], 1, 0, 0)
+	e.call(t, "registrar_vaga", map[string]any{"found_id": foundIn(t, e, store.FoundNew)[0].ID, "company_size": big,
+		"hours_score": 2, "hours_note": "relatos em duas fontes", "benefits_score": 8, "benefits_note": "bom",
+		"quality_score": 8, "quality_note": "bom", "compat_score": 8, "compat_note": "bate com o perfil"})
+	review, err := r.ListReview(ctx)
+	if err != nil || len(review) != 1 {
+		t.Fatalf("barradas = %+v %v", review, err)
+	}
+	job, err := r.Release(ctx, review[0].ID, "quero conversar com o time")
+	if err != nil || job.FoundVia != store.FoundViaWatchlist {
+		t.Errorf("found_via = %q %v", job.FoundVia, err)
+	}
 }
 
 func TestAdicionarEmpresaRecusaSemAbrir(t *testing.T) {
