@@ -205,6 +205,28 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
       }
     }
 
+    // a trava conta da vaga na tela, não da resposta: com o desenho atrasado, o toque ainda não responde
+    reset()
+    await open('#/buscas/conferir')
+    await title(name(1))
+    await settled()
+    const late = await center(button('Foi certo'))
+    await run(`(() => {
+      window.pintada = false
+      const seen = new MutationObserver(() => {
+        if (document.querySelector('.read h1')?.innerText !== ${JSON.stringify(name(2))}) return
+        seen.disconnect()
+        requestAnimationFrame(() => { const end = performance.now() + 500; while (performance.now() < end); setTimeout(() => { window.pintada = true }) })
+      })
+      seen.observe(document.body, { subtree: true, childList: true, characterData: true })
+    })()`)
+    await tapAt(late)
+    await until(`window.pintada`)
+    await sleep(200)
+    await tapAt(late)
+    await sleep(150)
+    check(calls.join() === 'f1 true' && await read('.read h1') === name(2), `${at}: com o desenho atrasado, o toque logo depois não responde a seguinte`, calls.join())
+
     // falha ao gravar: a mensagem fica à vista, a vaga não avança, e dá para tentar de novo
     reset()
     await open('#/buscas/conferir')
