@@ -1,7 +1,7 @@
 ---
 title: "Adicionar página de vagas"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário cola o endereço, vê exemplos e só então adiciona.
 
-Ainda não construído: peça 3.7 do [[plano-da-busca]].
+Peça 3.7 do [[plano-da-busca]] (issue #215), construída em `web/src/SourceDialog.tsx`.
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -41,6 +41,16 @@ Regras completas da área: [empresas](../../docs/design/busca/regras/empresas.md
 - Endereço inválido: `Cole o endereço completo, começando com https://`.
 - Endereço repetido: `Esta página já está na Empresa Aurora`.
 - **Não mostre "Ajuste avançado"** antes da etapa 6.
+
+A caixa só promete o que o hub faz ([[leitura-diaria]] lê só as três plataformas, e só de empresa acompanhada):
+
+- Página própria que o teste leu: no lugar de "O hub vai ler esta página todo dia", `O hub ainda não lê esta página todo dia: o Claude olha quando você pedir.` Lida pela metade, sai também "Você ainda veria vagas novas".
+- Com a chave da empresa desligada, a frase pede para ligar "Acompanhar esta empresa".
+- Endereço de uma das três plataformas que falhou no teste: guardar diz que o hub tenta de novo na próxima leitura, com o motivo. Com a chave da empresa desligada, no lugar disso, pede para ligar "Acompanhar esta empresa".
+- Em "Trocar o endereço", a página nova entra antes. Se o hub recusar apagar a antiga (apagar pede login recente), ela é desativada e a tela avisa; se nem desativar der, a tela diz que a antiga continua ativa e que dá para usar "Remover".
+- Pela metade sem total anunciado maior: `Achei 5 vagas, mas pode haver mais` (BR-051). Sem nenhuma lida, vale "O hub não consegue ler".
+- Página sem vagas agora: `Nenhuma vaga aberta agora`, com `Voltar` e `Adicionar`.
+- Depois que a caixa muda de passo, um segundo Enter ou toque não vale por um instante, e o foco vai para o título.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

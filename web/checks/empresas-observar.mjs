@@ -127,5 +127,24 @@ await withPage(api, async ({ cdp, run, until: wait, open, check }) => {
       await until(`${ready} && ${box}?.innerText.includes('Tentar de novo')`)
       check(await run(`document.querySelector('.read h1').innerText === 'Vaga Aurora'`), `${at} ${name}: se a empresa não carrega, a página continua e o bloco mostra o erro`)
     }
+
+    // na página da empresa, uma frase diz o que a chave faz
+    Object.assign(state, { watched: false, sources: [{ ...source(true), platform: 'pagina', url: 'https://example.com/carreiras', status: 'sem_adaptador' }], failing: false, companyFails: false, reloadFails: false })
+    const sentence = `document.querySelector('.watch-box small')?.innerText`
+    await open('#/empresas/c1')
+    await until(`${sentence} === 'O hub não procura vagas nela'`)
+    await run(`document.querySelector('.watch-box input').click()`)
+    await until(`document.querySelector('.watch-box input').checked && ${sentence} !== 'O hub não procura vagas nela'`)
+    const said = await run(sentence)
+    check(said === 'O Claude olha quando você pedir', `tela-empresa/T3 ${at}: ligada a chave de uma empresa que o hub não lê, a frase diz que o Claude olha a pedido`, said)
+    check(await run(`document.querySelector('.watch-box').innerText.includes('Acompanhar esta empresa')`), `${at}: a chave se chama "Acompanhar esta empresa"`)
+    state.sources = []
+    await open('#/empresas/c1')
+    await until(`!!${sentence}`)
+    check(await run(sentence) === 'Falta a página de vagas', `${at}: sem página, a frase diz que falta a página`, await run(sentence))
+    state.sources = [source(true)]
+    await open('#/empresas/c1')
+    await until(`!!${sentence}`)
+    check(await run(sentence) === 'O hub procura vagas nela todo dia', `${at}: com página que o hub lê, a frase diz que é todo dia`, await run(sentence))
   }
 })

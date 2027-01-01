@@ -32,7 +32,7 @@ let aurora = {
   size: 'Grande e consolidada',
   notes: 'Pesquisa inventada: relatos lidos em dezembro.',
   links: [{ id: 'l1', label: 'Relatos de funcionários', url: 'https://example.com/relatos' }],
-  my_score: 9,
+  my_score: 8,
   my_note: 'Quero muito trabalhar aqui.',
   ratings: {
     horario: { id: 'r-h', company_id: 'c-aurora', kind: 'horario', score: 8, note: 'Cobrança só no prazo combinado, em duas fontes.', origin: 'agente', scope: 'geral', created_at: '2026-12-14T12:00:00Z' },
@@ -66,6 +66,10 @@ const rules = {
 }
 
 const putRatingCalls = []
+const source = {
+  id: 's-aurora', company_id: 'c-aurora', url: 'https://vagas.example.com/aurora', platform: 'greenhouse', identifier: 'aurora', active: true,
+  created_by: 'usuario', last_checked_at: new Date().toISOString(), last_result: 'ok', last_count: 12, usual_count: 12, status: 'em_dia', created_at: now,
+}
 
 async function api(req, url, send) {
   if (url.pathname === '/api/companies' && req.method === 'GET') {
@@ -104,6 +108,10 @@ async function api(req, url, send) {
     }
     return send(200, aurora)
   }
+  if (url.pathname === '/api/watchlist') {
+    return send(200, { companies: [{ id: 'c-aurora', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources: [source] }], totals: { watched_companies: 1, sources: 1, problems: 0, without_source: 0 } })
+  }
+  if (url.pathname === '/api/collected') return send(200, { items: ['f1', 'f2'].map((id) => ({ id, source_id: 's-aurora', state: 'nova' })) })
   if (url.pathname === '/api/review') return send(200, { items: [] })
   if (url.pathname === '/api/criteria') return send(200, { criteria: [], rules })
   return send(200, { jobs: [], applications: [], categories: [], items: [], questions: [], imports: [] })
@@ -114,6 +122,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   await open('#/empresas/c-aurora')
   await until(`document.querySelector('.title h1')?.innerText === 'Empresa Aurora' && !!document.querySelector('.company')`)
+  // as páginas e as vagas novas chegam depois da empresa
+  await until(`document.querySelector('#fontes .addresses small')?.innerText.includes('2 novas')`)
 
   const metaLine = await run(`document.querySelector('.title > p')?.innerText ?? ''`)
   check(
@@ -152,15 +162,40 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
     otherSectorText,
   )
 
-  const pairText = await run(`document.querySelector('.pair').innerText`)
+  const top = await run(`(() => {
+    const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1
+    return { name: y('.title h1'), mine: y('.title .mynote'), card: y('.company'), text: document.querySelector('.title .mynote')?.innerText.replace(/\\s+/g, ' ') }
+  })()`)
+  check(
+    top.name < top.mine && top.mine < top.card && top.text?.includes('Minha nota 8') && top.text.includes('Mudar'),
+    'tela-empresa/T1 a minha nota 8 está embaixo do nome, e não no meio da página',
+    JSON.stringify(top),
+  )
+
+  const lists = await run(`['#fontes', '#pesquisa'].map((id) => {
+    const s = document.querySelector(id)
+    const row = s.querySelector('ul.addresses > li')
+    return {
+      link: row?.querySelector('a[href^="https://"]')?.innerText, status: row?.querySelector('small')?.innerText,
+      menu: !!row?.querySelector('.menu button[aria-label^="Mais ações"]'), add: s.querySelector('.research-actions button .ic') ? s.querySelector('.research-actions button').innerText.trim() : '',
+    }
+  })`)
+  check(
+    lists.every((l) => l.link && l.status && l.menu && l.add.startsWith('Adicionar')) && lists[0].add === 'Adicionar página' && lists[1].add === 'Adicionar link' &&
+      lists[0].link === 'vagas.example.com/aurora' && lists[0].status.startsWith('Lida hoje, ') && lists[0].status.includes('12 vagas abertas, 2 novas'),
+    'tela-empresa/T2 páginas de vagas e pesquisa usam o mesmo desenho de lista, situação e "Adicionar"',
+    JSON.stringify(lists),
+  )
+  check(await run(`!/Greenhouse|Reconhecer|Conferir endereço|prioridade/i.test(document.querySelector('.read').innerText) && !document.querySelector('.read input[type=url]')`), 'sem formulário aberto, nome de sistema nem prioridade')
+
+  const pairText = await run(`[...document.querySelectorAll('.read .pair')].at(-1).innerText`)
   check(
     pairText.includes('Vagas e candidaturas') &&
       pairText.includes('Front-end Júnior') &&
       pairText.includes('Back-end Júnior') &&
       pairText.includes('Pleno React') &&
-      pairText.includes('Minha nota') &&
-      pairText.includes('Quero muito trabalhar aqui.'),
-    'seções Vagas e candidaturas e Minha nota aparecem corretamente',
+      (await run(`document.querySelector('.title').innerText.includes('Quero muito trabalhar aqui.')`)),
+    'vagas e candidaturas no fim, e o comentário da minha nota no topo',
     pairText,
   )
 

@@ -208,7 +208,8 @@ kbd { font: 600 13px/1 var(--sans); padding: 4px 7px; border-radius: 5px; box-sh
 .acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .acts.end { justify-content: flex-end; }
 .menu { position: relative; }
-.menu ul { position: absolute; right: 0; top: 48px; width: max-content; max-width: calc(100vw - 32px); padding: 6px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(42 27 20 / .18); }
+/* o z-index põe a lista aberta por cima dos "⋯" das linhas de baixo */
+.menu ul { position: absolute; z-index: 6; right: 0; top: 48px; width: max-content; max-width: calc(100vw - 32px); padding: 6px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(42 27 20 / .18); }
 .menu li button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 8px; }
 .menu li button:hover { background: var(--paper); }
 .menu li button:focus-visible { outline: 2px solid var(--caramel); outline-offset: -2px; }
@@ -552,6 +553,38 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
   .up { padding-top: calc(12px + env(safe-area-inset-top)); }
   .page .up + .head { padding-top: 24px; }
   .page .up ~ .body { padding-top: 20px; }
+}
+/* ---------- página da empresa ---------- */
+.mynote { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 16px; }
+.mynote b { margin-left: 10px; font: 600 26px/1 var(--serif); vertical-align: -3px; }
+.mynote p { flex: 1 0 100%; color: var(--muted); }
+.title + .form, .title .form { margin-top: 16px; }
+.watch-box { background: var(--paper); border-radius: 12px; padding: 10px 20px; }
+.watch-box .switch { display: flex; }
+.watch-box .switch input { flex: none; }
+.problem .acts .btn.dark { background: var(--espresso); color: var(--on-dark); }
+.addresses li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; }
+.addresses li + li { border-top: 1px solid var(--line); }
+.addresses li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.addresses a { display: inline-block; }
+.addresses .menu { flex: none; margin-right: -12px; }
+.addresses .menu > .ghost { color: var(--muted); }
+.addresses + .none { margin-top: 6px; }
+/* ---------- adicionar página de vagas ---------- */
+.ask.source { width: min(520px, calc(100vw - 32px)); }
+.source h2 { font-size: 22px; }
+@media (max-width: 760px) { .ask.source { padding: 20px; } }
+.source h2:focus { outline: none; }
+.source h2:focus-visible { outline: 2px solid var(--caramel); outline-offset: 4px; }
+.source .sr { margin: 0; }
+.source .examples { background: var(--paper); border-radius: 12px; padding: 8px 18px; }
+.source .examples li { padding: 8px 0; line-height: 1.4; }
+.source .examples li + li { border-top: 1px solid var(--line); }
+.source .help { max-width: none; }
+.source progress { accent-color: var(--caramel); }
+.source .btn:disabled { background: var(--muted); color: #fff; box-shadow: none; }
+@media (max-width: 1000px) {
+  .addresses a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 .research-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
 .research-actions .ghost { margin-left: -12px; }

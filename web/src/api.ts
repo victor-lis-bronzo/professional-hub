@@ -33,11 +33,12 @@ export async function logout(): Promise<void> {
   sessionStorage.removeItem('hub-token')
 }
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+// `askLogin: false`: quem chama trata a recusa por login antigo, sem a caixa de entrar de novo.
+export async function call<T>(method: string, path: string, body?: unknown, { askLogin = true } = {}): Promise<T> {
   const res = await raw(method, path, body)
   const data = await res.json().catch(() => ({}))
   // Ação destrutiva ou emissão de token pede login recente: entra de novo no Cognito.
-  if (res.status === 403 && data.code === 'mfa_recente') {
+  if (askLogin && res.status === 403 && data.code === 'mfa_recente') {
     if (await ask({ title: 'Entre de novo para continuar', body: 'Esta ação pede um login recente. Depois de entrar, repita a ação.', confirm: 'Entrar de novo' })) {
       await logout()
       startLogin()
@@ -138,7 +139,7 @@ export type CompanyDetail = Company & {
 export type FoundJob = {
   id: string; company_id: string; company_name: string; title: string; url: string
   location?: string; description?: string; state: string; reason?: string
-  compat_score?: number; compat_note?: string; job_id?: string; created_at: string; updated_at: string
+  compat_score?: number; compat_note?: string; job_id?: string; source_id?: string; created_at: string; updated_at: string
   facts?: Facts
 }
 
