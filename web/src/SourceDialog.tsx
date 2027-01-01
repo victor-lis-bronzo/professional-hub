@@ -52,20 +52,29 @@ function screen(t: Tested, watched: boolean): { title: string; text: string; con
   return { title: 'O hub não consegue ler esta página', text: keep, confirm: 'Guardar' }
 }
 
-// Colar, testar, reconhecer os exemplos, adicionar. Serve também a "Trocar o endereço".
-export function SourceDialog({ companyId, companyName, watched, replace, onClose, onSaved }: {
-  companyId: string
-  companyName: string
-  watched: boolean
+// Colar, testar, reconhecer os exemplos, adicionar. Serve também a "Trocar o endereço" e,
+// sem `companyId`, a "Adicionar empresa": a empresa só é criada quando a pessoa confirma.
+export function SourceDialog({ companyId, companyName = '', watched = false, replace, onClose, onSaved }: {
+  companyId?: string
+  companyName?: string
+  watched?: boolean
   replace?: WatchlistSource // a página que sai
-  onClose: () => void
-  onSaved: (msg: string) => void
+  onClose: (made?: string) => void // `made`: a empresa que ficou criada sem a página
+  onSaved: (msg: string, companyId?: string) => void
 }) {
+  const adding = !companyId
   const [url, setUrl] = useState('')
   const [testing, setTesting] = useState(false)
   const [tested, setTested] = useState<{ url: string; answer: Tested } | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [name, setName] = useState('')
+  const [follow, setFollow] = useState(true)
+  const [checking, setChecking] = useState(false) // conferindo o nome
+  const [existing, setExisting] = useState<{ id: string; name: string } | null>(null)
+  const made = useRef<string | undefined>(undefined) // criada por esta caixa
+  const warning = useRef('')
+  const nameInput = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -75,10 +84,12 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
   const changed = useRef(0)
   const settled = () => Date.now() - changed.current >= SETTLE
 
-  const result = tested ? screen(tested.answer, watched) : null
+  const followed = adding ? follow : watched
+  const result = tested && !existing ? screen(tested.answer, followed) : null
   const cantRead = result?.confirm === 'Guardar'
   const stale = !!tested && url.trim() !== tested.url // mudou o endereço: testa de novo
-  const title = result?.title ?? (replace ? 'Trocar o endereço' : 'Adicionar página de vagas')
+  const title = existing ? 'Você já tem esta empresa. Abrir?'
+    : result?.title ?? (adding ? 'Adicionar empresa' : replace ? 'Trocar o endereço' : 'Adicionar página de vagas')
   const examples = tested && !cantRead ? tested.answer.examples : []
 
   // antes do foco: sem a caixa aberta não há o que focar
@@ -90,14 +101,14 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
   // o foco acompanha o passo: no endereço para digitar, no título para ouvir o resultado
   useLayoutEffect(() => {
     changed.current = Date.now()
-    if (tested) heading.current?.focus()
-    else input.current?.focus()
-  }, [tested])
+    if (tested || existing) heading.current?.focus()
+    else (nameInput.current ?? input.current)?.focus()
+  }, [tested, existing])
 
   // fechada antes de sair da tela: com a caixa aberta, o resto não recebe o foco
   const leave = (then: () => void) => { round.current++; dialog.current?.close(); then() }
-  const close = () => leave(onClose)
-  const back = () => { round.current++; setTesting(false); setTested(null); setError('') }
+  const close = () => leave(() => onClose(made.current))
+  const back = () => { round.current++; setTesting(false); setTested(null); setExisting(null); setError('') }
 
   const test = async () => {
     const address = url.trim()
@@ -123,22 +134,82 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
     } finally { if (mine === round.current) setTesting(false) }
   }
 
-  const save = async () => {
-    if (busy.current || !tested) return
+  // Primeiro passo de "Adicionar empresa": nome repetido não cria nada; com endereço, testa.
+  const next = async () => {
+    if (busy.current) return
+    setError('')
+    const wanted = name.trim(), address = url.trim()
+    nameInput.current?.focus()
+    if (!wanted) return setError('Escreva o nome da empresa.')
+    if (address && !complete(address)) { input.current?.focus(); return setError(INVALID) }
+    const mine = ++round.current
+    busy.current = true
+    setChecking(true) // o que já foi enviado não muda no meio do caminho
+    try {
+      const { company } = await call<{ company: { id: string; name: string } | null }>('POST', '/companies/match', { name: wanted })
+      if (mine !== round.current) return
+      if (company && company.id !== made.current) return setExisting(company)
+    } catch (e) {
+      if (mine === round.current) setError((e as Error).message)
+      return
+    } finally { busy.current = false; setChecking(false) }
+    if (address) await test()
+    else await save('')
+  }
+
+  // Segura a caixa o mesmo tempo que um toque repetido leva, para ele não cair na tela de trás.
+  const hold = (since: number) => new Promise((ok) => setTimeout(ok, SETTLE - (Date.now() - since)))
+  const open = async () => {
+    if (busy.current || !existing) return
+    busy.current = true
+    await hold(Date.now())
+    leave(() => onSaved('', existing.id))
+  }
+
+  // A empresa, a chave e a página, nesta ordem. Repetir depois de uma falha não duplica.
+  const create = async (address: string) => {
+    const saved = await call<{ company: { id: string; name: string }; created: boolean; warnings: { message: string }[] }>('POST', '/companies', { name: name.trim() })
+    const id = saved.company.id
+    if (!saved.created && made.current !== id) { setExisting(saved.company); return }
+    made.current = id
+    if (saved.warnings.length) warning.current = ` Atenção: ${saved.warnings[0].message}.`
+    try {
+      await call('PUT', `/companies/${id}/watch`, { watched: follow })
+      if (address) await call('POST', `/companies/${id}/sources`, { url: address })
+    } catch (e) {
+      throw new Error(`A empresa foi criada, mas faltou terminar: ${(e as Error).message}`, { cause: e })
+    }
+    return id
+  }
+
+  const save = async (address = tested?.url) => {
+    if (busy.current || address === undefined) return
     busy.current = true
     setSaving(true)
     setError('')
+    const since = Date.now()
+    let id = companyId
     try {
-      await call('POST', `/companies/${companyId}/sources`, { url: tested.url })
+      if (adding) id = await create(address)
+      else await call('POST', `/companies/${companyId}/sources`, { url: address })
     } catch (e) {
       setError((e as Error).message)
       busy.current = false
       setSaving(false)
       return
     }
+    if (!id) { // o nome entrou por outro caminho enquanto a caixa estava aberta
+      busy.current = false
+      setSaving(false)
+      return
+    }
+    if (adding) {
+      await hold(since)
+      return leave(() => onSaved(`Empresa adicionada.${warning.current}`, id))
+    }
     // a nova entra antes: se a antiga não sair, nada se perde
     const msg = replace ? await retire(replace.id) : 'Página salva.'
-    leave(() => onSaved(msg))
+    leave(() => onSaved(msg, id))
   }
 
   // Tira a página antiga. Apagar pede login recente: recusado, ela fica desativada, que se
@@ -168,13 +239,16 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
       onClick={(e) => { if (e.target === e.currentTarget && settled() && !saving) close() }}>
       <form noValidate onSubmit={(e) => {
         e.preventDefault()
-        if (!settled() || testing) return
-        if (tested && !stale) void save()
+        if (!settled() || testing || saving) return
+        if (existing) void open()
+        else if (tested && !stale) void save()
+        else if (adding && !tested) void next()
         else void test()
       }}>
         <h2 id="source-title" ref={heading} tabIndex={-1}>{title}</h2>
         <p className="sr" role="status">{testing ? 'Procurando vagas nesta página…' : result ? title : ''}</p>
-        {result ? <p>{result.text}</p> : !testing && <p>Cole o endereço da página onde a {companyName} publica vagas.</p>}
+        {existing ? <p>{existing.name}</p> : result ? <p>{result.text}</p>
+          : !testing && !adding && <p>Cole o endereço da página onde a {companyName} publica vagas.</p>}
         {examples.length > 0 && (
           <ul className="examples">
             {examples.map((x, i) => (
@@ -183,21 +257,35 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
           </ul>
         )}
         {result?.note && <p className="help">{result.note}</p>}
-        {(!result || cantRead) && (
+        {adding && !tested && !existing && (
+          <label className="f">
+            Nome
+            <input ref={nameInput} name="name" autoComplete="off" value={name} readOnly={checking || testing || saving}
+              onChange={(e) => { setName(e.target.value); setError('') }} />
+          </label>
+        )}
+        {!existing && (!result || cantRead) && (
           <label className="f">
             Endereço da página de vagas
-            <input ref={input} type="url" autoComplete="off" value={url} readOnly={testing || saving} placeholder="https://example.com/carreiras"
+            <input ref={input} type="url" autoComplete="off" value={url} readOnly={checking || testing || saving} placeholder="https://example.com/carreiras"
               onChange={(e) => { setUrl(e.target.value); setError('') }} />
           </label>
         )}
+        {adding && !tested && !existing && (<>
+          <p className="help">Se não souber, deixe vazio. O Claude pode achar depois.</p>
+          <label className="check">
+            <input type="checkbox" checked={follow} disabled={checking || testing || saving} onChange={(e) => setFollow(e.target.checked)} />
+            Acompanhar esta empresa
+          </label>
+        </>)}
         {testing && <div className="loading"><p>Procurando vagas nesta página…</p><progress aria-label="Testando o endereço" /></div>}
         <Failure text={error} />
         <div className="acts end">
-          {tested
+          {tested || existing
             ? button('Voltar', { off: saving, onClick: () => { if (settled()) back() } })
-            : button('Cancelar', { onClick: () => { if (settled()) close() } })}
+            : button('Cancelar', { onClick: () => { if (settled() && !saving) close() } })}
           {testing ? button('Testando…', { primary: true, off: true })
-            : button(saving ? 'Salvando…' : tested && !stale ? result!.confirm : 'Testar', { primary: true })}
+            : button(existing ? 'Abrir' : saving ? 'Salvando…' : result && !stale ? result.confirm : adding && !tested ? 'Continuar' : 'Testar', { primary: true })}
         </div>
       </form>
     </dialog>

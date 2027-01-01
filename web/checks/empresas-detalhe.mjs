@@ -218,7 +218,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   const queueAfterEdit = await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Empresa Aurora'))?.innerText ?? ''`)
   check(
-    putRatingCalls.length === 1 && putRatingCalls[0].score === 5 && queueAfterEdit.includes('Horário 5, mínimo 7'),
+    putRatingCalls.length === 1 && putRatingCalls[0].score === 5 && queueAfterEdit.includes('Horário 5, seu mínimo é 7'),
     'editar nota atualiza o cartão e a fila',
     JSON.stringify({ putRatingCalls, queueAfterEdit }),
   )

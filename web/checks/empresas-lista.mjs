@@ -1,4 +1,4 @@
-// Menu, navegação, filtro e responsividade da lista de Empresas.
+// Menu, navegação, Todas e responsividade da lista de Empresas.
 // Dados inventados: Empresa Aurora, Cooperativa Exemplo, Consultoria Horizonte, Loja Fictícia S.A.
 import { withPage } from './pagina.mjs'
 
@@ -37,6 +37,7 @@ const seedCompanies = [
       qualidade: rating('c-coop', 'qualidade', 9),
     },
     job_count: 1,
+    approved_count: 1,
     application_count: 0,
     created_at: now,
     updated_at: now,
@@ -69,11 +70,11 @@ const seedCompanies = [
   // Notas altas, mas sem a de horário, que tem mínimo (#151). A de reputação é de outro setor na Oficina.
   { id: 'c-parcial', name: 'Ateliê Dados', watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
     ratings: { beneficios: rating('c-parcial', 'beneficios', 8), qualidade: rating('c-parcial', 'qualidade', 9) } },
-  { id: 'c-setor', name: 'Oficina Sol', watched: true, job_count: 1, application_count: 0, created_at: now, updated_at: now,
+  { id: 'c-setor', name: 'Oficina Sol', watched: true, job_count: 1, review_count: 1, application_count: 0, created_at: now, updated_at: now,
     ratings: { horario: rating('c-setor', 'horario', 8), beneficios: rating('c-setor', 'beneficios', 9), qualidade: rating('c-setor', 'qualidade', 9, 'outro_setor') } },
 ]
 
-// Remove ratings for sem_nota check on Consultoria Horizonte so rowScore is null
+// Consultoria Horizonte sem nenhuma nota: a linha diz o que falta saber
 const companiesForList = seedCompanies.map((c) => c.id === 'c-horizonte' ? { ...c, ratings: {} } : c)
 let emptyMode = false
 let hold = null // enquanto existir, GET /companies espera por ela
@@ -119,7 +120,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await run(`${button('Empresas')}.click()`)
   await until(`location.hash.startsWith('#/empresas/') && document.querySelector('nav.views [aria-current]')?.innerText === 'Acompanhadas' && document.querySelectorAll('.queue .row').length === 2`)
   await run(`location.hash = '#/empresas/todas'`)
-  await until(`location.hash === '#/empresas/c-aurora' && document.querySelectorAll('.queue .row').length === 6 && document.querySelector('.read h1')?.innerText === 'Empresa Aurora'`)
+  await until(`location.hash === '#/empresas/c-parcial' && document.querySelectorAll('.queue .row').length === 6 && document.querySelector('.read h1')?.innerText === 'Ateliê Dados'`)
   check(true, 'no computador, a primeira empresa da lista já abre')
 
   const headText = await run(`document.querySelector('.head').innerText`)
@@ -128,49 +129,31 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   const views = await run(`[...document.querySelectorAll('nav.views a')].map((a) => a.innerText.trim())`)
   check(JSON.stringify(views) === JSON.stringify(['Acompanhadas', 'Todas']), 'nav.views mostra Acompanhadas e Todas', JSON.stringify(views))
 
-  check(await run(`document.querySelectorAll('.queue .group').length === 1 && !document.querySelector('.queue .group h2')`), 'lista única, sem grupos')
+  check(await run(`document.querySelectorAll('.queue .group').length === 1 && document.querySelector('.queue .group h2').innerText === 'De A a Z'`), 'Todas é uma lista só, de A a Z')
 
   const queueText = await run(`document.querySelector('.queue').innerText`)
   check(
-    queueText.includes('Falta saber: horário, benefícios e reputação') && queueText.includes('Horário 5, mínimo 7'),
+    queueText.includes('Falta saber: horário, benefícios e reputação') && queueText.includes('Horário 5, seu mínimo é 7'),
     'linhas mostram aviso de nota faltando e nota abaixo do mínimo',
     queueText,
   )
 
-  const scoreOf = (name) => run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('${name}')).querySelector('.score').innerText`)
-  const scores = [await scoreOf('Ateliê Dados'), await scoreOf('Oficina Sol'), await scoreOf('Empresa Aurora'), await scoreOf('Loja Fictícia')]
-  check(scores.join() === 'sem nota,sem nota,8,5', 'falta nota com mínimo: "sem nota"; com todas, fica a menor', scores.join())
-
-  // Filter menu
-  const filterBtnText = () => run(`document.querySelector('.filtro button.ghost').innerText.trim()`)
-  check((await filterBtnText()) === 'Mostrar: todas', 'filtro começa em Mostrar: todas', await filterBtnText())
-
-  await run(`document.querySelector('.filtro button.ghost').click()`)
-  await until(`!!document.querySelector('.filtro ul')`)
-  const options = await run(`[...document.querySelectorAll('.filtro ul button')].map((b) => b.innerText.trim())`)
-  check(JSON.stringify(options) === JSON.stringify(['todas', 'só acompanhadas', 'sem nota']), 'menu de filtro tem todas, só acompanhadas e sem nota', JSON.stringify(options))
-
-  // Select "só acompanhadas"
-  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'só acompanhadas').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 2`)
-  check((await filterBtnText()) === 'Mostrar: só acompanhadas', 'rótulo muda para Mostrar: só acompanhadas', await filterBtnText())
-
-  // Select "sem nota"
-  await run(`document.querySelector('.filtro button.ghost').click()`)
-  await until(`!!document.querySelector('.filtro ul')`)
-  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'sem nota').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 3`)
+  const lines = await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Loja Fictícia')).innerText.split('\\n').map((l) => l.trim()).filter(Boolean)`)
   check(
-    (await filterBtnText()) === 'Mostrar: sem nota' && (await run(`[...document.querySelectorAll('.queue .row .tt')].map((e) => e.innerText).join()`)) === 'Consultoria Horizonte,Ateliê Dados,Oficina Sol',
-    'filtro sem nota mostra também a empresa a que falta uma nota com mínimo',
-    await filterBtnText(),
+    JSON.stringify(lines) === JSON.stringify(['Loja Fictícia S.A.', 'Horário 5, seu mínimo é 7', 'Não acompanhada. 2 vagas']) &&
+      await run(`!document.querySelector('.queue .score') && !document.querySelector('.queue .filtro')`),
+    'tela-acompanhadas/T6: em Todas, a linha da empresa abaixo do mínimo diz qual ponto ficou abaixo, sem número solto',
+    JSON.stringify(lines),
+  )
+  const names = await run(`[...document.querySelectorAll('.queue .row .tt')].map((e) => e.innerText).join()`)
+  check(names === 'Ateliê Dados,Consultoria Horizonte,Cooperativa Exemplo,Empresa Aurora,Loja Fictícia S.A.,Oficina Sol', 'Todas em ordem alfabética, acompanhadas ou não', names)
+  const counts = await run(`[...document.querySelectorAll('.queue .row .me')].map((e) => e.innerText)`)
+  check(
+    JSON.stringify(counts) === JSON.stringify(['Acompanhada. 1 vaga', 'Não acompanhada. 1 candidatura', 'Não acompanhada. 1 vaga, 1 aprovada', 'Não acompanhada. 3 vagas, 2 candidaturas', 'Não acompanhada. 2 vagas', 'Acompanhada. 1 vaga para decidir']),
+    'cada linha diz se é acompanhada e o que há nela',
+    JSON.stringify(counts),
   )
 
-  // Restore "todas" and select company row
-  await run(`document.querySelector('.filtro button.ghost').click()`)
-  await until(`!!document.querySelector('.filtro ul')`)
-  await run(`[...document.querySelectorAll('.filtro ul button')].find((b) => b.innerText.trim() === 'todas').click()`)
-  await until(`document.querySelectorAll('.queue .row').length === 6`)
   await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Empresa Aurora')).click()`)
   await until(`location.hash === '#/empresas/c-aurora'`)
   check(await run(`document.querySelector('.queue .row[aria-current="true"] .tt')?.innerText === 'Empresa Aurora'`), 'clicar na empresa abre #/empresas/{id} e marca linha atual')

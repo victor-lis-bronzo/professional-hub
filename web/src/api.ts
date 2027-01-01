@@ -92,7 +92,11 @@ export type CompanySource = {
   announced_count?: number // em leitura pela metade: quantas a página anuncia
   last_count: number; usual_count: number; error_text?: string; created_at: string
 }
-export type WatchlistSource = CompanySource & { status: SourceStatus }
+export type WatchlistSource = CompanySource & {
+  status: SourceStatus
+  new_count?: number // vagas novas lidas dela, ainda sem nota
+  last_ok_at?: string // última leitura boa, até o fim
+}
 export type WatchlistCompany = {
   id: string; name: string; watched: boolean
   status: SourceStatus | ''; sources: WatchlistSource[]
@@ -122,6 +126,8 @@ export type CompanySummary = Company & {
   ratings: Partial<Record<PointKey, CompanyRating>>
   job_count: number
   application_count: number
+  approved_count?: number
+  review_count?: number // para decidir, sem as barradas pelo mínimo
 }
 export type CompanyDetail = Company & {
   ratings: Partial<Record<PointKey, CompanyRating>>
