@@ -1,5 +1,6 @@
 // Adicionar empresa (tela-acompanhadas): nome e endereço, o teste antes de criar, nome repetido,
-// falha que não perde o digitado, segundo toque e celular.
+// falha que não perde o digitado, segundo toque, clique ou Enter em
+// cada fechamento e celular.
 // Dados inventados: Empresa Aurora, Instituto Modelo, Porto Névoa, example.com.
 import { writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -7,7 +8,7 @@ import { withPage } from './pagina.mjs'
 
 const now = new Date().toISOString()
 const company = (id, name) => ({ id, name, watched: false, ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
-let companies, sources, calls, failing, warnings, tested, slow
+let companies, sources, calls, failing, warnings, tested, slow, lazy
 const reset = () => {
   companies = [company('c1', 'Instituto Modelo')]
   sources = []
@@ -15,6 +16,7 @@ const reset = () => {
   failing = ''
   warnings = []
   slow = 0
+  lazy = 0 // demora da página da empresa
   tested = { result: 'ok', reason: '', count: 2, announced: 0, daily: true, examples: [{ title: 'Desenvolvedora Júnior', mode: 'Remoto', contract: 'CLT' }] }
 }
 reset()
@@ -59,6 +61,7 @@ async function api(req, url, send) {
   }
   if (path === '/companies') return send(200, { companies })
   const found = companies.find((c) => path === `/companies/${c.id}`)
+  if (found && lazy) await sleep(lazy)
   if (found) return send(200, { ...found, rating_history: [], jobs: [], applications: [], links: [], files: [] })
   if (path === '/watchlist') return send(200, watchlist())
   return send(200, {})
@@ -334,5 +337,132 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
     await tap('Continuar')
     await until(`!${box} && ${title} === 'Porto Névoa' && document.activeElement === document.querySelector('.read h1')`)
     check(true, `${width}px: abre a empresa com o foco no título`)
+  }
+
+  // Todo fechamento da caixa resiste a um segundo toque, clique ou Enter: ele não age na tela de trás
+  // nem reabre a caixa. Passado o intervalo, tudo volta a valer.
+  for (const [width, height, mobile] of [[390, 844, true], [1440, 900, false]]) {
+    await size(width, height, mobile)
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: mobile })
+    const where = (element) => run(`(() => { const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+    // dedo no celular, mouse no computador
+    const touch = async ({ x, y }) => {
+      if (mobile) {
+        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      } else for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
+    }
+    const inside = (label) => `[...${box}.querySelectorAll('button')].find((b) => b.innerText === '${label}')`
+    const opener = button('Adicionar empresa')
+    const many = () => {
+      reset()
+      // linhas por toda a altura: há sempre uma atrás do botão tocado
+      companies = [company('c1', 'Instituto Modelo'), ...Array.from({ length: 14 }, (_, i) => company('c' + (i + 2), `Empresa Aurora ${i + 1}`))]
+    }
+    let before // no computador, Todas já abre a primeira empresa
+    const opened = async () => {
+      await todas()
+      await sleep(100)
+      before = await run('location.hash')
+      await touch(await where(opener))
+      await until(`${box}?.querySelector('input[name=name]')`)
+      await sleep(650)
+    }
+    // o que a repetição não pode ter feito: reabrir a caixa, trocar de tela ou deixar o foco no body
+    const still = async (hash, focus) => {
+      await sleep(250)
+      return run(`!${box} && location.hash === '${hash}' && document.activeElement === (${focus})`)
+    }
+    const state = async () => `${await run('location.hash')} ${await run(`!!${box}`)} ${await focused()}`
+    const title1 = `document.querySelector('.read h1')`
+
+    for (const gap of [30, 500]) {
+      const at = `${width}px, ${gap} ms`
+      many()
+      await opened()
+      let point = await where(inside('Cancelar'))
+      await touch(point); await sleep(gap); await touch(point)
+      check(await still(before, opener), `${at}: segundo toque em "Cancelar" não alcança a tela de trás`, await state())
+
+      many()
+      await opened()
+      await run(`${inside('Cancelar')}.focus()`)
+      await enter(); await sleep(gap); await enter()
+      check(await still(before, opener), `${at}: segundo Enter em "Cancelar" não reabre a caixa`, await state())
+
+      many()
+      await opened()
+      point = { x: 5, y: 5 } // fora da caixa
+      await touch(point); await sleep(gap); await touch(point)
+      check(await still(before, opener), `${at}: segundo toque fora da caixa não alcança a tela de trás`, await state())
+
+      many()
+      await opened()
+      await fill('instituto modelo')
+      await touch(await where(inside('Continuar')))
+      await until(`${heading} === 'Você já tem esta empresa. Abrir?'`)
+      await sleep(650)
+      point = await where(inside('Abrir'))
+      await touch(point); await sleep(gap); await touch(point)
+      await until(`${title1}?.innerText === 'Instituto Modelo'`)
+      check(await still('#/empresas/c1', title1), `${at}: segundo toque em "Abrir" só abre a empresa`, await state())
+
+      many()
+      await opened()
+      await fill('Porto Névoa', 'https://jobs.example.com/porto')
+      await touch(await where(inside('Continuar')))
+      await until(`${heading} === 'Achei 2 vagas'`)
+      await sleep(650)
+      point = await where(inside('Adicionar'))
+      await touch(point); await sleep(gap); await touch(point)
+      await until(`${title1}?.innerText === 'Porto Névoa'`)
+      check(await still('#/empresas/c16', title1), `${at}: segundo toque em "Adicionar" só abre a empresa nova`, await state())
+
+      // a caixa já saiu e a empresa ainda não carregou: o foco está em "Adicionar empresa"
+      many()
+      await opened()
+      await fill('Porto Névoa')
+      lazy = 1200
+      await run(`${inside('Continuar')}.focus()`)
+      await enter()
+      await until(`!${box}`)
+      await sleep(gap)
+      await enter()
+      await until(`${title1}?.innerText === 'Porto Névoa'`)
+      check(await still('#/empresas/c16', title1), `${at}: Enter logo que a caixa fecha não a reabre vazia`, await state())
+
+      // na página da empresa, o envio termina antes do segundo Enter
+      reset()
+      await open('#/empresas/c1')
+      await until(`document.querySelector('#pagina-adicionar')`)
+      await run(`document.querySelector('#pagina-adicionar').focus()`)
+      await enter()
+      await until(`${box}?.querySelector('input[type=url]')`)
+      await type('input[type=url]', 'https://jobs.example.com/modelo')
+      await sleep(650)
+      await enter()
+      await until(`${heading} === 'Achei 2 vagas'`)
+      await sleep(650)
+      await run(`${inside('Adicionar')}.focus()`)
+      await enter(); await sleep(gap); await enter()
+      await sleep(400) // o envio terminou
+      check(await still('#/empresas/c1', `document.querySelector('#pagina-adicionar')`) && sources.length === 1, `${at}: na página da empresa, o segundo Enter depois do envio não reabre a caixa`, await state())
+    }
+
+    // passado o intervalo, o mesmo toque e o mesmo Enter voltam a valer, e Esc fecha
+    many()
+    await opened()
+    await touch(await where(inside('Cancelar')))
+    await sleep(650)
+    await enter()
+    await until(`${box}?.querySelector('input[name=name]')`)
+    await esc()
+    await until(`!${box}`)
+    await sleep(650)
+    check(await run(`document.activeElement === ${opener}`), `${width}px: depois do intervalo, Enter reabre a caixa e Esc fecha`, await state())
+    const from = await run('location.hash')
+    await touch(await where(`document.querySelectorAll('.queue .row')[3]`))
+    await until(`location.hash !== '${from}'`)
+    check(true, `${width}px: depois do intervalo, o toque na lista abre a empresa`)
   }
 })

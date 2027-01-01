@@ -14,6 +14,20 @@ function complete(address: string) {
   }
 }
 
+// Depois que a caixa sai, o segundo toque, clique ou Enter cairia na tela de trás ou no botão que a
+// abriu: por SETTLE, o que a pessoa faz não vale (Esc e Tab seguem valendo). Barrar o mousedown
+// também deixa o foco onde está.
+function holdScreen() {
+  const types = ['mousedown', 'mouseup', 'click', 'keydown', 'keyup']
+  const swallow = (e: Event) => {
+    if (!e.isTrusted || (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  for (const t of types) window.addEventListener(t, swallow, true)
+  setTimeout(() => { for (const t of types) window.removeEventListener(t, swallow, true) }, SETTLE)
+}
+
 // O que o teste respondeu. `daily`: o hub faz a leitura diária deste endereço.
 type Tested = {
   result: 'ok' | 'parcial' | 'nenhuma' | 'nao_le' | 'repetida'
@@ -107,7 +121,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
   }, [tested, existing])
 
   // fechada antes de sair da tela: com a caixa aberta, o resto não recebe o foco
-  const leave = (then: () => void) => { left.current = true; round.current++; dialog.current?.close(); then() }
+  const leave = (then: () => void) => { left.current = true; round.current++; holdScreen(); dialog.current?.close(); then() }
   const close = () => leave(() => onClose(made.current))
   const back = () => { round.current++; setTesting(false); setTested(null); setExisting(null); setError('') }
 
@@ -158,14 +172,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
     else await save('')
   }
 
-  // Segura a caixa o mesmo tempo que um toque repetido leva, para ele não cair na tela de trás.
-  const hold = (since: number) => new Promise((ok) => setTimeout(ok, SETTLE - (Date.now() - since)))
-  const open = async () => {
-    if (busy.current || !existing) return
-    busy.current = true
-    await hold(Date.now())
-    leave(() => onSaved('', existing.id))
-  }
+  const open = () => { if (!busy.current && existing) leave(() => onSaved('', existing.id)) }
 
   // A empresa, a chave e a página, nesta ordem. Repetir depois de uma falha não duplica.
   const create = async (address: string) => {
@@ -188,7 +195,6 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
     busy.current = true
     setSaving(true)
     setError('')
-    const since = Date.now()
     let id = companyId
     try {
       if (adding) id = await create(address)
@@ -204,10 +210,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
       setSaving(false)
       return
     }
-    if (adding) {
-      await hold(since)
-      return leave(() => onSaved(`Empresa adicionada.${warning.current}`, id))
-    }
+    if (adding) return leave(() => onSaved(`Empresa adicionada.${warning.current}`, id))
     // a nova entra antes: se a antiga não sair, nada se perde
     const msg = replace ? await retire(replace.id) : 'Página salva.'
     leave(() => onSaved(msg, id))
@@ -248,7 +251,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
       <form noValidate onSubmit={(e) => {
         e.preventDefault()
         if (!settled() || testing || saving) return
-        if (existing) void open()
+        if (existing) open()
         else if (tested && !stale) void save()
         else if (adding && !tested) void next()
         else void test()
