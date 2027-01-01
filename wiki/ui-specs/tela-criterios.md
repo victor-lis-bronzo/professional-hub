@@ -38,6 +38,10 @@ Regras completas da área: [criterios-e-mais](../../docs/design/busca/regras/cri
 - O endereço diz o que está aberto: `#/criterio` (lista), `#/criterio/quero-ver`, `#/criterio/novo`, `#/criterio/<id>` e `#/criterio/fluxo`. No computador, sem item no endereço, o cartão fixo aparece à direita.
 - “Lista / Fluxo” e “Novo critério” continuam na lista. O fluxo mostra os quatro cortes antes dos critérios que o Claude confere.
 - A caixa de efeito só aparece quando alguma vaga volta ou sai. Abre com o foco no título e ignora toques nos primeiros 600 ms. Se as vagas mudaram, mostra os números novos e espera outro pedido. “Cancelar e não salvar” devolve as caixas ao que está salvo.
+- Enquanto Salvar espera o hub, as caixas e as cidades ficam paradas e esmaecidas; o foco continua em Salvar.
+- Um segundo Esc durante o envio fecha o diálogo do navegador; a caixa reabre, com os números novos ou o erro.
+- Nos 600 ms depois que a caixa fecha, toques no formulário são ignorados.
+- O erro de salvar aparece junto do botão Salvar, que fica na tela mesmo com a página rolada.
 - A caixa não diz que as vagas cortadas “ainda estão abertas nos sites”, como o desenho: o hub não confere isso.
 - “Salvo” traz “Desfazer” quando a mudança não foi aplicada às já lidas, porque desfazer não move vagas.
 - Abaixo das cidades há um aviso: uma cidade que o hub não conhece desliga o corte por cidade ([[criterios-de-corte]]).

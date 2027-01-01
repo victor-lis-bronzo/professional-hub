@@ -625,6 +625,10 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .criterion > div > span:empty { min-height: 44px; }
 form.read { margin: 0; }
 .crits { display: grid; gap: 28px; }
+.crits[aria-busy="true"] { opacity: .55; }
+.crits[aria-busy="true"] label { cursor: progress; }
+.wanted.settling, .wanted.settling .undo { pointer-events: none; }
+.wanted .bar .alert { flex-basis: 100%; }
 .crits fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .crits legend { padding: 0; margin-bottom: 4px; }
 .opts { display: flex; flex-wrap: wrap; gap: 0 28px; }

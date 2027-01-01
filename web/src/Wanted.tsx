@@ -42,9 +42,17 @@ function EffectBox({ box, before, error, onApply, onForward, onCancel }: {
   useEffect(() => { const d = ref.current; d?.showModal(); return () => d?.close() }, [])
   useEffect(() => { since.current = Date.now(); title.current?.focus() }, [box.effect])
   const settled = (run: () => void) => () => { if (Date.now() - since.current >= SETTLE) run() }
+  // o segundo Esc fecha o diálogo mesmo com preventDefault: enquanto houver caixa, ela volta
+  const reopen = () => {
+    const d = ref.current
+    if (!d || d.open || !d.isConnected) return
+    d.showModal()
+    since.current = Date.now()
+    title.current?.focus()
+  }
   const { back, leave } = box.effect
   return (
-    <dialog ref={ref} className="ask effect" aria-labelledby="effect-title" onCancel={(e) => { e.preventDefault(); onCancel() }}>
+    <dialog ref={ref} className="ask effect" aria-labelledby="effect-title" onCancel={(e) => { e.preventDefault(); onCancel() }} onClose={reopen}>
       <h2 id="effect-title" ref={title} tabIndex={-1}>Aplicar às vagas que o hub já leu?</h2>
       {changed(before, box.body)}
       <div aria-live="polite">
@@ -72,6 +80,8 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
   const [error, setError] = useState('')
   const [toast, setToast] = useState({ text: '', undo: false })
   const busy = useRef(false) // sem `disabled`: o botão desligado perderia o foco
+  const [sending, setSending] = useState(false) // o mesmo, para a tela mostrar que as escolhas estão paradas
+  const [settling, setSettling] = useState(false) // logo depois da caixa, o toque repetido não pega o formulário
   const submit = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (saved && !draft) setDraft(draftOf(saved)) }, [saved, draft])
   const refocus = () => submit.current?.focus()
@@ -81,13 +91,21 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
     if (boxed.current && !box) refocus()
     boxed.current = !!box
   }, [box])
+  useEffect(() => {
+    if (!settling) return
+    const t = setTimeout(() => setSettling(false), SETTLE)
+    return () => clearTimeout(t)
+  }, [settling])
 
+  // no mesmo desenho em que a caixa sai: depois dele, um toque rápido já pegaria o formulário
+  const closeBox = () => { if (box) setSettling(true); setBox(null) }
   const adopt = (p: Preferences) => { onSaved(p); setDraft(draftOf(p)) }
   const once = async (run: () => Promise<void>) => {
     if (busy.current) return
     busy.current = true
+    setSending(true)
     setError('')
-    try { await run() } catch (e) { setError(capital((e as Error).message)) } finally { busy.current = false }
+    try { await run() } catch (e) { setError(capital((e as Error).message)) } finally { busy.current = false; setSending(false) }
   }
 
   async function put(body: Body, apply?: string) {
@@ -95,7 +113,7 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
     // desfazer não traz as vagas de volta, e sem mudança desfaria uma anterior: nesses casos, não oferece
     setToast({ text: 'Salvo', undo: !apply && p.updated_at !== saved?.updated_at })
     adopt(p)
-    setBox(null)
+    closeBox()
   }
 
   const save = (e: FormEvent) => {
@@ -124,7 +142,7 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
   const forward = () => box && once(() => put(box.body))
   const cancel = () => {
     if (busy.current || !saved) return // um envio em andamento não se cancela
-    setBox(null); setError(''); setDraft(draftOf(saved))
+    closeBox(); setError(''); setDraft(draftOf(saved))
   }
   const undo = () => once(async () => {
     setToast({ text: '', undo: false })
@@ -133,14 +151,16 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
     setToast({ text: 'Mudança desfeita', undo: false })
   })
 
-  const toggle = (key: Key, value: string, on: boolean) => draft && setDraft({ ...draft, [key]: on ? [...draft[key], value] : draft[key].filter((v) => v !== value) })
+  // durante um envio nada se edita: a resposta troca o rascunho, e a mudança sumiria calada
+  const edit = (next: Draft) => { if (!busy.current) setDraft(next) }
+  const toggle = (key: Key, value: string, on: boolean) => draft && edit({ ...draft, [key]: on ? [...draft[key], value] : draft[key].filter((v) => v !== value) })
   const group = (key: Key) => {
     const g = groups.find((x) => x.key === key)!
     return (
       <fieldset data-group={key}>
         <legend><h2>{g.label}</h2></legend>
         <div className="opts">{g.options.map(([value, label]) => (
-          <label key={value} className="check"><input type="checkbox" checked={draft![key].includes(value)} onChange={(e) => toggle(key, value, e.target.checked)} /> {label}</label>
+          <label key={value} className="check"><input type="checkbox" checked={draft![key].includes(value)} aria-disabled={sending} onChange={(e) => toggle(key, value, e.target.checked)} /> {label}</label>
         ))}</div>
       </fieldset>
     )
@@ -148,22 +168,21 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
   const inCity = !!draft && (draft.modes.includes('hibrido') || draft.modes.includes('presencial'))
 
   return (
-    <form className="read wanted" onSubmit={save} noValidate>
+    <form className={settling ? 'read wanted settling' : 'read wanted'} onSubmit={save} noValidate>
       <div className="scroll">
         {head}
         <header className="title"><p>Vale para tudo o que o hub lê sozinho</p><h1 tabIndex={-1}>O que eu quero ver</h1></header>
         <LoadFailure error={loadError} onRetry={onRetry} />
-        {!box && <Failure text={error} />}
         {saved && draft && <>
           {!saved.saved && <div className="note"><div><b>Confira e salve</b><p>Estas escolhas mostram o que o hub já corta hoje.</p></div></div>}
-          <div className="crits">
+          <div className="crits" aria-busy={sending}>
             <section>{group('areas')}</section>
             <section className="pair">{group('levels')}{group('contracts')}</section>
             <section className="pair">
               <div>
                 {group('modes')}
                 {inCity && <>
-                  <label className="f cities">Cidades aceitas para híbrido e presencial<input type="text" value={draft.cities} aria-describedby="cities-help" onChange={(e) => setDraft({ ...draft, cities: e.target.value })} /></label>
+                  <label className="f cities">Cidades aceitas para híbrido e presencial<input type="text" value={draft.cities} readOnly={sending} aria-describedby="cities-help" onChange={(e) => edit({ ...draft, cities: e.target.value })} /></label>
                   <p className="help" id="cities-help">Separe por vírgula e escreva só o nome, sem o estado. Se o hub não conhecer uma delas, não corta nenhuma vaga por cidade.</p>
                 </>}
               </div>
@@ -174,6 +193,7 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
       </div>
       {saved && draft && (
         <div className="bar">
+          {!box && <Failure text={error} />}
           <button ref={submit} type="submit" className="btn dark">Salvar</button>
           {saved.saved && saved.updated_at && <span className="then">Última mudança: {day(saved.updated_at)}, {saved.updated_by === 'agente' ? 'pelo Claude' : 'por você'}</span>}
         </div>

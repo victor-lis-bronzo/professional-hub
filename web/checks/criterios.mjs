@@ -28,15 +28,14 @@ const decided = { ...job, id: 'v3', title: 'Vaga 3', status: 'aprovada' }
 let rules = { must: [], minimums: min(6, 7, 7), by_size: false, first: [], later: [] }
 
 // as escolhas ("O que eu quero ver"): a prévia devolve os números de `effect`, e o PUT registra o que chegou
-let prefs, effect, puts, stale
+let prefs, effect, puts, stale, slow, broken
 const wanted = (over = {}) => {
   prefs = { areas: ['desenvolvimento', 'dados', 'testes'], levels: ['estagio', 'junior'], contracts: ['clt', 'estagio'], modes: ['remoto', 'hibrido', 'presencial'],
     cities: ['São Paulo', 'Osasco'], saved: true, updated_at: '2025-12-12T12:00:00Z', updated_by: 'usuario', ...over }
-  effect = () => ({ back: 0, leave: 0 }); puts = []; stale = null
+  effect = () => ({ back: 0, leave: 0 }); puts = []; stale = null; slow = { preview: 0, put: 0 }; broken = false
 }
 wanted()
 let saves = [] // corpos recebidos ao salvar um critério
-let listDelay = 0
 
 async function api(req, url, send) {
   const [, id, action] = url.pathname.match(/^\/api\/criteria\/(\w+)(?:\/(.+))?$/) ?? []
@@ -49,6 +48,7 @@ async function api(req, url, send) {
   if (url.pathname.startsWith('/api/preferences')) {
     await sleep(50)
     if (url.pathname.endsWith('/preview')) {
+      await sleep(slow.preview)
       const body = JSON.parse(text)
       if (!body.areas.length) return send(422, { error: 'dados inválidos: Marque ao menos uma área' })
       return send(200, { ...effect(body), token: 'p1' })
@@ -56,6 +56,8 @@ async function api(req, url, send) {
     if (req.method === 'PUT') {
       const { apply_to_read, token, ...choices } = JSON.parse(text)
       puts.push({ apply_to_read, token, ...choices })
+      await sleep(slow.put)
+      if (broken) return send(500, { error: 'erro interno' })
       if (stale) { const now = stale; stale = null; return send(409, { error: 'a prévia não vale mais: confira os números e confirme de novo', ...now }) }
       prefs = { ...prefs, ...choices, saved: true, updated_at: new Date().toISOString() }
     }
@@ -72,7 +74,6 @@ async function api(req, url, send) {
   if (url.pathname === '/api/criteria') return send(200, { criteria: crits, rules })
   if (url.pathname === '/api/jobs/v1') return send(200, { job, entry, company: { id: 'e', name: 'Empresa Exemplo' }, events: [] })
   if (url.pathname === '/api/jobs/v3') return send(200, { job: decided, entry, company: { id: 'e', name: 'Empresa Exemplo' }, events: [] })
-  if (url.pathname === '/api/jobs') await sleep(listDelay)
   return send(200, { jobs: url.searchParams.get('status') === 'para_revisar' ? [job, later, other] : url.searchParams.get('status') === 'aprovada' ? [decided] : [] })
 }
 
@@ -254,6 +255,62 @@ await withPage(api, async ({ cdp, run, until, button, enter, open, check }) => {
   await open('#/criterio/quero-ver'); await until(`!!document.querySelector('.wanted fieldset')`)
   check(puts.length === 0 && after === before && await run(marks) === before && back === 'Salvar',
     'tela-criterios/T6: "Cancelar e não salvar" mantém as escolhas anteriores', `${before} -> ${after}; foco: ${back}; envios: ${puts.length}`)
+
+  // Esc duas vezes durante o envio: o Chrome fecha o diálogo sozinho, e a caixa tem de voltar
+  const esc = async () => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }) }
+  for (const [what, fail, expected] of [['os números novos (409)', () => { stale = { back: 1, leave: 3, token: 'p2' } }, '3 vagas saem'], ['a falha (500)', () => { broken = true }, 'Erro interno']]) {
+    await seeWanted()
+    effect = () => ({ back: 2, leave: 0 })
+    await press('Salvar'); await until(`!!${box}`); await sleep(700)
+    slow.put = 800; fail()
+    await press('Aplicar também'); await sleep(100); await esc(); await sleep(50); await esc(); await sleep(1200)
+    text = await run(`${box}?.innerText ?? ''`)
+    check(text.includes(expected) && await run(`!!${box}?.contains(document.activeElement)`), `dois Esc durante o envio não escondem a caixa, que mostra ${what}`, `${text || 'caixa fechada'}; foco: ${await run(focused)}`)
+  }
+
+  // o que se marca enquanto Salvar espera o hub não pode sumir calado: a tela não aceita edição nessa hora
+  await seeWanted()
+  slow.preview = 800
+  const cityValue = `document.querySelector('.wanted input[type=text]').value`
+  const busyShown = `document.querySelector('.crits')?.getAttribute('aria-busy') === 'true' && getComputedStyle(document.querySelector('.crits')).opacity < 1`
+  await run(`${opt('levels', 'Pleno')}.click()`); await run(`${button('Salvar')}.focus()`); await enter(); await sleep(200)
+  const shown = await run(busyShown)
+  const held = await run(focused)
+  await run(`${opt('areas', 'Suporte')}.click()`)
+  const refused = !await run(`${opt('areas', 'Suporte')}.checked`)
+  await run(`document.querySelector('.wanted input[type=text]').focus()`); await cdp('Input.insertText', { text: ', Campinas' })
+  const typed = await run(cityValue)
+  await until(`${toast}.startsWith('Salvo')`); await sleep(100)
+  check(shown && held === 'Salvar' && refused && typed === 'São Paulo, Osasco' && await run(cityValue) === typed,
+    'durante o envio, as escolhas ficam paradas e esmaecidas, com o foco em Salvar', `estado visível: ${shown}; foco: ${held}; recusou a caixa: ${refused}; cidades: ${typed}`)
+  await run(`${opt('areas', 'Suporte')}.click()`)
+  check(await run(`${opt('areas', 'Suporte')}.checked && !(${busyShown})`), 'depois do envio, dá para editar de novo')
+
+  // no celular com a tela rolada, o erro aparece dentro da janela
+  await seeWanted({}, 390)
+  for (const label of ['Desenvolvimento', 'Dados', 'Testes e automação']) await run(`${opt('areas', label)}.click()`)
+  await run(`scrollTo(0, document.documentElement.scrollHeight)`); await press('Salvar'); await until(`!!document.querySelector('.wanted [role=alert]')`); await sleep(100)
+  const where = await run(`(() => { const a = document.querySelector('.wanted [role=alert]'), r = a.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight, over: a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) } })()`)
+  check(where.top >= 0 && where.bottom <= where.h && where.over, 'no celular com a tela rolada, o erro de salvar aparece dentro da janela', JSON.stringify(where))
+
+  // um segundo toque no mesmo ponto, depois que a caixa fecha, não mexe nas escolhas
+  const tap = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
+  for (const label of ['Só daqui em diante', 'Cancelar e não salvar']) {
+    await seeWanted({}, 390)
+    effect = () => ({ back: 4, leave: 0 })
+    await run(`${opt('levels', 'Pleno')}.click()`); await press('Salvar'); await until(`!!${box}`); await sleep(700)
+    // rola o formulário até uma opção ficar debaixo do botão da caixa
+    const at = await run(`(() => { const b = ${button(label)}.getBoundingClientRect(), y = b.y + b.height / 2
+      for (const l of document.querySelectorAll('.wanted label.check')) { const r = l.getBoundingClientRect(), x = Math.max(r.left, b.left) + 8
+        if (x < Math.min(r.right, b.right) && r.y + r.height / 2 > y) { scrollBy(0, r.y + r.height / 2 - y); return { x, y } } } })()`)
+    await tap(at); await until(`!${box}`)
+    const closed = await run(marks)
+    await tap(at); await sleep(100)
+    const twice = await run(marks)
+    await sleep(700); await tap(at); await sleep(100)
+    const third = await run(marks)
+    check(twice === closed && third !== closed, `o segundo toque no mesmo ponto, depois de "${label}", não marca nem desmarca nada`, `${closed} -> ${twice} -> ${third}`)
+  }
 
   await seeWanted({ saved: false, updated_at: '', updated_by: '' })
   check(await run(`document.querySelector('.wanted').innerText.includes('Confira e salve')`), 'antes do primeiro salvamento, a tela pede "Confira e salve"')
