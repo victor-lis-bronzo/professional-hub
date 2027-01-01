@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar.
 
-Peça 2.9 do [[plano-da-busca]]: o teste de um endereço está construído (`POST /api/sources/test`, em `internal/collector/jobposting.go`). A leitura diária ainda não usa este leitor: uma página própria salva continua com o agente.
+Peça 2.9 do [[plano-da-busca]]: o teste de um endereço está construído (`POST /api/sources/test`, em `internal/collector/jobposting.go`). A leitura diária ainda não usa este leitor: desde a peça 3.7 o teste é o passo de "Adicionar página de vagas" ([[tela-adicionar-pagina]]), que recusa endereço já cadastrado; uma página própria salva continua com o agente.
 
 ## Regras
 - Entrada: um endereço `https://`. O hub reconhece Greenhouse, Lever e Ashby como hoje; nos outros, procura `JobPosting` na página e nas vagas ligadas a ela no mesmo site.

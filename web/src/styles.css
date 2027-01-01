@@ -571,7 +571,19 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .addresses .menu { flex: none; margin-right: -12px; }
 .addresses .menu > .ghost { color: var(--muted); }
 .addresses + .none { margin-top: 6px; }
-#fontes h3 { font: 600 16px/1.4 var(--sans); margin: 16px 0 8px; }
+/* ---------- adicionar página de vagas ---------- */
+.ask.source { width: min(520px, calc(100vw - 32px)); }
+.source h2 { font-size: 22px; }
+@media (max-width: 760px) { .ask.source { padding: 20px; } }
+.source h2:focus { outline: none; }
+.source h2:focus-visible { outline: 2px solid var(--caramel); outline-offset: 4px; }
+.source .sr { margin: 0; }
+.source .examples { background: var(--paper); border-radius: 12px; padding: 8px 18px; }
+.source .examples li { padding: 8px 0; line-height: 1.4; }
+.source .examples li + li { border-top: 1px solid var(--line); }
+.source .help { max-width: none; }
+.source progress { accent-color: var(--caramel); }
+.source .btn:disabled { background: var(--muted); color: #fff; box-shadow: none; }
 @media (max-width: 1000px) {
   .addresses a { display: inline-flex; align-items: center; min-height: 44px; }
 }

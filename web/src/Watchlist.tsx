@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { call, type CompanyDetail, type CompanySource, type FoundJob, type SourcePlatform, type WatchlistCompany, type WatchlistSource } from './api'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { call, type CompanyDetail, type FoundJob, type SourcePlatform, type WatchlistCompany, type WatchlistSource } from './api'
+import { SourceDialog } from './SourceDialog'
 import { Addresses, Failure, Icon, LoadFailure, SETTLE, ask, day, dayMonth, daysAgo, hour, plural, shortUrl, toDate, type Action } from './ui'
 
 export function platformLabel(p: SourcePlatform): string {
@@ -13,30 +14,6 @@ export function platformLabel(p: SourcePlatform): string {
 function missingLine(s: WatchlistSource): string {
   if ((s.announced_count ?? 0) <= s.last_count) return ''
   return `Li ${plural(s.last_count, 'vaga', 'vagas')}, mas a página tem mais`
-}
-
-export function detectSourcePlatform(raw: string): { platform: SourcePlatform; identifier: string } | null {
-  const clean = raw.trim()
-  let u: URL
-  try {
-    u = new URL(clean)
-  } catch {
-    return null
-  }
-  if (u.protocol !== 'https:' || !u.hostname || !u.hostname.includes('.')) return null
-  const host = u.hostname.toLowerCase()
-  const path = u.pathname.replace(/^\/+|\/+$/g, '')
-  const first = path.split('/')[0] ?? ''
-  if ((host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') && first) {
-    return { platform: 'greenhouse', identifier: first }
-  }
-  if ((host === 'jobs.lever.co' || host === 'jobs.eu.lever.co') && first) {
-    return { platform: 'lever', identifier: first }
-  }
-  if (host === 'jobs.ashbyhq.com' && first) {
-    return { platform: 'ashby', identifier: first }
-  }
-  return { platform: 'pagina', identifier: '' }
 }
 
 export function checkTime(s?: string): string {
@@ -129,103 +106,6 @@ export function WatchlistRow({
       {need && <span className="need">{need}</span>}
       <span className="me">{rowMetaLine(company)}</span>
     </button>
-  )
-}
-
-function SourceForm({
-  companyId,
-  watched,
-  replace,
-  onSaved,
-  onClose,
-}: {
-  companyId: string
-  watched: boolean
-  replace?: WatchlistSource // "Trocar o endereço": a página que sai
-  onSaved: (msg: string) => void
-  onClose: () => void
-}) {
-  const [url, setUrl] = useState('')
-  const [detected, setDetected] = useState<{ url: string; platform: SourcePlatform; identifier: string } | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  const handleRecognize = (e: FormEvent) => {
-    e.preventDefault()
-    setError('')
-    const clean = url.trim()
-    const result = detectSourcePlatform(clean)
-    if (!result) {
-      setDetected(null)
-      setError('Use um endereço https completo.')
-      return
-    }
-    setDetected({ url: clean, ...result })
-  }
-
-  const handleSave = () => {
-    if (!detected || saving) return
-    setSaving(true)
-    setError('')
-    call<CompanySource>('POST', `/companies/${companyId}/sources`, { url: detected.url })
-      .then(async () => {
-        if (!replace) return onSaved('Página salva.')
-        // a nova entra antes: se a antiga não sair, nada se perde
-        await call('DELETE', `/sources/${replace.id}`).catch((e: Error) => { onSaved('Página salva.'); throw new Error(`A página nova foi salva, mas a antiga continua: ${e.message}`) })
-        onSaved('Endereço trocado.')
-      })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setSaving(false))
-  }
-
-  return (
-    <div>
-        <h3>{replace ? `Trocar o endereço de ${shortUrl(replace.url)}` : 'Adicionar página de vagas'}</h3>
-        <form className="form" onSubmit={handleRecognize}>
-          <label className="f">
-            Endereço da página de vagas
-            <input
-              autoFocus
-              type="url"
-              value={url}
-              placeholder="https://example.com/carreiras"
-              onChange={(e) => {
-                setUrl(e.target.value)
-                setDetected(null)
-                setError('')
-              }}
-            />
-          </label>
-          <div className="acts">
-            <button type="submit" className="btn dark">Conferir endereço</button>
-            <button type="button" className="btn" onClick={onClose}>Cancelar</button>
-          </div>
-        </form>
-        <Failure text={error} />
-        {/* a região existe antes do resultado: só assim o leitor de tela o anuncia */}
-        <div role="status">
-          {detected && (
-            <div className="note" style={{ marginTop: 16 }}>
-              <div>
-                {detected.platform === 'pagina' ? (
-                  <>
-                    <b>O hub não consegue ler este site</b>
-                    <p>Salve mesmo assim: {watched ? 'o Claude olha quando você pedir.' : 'ligue "Acompanhar" e o Claude olha quando você pedir.'}</p>
-                  </>
-                ) : (
-                  <>
-                    <b>Endereço conferido: {platformLabel(detected.platform)}</b>
-                    <p>Identificador: {detected.identifier}</p>
-                  </>
-                )}
-              </div>
-              <button type="button" className="btn dark" disabled={saving} onClick={handleSave}>
-                {saving ? 'Salvando…' : 'Salvar página'}
-              </button>
-            </div>
-          )}
-        </div>
-    </div>
   )
 }
 
@@ -371,6 +251,16 @@ export function SourcesSection({
 }) {
   const [error, setError] = useState('')
   const [form, setForm] = useState<{ replace?: WatchlistSource } | null>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const openForm = (replace?: WatchlistSource) => {
+    opener.current = document.activeElement as HTMLElement | null
+    setForm({ replace })
+  }
+  // o foco volta a quem abriu a caixa; se ele saiu da tela, a "Adicionar página"
+  const closeForm = (to?: HTMLElement | null) => {
+    setForm(null)
+    ;(to?.isConnected && to !== document.body ? to : document.getElementById('pagina-adicionar'))?.focus()
+  }
   const [reading, setReading] = useState('') // a página sendo lida agora
   const [news, setNews] = useState<Record<string, number>>({})
   const watch = useCompanyWatch(companyId, onChanged)
@@ -442,7 +332,7 @@ export function SourcesSection({
   const actions = (s: WatchlistSource): Action[] => [
     // o hub só lê a página ativa que ele consegue abrir
     ...(!s.active ? [{ label: 'Ativar', run: () => setActive(s, true) }] : s.status !== 'sem_adaptador' ? [{ label: 'Testar agora', run: () => check(s) }] : []),
-    { label: 'Trocar o endereço', run: () => setForm({ replace: s }) },
+    { label: 'Trocar o endereço', run: () => openForm(s) },
     { label: 'Remover', danger: true, run: () => { void remove(s) } },
   ]
 
@@ -456,7 +346,7 @@ export function SourcesSection({
             <p>{shortUrl(s.url)}{s.error_text ? `: ${s.error_text}.` : ''}</p>
           </div>
           <div className="acts">
-            <button type="button" className="btn dark" onClick={() => setForm({ replace: s })}>Trocar o endereço</button>
+            <button type="button" className="btn dark" onClick={() => openForm(s)}>Trocar o endereço</button>
             <button type="button" className="btn" onClick={() => check(s)}>{reading === s.id ? 'Lendo…' : 'Tentar agora'}</button>
           </div>
         </div>
@@ -479,12 +369,12 @@ export function SourcesSection({
             }))} />
           )}
           <div className="research-actions">
-            <button id="pagina-adicionar" type="button" className="ghost" onClick={() => setForm({})}><Icon name="plus" size={18} />Adicionar página</button>
+            <button id="pagina-adicionar" type="button" className="ghost" onClick={() => openForm()}><Icon name="plus" size={18} />Adicionar página</button>
           </div>
           {form && (
-            <SourceForm key={form.replace?.id ?? ''} companyId={companyId} watched={watched} replace={form.replace}
-              onClose={() => { setForm(null); document.getElementById('pagina-adicionar')?.focus() }}
-              onSaved={(msg) => { setForm(null); document.getElementById('pagina-adicionar')?.focus(); onChanged(msg) }} />
+            <SourceDialog key={form.replace?.id ?? ''} companyId={companyId} companyName={companyName} watched={watched} replace={form.replace}
+              onClose={() => closeForm(opener.current)}
+              onSaved={(msg) => { closeForm(); onChanged(msg) }} />
           )}
         </div>
       </section>

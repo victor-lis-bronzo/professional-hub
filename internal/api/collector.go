@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 
+	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
+	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 )
 
@@ -29,7 +32,9 @@ func (a *API) checkSource(w http.ResponseWriter, r *http.Request, repo *store.Re
 	httpserver.WriteJSON(w, http.StatusOK, src)
 }
 
-func (a *API) testSource(w http.ResponseWriter, r *http.Request, _ *store.Repo) {
+// testSource diz o que o hub acha em um endereço, sem guardar nada. Endereço que o dono já
+// tem não é aberto: a resposta diz em que empresa ele está.
+func (a *API) testSource(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
 	var b struct {
 		URL string `json:"url"`
 	}
@@ -41,10 +46,43 @@ func (a *API) testSource(w http.ResponseWriter, r *http.Request, _ *store.Repo) 
 	if !ok {
 		return
 	}
-	// não recebe o repo: o teste não guarda nada
+	company, err := companyWithPage(r.Context(), repo, url)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if company != "" {
+		httpserver.WriteJSON(w, http.StatusOK, map[string]string{"result": "repetida", "company_name": company})
+		return
+	}
 	result, err := a.collector.Test(r.Context(), url)
 	if err != nil {
 		return // quem pediu desistiu
 	}
-	httpserver.WriteJSON(w, http.StatusOK, result)
+	// daily: só destas o hub faz a leitura diária; as outras ficam com o Claude
+	platform, _ := store.DetectSourcePlatform(url)
+	httpserver.WriteJSON(w, http.StatusOK, struct {
+		collector.TestResult
+		Daily bool `json:"daily"`
+	}{result, platform != store.SourcePlatformPage})
+}
+
+// companyWithPage é o nome da empresa do dono que já tem o endereço; vazio, nenhuma.
+func companyWithPage(ctx context.Context, repo *store.Repo, url string) (string, error) {
+	key, err := norm.URLKey(url)
+	if err != nil {
+		return "", nil // o leitor recusa o endereço, com o motivo
+	}
+	watch, err := repo.GetWatchlist(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range watch.Companies {
+		for _, s := range c.Sources {
+			if other, err := norm.URLKey(s.URL); err == nil && other == key {
+				return c.Name, nil
+			}
+		}
+	}
+	return "", nil
 }

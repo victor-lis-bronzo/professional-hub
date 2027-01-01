@@ -1,4 +1,5 @@
 // As páginas de vagas na página da empresa (#138, #214). Dados inventados: Empresa Aurora, Loja Fictícia S.A., example.com.
+import { setTimeout as sleep } from 'node:timers/promises'
 import { withPage } from './pagina.mjs'
 
 const now = new Date().toISOString()
@@ -24,8 +25,41 @@ const watched = (id) => {
   return { id, name: names[id], watched: on, status: !on ? '' : own.some((s) => s.active) ? 'em_dia' : 'sem_fonte', sources: own }
 }
 
+// o que o teste de cada endereço responde
+const examples = [['Desenvolvedora Júnior', 'Remoto', 'CLT'], ['Analista de Dados', 'Híbrido', ''], ['Assistente', '', '']].map(([title, mode, contract]) => ({ title, mode, contract }))
+const found = (result, more = {}) => ({ result, reason: '', count: 0, announced: 0, examples: [], daily: true, ...more })
+const answers = {
+  'https://example.com/ok': found('ok', { count: 12, announced: 12, examples }),
+  'https://example.com/propria': found('ok', { count: 2, announced: 2, examples: examples.slice(0, 2), daily: false }),
+  'https://example.com/metade': found('parcial', { count: 20, announced: 58, examples: examples.slice(0, 2) }),
+  'https://example.com/sem-total': found('parcial', { count: 5, examples: examples.slice(0, 1), daily: false }),
+  'https://example.com/vazia': found('nenhuma'),
+  'https://example.com/fechada': found('nao_le', { reason: 'o site não deixou o hub abrir a página', daily: false }),
+  'https://example.com/repetida': { result: 'repetida', company_name: 'Loja Fictícia S.A.' },
+}
+
 async function api(req, url, send) {
   if (url.pathname === '/api/collected') { reads++; return send(200, { items: [] }) }
+  if (url.pathname === '/api/sources/test' && req.method === 'POST') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    const address = JSON.parse(body).url
+    calls.push(`TEST ${address}`)
+    await hold
+    return send(200, answers[address])
+  }
+  const adding = url.pathname.match(/^\/api\/companies\/([\w-]+)\/sources$/)?.[1]
+  if (adding && req.method === 'POST') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    const address = JSON.parse(body).url
+    calls.push(`ADD ${adding} ${address}`)
+    await hold
+    const daily = answers[address]?.daily
+    const made = source(address.split('/').at(-1), adding, true, { url: address, created_by: 'usuario', last_checked_at: '', status: daily ? 'vencida' : 'sem_adaptador', platform: daily ? 'greenhouse' : 'pagina' })
+    sources = [...sources, made]
+    return send(201, made)
+  }
   const match = url.pathname.match(/^\/api\/sources\/([\w-]+)(\/check)?$/)
   if (match && req.method !== 'GET') {
     let body = ''
@@ -69,6 +103,7 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
   const dialog = `document.querySelector('dialog[open]')`
   const row = (name) => run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('${name}')).innerText`)
   const sentence = () => run(`document.querySelector('.watch-box small')?.innerText ?? ''`)
+  const sentenceText = `document.querySelector('.watch-box small')?.innerText`
   const notice = () => run(`document.querySelector('.problem')?.innerText ?? ''`)
 
   for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true], [360, 640, true]]) {
@@ -157,7 +192,7 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await until(`document.querySelector('#fontes')?.innerText.includes('Nenhuma página de vagas ainda')`)
     check(await sentence() === 'Falta a página de vagas', `${size}: sem nenhuma página, a chave diz que falta`, await sentence())
     reads = 0
-    await new Promise((ok) => setTimeout(ok, 300))
+    await sleep(300)
     check(reads === 0, `${size}: sem página, a tela não fica pedindo as vagas novas`, String(reads))
     ignored = ['c-aurora']
     await open('#/empresas/c-aurora')
@@ -169,5 +204,129 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await press('aurora-dois', 'Ativar')
     await until(`document.querySelector('.read .alert')?.innerText.includes('não deu para mudar a página')`)
     check((await text('aurora-dois')).includes('Página desativada'), `${size}: se falhar, avisa e a página não muda`)
+  }
+
+  // o diálogo de adicionar uma página de vagas (#215)
+  const box = `document.querySelector('dialog[open]')`
+  const said = () => run(`${box}?.innerText ?? ''`)
+  const buttons = () => run(`[...${box}.querySelectorAll('button')].map((b) => b.innerText.trim() + (b.disabled ? ' (desligado)' : ''))`)
+  // um toque logo depois de a caixa mudar não vale: a pessoa espera ver o que apareceu
+  const tap = async (label) => { await sleep(650); await run(`[...${box}.querySelectorAll('button')].find((b) => b.innerText.trim() === '${label}').click()`) }
+  const type = (value) => run(`(() => { const el = ${box}.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${value}'); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const title = () => run(`${box}?.querySelector('h2').innerText ?? ''`)
+  const titled = (text) => until(`${box}?.querySelector('h2').innerText === '${text}'`)
+  const inside = () => run(`!!document.activeElement.closest('dialog[open]')`)
+  const forbidden = /ajuste avançado|greenhouse|lever|ashby|reconhec/i
+
+  for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
+    const size = `${width}px`
+    reset()
+    const seen = []
+    await open('#/empresas/c-aurora')
+    await until(`!!${line('aurora-um')}`)
+    const start = async () => {
+      await run(`(() => { const b = document.getElementById('pagina-adicionar'); b.focus(); b.click() })()`)
+      await until(`!!${box}`)
+    }
+    const test = async (address, heading) => {
+      await type(address)
+      await tap('Testar')
+      await titled(heading)
+      seen.push(await said())
+    }
+    await start()
+    seen.push(await said())
+    check(await title() === 'Adicionar página de vagas' && (await said()).includes('Cole o endereço da página onde a Empresa Aurora publica vagas.') && (await buttons()).join() === 'Cancelar,Testar' && await run(`document.activeElement === ${box}.querySelector('input')`), `${size}: o primeiro passo pede o endereço, com o foco nele`, await said())
+    await type('http://example.com/ok')
+    await tap('Testar')
+    await until(`!!${box}.querySelector('[role=alert]')`)
+    check((await said()).includes('Cole o endereço completo, começando com https://') && calls.length === 0, `${size}: endereço inválido é recusado sem teste`, await said())
+
+    // tela-adicionar-pagina/T1: testar mostra a contagem e os exemplos, sem salvar
+    let free
+    hold = new Promise((ok) => { free = ok })
+    await type('https://example.com/ok')
+    await tap('Testar')
+    await until(`${box}.innerText.includes('Procurando vagas nesta página…')`)
+    seen.push(await said())
+    check((await buttons()).join() === 'Cancelar,Testando… (desligado)' && await inside(), `${size}: testando, o botão fica desligado e o foco na caixa`, String(await buttons()))
+    free(); hold = null
+    await titled('Achei 12 vagas')
+    seen.push(await said())
+    const ok = await said()
+    check(ok.includes('Confira se são mesmo vagas desta empresa:') && ok.includes('Desenvolvedora Júnior') && ok.includes('Remoto, CLT') && ok.includes('Assistente') && ok.includes('O hub vai ler esta página todo dia.') &&
+      await run(`${box}.querySelectorAll('li').length`) === 3 && calls.join() === 'TEST https://example.com/ok', `tela-adicionar-pagina/T1 ${size}: aparecem a contagem e 3 exemplos, e nada foi salvo`, ok + calls)
+    check(await run(`document.activeElement === ${box}.querySelector('h2') && ${box}.querySelector('[role=status]').innerText.includes('Achei 12 vagas')`), `${size}: o resultado é anunciado, com o foco no título`)
+    await enter(); await run(`[...${box}.querySelectorAll('button')].find((b) => b.innerText === 'Adicionar').click()`)
+    await sleep(100)
+    check(!calls.some((c) => c.startsWith('ADD')) && (await buttons()).join() === 'Voltar,Adicionar', `${size}: um segundo Enter ou toque logo depois do resultado não adiciona`, calls.join())
+
+    // tela-adicionar-pagina/T2: mudou o endereço, testa de novo
+    await tap('Voltar')
+    await titled('Adicionar página de vagas')
+    await type('https://example.com/propria')
+    const changed = await buttons()
+    check(changed.join() === 'Cancelar,Testar' && !calls.some((c) => c.startsWith('ADD')), `tela-adicionar-pagina/T2 ${size}: com outro endereço, é preciso testar de novo antes de adicionar`, String(changed))
+    await test('https://example.com/propria', 'Achei 2 vagas')
+    check((await said()).includes('O hub ainda não lê esta página todo dia: o Claude olha quando você pedir.') && !(await said()).includes('vai ler'), `${size}: de uma página própria, a caixa não promete a leitura diária`, await said())
+
+    // tela-adicionar-pagina/T4: lida pela metade
+    await tap('Voltar')
+    await test('https://example.com/metade', 'Achei 20 vagas, mas há mais')
+    const half = await said()
+    check(half.includes('A página diz ter 58 e o hub só conseguiu abrir a primeira parte.') && (await buttons()).join() === 'Voltar,Adicionar assim', `tela-adicionar-pagina/T4 ${size}: a caixa diz quantas leu e que há mais`, half)
+    await tap('Voltar')
+    await test('https://example.com/sem-total', 'Achei 5 vagas, mas pode haver mais')
+    await tap('Voltar')
+    await test('https://example.com/vazia', 'Nenhuma vaga aberta agora')
+
+    // tela-adicionar-pagina/T5: o endereço é de outra empresa
+    await tap('Voltar')
+    await type('https://example.com/repetida')
+    await tap('Testar')
+    await until(`!!${box}.querySelector('[role=alert]')`)
+    seen.push(await said())
+    check((await said()).includes('Esta página já está na Loja Fictícia S.A.') && (await buttons()).join() === 'Cancelar,Testar', `tela-adicionar-pagina/T5 ${size}: a mensagem diz de qual empresa é o endereço`, await said())
+
+    // tela-adicionar-pagina/T3: guardar a que o hub não lê
+    await test('https://example.com/fechada', 'O hub não consegue ler esta página')
+    check((await said()).includes('Você pode guardar mesmo assim: o Claude abre a página quando você pedir para ele buscar vagas.') && (await buttons()).join() === 'Voltar,Guardar', `${size}: a que o hub não lê pode ser guardada`, await said())
+    await type('https://example.com/outra')
+    check((await buttons()).join() === 'Voltar,Testar', `tela-adicionar-pagina/T2 ${size}: mudar o endereço no último passo também pede novo teste`, String(await buttons()))
+    await type('https://example.com/fechada')
+    await tap('Guardar')
+    await until(`!${box} && !!${line('fechada')}`)
+    check((await text('fechada')).includes('Só quando você chamar o Claude') && calls.filter((c) => c === 'ADD c-aurora https://example.com/fechada').length === 1,
+      `tela-adicionar-pagina/T3 ${size}: guardada, a página fica na empresa como "Só quando você chamar o Claude"`, await text('fechada'))
+    check(await run(`document.activeElement?.id === 'pagina-adicionar'`), `${size}: ao fechar, o foco volta a "Adicionar página"`)
+
+    check(seen.length >= 8 && !seen.some((s) => forbidden.test(s)), `tela-adicionar-pagina/T6 ${size}: em nenhum passo há "Ajuste avançado", nome de sistema nem "reconhecer"`, seen.find((s) => forbidden.test(s)))
+
+    // cancelar, e a caixa no tamanho da tela
+    await start()
+    const fit = await run(`(() => { const r = ${box}.getBoundingClientRect(); return [r.left, r.right, Math.min(...[...${box}.querySelectorAll('button, input')].map((b) => b.getBoundingClientRect().height))] })()`)
+    check(fit[0] >= 0 && fit[1] <= width && fit[2] >= 44, `${size}: a caixa cabe na tela, com alvos de 44 px`, String(fit))
+    await tap('Cancelar')
+    await until(`!${box}`)
+    check(await run(`document.activeElement?.id === 'pagina-adicionar'`), `${size}: cancelando, o foco volta a quem abriu`)
+
+    // trocar o endereço usa a mesma caixa: a nova entra e a antiga sai
+    calls = []
+    await press('aurora-um', 'Trocar o endereço')
+    await until(`!!${box}`)
+    check(await title() === 'Trocar o endereço', `${size}: "Trocar o endereço" abre a mesma caixa`, await title())
+    await test('https://example.com/ok', 'Achei 12 vagas')
+    await tap('Adicionar')
+    await until(`!${box} && !${line('aurora-um')} && !!${line('example.com/ok')}`)
+    check(calls.join() === 'TEST https://example.com/ok,ADD c-aurora https://example.com/ok,DELETE aurora-um' && await run(`document.activeElement?.id === 'pagina-adicionar'`), `${size}: trocado o endereço, a nova entra antes e a antiga sai`, calls.join())
+
+    // sem acompanhar, ninguém lê: a caixa diz para ligar a chave
+    ignored = ['c-aurora']
+    await open('#/empresas/c-aurora')
+    await until(`${sentenceText} === 'O hub não procura vagas nela'`)
+    await start()
+    await test('https://example.com/ok', 'Achei 12 vagas')
+    check((await said()).includes('Ligue “Acompanhar esta empresa” para o hub ler esta página todo dia.'), `${size}: sem acompanhar, a caixa não promete leitura`, await said())
   }
 })
