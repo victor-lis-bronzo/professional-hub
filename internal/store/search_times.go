@@ -20,6 +20,9 @@ const defaultHour = 6
 type SearchTimes struct {
 	Times  []string `json:"times"`
 	NextAt string   `json:"next_at"`
+	// DueAt é a busca devida: o último horário que já valia quando passou; vazio, nenhum. As
+	// telas dizem com ele se a leitura desse horário ainda está por vir.
+	DueAt string `json:"due_at,omitempty"`
 	// NextRetryAt é a nova tentativa das páginas que falharam; vazio, não há.
 	NextRetryAt string `json:"next_retry_at,omitempty"`
 	ChangedBy   string `json:"-"`
@@ -201,6 +204,9 @@ func (r *Repo) SearchTimes(ctx context.Context) (SearchTimes, error) {
 	}
 	now := r.s.now()
 	out := SearchTimes{Times: formatTimes(sch.hours), NextAt: sch.next(now).Format(time.RFC3339), ChangedBy: changedBy}
+	if due := sch.owed(now); !due.IsZero() {
+		out.DueAt = due.Format(time.RFC3339)
+	}
 	pages, err := r.ReadablePages(ctx)
 	if err != nil {
 		return SearchTimes{}, err

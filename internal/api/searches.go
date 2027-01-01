@@ -14,6 +14,12 @@ import (
 // busca precisa dela.
 
 func (a *API) listSearches(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	// o andamento é lido antes da lista: a busca que acaba no meio sai ainda com `running`, e a
+	// tela confere de novo; na ordem contrária, o item diria "em andamento" sem andamento nenhum
+	var running *collector.Progress
+	if a.collector != nil {
+		running = a.collector.Running(repo.Owner())
+	}
 	items, next, err := repo.ListSearches(r.Context(), r.URL.Query().Get("before"))
 	if err != nil {
 		fail(w, err)
@@ -23,10 +29,6 @@ func (a *API) listSearches(w http.ResponseWriter, r *http.Request, repo *store.R
 	if err != nil {
 		fail(w, err)
 		return
-	}
-	var running *collector.Progress
-	if a.collector != nil {
-		running = a.collector.Running(repo.Owner())
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "next": next, "running": running, "retry_at": retry})
 }
