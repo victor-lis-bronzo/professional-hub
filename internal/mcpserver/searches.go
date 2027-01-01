@@ -47,10 +47,17 @@ func addSearchTools(m *mcp.Server, s *Server) {
 		}))
 
 	mcp.AddTool(m, &mcp.Tool{Name: "consultar_busca", Annotations: ro("Resultado de uma busca do hub"),
-		Description: "Resultado de uma busca do hub, ou da última: situação, vagas lidas, quantas ficaram, cortes por motivo e páginas com problema. Só quando o usuário pedir; em andamento, não fique esperando em laço."},
+		Description: "Resultado de uma busca do hub, ou da última: situação, vagas lidas, quantas ficaram, cortes por motivo e páginas com problema. Traz também os horários da busca e a próxima. Só quando o usuário pedir; em andamento, não fique esperando em laço."},
 		handle(s, func(ctx context.Context, r *store.Repo, in consultarBuscaIn) (any, error) {
 			return searchResult(ctx, r, in.BuscaID)
 		}))
+}
+
+// withTimes junta à resposta os horários e a próxima busca.
+func withTimes(ctx context.Context, r *store.Repo, out map[string]any) (map[string]any, error) {
+	t, err := r.SearchTimes(ctx)
+	out["horarios"], out["proxima"] = t.Times, t.NextAt
+	return out, err
 }
 
 // searchResult é a resposta curta de consultar_busca: só números, nunca texto de anúncio.
@@ -58,7 +65,10 @@ func searchResult(ctx context.Context, r *store.Repo, id string) (map[string]any
 	if id == "" {
 		last, err := r.LastSearchID(ctx)
 		if err != nil || last == "" {
-			return map[string]any{"estado": "nenhuma"}, err
+			if err != nil {
+				return nil, err
+			}
+			return withTimes(ctx, r, map[string]any{"estado": "nenhuma"})
 		}
 		id = last
 	}
@@ -73,6 +83,6 @@ func searchResult(ctx context.Context, r *store.Repo, id string) (map[string]any
 	case s.Stopped:
 		state = "parou_no_meio"
 	}
-	return map[string]any{"busca_id": s.ID, "estado": state, "lidas": s.Read, "ficaram": s.Kept, "cortes": s.Cuts,
-		"paginas_com_problema": len(s.PagesWithProblem)}, nil
+	return withTimes(ctx, r, map[string]any{"busca_id": s.ID, "estado": state, "lidas": s.Read, "ficaram": s.Kept, "cortes": s.Cuts,
+		"paginas_com_problema": len(s.PagesWithProblem)})
 }

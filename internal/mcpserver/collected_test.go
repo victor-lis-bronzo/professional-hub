@@ -3,12 +3,14 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
@@ -499,4 +501,35 @@ func TestBuscarAgora(t *testing.T) {
 			t.Errorf("%q", msg)
 		}
 	})
+}
+
+// BR-058 pela conversa: o agente lê e muda os horários, e o hub guarda quem mudou.
+func TestHorarioPelaConversa(t *testing.T) {
+	e := setup(t)
+	e.st.SetClock(func() time.Time { return time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC) })
+	if out := e.mustCall(t, "consultar_busca", nil); fmt.Sprint(out["horarios"]) != "[06:00]" || str(out, "proxima") != "2026-12-31T06:00:00-03:00" {
+		t.Errorf("sem escolha: %v", out)
+	}
+	out := e.mustCall(t, "mudar_horario_da_busca", map[string]any{"horarios": []string{"18:00", "09:00"}})
+	if fmt.Sprint(out["horarios"]) != "[09:00 18:00]" || str(out, "proxima") != "2026-12-30T18:00:00-03:00" {
+		t.Errorf("mudar: %v", out)
+	}
+	if got, err := e.st.ForOwner("dono-1").SearchTimes(ctx); err != nil || got.ChangedBy != store.ActorAgent {
+		t.Errorf("quem mudou: %+v %v", got, err)
+	}
+	if _, msg := e.call(t, "mudar_horario_da_busca", map[string]any{"horarios": []string{"06:00", "07:00", "08:00"}}); !strings.Contains(msg, "um ou dois horários") {
+		t.Errorf("três: %q", msg)
+	}
+	if toolScopes["mudar_horario_da_busca"] != auth.ScopeVagasWrite {
+		t.Errorf("escopo: %q", toolScopes["mudar_horario_da_busca"])
+	}
+	tools, err := e.session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if tool.Name == "mudar_horario_da_busca" && !strings.Contains(tool.Description, "Só quando o usuário pedir") {
+			t.Errorf("descrição: %s", tool.Description)
+		}
+	}
 }

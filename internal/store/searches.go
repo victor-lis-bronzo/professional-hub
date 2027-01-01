@@ -40,7 +40,7 @@ type SearchItem struct {
 	Read      int     `json:"read"`
 	Kept      int     `json:"kept"`
 	Problem   *string `json:"problem"`
-	// Running: a leitura do dia ainda tem página para ler, e a busca não é julgada antes do fim.
+	// Running: o hub está lendo, ou a busca do horário ainda tem página para ler, e a busca não é julgada antes do fim.
 	Running bool `json:"running"`
 	// Stopped: o servidor reiniciou no meio ("Parou no meio"); os números são os do que foi lido.
 	Stopped bool `json:"stopped"`
@@ -198,16 +198,21 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 	return nil, nil
 }
 
-// readingPending diz se a leitura de hoje ainda tem página para ler.
-func (r *Repo) readingPending(ctx context.Context) (bool, error) {
+// pendingSearch é a chave da busca do horário de agora, se ela ainda tem página para ler;
+// senão, vazio.
+func (r *Repo) pendingSearch(ctx context.Context) (string, error) {
 	due, err := r.SourcesToCollect(ctx)
-	return len(due) > 0, err
+	if err != nil || len(due) == 0 {
+		return "", err
+	}
+	sch, _, err := r.currentSchedule(ctx)
+	return slotKey(sch.latest(r.s.now())), err
 }
 
-// judge diz se a busca está em andamento (aberta, ou a leitura de hoje com página por ler) ou
-// parou no meio.
-func (r *Repo) judge(s *searchRow, pending bool) {
-	s.Running = s.state == searchRunning || pending && s.Kind == SearchHub && s.day == dayStart(r.s.now()).Format(time.DateOnly)
+// judge diz se a busca está em andamento (aberta, ou a do horário de agora com página por ler)
+// ou parou no meio.
+func (r *Repo) judge(s *searchRow, pending string) {
+	s.Running = s.state == searchRunning || pending != "" && s.Kind == SearchHub && s.day == pending
 	s.Stopped = s.state == searchStopped && !s.Running
 }
 
@@ -215,7 +220,7 @@ func (r *Repo) judge(s *searchRow, pending bool) {
 // before. next é o before da parte seguinte, ou nulo.
 func (r *Repo) ListSearches(ctx context.Context, before string) (items []SearchItem, next *string, err error) {
 	items = []SearchItem{}
-	pending, err := r.readingPending(ctx)
+	pending, err := r.pendingSearch(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -264,7 +269,7 @@ func (r *Repo) getSearch(ctx context.Context, q querier, id string) (searchRow, 
 
 // GetSearch abre uma busca, com os cortes e as páginas com problema.
 func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error) {
-	pending, err := r.readingPending(ctx)
+	pending, err := r.pendingSearch(ctx)
 	if err != nil {
 		return out, err
 	}

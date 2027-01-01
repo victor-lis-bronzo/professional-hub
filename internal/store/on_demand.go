@@ -95,16 +95,29 @@ func (r *Repo) BeginDailySearch(ctx context.Context) (id string, err error) {
 	return
 }
 
-// dailySearch devolve a busca do dia, criando-a se não existe.
+// dailySearch devolve a busca do horário de agora, criando-a se não existe. Entre a troca de
+// horário e o primeiro novo, o que for lido entra na última busca do horário.
 func (r *Repo) dailySearch(ctx context.Context, q querier) (id string, err error) {
-	day := dayStart(r.s.now()).Format(time.DateOnly)
-	err = q.QueryRowContext(ctx, `SELECT id FROM searches WHERE owner_id = ? AND kind = ? AND day = ?`, r.owner, SearchHub, day).Scan(&id)
+	sch, _, err := r.schedule(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	slot := sch.latest(r.s.now())
+	if slot.Before(sch.since) {
+		err = q.QueryRowContext(ctx, `SELECT id FROM searches WHERE owner_id = ? AND kind = ? AND day <> '' AND started_at >= ?
+			ORDER BY id DESC LIMIT 1`, r.owner, SearchHub,
+			r.s.now().UTC().Add(-sourceMaxAge).Format("2006-01-02T15:04:05.000Z")).Scan(&id)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return id, err
+		}
+	}
+	err = q.QueryRowContext(ctx, `SELECT id FROM searches WHERE owner_id = ? AND kind = ? AND day = ?`, r.owner, SearchHub, slotKey(slot)).Scan(&id)
 	if !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}
 	id, now := r.newID(), r.ts()
 	_, err = q.ExecContext(ctx, `INSERT INTO searches (id, owner_id, kind, day, started_at, ended_at) VALUES (?,?,?,?,?,?)`,
-		id, r.owner, SearchHub, day, now, now)
+		id, r.owner, SearchHub, slotKey(slot), now, now)
 	return id, err
 }
 

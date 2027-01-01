@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -139,5 +141,31 @@ func TestPedirBusca(t *testing.T) {
 	off, _ := srv(t, "alice")
 	if code, _ := do(t, off, "POST", "/api/searches", ""); code != 409 {
 		t.Errorf("coletor desligado: %d", code)
+	}
+}
+
+// GET e PUT /api/search-times (issue #239); valem também com a leitura automática desligada.
+func TestHorariosDaBusca(t *testing.T) {
+	ts, st := srv(t, "alice")
+	st.SetClock(func() time.Time { return time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC) }) // 15h em São Paulo
+	code, b := do(t, ts, "GET", "/api/search-times", "")
+	if code != 200 || fmt.Sprint(b["times"]) != "[06:00]" || b["next_at"] != "2026-12-31T06:00:00-03:00" {
+		t.Errorf("sem escolha: %d %v", code, b)
+	}
+	code, b = do(t, ts, "PUT", "/api/search-times", `{"times":["18:00","00:00"]}`)
+	if code != 200 || fmt.Sprint(b["times"]) != "[00:00 18:00]" || b["next_at"] != "2026-12-30T18:00:00-03:00" {
+		t.Errorf("mudar: %d %v", code, b)
+	}
+	if code, b := do(t, ts, "PUT", "/api/search-times", `{"times":["06:00","06:00"]}`); code != 422 || !strings.Contains(b["error"].(string), "um ou dois horários diferentes") {
+		t.Errorf("repetidos: %d %v", code, b)
+	}
+	if code, _ := do(t, ts, "PUT", "/api/search-times", `x`); code != 400 {
+		t.Errorf("corpo inválido: %d", code)
+	}
+	if _, b := do(t, ts, "GET", "/api/search-times", ""); fmt.Sprint(b["times"]) != "[00:00 18:00]" {
+		t.Errorf("depois: %v", b)
+	}
+	if code := doNoAuth(t, ts.URL, "PUT", "/api/search-times", `{"times":["09:00"]}`); code != 401 {
+		t.Errorf("sem sessão: %d", code)
 	}
 }

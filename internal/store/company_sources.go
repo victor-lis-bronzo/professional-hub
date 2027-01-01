@@ -126,11 +126,8 @@ func DetectSourcePlatform(rawURL string) (platform, identifier string) {
 }
 
 // sourceMaxAge é o prazo de uma verificação: um dia, com folga para a fonte não passar por
-// vencida enquanto espera a vez depois das 6h.
+// vencida enquanto espera a vez depois do horário da busca (ver schedule.expired).
 const sourceMaxAge = 25 * time.Hour
-
-// readingStart é a hora de São Paulo em que começa a leitura diária.
-const readingStart = 6
 
 // sem tzdata no servidor, o fuso não carregaria
 var saoPaulo = func() *time.Location {
@@ -140,28 +137,6 @@ var saoPaulo = func() *time.Location {
 	}
 	return loc
 }()
-
-// dayStart é o começo do dia do hub em que now cai: as 6h de São Paulo.
-func dayStart(now time.Time) time.Time {
-	local := now.In(saoPaulo)
-	start := time.Date(local.Year(), local.Month(), local.Day(), readingStart, 0, 0, 0, saoPaulo)
-	if local.Before(start) {
-		start = start.AddDate(0, 0, -1)
-	}
-	return start
-}
-
-// dueToRead diz se o coletor deve ler a fonte agora. A leitura de cada dia começa às 6h; a
-// que falhou na primeira hora é tentada de novo às 7h, uma vez, e depois só no dia seguinte.
-func dueToRead(collectedAt string, failed bool, now time.Time) bool {
-	last, err := time.Parse(time.RFC3339Nano, collectedAt)
-	if err != nil {
-		return true
-	}
-	start := dayStart(now)
-	retry := start.Add(time.Hour)
-	return last.Before(start) || failed && last.Before(retry) && !now.Before(retry)
-}
 
 // robotsForbidden são os sites cujo robots.txt proíbe o hub e os agentes de IA: nem um nem
 // outro os abre, em nenhum subdomínio.
@@ -187,8 +162,12 @@ func dialedHost(host string) string {
 	return strings.ToLower(strings.ReplaceAll(unorm.NFKC.String(host), "。", "."))
 }
 
-// SourceStatus calcula a situação de uma fonte no instante now.
+// SourceStatus calcula a situação de uma fonte no instante now, com o horário padrão.
 func SourceStatus(src CompanySource, now time.Time) string {
+	return sourceStatus(src, now, defaultSchedule)
+}
+
+func sourceStatus(src CompanySource, now time.Time, sch schedule) string {
 	if src.Platform == SourcePlatformPage {
 		return SourceStatusNoAdapter
 	}
@@ -211,7 +190,7 @@ func SourceStatus(src CompanySource, now time.Time) string {
 			return SourceStatusOverdue
 		}
 	}
-	if now.Sub(checkedAt) > sourceMaxAge {
+	if sch.expired(checkedAt, now) {
 		return SourceStatusOverdue
 	}
 	return SourceStatusUpToDate
@@ -220,6 +199,10 @@ func SourceStatus(src CompanySource, now time.Time) string {
 // CompanyWatchStatus resume a situação de monitoramento de uma empresa:
 // observada sem nenhuma fonte ativa devolve sem_fonte.
 func CompanyWatchStatus(watched bool, sources []CompanySource, now time.Time) string {
+	return companyWatchStatus(watched, sources, now, defaultSchedule)
+}
+
+func companyWatchStatus(watched bool, sources []CompanySource, now time.Time, sch schedule) string {
 	if !watched {
 		return ""
 	}
@@ -248,7 +231,7 @@ func CompanyWatchStatus(watched bool, sources []CompanySource, now time.Time) st
 			continue
 		}
 		activeCount++
-		st := SourceStatus(src, now)
+		st := sourceStatus(src, now, sch)
 		if rank(st) > rank(worst) {
 			worst = st
 		}
@@ -331,14 +314,14 @@ type WatchlistEntry struct {
 	Status      string `json:"status"`
 }
 
-func isSourceDue(src CompanySource, now time.Time) bool {
+func isSourceDue(src CompanySource, now time.Time, sch schedule) bool {
 	if src.LastResult == SourceResultError || src.LastResult == SourceResultPartial {
 		return true
 	}
 	if src.LastCount == 0 && src.UsualCount >= 3 {
 		return true
 	}
-	return checkExpired(src.LastCheckedAt, now)
+	return checkExpired(src.LastCheckedAt, now, sch)
 }
 
 // ListWatchlist lista as fontes ativas das empresas observadas do dono, ordenadas pela
@@ -347,6 +330,10 @@ func isSourceDue(src CompanySource, now time.Time) bool {
 func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []WatchlistEntry, err error) {
 	out = []WatchlistEntry{}
 	now := r.s.now().UTC()
+	sch, _, err := r.currentSchedule(ctx)
+	if err != nil {
+		return nil, err
+	}
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT
 			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by, s.active_changed_by,
@@ -374,8 +361,8 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			eItem.Active = active == 1
 			eItem.Watched = watched == 1
 			eItem.markPartial(partial)
-			eItem.Status = SourceStatus(eItem.CompanySource, now)
-			if onlyDue && !isSourceDue(eItem.CompanySource, now) {
+			eItem.Status = sourceStatus(eItem.CompanySource, now, sch)
+			if onlyDue && !isSourceDue(eItem.CompanySource, now, sch) {
 				continue
 			}
 			out = append(out, eItem)
@@ -599,6 +586,10 @@ func isSourceProblem(status string) bool {
 func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err error) {
 	out.Companies = []WatchlistCompany{}
 	now := r.s.now().UTC()
+	sch, _, err := r.currentSchedule(ctx)
+	if err != nil {
+		return out, err
+	}
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT c.id, c.name, c.watched
 			FROM companies c
@@ -650,7 +641,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 			if !ok {
 				continue
 			}
-			st := SourceStatus(src, now)
+			st := sourceStatus(src, now, sch)
 			out.Companies[i].Sources = append(out.Companies[i].Sources, WatchlistSource{
 				CompanySource: src,
 				Status:        st,
@@ -670,7 +661,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 
 		for i := range out.Companies {
 			c := &out.Companies[i]
-			c.Status = CompanyWatchStatus(c.Watched, rawByCompany[c.ID], now)
+			c.Status = companyWatchStatus(c.Watched, rawByCompany[c.ID], now, sch)
 			if c.Watched {
 				out.Totals.WatchedCompanies++
 				if c.Status == SourceStatusNoSource {

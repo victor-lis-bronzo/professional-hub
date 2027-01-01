@@ -36,7 +36,8 @@ import (
 var version = "dev"
 
 // collectEvery é de quanto em quanto tempo o coletor procura fontes a ler. Cada página é lida
-// uma vez por dia, a partir das 6h de São Paulo; o que falhar tem uma nova tentativa às 7h.
+// uma vez em cada horário escolhido (sem escolha, 6h de São Paulo); o que falhar tem uma nova
+// tentativa uma hora depois.
 const collectEvery = 15 * time.Minute
 
 func main() {

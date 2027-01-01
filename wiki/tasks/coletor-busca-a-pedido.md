@@ -38,6 +38,7 @@ Especificação: [[br-057-usuario-pode-buscar-a-qualquer-momento]], [[busca-a-pe
 | `busca-a-pedido/T3` | internal/collector/runner_test.go | green | |
 | `busca-a-pedido/T4` | internal/collector/runner_test.go | green | |
 | `busca-a-pedido/T5` | internal/collector/runner_test.go | green | |
+| `busca-a-pedido/T6` | internal/collector/runner_test.go | green | Passa a valer com os horários da #239 |
 | `busca-a-pedido/T7` | internal/collector/runner_test.go | green | |
 
 ## Arquivos previstos

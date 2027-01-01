@@ -295,6 +295,7 @@ func (w world) calls(t *testing.T, e *env) map[string][]toolCall {
 		"consultar_watchlist":         none,
 		"buscar_agora":                {{args: map[string]any{}, refused: "desligada"}},
 		"consultar_busca":             none,
+		"mudar_horario_da_busca":      ok(map[string]any{"horarios": []string{"06:00"}}),
 		"sugerir_fonte":               ok(map[string]any{"company_id": w.company, "url": "https://oficina.example/carreiras"}),
 		"registrar_verificacao_fonte": ok(map[string]any{"source_id": w.source, "result": "ok", "count": 3}),
 		"observar_empresa": {

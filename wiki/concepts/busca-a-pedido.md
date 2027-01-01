@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Como o hub começa uma busca pedida pelo usuário e como guarda os horários.
 
-A busca a pedido foi construída na peça 2.12 do [[plano-da-busca]] (issue #238).
+A busca a pedido foi construída na peça 2.12 do [[plano-da-busca]] (issue #238) e os horários, na 2.13 (issue #239).
 
 ## Regras
 - A busca a pedido lê as mesmas páginas da leitura diária: ativas, de empresa acompanhada e que o hub sabe ler. As outras não entram na conta.
@@ -30,6 +30,7 @@ A busca a pedido foi construída na peça 2.12 do [[plano-da-busca]] (issue #238
 - Há uma trava só no processo, para a busca do horário e a pedida, de todos os donos. O andamento só aparece para o dono da busca; outro dono que pede recebe `espere`, sem nada sobre ela.
 - "Testar agora" lê uma página só: espera a vez dela na fila de leituras, não é barrada pela busca e não conta nos 15 minutos.
 - A busca a pedido não muda o agendamento das páginas. Uma página que o horário nunca leu continua sendo lida na rodada seguinte.
+- `GET /api/search-times` e `consultar_busca` dizem os horários e a próxima busca ([[integracoes-e-mcp]]).
 - Quando o servidor cai, o fim da busca aberta é a última página gravada. A do horário interrompida é retomada na mesma busca.
 
 ## Testes esperados

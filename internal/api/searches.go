@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
@@ -76,4 +77,29 @@ func (a *API) listSearchCuts(w http.ResponseWriter, r *http.Request, repo *store
 		items[i] = cutJob{c, collector.WorkModeClass(facts.WorkMode.Value)}
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) getSearchTimes(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	t, err := repo.SearchTimes(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, t)
+}
+
+func (a *API) setSearchTimes(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		Times []string `json:"times"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil {
+		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
+		return
+	}
+	t, err := repo.SetSearchTimes(r.Context(), b.Times, store.ActorUser)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, t)
 }

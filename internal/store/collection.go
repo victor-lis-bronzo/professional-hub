@@ -30,16 +30,20 @@ type CollectedJob struct {
 }
 
 // SourcesToCollect lista as fontes que o coletor deve ler agora, da leitura mais antiga para
-// a mais nova: ativas, de empresa observada, com leitor e no horário do dia. Só a leitura do
+// a mais nova: ativas, de empresa observada, com leitor e no horário escolhido. Só a leitura do
 // coletor conta: a verificação registrada pelo agente não adia a dele.
 func (r *Repo) SourcesToCollect(ctx context.Context) (out []CompanySource, err error) {
 	all, err := r.ListWatchlist(ctx, false)
 	if err != nil {
 		return nil, err
 	}
+	sch, _, err := r.currentSchedule(ctx)
+	if err != nil {
+		return nil, err
+	}
 	now := r.s.now().UTC()
 	for _, e := range all {
-		if e.Platform != SourcePlatformPage && dueToRead(e.CollectedAt, e.CollectFailed, now) {
+		if e.Platform != SourcePlatformPage && sch.due(e.CollectedAt, e.CollectFailed, now) {
 			out = append(out, e.CompanySource)
 		}
 	}
@@ -585,14 +589,18 @@ func (r *Repo) GetWatchlistSource(ctx context.Context, id string) (out Watchlist
 		if e != nil {
 			return e
 		}
-		out = WatchlistSource{CompanySource: src, Status: SourceStatus(src, r.s.now().UTC())}
+		sch, _, e := r.schedule(ctx, q)
+		if e != nil {
+			return e
+		}
+		out = WatchlistSource{CompanySource: src, Status: sourceStatus(src, r.s.now().UTC(), sch)}
 		return nil
 	})
 	return
 }
 
 // checkExpired diz se a última verificação passou do prazo.
-func checkExpired(last string, now time.Time) bool {
+func checkExpired(last string, now time.Time, sch schedule) bool {
 	checkedAt, err := time.Parse(time.RFC3339Nano, last)
-	return err != nil || now.Sub(checkedAt) > sourceMaxAge
+	return err != nil || sch.expired(checkedAt, now)
 }
