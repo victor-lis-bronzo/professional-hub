@@ -486,7 +486,7 @@ func TestAplicarComCorteIncertoEmVagaSemCamposGuardados(t *testing.T) {
 	t.Run("a cortada pela forma de trabalho volta", func(t *testing.T) {
 		h := newSearchHub(t)
 		h.page("aurora")
-		p := job("", "BR", "Hybrid", "Austin", "Vaga.")
+		p := job("", "BR", "Hybrid", "Remote - USA", "Vaga.")
 		p.Title = "Desenvolvedor Júnior"
 		h.b.jobs["aurora"] = []collector.Posting{p}
 		h.read(at(1, 6, 0))

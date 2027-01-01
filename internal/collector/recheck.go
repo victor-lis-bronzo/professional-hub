@@ -53,7 +53,9 @@ func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 	p := Posting{Title: j.Title, Text: j.Description, Locations: seen.Locations, Country: seen.Country,
 		WorkMode: seen.WorkMode, Contract: seen.Contract}
 	// quem passou pela leitura não é de fora, mesmo que o país não tenha sido guardado
-	if j.Posting == "" && (j.CutKind == "" || j.CutLater) && len(p.Locations) > 0 {
+	// (o corte pelo lugar, que não é o de fora, também só vem depois dessa conferência)
+	passed := j.CutKind == "" || j.CutKind == CutPlace || j.CutLater
+	if j.Posting == "" && passed && len(p.Locations) > 0 {
 		p.Country = "BR"
 	}
 	cut, inDoubt := Filter(p, f, prefs)
@@ -73,7 +75,7 @@ func Recheck(j store.ReadJob, prefs store.Preferences) (store.Verdict, error) {
 
 // mayBeAbroad diz se o país, que não foi guardado, pode tirar do Brasil uma cortada que o
 // filtro deixaria passar. A que passou pela leitura, ou foi cortada pelo lugar, já teve essa
-// conferência com o país à mão.
+// conferência com o país à mão, e chega aqui como do Brasil.
 func mayBeAbroad(j store.ReadJob, p Posting) bool {
 	if j.CutLater || j.CutKind == CutPlace || len(p.Locations) == 0 {
 		return false
