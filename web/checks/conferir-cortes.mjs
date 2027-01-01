@@ -266,7 +266,8 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     answers.f1 = true // respondida em outra aba
     // sai e volta sem recarregar a página: o envio continua a caminho
     await run(`location.hash = '#/buscas'`)
-    await until(`!document.querySelector('.read h1')`)
+    // sem título ou com o de outra busca: a 1440 px, #/buscas abre sozinho a primeira
+    await until(`document.querySelector('.read h1')?.innerText !== ${JSON.stringify(name(1))}`)
     await run(`location.hash = '#/buscas/conferir'`)
     await title(name(2))
     await sleep(1200)
