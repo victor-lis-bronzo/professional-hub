@@ -29,7 +29,7 @@ type Cut struct {
 }
 
 // abroadReason é o começo do motivo do corte que não depende das escolhas.
-const abroadReason = "A vaga é fora do Brasil"
+const abroadReason = store.AbroadReason
 
 // Filter compara o anúncio com o que o usuário quer ver (BR-047): corta só o que o anúncio
 // afirma e não está marcado; o que ele não diz nunca corta. inDoubt: a vaga passa, mas o

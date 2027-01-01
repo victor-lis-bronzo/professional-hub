@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
@@ -17,29 +18,40 @@ type listing struct {
 // listings são as vagas de uma empresa, pelo título (BR-052).
 type listings map[string][]*listing
 
+// AbroadReason é o começo do motivo do corte "fora do Brasil", que o coletor grava.
+const AbroadReason = "A vaga é fora do Brasil"
+
 // vacancyPlace lê o lugar de uma vaga. A forma de trabalho da ficha que vem de um campo ou
 // do título vale; a dita só no texto não afirma nada, mas separa de outra forma. O mesmo vale
-// para o campo que se contradiz, como "Hybrid / On-site", e deixa a ficha vazia.
-func vacancyPlace(location, facts, posting string) norm.Place {
+// para o campo que se contradiz, como "Hybrid / On-site", e deixa a ficha vazia. O país vem
+// dos campos guardados; sem eles, o motivo do corte diz se era de fora.
+func vacancyPlace(location, facts, posting, reason string) norm.Place {
 	var f struct {
 		WorkMode struct{ Value, Origin string } `json:"work_mode"`
 	}
 	if json.Unmarshal([]byte(facts), &f) != nil {
 		f.WorkMode.Value = ""
 	}
-	if f.WorkMode.Origin == "texto" {
-		return norm.PlaceOf(location, "").Said(f.WorkMode.Value)
+	var seen struct {
+		Country  string `json:"country"`
+		WorkMode string `json:"work_mode"`
 	}
-	if f.WorkMode.Value == "" {
-		var seen struct {
-			WorkMode string `json:"work_mode"`
+	if json.Unmarshal([]byte(posting), &seen) != nil {
+		seen.Country, seen.WorkMode = "", "" // vaga sem os campos guardados
+		if strings.HasPrefix(reason, AbroadReason) {
+			seen.Country = "fora"
 		}
-		if json.Unmarshal([]byte(posting), &seen) != nil {
-			seen.WorkMode = "" // vaga sem os campos guardados
-		}
-		return norm.PlaceOf(location, "").Said(seen.WorkMode)
 	}
-	return norm.PlaceOf(location, f.WorkMode.Value)
+	var p norm.Place
+	switch {
+	case f.WorkMode.Origin == "texto":
+		p = norm.PlaceOf(location, "").Said(f.WorkMode.Value)
+	case f.WorkMode.Value == "":
+		p = norm.PlaceOf(location, "").Said(seen.WorkMode)
+	default:
+		p = norm.PlaceOf(location, f.WorkMode.Value)
+	}
+	return p.From(seen.Country)
 }
 
 // companyListings carrega o que o hub já tem da empresa da fonte, em qualquer situação e
@@ -47,10 +59,10 @@ func vacancyPlace(location, facts, posting string) norm.Place {
 func (r *Repo) companyListings(ctx context.Context, q querier, src CompanySource) (listings, error) {
 	const same = `SELECT c.id FROM companies c JOIN companies s ON s.owner_id = c.owner_id AND (s.id = c.id OR s.name_key = c.name_key)
 		WHERE s.owner_id = ?1 AND s.id = ?2`
-	rows, err := q.QueryContext(ctx, `SELECT id, title, location, facts, posting, url, 0
+	rows, err := q.QueryContext(ctx, `SELECT id, title, location, facts, posting, reason, url, 0
 		FROM found_jobs WHERE owner_id = ?1 AND company_id IN (`+same+`)
 		UNION ALL
-		SELECT id, title, location, '', '', url, 1
+		SELECT id, title, location, '', '', '', url, 1
 		FROM jobs j WHERE owner_id = ?1 AND company_id IN (`+same+`)
 			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.url_key = j.url_key)
 			AND NOT EXISTS (SELECT 1 FROM found_jobs f WHERE f.owner_id = j.owner_id AND f.job_id = j.id)`,
@@ -62,11 +74,11 @@ func (r *Repo) companyListings(ctx context.Context, q querier, src CompanySource
 	out := listings{}
 	for rows.Next() {
 		var l listing
-		var title, location, facts, posting string
-		if err := rows.Scan(&l.id, &title, &location, &facts, &posting, &l.url, &l.registered); err != nil {
+		var title, location, facts, posting, reason string
+		if err := rows.Scan(&l.id, &title, &location, &facts, &posting, &reason, &l.url, &l.registered); err != nil {
 			return nil, err
 		}
-		l.place = vacancyPlace(location, facts, posting)
+		l.place = vacancyPlace(location, facts, posting, reason)
 		out.add(title, &l)
 	}
 	return out, rows.Err()
@@ -77,10 +89,10 @@ func (ls listings) add(title string, l *listing) {
 	ls[key] = append(ls[key], l)
 }
 
-// match devolve a vaga que é a mesma de j, ou nil: título e lugar, dentro da empresa. O texto
-// não entra na comparação. A da página da empresa vale mais que a de um site de vagas.
+// match devolve a vaga que é a mesma de j, ou nil: título e lugar, dentro da empresa. Do texto
+// só entra a forma de trabalho, para separar. A da página da empresa vale mais que a de um site de vagas.
 func (ls listings) match(j CollectedJob) (found *listing) {
-	place := vacancyPlace(j.Location, j.Facts, j.Posting)
+	place := vacancyPlace(j.Location, j.Facts, j.Posting, j.Reason)
 	for _, l := range ls[norm.SameTitleKey(j.Title)] {
 		if !norm.SamePlace(place, l.place) {
 			continue

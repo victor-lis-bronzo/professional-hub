@@ -147,7 +147,7 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 				return e
 			} else if n > 0 {
 				read.inserted = append(read.inserted, id)
-				known.add(j.Title, &listing{id: id, url: norm.Text(j.URL), place: vacancyPlace(j.Location, j.Facts, j.Posting)})
+				known.add(j.Title, &listing{id: id, url: norm.Text(j.URL), place: vacancyPlace(j.Location, j.Facts, j.Posting, j.Reason)})
 			}
 		}
 		if e := r.recordSearch(ctx, q, src, read); e != nil {

@@ -17,6 +17,7 @@ type Place struct {
 	brazil  bool     // o local cita o Brasil
 	abroad  bool     // o local cita outro país ou uma região
 	noPlace bool     // o que há em where não diz cidade
+	foreign string   // o país informado pela plataforma, quando não é o Brasil
 }
 
 // workMode é o conjunto das formas de trabalho informadas.
@@ -116,7 +117,7 @@ func PlaceOf(location, mode string) Place {
 		where, states = append(where, c.name), append(states, c.uf)
 		// sem acento, "França" é a cidade de Franca: com a UF, é a cidade
 		rest := Text(vagueWords.ReplaceAllString(abroadName.ReplaceAllString(c.name, " "), " "))
-		if c.name == "franca" && c.uf != "" || rest != "" && (c.uf != "" || !stateName.MatchString(c.name)) {
+		if c.name == "franca" && c.uf != "" || rest != "" && !stateName.MatchString(c.name) {
 			p.noPlace = false
 		}
 	}
@@ -130,6 +131,13 @@ func PlaceOf(location, mode string) Place {
 // que duas vagas são a mesma, só para separar das que dizem outra.
 func (p Place) Said(mode string) Place {
 	p.said = modesIn(fold(mode))
+	return p
+}
+
+// From junta o país que a plataforma informa à parte do local. O Brasil é o mesmo que nada
+// dito; outro país separa de quem não o diz igual.
+func (p Place) From(name string) Place {
+	p.foreign = Text(country.ReplaceAllString(fold(name), " "))
 	return p
 }
 
@@ -149,12 +157,12 @@ func sameStates(a, b string) bool {
 // SamePlace só afirma o que dá para saber: sem cidade, só duas vagas apenas remotas são do
 // mesmo lugar.
 // Remota e não remota, formas de trabalho diferentes (mesmo que ditas só no texto), UFs
-// diferentes e o Brasil citado em um só ao lado de outro país separam.
+// diferentes, o país da plataforma e o Brasil citado em um só ao lado de outro país separam.
 func SamePlace(a, b Place) bool {
 	remote := a.stated&modeRemote != 0
 	x, y := a.stated|a.said, b.stated|b.said
 	switch {
-	case remote != (b.stated&modeRemote != 0), x != 0 && y != 0 && x != y:
+	case a.foreign != b.foreign, remote != (b.stated&modeRemote != 0), x != 0 && y != 0 && x != y:
 		return false
 	case a.where != b.where || !sameStates(a.states, b.states) || a.loose != "" && b.loose != "" && a.loose != b.loose:
 		return false

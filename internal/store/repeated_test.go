@@ -217,6 +217,54 @@ func TestRepetidaComQuemENaDuvida(t *testing.T) {
 		})
 	}
 
+	// o país da plataforma separa, mesmo quando o local não o diz
+	from := func(url, country, place string) collector.Posting {
+		p := vacancy(url, junior, place, "Remote", "Vaga.")
+		p.Country = country
+		return p
+	}
+	for name, tc := range map[string]struct {
+		a, b     collector.Posting
+		cut      int
+		repeated bool
+		old      bool // lida antes de os campos da plataforma serem guardados
+	}{
+		"a de fora, cortada, não esconde a do Brasil": {from(lever(1), "AR", "Remote"), from(lever(2), "BR", "Remote"), 1, false, false},
+		"a de fora lida antes dos campos guardados":   {from(lever(1), "AR", "Remote - Argentina"), from(lever(2), "BR", ""), 1, false, true},
+		"a de fora antiga com o local só Remote":      {from(lever(1), "AR", "Remote"), from(lever(2), "BR", "Remote"), 1, false, true},
+		"Brasil e país não dito":                      {from(lever(1), "BR", "Remote"), from(lever(2), "", "Remote"), 0, true, false},
+		"código de país lido como UF":                 {from(lever(1), "BR", ""), from(lever(2), "ES", ""), 1, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := anyPlace(t)
+			h.page("exemplo")
+			h.b.jobs["exemplo"] = []collector.Posting{tc.a}
+			h.read(at(29, 6, 0))
+			if tc.old {
+				if _, err := h.db.Exec(`UPDATE found_jobs SET posting = ''`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.b.jobs["exemplo"] = []collector.Posting{tc.b}
+			h.read(at(30, 6, 0))
+			var stored int
+			if err := h.db.QueryRow(`SELECT count(*) FROM found_jobs`).Scan(&stored); err != nil {
+				t.Fatal(err)
+			}
+			var cut int
+			if err := h.db.QueryRow(`SELECT count(*) FROM found_jobs WHERE state = 'filtrada'`).Scan(&cut); err != nil {
+				t.Fatal(err)
+			}
+			want := 2
+			if tc.repeated {
+				want = 1
+			}
+			if stored != want || cut != tc.cut {
+				t.Errorf("guardadas %d, cortadas %d", stored, cut)
+			}
+		})
+	}
+
 	t.Run("o anúncio mudou e o texto já foi apagado", func(t *testing.T) {
 		h := anyPlace(t)
 		h.page("exemplo")

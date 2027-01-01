@@ -181,6 +181,7 @@ func TestMesmoLugar(t *testing.T) {
 		"remota ou presencial sem cidade":  {"", "", "Remote / On-site", "Remote / On-site", false},
 		"remota ou híbrida na cidade":      {"Recife", "Recife", "Remote / Hybrid", "Remote / Hybrid", true},
 		"estado por extenso não é cidade":  {"Minas Gerais, Brazil", "Minas Gerais, Brazil", "On-site", "On-site", false},
+		"estado por extenso com a UF":      {"Minas Gerais, MG", "Minas Gerais, MG", "On-site", "On-site", false},
 		"estado de São Paulo":              {"Estado de São Paulo", "Estado de São Paulo", "", "", false},
 		"todo o Brasil":                    {"Todo o Brasil", "Todo o Brasil", "", "", false},
 		"qualquer lugar":                   {"Qualquer lugar", "Qualquer lugar", "", "", false},
