@@ -47,6 +47,9 @@ let listFail = false, itemFail = false, slow = 0, empty = false
 let states = {}, calls = [], slowPost = 0, refuse = false, cutFail = false, interested = ''
 // atrasos e falhas forçados; a resposta atrasada leva o que o hub tinha quando o pedido chegou
 let slowCut = 0, refused = ''
+// uma lista comprida, com uma página a mais que pode falhar
+let long = false, moreFail = false
+const older = (from, count) => Array.from({ length: count }, (_, i) => item(`o${from + i}`, 'hub', ago(20 + from + i), 10, 2))
 async function api(req, url, send) {
   const path = url.pathname.replace('/api', '')
   if (path === '/searches') {
@@ -54,6 +57,8 @@ async function api(req, url, send) {
     if (listFail) return send(500, { error: 'falhou' })
     if (empty) return send(200, { items: [], next: null })
     const rows = [main, claude, sweep, few, failed, running]
+    if (long && !url.searchParams.get('before')) return send(200, { items: [main, ...older(0, 30)], next: 'o29' })
+    if (long) return moreFail ? send(500, { error: 'falhou' }) : send(200, { items: older(30, 5), next: 'o34' })
     return url.searchParams.get('before') === 'b2' ? send(200, { items: [oldest], next: null }) : send(200, { items: rows, next: 'b2' })
   }
   const [, found, undo] = path.match(/^\/collected\/([\w-]+)\/recover(\/undo)?$/) ?? []
@@ -489,6 +494,42 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   await title('12 vagas ficaram, de 142')
   await sleep(100)
   check(await focus() === 'busca', '"Tentar de novo" da busca leva ao título dela', await focus())
+  // "Mostrar mais" que falha no fim de uma lista comprida: "Tentar de novo" não rola a lista ao topo
+  long = true
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await size(width, height)
+    const at = `${width}x${height}`
+    const retry = el('.queue .group .alert button')
+    const scrolled = () => run(`${width > 1000 ? `${el('.queue')}.scrollTop` : 'scrollY'}`)
+    const visible = () => run(`(() => { const r = ${el('.queue .group .alert')}?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight })()`)
+    moreFail = true
+    await open('#/buscas')
+    await until(`document.querySelector('.queue .gh button')`)
+    await run(`${el('.queue .gh button')}.click()`)
+    await until(`document.querySelector('[data-row="o29"]')`)
+    await settled()
+    await run(`${el('.queue .lot button')}.scrollIntoView({ block: 'center' }); ${el('.queue .lot button')}.focus()`)
+    await enter()
+    await until(retry)
+    await run(`${retry}.scrollIntoView({ block: 'center' }); ${retry}.focus()`)
+    const before = await scrolled()
+    slow = 300
+    await enter()
+    await sleep(100)
+    await until(retry)
+    slow = 0
+    await sleep(100)
+    const after = await scrolled()
+    check(before > 500 && Math.abs(after - before) < 120 && await visible() && await focus() !== 'body',
+      `${at}: "Tentar de novo" que falha outra vez mantém a rolagem, com o erro à vista`, `${before} -> ${after} | ${await visible()} | ${await focus()}`)
+    moreFail = false
+    await run(`${retry}.focus()`)
+    await enter()
+    await until(`document.querySelector('[data-row="o30"]')`)
+    await sleep(100)
+    check(await focus() === 'o30' && await scrolled() > 500, `${at}: "Tentar de novo" que dá certo leva o foco à primeira linha nova`, `${await focus()} | ${await scrolled()}`)
+  }
+  long = false
   empty = true
   await open('#/buscas')
   await until(`document.querySelector('.queue .empty')?.innerText.startsWith('Nenhuma')`)

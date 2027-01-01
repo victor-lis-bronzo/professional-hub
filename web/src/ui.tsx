@@ -195,14 +195,15 @@ export function DetailBar({ onBack, position, items }: { onBack: () => void; pos
 
 // O que estava com o foco vai sair da tela: ele vai para o título que está à vista (o da coluna
 // de `from` primeiro) ou, enquanto o item carrega no celular, para a própria área do item. Nunca
-// para um botão: o segundo Enter faria outra coisa.
+// para um botão: o segundo Enter faria outra coisa. Quem passa `from` continua na tela (é o
+// "Tentar de novo"): a lista não rola, e o erro que voltar fica à vista.
 export function holdFocus(from?: Element) {
   const own = from?.closest('.queue, .read, .page')?.querySelector<HTMLElement>('h1')
   const others = ['.read h1', '.queue h1', '.page h1', '.read'].map((s) => document.querySelector<HTMLElement>(s))
   for (const el of [own, ...others]) {
     if (!el) continue
     if (!el.hasAttribute('tabindex')) el.tabIndex = -1
-    el.focus()
+    el.focus({ preventScroll: !!from })
     if (document.activeElement === el) return
   }
 }

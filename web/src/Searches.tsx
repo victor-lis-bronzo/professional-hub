@@ -554,8 +554,10 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
       const r = await call<{ items: SearchItem[]; next: string | null }>('GET', `/searches?before=${encodeURIComponent(next)}`)
       holdScreen()
       if (r.items[0]) pending.current = `[data-row="${r.items[0].id}"]`
-      // o botão pode sumir: o foco sai dele antes
-      if (!r.next) (document.activeElement as HTMLElement | null)?.blur()
+      // o botão pode sumir: o foco sai dele antes. E do título, onde o "Tentar de novo" o deixou:
+      // no computador, o foco que está na lista fica, e não iria para a primeira linha nova
+      const now = document.activeElement as HTMLElement | null
+      if (!r.next || now?.matches('.queue h1')) now?.blur()
       setItems((l) => [...(l ?? []), ...r.items])
       setNext(r.next)
     } catch (e) { setMoreError(e as Error) } finally { busy.current = false }
