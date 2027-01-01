@@ -450,7 +450,13 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
   await open('#/vagas/novas')
   await until(`document.querySelector('.head p')?.innerText.includes('2 páginas')`)
   await sleep(50)
-  check(await read('.empty') === 'Nada novo hoje. Amanhã cedo o hub procura de novo.' && (await read('.head')).includes('O hub leu 2 páginas hoje'), 'vazio diz quantas páginas o hub leu hoje', await read('.head'))
+  // com página por ler, a tela não afirma "Nada novo hoje" (tela-estados, #227)
+  check(await read('.empty') === 'Nenhuma vaga nova.' && (await read('.head')).includes('O hub leu 2 páginas hoje'), 'vazio diz quantas páginas o hub leu hoje', `${await read('.head')} | ${await read('.empty')}`)
+  sources.pop()
+  await open('#/vagas/novas')
+  await until(`document.querySelector('.empty')?.innerText.startsWith('Nada novo')`)
+  // da meia-noite às 6h a próxima leitura é "Hoje cedo"
+  check(/^Nada novo hoje\. (Amanhã|Hoje) cedo o hub procura de novo\.$/.test(await read('.empty')), 'vazio com todas as páginas lidas: nada novo hoje', await read('.empty'))
   // leitura pela metade ou com erro não aparece como completa (BR-051)
   sources[1].status = 'parcial'
   await open('#/vagas/novas')

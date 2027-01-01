@@ -106,6 +106,7 @@ const searches = ['hub', 'claude'].map((kind, i) => ({ id: `b${i}`, kind, phrase
 
 let tested // o que o teste de um endereço responde na vez
 let mode = 'full' // full | empty | error | loading
+let over = {} // no T6: o que um estado de Novas troca nas respostas cheias
 let pending = 0
 const held = []
 const asked = new Set() // os estados em que o hub falso recebeu os pedidos da tela
@@ -123,6 +124,7 @@ function api(req, url, send) {
   if (mode === 'error') return send(500, { error: 'falha no servidor' })
   const path = url.pathname.slice(4), is = (re) => path.match(re)?.[1]
   if (mode === 'empty') return send(200, empties[url.pathname] ?? nothing)
+  if (over[url.pathname]) return send(200, over[url.pathname])
   let id
   if (path === '/jobs') {
     const status = url.searchParams.get('status')
@@ -175,7 +177,7 @@ await withPage((req, url, send) => {
 }, async ({ cdp, run, until, open, check }) => {
   await cdp('Page.enable')
   // sem permissão de copiar: aparece o texto para copiar à mão, que também é tela
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.erros = []; window.addEventListener('error', (e) => window.erros.push(e.message)); Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('não')) } })` })
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.erros = []; window.addEventListener('error', (e) => window.erros.push(e.message)); Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('não')) } }); const real = window.fetch; window.fetch = (u, o) => (u === '/healthz' && sessionStorage.getItem('hub-fora') ? Promise.reject(new Error('fora')) : real(u, o))` })
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   const seen = new Map() // palavra → onde apareceu primeiro
   let screens = 0
@@ -403,7 +405,9 @@ await withPage((req, url, send) => {
         if (!e.checkVisibility({ visibilityProperty: true }) || r.width <= 1 || r.height <= 1) continue
         if (r.width < 43.5 || r.height < 43.5) targets.push(e.tagName + '.' + e.className + ' "' + (e.getAttribute('aria-label') ?? e.textContent.trim().slice(0, 30)) + '" ' + Math.round(r.width) + 'x' + Math.round(r.height))
       }
-      return { wide: document.documentElement.scrollWidth > 390, targets }
+      // caixas de aviso: nenhuma passa da borda, mesmo que a página não role
+      const out = [...document.querySelectorAll('.note, .first, .say, .alert, .btn')].some((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().right > 390.5)
+      return { wide: out || document.documentElement.scrollWidth > 390, targets }
     })()`)
     if (wide) small.set('passa da largura: ' + where, where)
     for (const t of targets) if (!small.has(t)) small.set(t, where)
@@ -417,7 +421,43 @@ await withPage((req, url, send) => {
     await run(`document.querySelectorAll('.group .gh button[aria-expanded="false"]').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true })`)
     await measure(hash + ' (aberto)')
   }
-  check(!small.size && measured > 25, `tela-estados/T6: nenhum alvo com menos de 44 px e nada passa da largura nas ${measured} telas em 390 px`,
+  // os estados de Novas e das listas que o modo cheio não desenha
+  const readingOf = (...more) => ({ companies: [{ id: 'c1', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources: more.map((m, i) => source(`e${i}`, 'em_dia', 'greenhouse', { collected_at: new Date().toISOString(), ...m })) }], totals: {} })
+  const failedRead = { status: 'com_erro', collect_failed: true }
+  const none = { items: [] }
+  const many = { items: Array.from({ length: 26 }, (_, i) => found(`f${i + 1}`, 'nova')) }
+  const states = [
+    ['leitura falhada', { '/api/watchlist': readingOf(failedRead) }, '.queue .note'],
+    ['leitura pela metade', { '/api/watchlist': readingOf({ status: 'parcial', collect_failed: true }), '/api/collected': none }, '.queue .empty'],
+    ['primeiro uso', { '/api/watchlist': { companies: [], totals: {} }, '/api/collected': none }, '.queue .first'],
+    ['mais de 25 vagas', { '/api/collected': many }, '.queue .say'],
+  ]
+  for (const [name, answers, shown] of states) {
+    over = answers
+    await open('#/vagas/novas')
+    await until(`!!document.querySelector('${shown}')`)
+    measured++
+    await measure(name)
+  }
+  over = {}
+  mode = 'error'
+  for (const hash of [...routes.filter((r) => r !== '#/mais'), ...items]) {
+    await open(hash)
+    await until(`!!document.querySelector('[role=alert]')`)
+    measured++
+    await measure(hash + ' (falha)')
+  }
+  mode = 'full'
+  for (const hash of ['#/vagas/novas', '#/mais']) {
+    await open(hash)
+    await run(`sessionStorage.setItem('hub-fora', '1'); window.antesDaRecarga = true`)
+    await cdp('Page.reload')
+    await until(`!window.antesDaRecarga && !!document.querySelector('.alert.down')`)
+    measured++
+    await measure(hash + ' (servidor fora do ar)')
+    await run(`sessionStorage.removeItem('hub-fora')`)
+  }
+  check(!small.size && measured > 50, `tela-estados/T6: nenhum alvo com menos de 44 px e nada passa da largura nas ${measured} telas em 390 px`,
     [...small].map(([what, where]) => `\n  ${what} em ${where}`).join(''))
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
