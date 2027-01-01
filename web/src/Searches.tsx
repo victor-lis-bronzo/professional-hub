@@ -227,7 +227,7 @@ function CutRows({ jobs, mine, errors, onAct }: { jobs: CutJob[]; mine: Set<stri
           )
         })}
       </ul>
-      {!all && jobs.length > FIRST_ROWS && <div className="rest"><button className="ghost flush" onClick={() => { holdScreen(); setAll(true) }}>Mostrar as outras {jobs.length - FIRST_ROWS}</button></div>}
+      {!all && jobs.length > FIRST_ROWS && <div className="rest"><button className="ghost flush" onClick={() => { holdScreen(); setAll(true) }}>{jobs.length - FIRST_ROWS === 1 ? 'Mostrar a outra' : `Mostrar as outras ${jobs.length - FIRST_ROWS}`}</button></div>}
     </div>
   )
 }

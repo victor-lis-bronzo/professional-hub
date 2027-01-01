@@ -301,6 +301,12 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     check(!(await rows())[2].includes('Trazer de volta') && await focus() !== 'body', `${tag}: a que virou vaga não oferece o que o hub recusa, e o foco não cai`, `${(await rows())[2]} | ${await focus()}`)
   }
 
+  // uma só escondida: o botão fala no singular
+  states = {}
+  await open('#/buscas/b7/contrato')
+  await until(`document.querySelectorAll('.cutrows li').length === 4`)
+  check(await read('.cutrows + .rest button') === 'Mostrar a outra', 'com 5 vagas no corte, o botão diz "Mostrar a outra"', await read('.cutrows + .rest button'))
+
   // ao reabrir a tela não há mais "Desfazer", e a situação de cada uma aparece
   states = { 'nivel-0': 'nova', 'nivel-1': 'dispensada', 'nivel-2': 'acha_que_nao_serve' }
   await size(390, 844)
