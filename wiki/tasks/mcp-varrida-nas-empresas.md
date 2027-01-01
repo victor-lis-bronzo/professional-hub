@@ -1,7 +1,7 @@
 ---
 title: "'Dá uma varrida nas empresas' e adicionar uma empresa citada"
 type: task
-status: planned
+status: in_progress
 vertical: "integracoes"
 priority: medium
 github_issue: 228
