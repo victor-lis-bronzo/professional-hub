@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -754,6 +755,14 @@ func TestBuscaAPedido(t *testing.T) {
 		if s.State != StartWait || s.RetryAt.Format(time.RFC3339) != "2026-12-30T15:40:00-03:00" || len(h.b.asked) != 0 {
 			t.Errorf("%+v leu %v", s, h.b.asked)
 		}
+		// a espera e a última busca são de cada dono
+		other := h.st.ForOwner("outro")
+		if at, err := other.RetryAt(t.Context()); err != nil || at != nil {
+			t.Errorf("outro dono espera até %v %v", at, err)
+		}
+		if id, err := other.LastSearchID(t.Context()); err != nil || id != "" {
+			t.Errorf("outro dono vê a busca %q %v", id, err)
+		}
 		if s := h.ask(sp(30, 15, 40)); s.State != StartStarted {
 			t.Errorf("às 15h40: %+v", s)
 		}
@@ -852,6 +861,9 @@ func TestBuscaAPedido(t *testing.T) {
 			synctest.Wait()
 			if len(h.b.asked) != 1 {
 				t.Fatalf("a do horário não esperou: %v", h.b.asked)
+			}
+			if p := h.run.Running("dono"); p == nil || p.ID != asked.ID || len(h.searches()) != 1 {
+				t.Fatalf("com a pedida em andamento: %+v, buscas %+v", p, h.searches())
 			}
 			release()
 			<-done
@@ -1192,4 +1204,156 @@ func TestHorarioDaBusca(t *testing.T) {
 			t.Errorf("abriu outra busca: %+v", h.searches())
 		}
 	})
+}
+
+// Mudar os horários só vale para o que não valia antes: o que continua escolhido mantém a busca,
+// a retomada e a nova tentativa.
+func TestMudarHorariosMantemOQueContinuaEscolhido(t *testing.T) {
+	aurora := func(t *testing.T) *hub {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.at(sp(29, 6, 0))
+		return h
+	}
+	steps := func(t *testing.T, h *hub, now []time.Time, want ...string) {
+		t.Helper()
+		for i, at := range now {
+			if got := h.at(at); got != want[i] {
+				t.Errorf("%s: leu %s, quer %s", at.Format("02 15:04 UTC"), got, want[i])
+			}
+		}
+	}
+	read, none := "[aurora]", "[]"
+
+	t.Run("BR-058/E3: às 6h05, antes da rodada, acrescentar 18h não perde a das 6h", func(t *testing.T) {
+		h := aurora(t)
+		h.times(sp(30, 6, 5), "06:00", "18:00")
+		steps(t, h, []time.Time{sp(30, 6, 10), sp(30, 12, 0), sp(30, 18, 0)}, read, none, read)
+		if all := h.searches(); len(all) != 3 || all[1].Read != 0 || all[1].Pages != 1 || !strings.HasPrefix(all[1].StartedAt, "2026-12-30T09:10") {
+			t.Errorf("a das 6h não é uma busca própria: %+v", all)
+		}
+	})
+
+	t.Run("BR-058/E3: tirar 18h às 6h30 mantém a nova tentativa das 7h", func(t *testing.T) {
+		h := aurora(t)
+		h.times(sp(29, 12, 0), "06:00", "18:00")
+		h.b.fail["aurora"] = ErrTooLarge
+		h.at(sp(30, 6, 0))
+		before := len(h.searches())
+		if got := h.times(sp(30, 6, 30), "06:00"); got.NextRetryAt != "2026-12-30T07:00:00-03:00" {
+			t.Errorf("%+v", got)
+		}
+		steps(t, h, []time.Time{sp(30, 7, 0), sp(30, 7, 15)}, read, none)
+		if n := len(h.searches()); n != before {
+			t.Errorf("a nova tentativa abriu outra busca: %d", n-before)
+		}
+	})
+
+	t.Run("BR-058/E3: acrescentar 18h com a das 6h interrompida não impede a retomada", func(t *testing.T) {
+		h := aurora(t)
+		h.source("Brisa", "https://jobs.lever.co/brisa")
+		h.at(sp(29, 6, 15))
+		ctx, cancel := context.WithCancel(t.Context())
+		h.b.hook = func(context.Context, Source) {
+			if len(h.b.asked) == 2 {
+				cancel()
+			}
+		}
+		h.now, h.b.asked = sp(30, 6, 0), nil
+		h.run.RunDue(ctx, h.Repo)
+		h.b.hook = nil
+		before := len(h.searches())
+		h.times(sp(30, 6, 5), "06:00", "18:00")
+		if got := h.at(sp(30, 6, 15)); got != "[brisa]" {
+			t.Errorf("retomada: leu %s", got)
+		}
+		if all := h.searches(); len(all) != before || all[0].Pages != 2 || all[0].Running {
+			t.Errorf("depois: %+v", all)
+		}
+	})
+
+	t.Run("BR-058/E3: um horário acrescentado depois de passar não toma o lugar do que vale", func(t *testing.T) {
+		h := aurora(t)
+		h.b.fail["aurora"] = ErrTooLarge
+		h.at(sp(30, 6, 0))
+		h.times(sp(30, 7, 5), "06:00", "07:00") // a rodada das 7h ainda não aconteceu
+		steps(t, h, []time.Time{sp(30, 7, 10), sp(30, 7, 30)}, read, none)
+	})
+}
+
+// A folga depois de uma troca só vale para a verificação que ainda não tinha vencido, e nunca
+// para a página que o hub não lê.
+func TestFolgaDaVerificacaoDepoisDaTroca(t *testing.T) {
+	setup := func(t *testing.T) (*hub, store.CompanySource, store.CompanySource) {
+		h := newHub(t)
+		a := h.source("Aurora", "https://jobs.lever.co/aurora")
+		p := h.source("Pagina", "https://pagina.example.com/vagas")
+		h.at(sp(20, 6, 0))
+		if _, err := h.RecordSourceCheck(t.Context(), p.ID, true, 3, ""); err != nil {
+			t.Fatal(err)
+		}
+		return h, a, p
+	}
+	due := func(t *testing.T, h *hub) (out []string) {
+		t.Helper()
+		all, err := h.ListWatchlist(t.Context(), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range all {
+			out = append(out, e.ID)
+		}
+		return out
+	}
+
+	t.Run("a que já tinha vencido continua vencida, por mais que o horário mude", func(t *testing.T) {
+		h, a, p := setup(t)
+		for _, change := range []struct {
+			now  time.Time
+			time string
+		}{{sp(30, 15, 0), "14:00"}, {sp(31, 13, 0), "12:00"}} {
+			h.times(change.now, change.time)
+			if s := h.status(a.ID); s.Status != store.SourceStatusOverdue {
+				t.Errorf("%s: %s", change.time, s.Status)
+			}
+			if got := due(t, h); !slices.Contains(got, a.ID) || !slices.Contains(got, p.ID) {
+				t.Errorf("%s: para o agente %v", change.time, got)
+			}
+		}
+	})
+
+	t.Run("a página que o hub não lê vence em 25 horas, mesmo com a troca antes disso", func(t *testing.T) {
+		h, a, p := setup(t)
+		h.times(sp(20, 7, 0), "07:00") // a próxima busca é só amanhã às 7h
+		h.now = sp(21, 7, 30)
+		if got := due(t, h); fmt.Sprint(got) != fmt.Sprint([]string{p.ID}) {
+			t.Errorf("para o agente %v, quer só a que o hub não lê (%s; a outra é %s)", got, p.ID, a.ID)
+		}
+	})
+}
+
+// A busca do horário que atravessa o horário seguinte não faz a próxima pular páginas.
+func TestBuscaQueAtravessaOHorarioSeguinte(t *testing.T) {
+	h := newHub(t)
+	for _, n := range []string{"Aurora", "Brisa", "Cais"} {
+		h.source(n, "https://jobs.lever.co/"+strings.ToLower(n))
+		h.b.jobs[strings.ToLower(n)] = []Posting{post(1, "Dev")}
+	}
+	h.at(sp(28, 6, 0))
+	h.times(sp(28, 12, 0), "06:00", "07:00")
+	h.at(sp(29, 6, 0))
+	h.at(sp(29, 7, 0))
+	h.b.hook = func(context.Context, Source) {
+		if len(h.b.asked) == 2 {
+			h.now = sp(30, 7, 1)
+		}
+	}
+	h.at(sp(30, 6, 58))
+	h.b.hook = nil
+	if got := h.at(sp(30, 7, 15)); len(h.b.asked) != 3 {
+		t.Errorf("7h: leu %s", got)
+	}
+	if s := h.searches()[0]; s.Pages != 3 || s.Read != 3 || s.Problem != nil {
+		t.Errorf("a das 7h: %+v", s)
+	}
 }

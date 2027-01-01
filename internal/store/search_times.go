@@ -25,13 +25,35 @@ type SearchTimes struct {
 	ChangedBy   string `json:"-"`
 }
 
-// schedule é o agendamento de um dono: as horas escolhidas, em ordem, e desde quando valem.
+// A regra dos horários mora toda neste arquivo.
+//
+// Um horário está "devido" quando é o de uma hora escolhida e não tinha passado quando ela foi
+// escolhida. A hora que já valia antes de uma troca, e continua escolhida, não muda em nada:
+// mantém a busca do horário, a retomada e a nova tentativa. A nova (também a tirada e posta de
+// volta) só vale dali em diante. A "busca devida" é o último horário devido até agora.
+//
+//   - due: a página nunca lida é lida já. A outra, se a última rodada que a leu começou antes da
+//     busca devida, ou se falhou, a busca devida + 1 h chegou e a rodada começou antes disso.
+//     Sem busca devida (só horas novas, ainda por chegar), não há o que ler.
+//   - A nova tentativa é uma só. Se busca devida + 1 h é outra hora escolhida e devida, a busca
+//     devida passa a ser ela. Se essa outra hora foi escolhida depois de passar, a tentativa fica.
+//   - collected_at é o começo da rodada, e não o fim da página: a busca que atravessa o horário
+//     seguinte não faz a próxima pular páginas.
+//   - expired: a verificação vale sourceMaxAge. Uma troca feita com ela ainda no prazo a estende
+//     até uma hora depois da primeira busca após a troca (só a última troca conta); feita depois
+//     do prazo, não a traz de volta. A página que o hub não lê nunca ganha essa folga.
+//   - Entre uma troca e a primeira busca devida, o que o hub lê entra na busca do horário mais
+//     nova (scheduledSearch).
+
+// schedule é o agendamento de um dono: as horas escolhidas, em ordem, desde quando vale cada uma
+// (zero: desde sempre) e a última troca.
 type schedule struct {
-	hours []int
-	since time.Time
+	hours   []int
+	since   []time.Time
+	changed time.Time
 }
 
-var defaultSchedule = schedule{hours: []int{defaultHour}}
+var defaultSchedule = schedule{hours: []int{defaultHour}, since: []time.Time{{}}}
 
 // slots são os horários de ontem a depois de amanhã de now, em ordem.
 func (s schedule) slots(now time.Time) (out []time.Time) {
@@ -44,10 +66,21 @@ func (s schedule) slots(now time.Time) (out []time.Time) {
 	return out
 }
 
-// latest é o horário mais recente até now.
+// latest é o horário mais recente até now, devido ou não.
 func (s schedule) latest(now time.Time) (out time.Time) {
 	for _, t := range s.slots(now) {
 		if !t.After(now) {
+			out = t
+		}
+	}
+	return out
+}
+
+// owed é a busca devida: o último horário até now que não tinha passado quando foi escolhido;
+// zero, nenhum.
+func (s schedule) owed(now time.Time) (out time.Time) {
+	for _, t := range s.slots(now) {
+		if !t.After(now) && !t.Before(s.since[slices.Index(s.hours, t.Hour())]) {
 			out = t
 		}
 	}
@@ -63,16 +96,14 @@ func (s schedule) next(now time.Time) time.Time {
 // slotKey identifica a busca de um horário.
 func slotKey(slot time.Time) string { return slot.In(saoPaulo).Format("2006-01-02T15") }
 
-// due diz se o coletor deve ler a fonte agora: uma vez a cada horário, e a que falhou na
-// primeira hora, de novo uma hora depois, uma vez. Se essa hora é o outro horário, vale a busca
-// dele. O horário que já tinha passado quando foi escolhido não está atrasado.
+// due diz se o coletor deve ler a fonte agora.
 func (s schedule) due(collectedAt string, failed bool, now time.Time) bool {
 	last, err := time.Parse(time.RFC3339Nano, collectedAt)
 	if err != nil {
 		return true // nunca lida: não espera o horário
 	}
-	start := s.latest(now)
-	if start.Before(s.since) {
+	start := s.owed(now)
+	if start.IsZero() {
 		return false
 	}
 	retry := start.Add(time.Hour)
@@ -82,21 +113,20 @@ func (s schedule) due(collectedAt string, failed bool, now time.Time) bool {
 // retryAt é quando a fonte que falhou será tentada de novo, antes do próximo horário.
 func (s schedule) retryAt(collectedAt string, failed bool, now time.Time) (time.Time, bool) {
 	last, err := time.Parse(time.RFC3339Nano, collectedAt)
-	start := s.latest(now)
+	start := s.owed(now)
 	retry := start.Add(time.Hour)
-	ok := err == nil && failed && !start.Before(s.since) && !last.Before(start) && last.Before(retry) &&
+	ok := err == nil && failed && !start.IsZero() && !last.Before(start) && last.Before(retry) &&
 		now.Before(retry) && retry.Before(s.next(now))
 	return retry, ok
 }
 
-// expired diz se a verificação passou do prazo: um dia com folga e, se o horário mudou, não
-// antes de passar a próxima busca depois dela.
-func (s schedule) expired(checkedAt, now time.Time) bool {
-	from := checkedAt
-	if s.since.After(from) {
-		from = s.since
+// expired diz se a verificação passou do prazo. read: o hub lê a página.
+func (s schedule) expired(checkedAt, now time.Time, read bool) bool {
+	if now.Sub(checkedAt) <= sourceMaxAge {
+		return false
 	}
-	return now.Sub(checkedAt) > sourceMaxAge && now.After(s.next(from).Add(time.Hour))
+	grace := read && s.changed.After(checkedAt) && s.changed.Sub(checkedAt) <= sourceMaxAge
+	return !grace || now.After(s.next(s.changed).Add(time.Hour))
 }
 
 func formatTimes(hours []int) []string {
@@ -127,9 +157,9 @@ func parseTimes(times []string) ([]int, error) {
 
 // schedule lê o agendamento do dono; changedBy vazio, ele nunca escolheu.
 func (r *Repo) schedule(ctx context.Context, q querier) (out schedule, changedBy string, err error) {
-	var times, changed string
-	err = q.QueryRowContext(ctx, `SELECT times, changed_at, changed_by FROM search_times WHERE owner_id = ?`, r.owner).
-		Scan(&times, &changed, &changedBy)
+	var times, since, changed string
+	err = q.QueryRowContext(ctx, `SELECT times, since, changed_at, changed_by FROM search_times WHERE owner_id = ?`, r.owner).
+		Scan(&times, &since, &changed, &changedBy)
 	if errors.Is(err, sql.ErrNoRows) {
 		return defaultSchedule, "", nil
 	}
@@ -139,7 +169,19 @@ func (r *Repo) schedule(ctx context.Context, q querier) (out schedule, changedBy
 	if out.hours, err = parseTimes(strings.Split(times, ",")); err != nil {
 		return out, "", err
 	}
-	out.since, err = time.Parse(time.RFC3339Nano, changed)
+	for _, v := range strings.Split(since, ",") {
+		var at time.Time
+		if v != "" {
+			if at, err = time.Parse(time.RFC3339Nano, v); err != nil {
+				return out, "", err
+			}
+		}
+		out.since = append(out.since, at)
+	}
+	if len(out.since) != len(out.hours) {
+		return out, "", fmt.Errorf("horários da busca: %d horas e %d datas", len(out.hours), len(out.since))
+	}
+	out.changed, err = time.Parse(time.RFC3339Nano, changed)
 	return out, changedBy, err
 }
 
@@ -186,9 +228,20 @@ func (r *Repo) SetSearchTimes(ctx context.Context, times []string, actor string)
 		if err != nil || slices.Equal(old.hours, hours) {
 			return err
 		}
-		_, err = q.ExecContext(ctx, `INSERT INTO search_times (owner_id, times, changed_at, changed_by) VALUES (?,?,?,?)
-			ON CONFLICT (owner_id) DO UPDATE SET times = excluded.times, changed_at = excluded.changed_at, changed_by = excluded.changed_by`,
-			r.owner, strings.Join(formatTimes(hours), ","), r.ts(), actor)
+		now := r.ts()
+		since := make([]string, len(hours))
+		for i, h := range hours {
+			switch j := slices.Index(old.hours, h); {
+			case j < 0:
+				since[i] = now
+			case !old.since[j].IsZero(): // continua valendo desde quando já valia
+				since[i] = old.since[j].Format(time.RFC3339Nano)
+			}
+		}
+		_, err = q.ExecContext(ctx, `INSERT INTO search_times (owner_id, times, since, changed_at, changed_by) VALUES (?,?,?,?,?)
+			ON CONFLICT (owner_id) DO UPDATE SET times = excluded.times, since = excluded.since,
+				changed_at = excluded.changed_at, changed_by = excluded.changed_by`,
+			r.owner, strings.Join(formatTimes(hours), ","), strings.Join(since, ","), now, actor)
 		return err
 	})
 	if err != nil {

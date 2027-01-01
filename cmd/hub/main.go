@@ -121,10 +121,8 @@ func run() error {
 	go purgeTrash(ctx, st, files, time.Duration(cfg.TrashRetentionDays)*24*time.Hour)
 	go aud.Purge(ctx, time.Duration(cfg.AuditRetentionDays)*24*time.Hour)
 	if col != nil {
-		scheduled := make(chan struct{})
-		go func() { col.Schedule(ctx, st.ForOwner(cfg.OwnerID), collectEvery); close(scheduled) }()
 		// antes de fechar o banco: a busca em andamento grava onde parou
-		defer func() { stop(); <-scheduled; col.Stop() }()
+		defer startCollector(ctx, stop, col, st.ForOwner(cfg.OwnerID))()
 	}
 	go func() {
 		<-ctx.Done()
@@ -137,6 +135,14 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// startCollector põe o agendamento para rodar e devolve o desligamento dele, que só volta depois
+// de a busca em andamento, do horário ou a pedido, gravar onde parou.
+func startCollector(ctx context.Context, cancel context.CancelFunc, col *collector.Runner, repo *store.Repo) (stop func()) {
+	scheduled := make(chan struct{})
+	go func() { col.Schedule(ctx, repo, collectEvery); close(scheduled) }()
+	return func() { cancel(); <-scheduled; col.Stop() }
 }
 
 // migrateCheck ensaia as migrações desta versão numa cópia do banco. O hub-deploy o

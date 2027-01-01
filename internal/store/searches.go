@@ -152,17 +152,17 @@ const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
 	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id AND o.outcome = 'sugerida'),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id AND p.problem = 'failed' AND p.read_ok = 0),
-	s.day, s.state, s.asked_by`
+	s.state, s.asked_by`
 
 type searchRow struct {
 	SearchItem
-	ended, day    string
+	ended         string
 	state         string
 	pages, failed int
 }
 
 func scanSearch(s rowScanner) (out searchRow, err error) {
-	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed, &out.day, &out.state, &out.AskedBy)
+	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed, &out.state, &out.AskedBy)
 	return
 }
 
@@ -198,21 +198,28 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 	return nil, nil
 }
 
-// pendingSearch é a chave da busca do horário de agora, se ela ainda tem página para ler;
+// pendingSearch é o id da busca do horário de agora, se ela ainda tem página para ler;
 // senão, vazio.
-func (r *Repo) pendingSearch(ctx context.Context) (string, error) {
+func (r *Repo) pendingSearch(ctx context.Context) (id string, err error) {
 	due, err := r.SourcesToCollect(ctx)
 	if err != nil || len(due) == 0 {
 		return "", err
 	}
-	sch, _, err := r.currentSchedule(ctx)
-	return slotKey(sch.latest(r.s.now())), err
+	err = r.read(ctx, func(q querier) error {
+		sch, _, e := r.schedule(ctx, q)
+		if e != nil {
+			return e
+		}
+		id, e = r.scheduledSearch(ctx, q, sch)
+		return e
+	})
+	return id, err
 }
 
 // judge diz se a busca está em andamento (aberta, ou a do horário de agora com página por ler)
 // ou parou no meio.
 func (r *Repo) judge(s *searchRow, pending string) {
-	s.Running = s.state == searchRunning || pending != "" && s.Kind == SearchHub && s.day == pending
+	s.Running = s.state == searchRunning || s.ID == pending
 	s.Stopped = s.state == searchStopped && !s.Running
 }
 

@@ -61,6 +61,7 @@ type Repo struct {
 	// preenchidos por ForSearch: em que busca as leituras entram
 	search   string
 	onDemand bool
+	round    string // começo da rodada do horário; vazio, leitura avulsa
 }
 
 // ForOwner devolve o Repo de um dono. Dono vazio é recusado em toda operação.

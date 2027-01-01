@@ -22,12 +22,13 @@ Construído na peça 2.6 do [[plano-da-busca]] (issue #205).
 - "Testar agora" lê fora de hora e não muda o horário do dia seguinte.
 - Empresa com a chave desligada não é lida. Religar põe a página na próxima leitura.
 - Se o servidor estava parado no horário, a leitura acontece quando ele volta, uma vez só.
-- Mudar o horário vale para os próximos: o que já tinha passado não é busca atrasada. Uma página nunca lida não espera.
+- Mudar o horário vale para os próximos: o horário acrescentado (também o tirado e posto de volta) que já tinha passado não é busca atrasada. O que já valia e continua escolhido mantém a busca, a retomada da interrompida e a nova tentativa. Uma página nunca lida não espera.
+- A busca do horário marca em cada página o instante em que a rodada começou: se ela atravessa o horário seguinte, a próxima lê todas de novo.
 
 ## A busca de cada horário
 O registro foi construído na peça 2.4 do [[plano-da-busca]] (issue #203, [[br-049-toda-busca-mostra-o-que-leu-e-o-que-saiu]]).
 
-- Cada horário é uma busca, mesmo com falhas: a leitura, a nova tentativa e o "Testar agora" feito até o horário seguinte. A busca a pedido tem registro próprio. Com o horário recém-mudado, o que for lido antes do primeiro novo entra na última busca das 25 horas anteriores.
+- Cada horário é uma busca, mesmo com falhas: a leitura, a nova tentativa e o "Testar agora" feito até o horário seguinte. A busca a pedido tem registro próprio. Com o horário recém-mudado, o que for lido entra na busca do horário mais nova aberta desde o último horário que já valia; sem nenhum horário assim, na mais nova das 25 horas anteriores.
 - Enquanto a página continua cadastrada, relê-la na mesma busca não soma de novo (removida e cadastrada outra vez, conta como outra): ela conta o maior entre o que mostra agora e o que já contava mais as vagas lidas pela primeira vez.
 - Uma falha depois de uma leitura boa mantém os números e marca a página com problema; a busca não conta como falha inteira, mesmo que a leitura boa tenha visto zero vagas.
 - Enquanto há página no prazo para ler, a busca do horário de agora está em andamento e não é julgada como "bem menos que o normal" nem como falha ([[tela-buscas]]).
@@ -50,7 +51,7 @@ Construído na peça 2.11 do [[plano-da-busca]] (issue #210, [[br-052-mesma-vaga
 - As páginas saem da leitura mais antiga para a mais nova.
 - Uma leitura pela metade (BR-051) não conta como boa: é tentada de novo uma hora depois, como uma falha.
 - Uma página que o hub nunca leu é lida na rodada seguinte, sem esperar o horário.
-- Uma verificação vale 25 horas; depois disso a página aparece como vencida. Se o horário mudou e a próxima busca cai depois disso, ela vale até uma hora depois dessa busca.
+- Uma verificação vale 25 horas; depois disso a página aparece como vencida. Se o horário mudou dentro dessas 25 horas e a primeira busca depois da troca cai além delas, ela vale até uma hora depois dessa busca. Vale só a última troca: uma troca feita depois das 25 horas não dá folga, e tira a de uma troca anterior. A página que o hub não lê vence sempre em 25 horas.
 
 ## Testes esperados
 - T1: Dada uma página lida hoje às 6h, quando o agendamento roda às 15h, então ela não é lida de novo.

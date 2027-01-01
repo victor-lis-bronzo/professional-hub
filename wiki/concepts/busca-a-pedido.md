@@ -23,8 +23,8 @@ A busca a pedido foi construída na peça 2.12 do [[plano-da-busca]] (issue #238
 - A espera de 15 minutos conta do fim da última busca, de qualquer tipo, e só vale para pedidos. A busca do horário nunca é pulada por causa dela.
 - Se o servidor reiniciar no meio, a busca fica como "Parou no meio", com o que já leu. Ela não recomeça sozinha.
 - Horários: um ou dois, em hora cheia, no fuso `America/Sao_Paulo`. Falhou, tenta de novo uma hora depois, uma vez; se essa hora for o outro horário escolhido, vale só a busca dele.
-- Mudar o horário vale para os próximos. Um horário que já passou hoje não conta como atrasado.
-- [[leitura-diaria]] continua valendo, trocando "uma vez por dia, às 6h" pelos horários escolhidos.
+- Mudar o horário vale para os próximos. Um horário acrescentado que já passou hoje não conta como atrasado. O que continua escolhido mantém a busca, a retomada e a nova tentativa.
+- [[leitura-diaria]] continua valendo, em cada horário escolhido.
 
 ## Como o hub faz
 - Há uma trava só no processo, para a busca do horário e a pedida, de todos os donos. O andamento só aparece para o dono da busca; outro dono que pede recebe `espere`, sem nada sobre ela.

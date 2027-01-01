@@ -85,7 +85,7 @@ Migração 0033. `searches` é uma busca (`kind`: `hub`, `claude` ou `varrida`; 
 
 Migração 0043 (busca a pedido, [[busca-a-pedido]]). `searches` ganha `asked_by` (`usuario` ou `agente`; vazio nas outras), `state` (`running` enquanto o hub lê, `stopped` quando parou no meio, vazio quando terminou) e `finished_at`, o fim da última leitura inteira, de onde contam os 15 minutos. A busca a pedido é do tipo `hub` com `day` vazio: não soma na do dia. Ao subir, o hub marca como `stopped` a que ficou aberta. A leitura a pedido não muda `company_sources.collected_at` nem `collect_failed`: não adia a do horário nem mexe na nova tentativa.
 
-Migração 0044 ([[br-058-usuario-escolhe-o-horario-da-busca]]). `search_times` guarda, por dono, os horários escolhidos (`times`, como `06:00,18:00`), desde quando valem (`changed_at`) e quem mudou (`changed_by`); sem linha, 6h. Tem `owner_id`. Em `searches`, `day` passa a dizer a hora, e as buscas antigas viram as das 6h.
+Migração 0044 ([[br-058-usuario-escolhe-o-horario-da-busca]]). `search_times` guarda, por dono, os horários escolhidos (`times`, como `06:00,18:00`), desde quando vale cada um (`since`, na mesma ordem; vazio, desde sempre), a última troca (`changed_at`) e quem a fez (`changed_by`); sem linha, 6h. Tem `owner_id`. Em `searches`, `day` passa a dizer a hora, e as buscas antigas viram as das 6h.
 
 Migração 0037. `search_offers` tem uma linha por vaga entregue em um pedido ao Claude, com o resultado (`sugerida`, `nao_serve` ou vazio, sem resposta), o estado devolvido e quando foi respondida; tem `owner_id`. `searches.left_count` são as vagas novas que ficaram para depois, na última chamada do pedido. Nesse tipo de busca, `ended_at` é a última chamada ([[integracoes-e-mcp]]).
 

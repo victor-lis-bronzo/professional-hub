@@ -190,7 +190,7 @@ func sourceStatus(src CompanySource, now time.Time, sch schedule) string {
 			return SourceStatusOverdue
 		}
 	}
-	if sch.expired(checkedAt, now) {
+	if sch.expired(checkedAt, now, true) { // a que o hub não lê já saiu acima
 		return SourceStatusOverdue
 	}
 	return SourceStatusUpToDate
@@ -321,7 +321,7 @@ func isSourceDue(src CompanySource, now time.Time, sch schedule) bool {
 	if src.LastCount == 0 && src.UsualCount >= 3 {
 		return true
 	}
-	return checkExpired(src.LastCheckedAt, now, sch)
+	return checkExpired(src.LastCheckedAt, now, sch, src.Platform != SourcePlatformPage)
 }
 
 // ListWatchlist lista as fontes ativas das empresas observadas do dono, ordenadas pela

@@ -104,7 +104,7 @@ updated: 2026-12-31
 - [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1 (inclui o desenho de rede do servidor)
 - [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
 - [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: active
-- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: active
+- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida em cada horário da busca (um ou dois por dia), sem prioridade · status: active
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: active
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: active
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: active

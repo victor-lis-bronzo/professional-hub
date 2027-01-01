@@ -49,7 +49,7 @@ func (r *Runner) Schedule(ctx context.Context, repo *store.Repo, every time.Dura
 // RunDue lê cada fonte no prazo, como uma busca: com outra em andamento, espera o fim dela.
 // A falha de uma fonte não impede as outras.
 func (r *Runner) RunDue(ctx context.Context, repo *store.Repo) {
-	c, due, err := r.beginDue(ctx, repo)
+	c, due, start, err := r.beginDue(ctx, repo)
 	if err != nil && ctx.Err() == nil {
 		log.Printf("coletor: abrir a busca do horário: %v", err)
 	}
@@ -59,15 +59,17 @@ func (r *Runner) RunDue(ctx context.Context, repo *store.Repo) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(r.ctx, cancel)()
-	r.readAll(ctx, repo.ForSearch(c.ID, false), c, due)
+	r.readAll(ctx, repo.ForRound(c.ID, start), c, due)
 }
 
 // beginDue espera a vez e abre a busca do horário, se há fonte no prazo; c nil, não há o que ler.
-func (r *Runner) beginDue(ctx context.Context, repo *store.Repo) (c *search, due []store.CompanySource, err error) {
+// start é o instante em que o prazo foi conferido: o começo da rodada.
+func (r *Runner) beginDue(ctx context.Context, repo *store.Repo) (c *search, due []store.CompanySource, start time.Time, err error) {
 	for {
 		// sem nada no prazo, não toma a vez: um pedido não pode ser recusado à toa
+		start = repo.Now()
 		if due, err = repo.SourcesToCollect(ctx); err != nil || len(due) == 0 {
-			return nil, nil, err
+			return nil, nil, start, err
 		}
 		r.mu.Lock()
 		busy := r.current
@@ -77,21 +79,21 @@ func (r *Runner) beginDue(ctx context.Context, repo *store.Repo) (c *search, due
 		r.mu.Unlock()
 		select {
 		case <-ctx.Done():
-			return nil, nil, ctx.Err()
+			return nil, nil, start, ctx.Err()
 		case <-r.ctx.Done():
-			return nil, nil, r.ctx.Err()
+			return nil, nil, start, r.ctx.Err()
 		case <-busy.ended:
 		}
 	}
 	defer r.mu.Unlock()
 	if err := r.ctx.Err(); err != nil {
-		return nil, nil, err
+		return nil, nil, start, err
 	}
 	id, err := repo.BeginDailySearch(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, start, err
 	}
-	return r.begin(repo.Owner(), Progress{ID: id, Pages: len(due)}), due, nil
+	return r.begin(repo.Owner(), Progress{ID: id, Pages: len(due)}), due, start, nil
 }
 
 // Check lê uma fonte agora e devolve a situação dela. A falha da plataforma não é um erro

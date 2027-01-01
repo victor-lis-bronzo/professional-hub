@@ -195,13 +195,14 @@ func (r *Repo) RecordCollectionError(ctx context.Context, sourceID, errText stri
 	})
 }
 
-// markCollected marca a leitura no agendamento da página; a busca a pedido não conta nele.
+// markCollected marca a leitura no agendamento da página; a busca a pedido não conta nele. Na
+// rodada do horário, com o começo dela (ForRound).
 func (r *Repo) markCollected(ctx context.Context, q querier, sourceID string, failed bool) error {
 	if r.onDemand {
 		return nil
 	}
 	_, err := q.ExecContext(ctx, `UPDATE company_sources SET collected_at = ?, collect_failed = ? WHERE owner_id = ? AND id = ?`,
-		r.ts(), failed, r.owner, sourceID)
+		cmp.Or(r.round, r.ts()), failed, r.owner, sourceID)
 	return err
 }
 
@@ -600,7 +601,7 @@ func (r *Repo) GetWatchlistSource(ctx context.Context, id string) (out Watchlist
 }
 
 // checkExpired diz se a última verificação passou do prazo.
-func checkExpired(last string, now time.Time, sch schedule) bool {
+func checkExpired(last string, now time.Time, sch schedule, read bool) bool {
 	checkedAt, err := time.Parse(time.RFC3339Nano, last)
-	return err != nil || sch.expired(checkedAt, now)
+	return err != nil || sch.expired(checkedAt, now, read)
 }
