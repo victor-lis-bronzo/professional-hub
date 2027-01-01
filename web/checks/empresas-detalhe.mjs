@@ -122,6 +122,8 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   await open('#/empresas/c-aurora')
   await until(`document.querySelector('.title h1')?.innerText === 'Empresa Aurora' && !!document.querySelector('.company')`)
+  // as páginas e as vagas novas chegam depois da empresa
+  await until(`document.querySelector('#fontes .addresses small')?.innerText.includes('2 novas')`)
 
   const metaLine = await run(`document.querySelector('.title > p')?.innerText ?? ''`)
   check(

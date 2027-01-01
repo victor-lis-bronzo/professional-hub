@@ -45,7 +45,8 @@ function screen(t: Tested, watched: boolean): { title: string; text: string; con
     }
   }
   const keep = t.daily
-    ? `Você pode guardar mesmo assim: o hub tenta de novo na próxima leitura.${t.reason ? ` Motivo: ${t.reason}.` : ''}`
+    // empresa com a chave desligada não é lida
+    ? `${watched ? 'Você pode guardar mesmo assim: o hub tenta de novo na próxima leitura.' : 'Você pode guardar mesmo assim. Ligue “Acompanhar esta empresa” para o hub tentar ler de novo.'}${t.reason ? ` Motivo: ${t.reason}.` : ''}`
     : watched ? 'Você pode guardar mesmo assim: o Claude abre a página quando você pedir para ele buscar vagas.'
       : 'Você pode guardar mesmo assim. Com “Acompanhar esta empresa” ligado, o Claude abre a página quando você pedir para ele buscar vagas.'
   return { title: 'O hub não consegue ler esta página', text: keep, confirm: 'Guardar' }
@@ -136,11 +137,23 @@ export function SourceDialog({ companyId, companyName, watched, replace, onClose
       return
     }
     // a nova entra antes: se a antiga não sair, nada se perde
+    const msg = replace ? await retire(replace.id) : 'Página salva.'
+    leave(() => onSaved(msg))
+  }
+
+  // Tira a página antiga. Apagar pede login recente: recusado, ela fica desativada, que se
+  // desfaz, para a troca não ficar pela metade com as duas ativas.
+  const retire = async (id: string) => {
     try {
-      if (replace) await call('DELETE', `/sources/${replace.id}`)
-      leave(() => onSaved(replace ? 'Endereço trocado.' : 'Página salva.'))
-    } catch (e) {
-      leave(() => onSaved(`A página nova foi salva, mas a antiga continua: ${(e as Error).message}`))
+      await call('DELETE', `/sources/${id}`, undefined, { askLogin: false })
+      return 'Endereço trocado.'
+    } catch {
+      try {
+        await call('PATCH', `/sources/${id}`, { active: false })
+        return 'Endereço trocado: a página antiga ficou desativada, e dá para apagá-la em “Remover”.'
+      } catch {
+        return 'A página nova foi salva, mas a antiga continua ativa: use “Remover” no menu dela.'
+      }
     }
   }
 

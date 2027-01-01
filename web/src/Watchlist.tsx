@@ -200,8 +200,11 @@ export function CompanyWatch({ companyId, inCompany }: { companyId: string; inCo
   )
 }
 
+// Quantas páginas do registro (30 buscas cada) a tela percorre atrás do começo de uma falha.
+const SEARCH_PAGES = 5
+
 // Desde quando cada página falha: anda pelo registro das buscas do hub, da mais nova para a
-// mais antiga, até a primeira em que ela não falhou.
+// mais antiga, até a primeira em que ela não falhou. Se o teto chega antes, sai sem a data.
 function useFailingSince(ids: string[]) {
   const [since, setSince] = useState<Record<string, string>>({})
   const key = ids.join()
@@ -211,14 +214,21 @@ function useFailingSince(ids: string[]) {
       let open = key.split(',').filter(Boolean)
       const found: Record<string, string> = {}
       if (!open.length) return setSince(found)
-      const { items } = await call<{ items: { id: string; kind: string; started_at: string }[] }>('GET', '/searches')
-      for (const item of items.filter((i) => i.kind === 'hub')) {
-        const search = await call<{ pages_with_problem: { source_id: string; problem: string }[] }>('GET', `/searches/${item.id}`)
-        if (!live) return
-        open = open.filter((id) => search.pages_with_problem.some((p) => p.source_id === id && p.problem === 'failed'))
-        for (const id of open) found[id] = item.started_at
-        if (!open.length) break
+      let next: string | null = null
+      for (let page = 0; page < SEARCH_PAGES && open.length && (page === 0 || next); page++) {
+        const list: { items: { id: string; kind: string; started_at: string }[]; next: string | null } =
+          await call('GET', next ? `/searches?before=${encodeURIComponent(next)}` : '/searches')
+        next = list.next
+        for (const item of list.items.filter((i) => i.kind === 'hub')) {
+          const search = await call<{ pages_with_problem: { source_id: string; problem: string }[] }>('GET', `/searches/${item.id}`)
+          if (!live) return
+          open = open.filter((id) => search.pages_with_problem.some((p) => p.source_id === id && p.problem === 'failed'))
+          for (const id of open) found[id] = item.started_at
+          if (!open.length) break
+        }
       }
+      // sobrou registro sem ler: a falha pode ser anterior à data mais antiga vista
+      if (next) for (const id of open) delete found[id]
       if (live) setSince(found)
     }
     // sem o registro, o aviso sai sem a data: melhor que afirmar uma errada

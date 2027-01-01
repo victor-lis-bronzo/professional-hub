@@ -46,7 +46,8 @@ A caixa só promete o que o hub faz ([[leitura-diaria]] lê só as três platafo
 
 - Página própria que o teste leu: no lugar de "O hub vai ler esta página todo dia", `O hub ainda não lê esta página todo dia: o Claude olha quando você pedir.` Lida pela metade, sai também "Você ainda veria vagas novas".
 - Com a chave da empresa desligada, a frase pede para ligar "Acompanhar esta empresa".
-- Endereço de uma das três plataformas que falhou no teste: guardar diz que o hub tenta de novo na próxima leitura, com o motivo.
+- Endereço de uma das três plataformas que falhou no teste: guardar diz que o hub tenta de novo na próxima leitura, com o motivo. Com a chave da empresa desligada, no lugar disso, pede para ligar "Acompanhar esta empresa".
+- Em "Trocar o endereço", a página nova entra antes. Se o hub recusar apagar a antiga (apagar pede login recente), ela é desativada e a tela avisa; se nem desativar der, a tela diz que a antiga continua ativa e que dá para usar "Remover".
 - Pela metade sem total anunciado maior: `Achei 5 vagas, mas pode haver mais` (BR-051). Sem nenhuma lida, vale "O hub não consegue ler".
 - Página sem vagas agora: `Nenhuma vaga aberta agora`, com `Voltar` e `Adicionar`.
 - Depois que a caixa muda de passo, um segundo Enter ou toque não vale por um instante, e o foco vai para o título.

@@ -208,7 +208,8 @@ kbd { font: 600 13px/1 var(--sans); padding: 4px 7px; border-radius: 5px; box-sh
 .acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .acts.end { justify-content: flex-end; }
 .menu { position: relative; }
-.menu ul { position: absolute; right: 0; top: 48px; width: max-content; max-width: calc(100vw - 32px); padding: 6px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(42 27 20 / .18); }
+/* o z-index põe a lista aberta por cima dos "⋯" das linhas de baixo */
+.menu ul { position: absolute; z-index: 6; right: 0; top: 48px; width: max-content; max-width: calc(100vw - 32px); padding: 6px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(42 27 20 / .18); }
 .menu li button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 8px; }
 .menu li button:hover { background: var(--paper); }
 .menu li button:focus-visible { outline: 2px solid var(--caramel); outline-offset: -2px; }

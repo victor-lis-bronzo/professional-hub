@@ -9,7 +9,7 @@ const source = (id, company_id, active, more = {}) => ({
   created_by: 'agente', last_checked_at: now, last_result: 'ok', last_count: 4, usual_count: 4, status: 'em_dia', created_at: now, ...more,
 })
 let reads = 0
-let sources, calls, refuse, hold, ignored, searches
+let sources, calls, refuse, hold, ignored, searches, oldLogin, endless, pages
 const reset = () => {
   sources = [
     source('aurora-um', 'c-aurora', true, { active_changed_by: 'agente' }),
@@ -17,6 +17,7 @@ const reset = () => {
     source('loja-sugerida', 'c-loja', false),
   ]
   calls = []; refuse = false; hold = null; ignored = []; searches = []
+  oldLogin = false; endless = false; pages = 0
 }
 const names = { 'c-aurora': 'Empresa Aurora', 'c-loja': 'Loja Fictícia S.A.' }
 const watched = (id) => {
@@ -35,6 +36,7 @@ const answers = {
   'https://example.com/sem-total': found('parcial', { count: 5, examples: examples.slice(0, 1), daily: false }),
   'https://example.com/vazia': found('nenhuma'),
   'https://example.com/fechada': found('nao_le', { reason: 'o site não deixou o hub abrir a página', daily: false }),
+  'https://example.com/caida': found('nao_le', { reason: 'o site demorou demais para responder' }),
   'https://example.com/repetida': { result: 'repetida', company_name: 'Loja Fictícia S.A.' },
 }
 
@@ -67,6 +69,8 @@ async function api(req, url, send) {
     const [, id, checking] = match
     calls.push(`${req.method} ${id}${checking ?? ''}${body ? ' ' + body : ''}`)
     await hold
+    // como o hub: apagar pede login de menos de 10 minutos; desativar, não
+    if (oldLogin && req.method === 'DELETE') return send(403, { error: 'entre de novo para confirmar esta ação', code: 'mfa_recente' })
     if (refuse) return send(500, { error: 'não deu para mudar a página' })
     if (req.method === 'DELETE') {
       sources = sources.filter((s) => s.id !== id)
@@ -79,7 +83,14 @@ async function api(req, url, send) {
     const companies = Object.keys(names).map(watched)
     return send(200, { companies, totals: { watched_companies: 2, sources: sources.filter((s) => s.active).length, problems: 0, without_source: companies.filter((c) => c.status === 'sem_fonte').length } })
   }
-  if (url.pathname === '/api/searches') return send(200, { items: searches.map(({ id, started_at }) => ({ id, kind: 'hub', started_at })), next: null })
+  if (url.pathname === '/api/searches') {
+    // páginas de duas buscas, da mais nova para a mais antiga, com `next` como no hub
+    pages++
+    const from = searches.findIndex((s) => s.id === url.searchParams.get('before')) + 1
+    const items = searches.slice(from, from + 2).map(({ id, started_at }) => ({ id, kind: 'hub', started_at }))
+    if (endless) return send(200, { items: [{ id: 'b3', kind: 'hub', started_at: searches[0].started_at }], next: 'b3' })
+    return send(200, { items, next: from + 2 < searches.length ? items.at(-1).id : null })
+  }
   const search = url.pathname.match(/^\/api\/searches\/([\w-]+)$/)?.[1]
   if (search) return send(200, searches.find((s) => s.id === search))
   const summary = (id) => ({ id, name: names[id], watched: !ignored.includes(id), ratings: {}, job_count: 0, application_count: 0, created_at: now, updated_at: now })
@@ -168,7 +179,8 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     reset()
     const failed = [{ source_id: 'aurora-um', problem: 'failed' }]
     searches = [
-      { id: 'b3', started_at: `${year}-12-30T09:00:00Z`, pages_with_problem: failed },
+      { id: 'b4', started_at: `${year}-12-30T09:00:00Z`, pages_with_problem: failed },
+      { id: 'b3', started_at: `${year}-12-29T09:00:00Z`, pages_with_problem: failed },
       { id: 'b2', started_at: `${year}-12-28T09:00:00Z`, pages_with_problem: failed },
       { id: 'b1', started_at: `${year}-12-27T09:00:00Z`, pages_with_problem: [] },
     ]
@@ -184,6 +196,30 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await enter()
     await until(`!document.querySelector('.problem')`)
     check(calls.join() === 'POST aurora-um/check' && await run(`document.activeElement === document.querySelector('#fontes h2')`), `${size}: "Tentar agora" lê a página, o aviso some e o foco não se perde`, calls.join())
+
+    // falha em mais buscas do que a tela percorre: sem data, melhor que uma errada
+    const broke = sources.map((s) => (s.id === 'aurora-um' ? { ...s, status: 'com_erro', last_result: 'erro' } : s))
+    sources = broke
+    endless = true; pages = 0
+    await open('#/empresas/c-aurora')
+    await until(`!!document.querySelector('.problem')`)
+    for (let i = 0; i < 100 && pages < 5; i++) await sleep(20)
+    await sleep(300)
+    check(pages === 5 && !(await notice()).includes('desde') && !(await text('aurora-um')).includes('Desde'), `${size}: registro maior que o percorrido: o aviso sai sem a data`, pages + await notice())
+
+    // o menu aberto fica por cima dos "⋯" das linhas de baixo
+    reset()
+    await open('#/empresas/c-aurora')
+    await until(`!!${line('aurora-dois')}`)
+    await menu('aurora-um')
+    const covered = await run(`(() => {
+      ${line('aurora-um')}.querySelector('.menu ul').scrollIntoView({ block: 'center' })
+      return [...${line('aurora-um')}.querySelectorAll('.menu li button')].filter((b) => {
+        const r = b.getBoundingClientRect()
+        return [0.1, 0.5, 0.9].some((x) => document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)?.closest('button') !== b)
+      }).map((b) => b.innerText)
+    })()`)
+    check(covered.length === 0, `${size}: o toque em cada item do menu aberto é dele`, covered.join())
 
     // sem nenhuma página e sem acompanhar
     reset()
@@ -320,6 +356,48 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await tap('Adicionar')
     await until(`!${box} && !${line('aurora-um')} && !!${line('example.com/ok')}`)
     check(calls.join() === 'TEST https://example.com/ok,ADD c-aurora https://example.com/ok,DELETE aurora-um' && await run(`document.activeElement?.id === 'pagina-adicionar'`), `${size}: trocado o endereço, a nova entra antes e a antiga sai`, calls.join())
+
+    // trocar com o login antigo: o hub recusa apagar, e a antiga fica desativada
+    const toast = () => run(`document.querySelector('.toast').innerText`)
+    const swap = async () => {
+      calls = []
+      await open('#/empresas/c-aurora')
+      await until(`!!${line('aurora-um')}`)
+      await press('aurora-um', 'Trocar o endereço')
+      await until(`!!${box}`)
+      await test('https://example.com/ok', 'Achei 12 vagas')
+      await tap('Adicionar')
+      await until(`!!document.querySelector('.toast').innerText`)
+    }
+    reset()
+    oldLogin = true
+    await swap()
+    await until(`${line('aurora-um')}.innerText.includes('Página desativada')`)
+    check(calls.join() === 'TEST https://example.com/ok,ADD c-aurora https://example.com/ok,DELETE aurora-um,PATCH aurora-um {"active":false}' &&
+      (await toast()) === 'Endereço trocado: a página antiga ficou desativada, e dá para apagá-la em “Remover”.' && await run(`!${box}`),
+    `${size}: com o login antigo a troca não fica pela metade: a antiga é desativada`, calls.join() + await toast())
+
+    // e se nem desativar der
+    reset()
+    oldLogin = true; refuse = true
+    await swap()
+    check((await toast()) === 'A página nova foi salva, mas a antiga continua ativa: use “Remover” no menu dela.' && (await text('aurora-um')).includes('Lida hoje') && await run(`!${box}`),
+      `${size}: se nem desativar der, a tela diz que a antiga continua e como resolver`, await toast())
+
+    // endereço que falhou no teste: só promete nova leitura de empresa acompanhada
+    reset()
+    await open('#/empresas/c-aurora')
+    await until(`!!${line('aurora-um')}`)
+    await start()
+    await test('https://example.com/caida', 'O hub não consegue ler esta página')
+    check((await said()).includes('Você pode guardar mesmo assim: o hub tenta de novo na próxima leitura. Motivo: o site demorou demais para responder.'), `${size}: acompanhada, o hub tenta de novo`, await said())
+    ignored = ['c-aurora']
+    await open('#/empresas/c-aurora')
+    await until(`${sentenceText} === 'O hub não procura vagas nela'`)
+    await start()
+    await test('https://example.com/caida', 'O hub não consegue ler esta página')
+    const off = await said()
+    check(off.includes('Você pode guardar mesmo assim. Ligue “Acompanhar esta empresa” para o hub tentar ler de novo. Motivo: o site demorou demais para responder.') && !off.includes('próxima leitura'), `${size}: sem acompanhar, a caixa pede para ligar a chave antes de prometer nova leitura`, off)
 
     // sem acompanhar, ninguém lê: a caixa diz para ligar a chave
     ignored = ['c-aurora']

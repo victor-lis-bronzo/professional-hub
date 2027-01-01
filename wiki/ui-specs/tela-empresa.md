@@ -40,7 +40,7 @@ Como ficou (o que o desenho não dizia ou o hub não tem como mostrar):
 
 - A linha de um link da pesquisa mostra o endereço: o hub não guarda a data em que o link entrou.
 - Uma página ativada ou desativada diz quem mudou, como antes ("Ativada pelo Claude"). A desativada troca "Testar agora" por "Ativar"; a que o hub não lê não oferece "Testar agora".
-- "desde" no aviso vem do registro das buscas do hub. Sem registro da falha, o aviso sai sem a data.
+- "desde" no aviso vem do registro das buscas do hub. Sem registro da falha, ou se ela for mais antiga que as 150 buscas mais recentes que a tela percorre, o aviso sai sem a data.
 - Uma página que o hub ainda não leu diz "A primeira leitura sai em alguns minutos" (ver [[leitura-diaria]]).
 - Com a chave desligada, a frase é "O hub não procura vagas nela" e a página aparece como "Pausada".
 
