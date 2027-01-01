@@ -1,7 +1,7 @@
 ---
 title: "'Busca vagas para mim' em poucas chamadas curtas"
 type: task
-status: in_progress
+status: completed
 vertical: "integracoes"
 priority: high
 github_issue: 220
@@ -20,10 +20,10 @@ Peça 4.2 de [[plano-da-busca]], issue #220. A issue tem o passo a passo e o con
 Especificação: [[req-011-receber-as-melhores-vagas-novas]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Um teste mede a resposta com 10 vagas: no máximo 30.000 caracteres.
-- [ ] O texto do anúncio é tratado como dado: uma ordem escrita nele não muda nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Um teste mede a resposta com 10 vagas: no máximo 30.000 caracteres.
+- [x] O texto do anúncio é tratado como dado: uma ordem escrita nele não muda nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
