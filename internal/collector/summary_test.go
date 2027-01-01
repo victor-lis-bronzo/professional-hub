@@ -43,6 +43,26 @@ func TestSummarize(t *testing.T) {
 		}
 	})
 
+	t.Run("linha com dois-pontos que é item ou introduz requisito não encerra a parte", func(t *testing.T) {
+		for _, c := range []struct {
+			name, text string
+			asks       []string
+		}{
+			{"sem marcador", "Requisitos\nInglês\nExperiência com:\nGo\nSQL\nTestes", []string{"Inglês", "Experiência com:", "Go", "SQL", "Testes"}},
+			{"com marcador", "Requisitos\n- Inglês\n- Experiência com:\n- Go\n- SQL", []string{"Inglês", "Experiência com:", "Go", "SQL"}},
+			{"item com marcador sem palavra de requisito", "Requisitos\n- Inglês\n- Saber usar:\n- Git", []string{"Inglês", "Saber usar:", "Git"}},
+			{"primeiro da parte", "Requisitos\nDomínio de:\nGo", []string{"Domínio de:", "Go"}},
+			{"em inglês", "Requirements\nStrong knowledge of:\nGo", []string{"Strong knowledge of:", "Go"}},
+			{"o desejável continua de fora", "Requisitos\nGo\nConhecimentos desejáveis:\nRust", []string{"Go"}},
+			{"título markdown encerra", "Requisitos\nGo\n## Como contratamos:\nDuas conversas", []string{"Go"}},
+		} {
+			s := summarize(Posting{Text: c.text})
+			if !slices.Equal(s.Asks, c.asks) || !s.Split || s.Shortened {
+				t.Errorf("%s: asks = %q, split = %v, shortened = %v", c.name, s.Asks, s.Split, s.Shortened)
+			}
+		}
+	})
+
 	t.Run("no máximo 8 itens por parte", func(t *testing.T) {
 		var lines []string
 		for i := range 10 {

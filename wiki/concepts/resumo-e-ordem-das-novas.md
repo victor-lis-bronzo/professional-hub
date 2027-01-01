@@ -35,7 +35,7 @@ No servidor desde a peça 2.8 do [[plano-da-busca]]. A tela que mostra o resumo 
 ## Como está no hub
 Cada vaga coletada leva `summary` (`facts`, `asks`, `offers`, `missing`, `split`, `shortened`), guardado quando ela é lida. A vaga lida antes disso ganha o resumo na hora de mostrar. Cada vaga nova leva ainda `order` (`position`, `reason`) em `GET /collected` e em `consultar_coletadas`, na mesma ordem; a resposta de uma vaga só não traz `order`.
 
-- **Partes:** valem as frases sob um título conhecido ("Requisitos", "Benefícios", "What we offer" e parecidos), em português ou inglês. Outro título encerra a parte. "Diferenciais" e responsabilidades ficam de fora. Uma linha com mais de 400 caracteres é partida em frases, e a frase que ainda passa disso é cortada com "…".
+- **Partes:** valem as frases sob um título conhecido ("Requisitos", "Benefícios", "What we offer" e parecidos), em português ou inglês. Outro título encerra a parte; uma linha de até 60 caracteres terminada em ":" também conta como título, salvo se for item com marcador ou apresentar um requisito ("Experiência com:", "Domínio de:"), que fica na parte com os itens seguintes. "Diferenciais" e responsabilidades ficam de fora. Uma linha com mais de 400 caracteres é partida em frases, e a frase que ainda passa disso é cortada com "…".
 - **Texto inteiro:** com `split` falso, o resumo não repete o anúncio: o texto inteiro é o `description` da vaga.
 - **Não informa:** `missing` usa `modalidade`, `contrato`, `nivel`, `jornada`, `salario`, `lugar` e `data`. Como na ficha, inclui o fato que o anúncio diz de duas formas diferentes.
 - **Tecnologias do Perfil:** as da lista fixa da ficha citadas em qualquer item do Perfil, menos os das regras de publicação.

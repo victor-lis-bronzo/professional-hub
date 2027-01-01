@@ -108,6 +108,13 @@ var (
 		`what you (?:ll |will )?(?:do|be doing)|(?:como e o )?processo seletivo|como e o processo|etapas(?: do processo)?|` +
 		`informacoes adicionais|additional information|descricao(?: da vaga)?)$`)
 	bullet = regexp.MustCompile(`^(?:(?:[-*•·▪◦‣–—]|\d{1,2}[.)])\s+|#+\s*)`)
+	// marcador de item de lista; "#" é título, não item
+	listItem = regexp.MustCompile(`^(?:[-*•·▪◦‣–—]|\d{1,2}[.)])\s+`)
+	// palavras que apresentam um requisito ("Experiência com:") e as que o dizem desejável,
+	// comparadas como os títulos
+	requirementWord = regexp.MustCompile(`\b(?:experiencia|conhecimentos?|dominio|vivencia|familiaridade|proficiencia|nocoes|` +
+		`experience|knowledge|familiarity|proficiency)\b`)
+	optionalWord = regexp.MustCompile(`\b(?:desejave(?:l|is)|diferencia(?:l|is)|nice to have|preferred|plus)\b`)
 	// o fim de uma frase, para partir uma linha longa
 	sentenceEnd = regexp.MustCompile(`[.!?;]\s+`)
 )
@@ -124,6 +131,12 @@ func titled(line string) (kind *regexp.Regexp) {
 		}
 	}
 	return nil
+}
+
+// introduces diz se a linha terminada em ":" apresenta requisitos, e não outra parte.
+func introduces(line string) bool {
+	key := tokenize(line).key
+	return requirementWord.MatchString(key) && !optionalWord.MatchString(key)
 }
 
 // parts separa as frases do anúncio que estão sob um título de pedido ou de oferta.
@@ -158,7 +171,9 @@ func parts(text string) (asks, offers []string) {
 		}
 	}
 	for line := range strings.SplitSeq(text, "\n") {
-		line = strings.Trim(bullet.ReplaceAllString(strings.TrimSpace(line), ""), "* ")
+		line = strings.TrimSpace(line)
+		item := listItem.MatchString(line)
+		line = strings.Trim(bullet.ReplaceAllString(line, ""), "* ")
 		if kind := titled(line); kind != nil {
 			section(kind)
 			continue
@@ -171,8 +186,9 @@ func parts(text string) (asks, offers []string) {
 				continue
 			}
 		}
-		// um título que o hub não conhece também encerra a parte
-		if strings.HasSuffix(line, ":") && utf8.RuneCountInString(line) <= 60 {
+		// um título que o hub não conhece também encerra a parte; um item de lista ou a
+		// apresentação de um requisito, não (o texto de <li> chega sem o marcador)
+		if strings.HasSuffix(line, ":") && utf8.RuneCountInString(line) <= 60 && !item && !introduces(line) {
 			at = nil
 			continue
 		}
