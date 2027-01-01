@@ -21,6 +21,11 @@ func TestSitesQueProibemAgentesNaoSaoAbertos(t *testing.T) {
 	for _, address := range []string{
 		"https://www.jobs.lever.co/oficina-exemplo", "https://WWW.Jobs.Lever.CO/oficina-exemplo", "https://carreiras.jobs.lever.co/oficina-exemplo",
 		"https://jobs.lever.co./oficina-exemplo", "https://jobs.lever.co", "https://inhire.app/exemplo", "https://www.inhire.app/exemplo", "https://Exemplo.InHire.App/vagas",
+		"https://jobs.eu.lever.co", "https://www.jobs.eu.lever.co/oficina-exemplo",
+		// o ponto e as letras que a rede do Go converte antes de conectar
+		"https://jobs.lever。co/oficina-exemplo", "https://jobs．lever．co/oficina-exemplo", "https://jobs｡lever｡co/oficina-exemplo",
+		"https://ｊｏｂｓ.ｌｅｖｅｒ.co/oficina-exemplo", "https://jobs.le\u00adver.co/oficina-exemplo",
+		"https://jobs.lever.co。/oficina-exemplo", "https://www.inhire.app./exemplo",
 	} {
 		got, err := run.Test(context.Background(), address)
 		if err != nil || got.Result != ResultUnreadable || !strings.Contains(got.Reason, "robots.txt") {

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
@@ -156,9 +155,16 @@ func (r *Repo) RecordSweepFailure(ctx context.Context, sourceID, reason string) 
 	})
 }
 
-// citedCompany confere o pedido de adicionar a empresa que o usuário citou e devolve os
-// cadastros do dono. A página que já é de uma empresa com outro nome é recusada.
-func (r *Repo) citedCompany(ctx context.Context, q querier, name, page string) ([]*knownCompany, error) {
+// pending diz se k ainda espera o usuário: sugerida, ou recusada e não acompanhada.
+func (k *knownCompany) pending() bool {
+	return k.suggestion == suggestionOpen || k.refusedAt != "" && !k.watched
+}
+
+// citedCompany confere o pedido de adicionar a empresa que o usuário citou e escolhe de quem
+// se fala; nil é empresa nova. A página que já é de uma empresa com outro nome é recusada.
+// Entre as de mesmo nome vale a dona da página enviada e, depois, a única que espera o
+// usuário; sem página para decidir, o pedido é recusado.
+func (r *Repo) citedCompany(ctx context.Context, q querier, name, page string) (*knownCompany, error) {
 	key := norm.NameKey(name)
 	if key == "" {
 		return nil, invalid("nome da empresa vazio")
@@ -170,41 +176,67 @@ func (r *Repo) citedCompany(ctx context.Context, q querier, name, page string) (
 		}
 	}
 	known, err := r.knownCompanies(ctx, q)
-	if err != nil || page == "" {
-		return known, err
+	if err != nil {
+		return nil, err
 	}
+	var named, owners []*knownCompany
+	var other string
 	id := identify("", "", page)
-	named := func(k *knownCompany) bool { return k.nameKey == key }
-	other := slices.IndexFunc(known, func(k *knownCompany) bool { return !named(k) && k.same(id) })
-	if other >= 0 && !slices.ContainsFunc(known, func(k *knownCompany) bool { return named(k) && k.same(id) }) {
-		return nil, fmt.Errorf("%w: esta página já está na %s; nada foi alterado", ErrTransition, known[other].name)
+	for _, k := range known {
+		switch owns := page != "" && k.same(id); {
+		case k.nameKey == key:
+			named = append(named, k)
+			if owns {
+				owners = append(owners, k)
+			}
+		case owns && other == "":
+			other = k.name
+		}
 	}
-	return known, nil
+	switch {
+	case len(owners) > 0:
+		named = owners
+	case other != "":
+		return nil, fmt.Errorf("%w: esta página já está na %s; nada foi alterado", ErrTransition, other)
+	}
+	if len(named) == 0 {
+		return nil, nil
+	}
+	var waiting []*knownCompany
+	for _, k := range named {
+		if k.pending() {
+			waiting = append(waiting, k)
+		}
+	}
+	switch {
+	case len(waiting) == 1:
+		return waiting[0], nil
+	case len(named) > 1 && page == "":
+		return nil, invalid("há mais de uma empresa chamada %s: envie pagina_de_vagas para dizer qual é", named[0].name)
+	}
+	return named[0], nil
 }
 
 // CitedCompanyPage recusa, antes de abrir qualquer endereço, o pedido que não pode ser
-// atendido, e devolve a página a testar: a enviada ou, sem ela, a da sugestão da empresa.
+// atendido, e devolve a página a testar: a enviada ou, sem ela, a da sugestão da empresa, se
+// o usuário não a removeu.
 func (r *Repo) CitedCompanyPage(ctx context.Context, name, page string) (out string, err error) {
 	name, out = norm.Text(name), strings.TrimSpace(page)
 	err = r.read(ctx, func(q querier) error {
-		known, e := r.citedCompany(ctx, q, name, out)
-		if e != nil || out != "" {
+		k, e := r.citedCompany(ctx, q, name, out)
+		if e != nil || out != "" || k == nil || !k.pending() {
 			return e
 		}
-		for _, k := range known {
-			if k.nameKey != norm.NameKey(name) {
-				continue
-			}
-			s, e := r.suggestionRow(ctx, q, k.id)
-			if e != nil {
-				return e
-			}
-			if s.state == suggestionOpen || s.refusedAt != "" && !k.watched {
-				out = s.page
-				return nil
-			}
+		s, e := r.suggestionRow(ctx, q, k.id)
+		if e != nil {
+			return e
 		}
-		return nil
+		src, e := r.sourceByURL(ctx, q, k.id, s.page)
+		if errors.Is(e, ErrNotFound) {
+			return nil
+		}
+		out = src.URL
+		return e
 	})
 	return
 }
@@ -214,11 +246,16 @@ func (r *Repo) CitedCompanyPage(ctx context.Context, name, page string) (out str
 func (r *Repo) AddCitedCompany(ctx context.Context, name, page string) (c Company, warns []Warning, err error) {
 	name, page = norm.Text(name), strings.TrimSpace(page)
 	err = r.tx(ctx, func(q querier) error {
-		if _, e := r.citedCompany(ctx, q, name, page); e != nil {
+		k, e := r.citedCompany(ctx, q, name, page)
+		if e != nil {
 			return e
 		}
-		var e error
-		if c, _, warns, e = r.ensureCompany(ctx, q, name, "", ""); e != nil {
+		if k != nil {
+			c, e = r.getCompany(ctx, q, k.id)
+		} else {
+			c, _, warns, e = r.ensureCompany(ctx, q, name, "", "")
+		}
+		if e != nil {
 			return e
 		}
 		if page == "" {

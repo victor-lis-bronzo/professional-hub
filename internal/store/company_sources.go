@@ -10,6 +10,9 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+	"unicode"
+
+	unorm "golang.org/x/text/unicode/norm"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
@@ -166,10 +169,22 @@ var robotsForbidden = []string{"jobs.lever.co", "jobs.eu.lever.co", "inhire.app"
 
 // RobotsForbidden diz se o host é de um desses sites.
 func RobotsForbidden(host string) bool {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	host = strings.TrimSuffix(dialedHost(host), ".")
 	return slices.ContainsFunc(robotsForbidden, func(site string) bool {
 		return host == site || strings.HasSuffix(host, "."+site)
 	})
+}
+
+// dialedHost escreve o host como a rede do Go o conecta (IDNA): letras e pontos de largura
+// total e o ponto ideográfico viram os comuns, e os caracteres invisíveis somem.
+func dialedHost(host string) string {
+	host = strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point) {
+			return -1
+		}
+		return r
+	}, host)
+	return strings.ToLower(strings.ReplaceAll(unorm.NFKC.String(host), "。", "."))
 }
 
 // SourceStatus calcula a situação de uma fonte no instante now.

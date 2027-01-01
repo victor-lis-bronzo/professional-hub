@@ -664,3 +664,81 @@ func TestPaginasParaVarrerRespeitaRobots(t *testing.T) {
 		t.Errorf("entregues = %v", urls)
 	}
 }
+
+// Empresas de mesmo nome se separam pelo site: quem é citada se escolhe uma vez só, para o
+// teste e para a acompanhada.
+func TestAdicionarEmpresaHomonimas(t *testing.T) {
+	const page = "https://boards.greenhouse.io/exemplo-b"
+	for _, c := range []struct {
+		name      string
+		suggested bool // a do site B está sugerida, com a página
+		send      string
+		ambiguous bool
+	}{
+		{"sem página, vale a sugerida cuja página foi testada", true, "", false},
+		{"com a página, vale a dona dela", true, page, false},
+		{"sem página e sem sugestão, pede a página", false, "", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var opened []string
+			e := setupWith(t, sweepReader(&opened))
+			r := e.st.ForOwner("dono-1")
+			a, _, _, err := r.CreateCompany(ctx, "Empresa Exemplo", "https://a.example")
+			b, _, _, err2 := r.CreateCompany(ctx, "Empresa Exemplo", "https://b.example")
+			if err != nil || err2 != nil || a.ID == b.ID {
+				t.Fatal(a, b, err, err2)
+			}
+			if c.suggested {
+				args := suggestionArgs("Empresa Exemplo")
+				args["site"], args["pagina_de_vagas"] = "https://b.example", page
+				if item := suggestItems(e, t, args)[0].(map[string]any); item["company_id"] != b.ID {
+					t.Fatalf("sugerida = %v", item)
+				}
+			}
+			args := map[string]any{"nome": "Empresa Exemplo"}
+			if c.send != "" {
+				args["pagina_de_vagas"] = c.send
+			}
+			out, msg := e.call(t, "adicionar_empresa", args)
+			gotA, err := r.GetCompany(ctx, a.ID)
+			gotB, err2 := r.GetCompany(ctx, b.ID)
+			listA, err3 := r.ListCompanySources(ctx, a.ID)
+			listB, err4 := r.ListCompanySources(ctx, b.ID)
+			if err != nil || err2 != nil || err3 != nil || err4 != nil || gotA.Watched || len(listA) != 0 {
+				t.Fatalf("a do site A não muda: %+v %v", gotA, listA)
+			}
+			if c.ambiguous {
+				if !strings.Contains(msg, "pagina_de_vagas") || gotB.Watched || len(opened) != 0 {
+					t.Errorf("ambígua = %v %q %v", out, msg, opened)
+				}
+				return
+			}
+			if msg != "" || out["company_id"] != b.ID || str(out, "teste", "result") != "ok" || len(opened) != 1 ||
+				!gotB.Watched || gotB.Suggestion != "" || len(listB) != 1 || !listB[0].Active {
+				t.Errorf("a do site B = %v %q %+v %+v %v", out, msg, gotB, listB, opened)
+			}
+		})
+	}
+}
+
+// A página que o usuário removeu não é testada nem prometida.
+func TestAdicionarEmpresaComPaginaDaSugestaoRemovida(t *testing.T) {
+	var opened []string
+	e := setupWith(t, sweepReader(&opened))
+	r := e.st.ForOwner("dono-1")
+	args := suggestionArgs("Oficina Exemplo")
+	args["pagina_de_vagas"] = "https://boards.greenhouse.io/oficina"
+	id := str(suggestItems(e, t, args)[0].(map[string]any), "company_id")
+	list, err := r.ListCompanySources(ctx, id)
+	if err != nil || len(list) != 1 {
+		t.Fatal(list, err)
+	}
+	if err := r.DeleteCompanySource(ctx, list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	out := e.mustCall(t, "adicionar_empresa", map[string]any{"nome": "Oficina Exemplo"})
+	c, err := r.GetCompany(ctx, id)
+	if str(out, "teste", "result") != "sem_pagina" || len(opened) != 0 || err != nil || !c.Watched {
+		t.Errorf("sem a página = %v %v %+v %v", out, opened, c, err)
+	}
+}
