@@ -133,7 +133,8 @@ async function api(req, url, send) {
     return send(200, jobModelo)
   }
   if (url.pathname === '/api/jobs/v-aurora') {
-    return send(200, { job: jobAurora, entry: entryAurora, company: companyAurora, events: [] })
+    const facts = { work_mode: { value: 'remoto' }, contract: { value: 'clt' }, level: { value: 'junior' } }
+    return send(200, { job: jobAurora, entry: entryAurora, company: companyAurora, events: [], facts })
   }
   if (url.pathname === '/api/jobs/v-modelo') {
     return send(200, { job: jobModelo, company: companyModelo, events: [] })
@@ -151,25 +152,33 @@ await withPage(api, async ({ run, until, button, open, check }) => {
   await until(`!!document.querySelector('.company') && document.querySelector('.title h1')?.innerText === 'Desenvolvedora React Júnior' && document.querySelectorAll('.queue .row').length === 2`)
 
   const groupTitles = await run(`[...document.querySelectorAll('.group h2')].map((h) => h.innerText)`)
-  check(groupTitles[0] === 'Primeiro, 2' && !groupTitles.some((g) => g.includes('alvo')), 'fila não separa empresas-alvo', JSON.stringify(groupTitles))
+  check(groupTitles[0] === 'Grande, 2' && !groupTitles.some((g) => g.includes('alvo')), 'fila não separa empresas-alvo', JSON.stringify(groupTitles))
 
   const rowChecks = await run(`[...document.querySelectorAll('.row')].map((r) => ({ me: r.querySelector('.me')?.innerText ?? '', need: r.querySelector('.need')?.innerText ?? '' }))`)
   check(rowChecks[0].me.includes('Você já tentou aqui 2 vezes') && !rowChecks[0].need, 'tentativas anteriores aparecem em cor secundária (.me)', JSON.stringify(rowChecks[0]))
   check(rowChecks[1].me.includes('Exceção nesta vaga: horário 8') && !rowChecks[1].need, 'exceção na vaga aparece em cor secundária (.me)', JSON.stringify(rowChecks[1]))
 
   const headerLine = await run(`document.querySelector('.title > p')?.innerText ?? ''`)
-  check(headerLine.includes('Empresa Aurora') && headerLine.includes('remoto') && headerLine.includes('CLT') && headerLine.includes('júnior'), 'cabeçalho mostra empresa, modalidade, contrato e nível', headerLine)
+  const factsText = await run(`document.querySelector('.facts2')?.innerText ?? ''`)
+  check(headerLine.startsWith('Empresa Aurora. Chegou') && ['Modalidade', 'Contrato', 'Nível', 'CLT'].every((x) => factsText.includes(x)), 'cabeçalho mostra a empresa e quando chegou; "A vaga", modalidade, contrato e nível', headerLine + ' | ' + factsText)
 
   const noteText = await run(`document.querySelector('.note')?.innerText ?? ''`)
   check(noteText.includes('Você já tentou aqui 2 vezes') && noteText.includes('12/08') && noteText.includes('03/11'), 'aviso de tentativas anteriores aparece acima do cartão da empresa', noteText)
 
   const links = await run(`[...document.querySelectorAll('.links-row > *')].map((el) => el.innerText.trim())`)
-  check(['Abrir empresa', 'Por que entrou?', 'Nota só para esta vaga'].every((x) => links.includes(x)), 'cartão da empresa tem Abrir empresa, Por que entrou? e Nota só para esta vaga', JSON.stringify(links))
+  check(['Abrir a empresa', 'Ver de onde vieram as notas'].every((x) => links.includes(x)), 'bloco "A empresa" tem os links para a empresa e a origem das notas', JSON.stringify(links))
+  const menu = async (item) => {
+    await run(`document.querySelector('.dhead .menu > button').click()`)
+    await until(`!!document.querySelector('.menu button')`)
+    await run(`[...document.querySelectorAll('.menu button')].find((b) => b.innerText.trim() === '${item}').click()`)
+  }
+  await run(`${button('Ver de onde vieram as notas')}.click()`)
+  await until(`document.querySelector('.company').innerText.includes('Geral · 14/12')`)
 
   const cardAurora = await run(`document.querySelector('.company').innerText`)
   check(cardAurora.includes('Geral · 14/12') && cardAurora.includes('Corrigida por você · 02/12') && cardAurora.includes('Setor de TI · 14/12'), 'cartão exibe escopo, origem e data das notas da empresa', cardAurora)
 
-  await run(`${button('Por que entrou?')}.click()`)
+  await menu('Por que entrou?')
   await until(`!!document.querySelector('.why-in')`)
   const whyText = await run(`document.querySelector('.why-in').innerText`)
   check(whyText.includes('Horário 7, benefícios 8 e reputação 6. Mínimo 5 em cada ponto.'), 'Por que entrou? continua mostrando os valores do dia de entrada', whyText)

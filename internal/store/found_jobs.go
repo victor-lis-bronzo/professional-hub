@@ -129,24 +129,117 @@ func (r *Repo) queryFound(ctx context.Context, cols, where string, args ...any) 
 	return
 }
 
-// KeepBlocked marca a vaga guardada como dispensada (mantida barrada pelo usuário).
-func (r *Repo) KeepBlocked(ctx context.Context, id string) (out FoundJob, err error) {
+// ReviewItem é uma vaga barrada com o encaixe de hoje, pelas notas da empresa.
+type ReviewItem struct {
+	FoundJob
+	Fit Fit `json:"fit"`
+}
+
+// ListReviewItems separa as vagas abaixo do mínimo que esperam o usuário das que ele
+// descartou dali. A dispensada em Novas não tem nota de compatibilidade e não entra.
+func (r *Repo) ListReviewItems(ctx context.Context) (waiting, discarded []ReviewItem, err error) {
+	found, err := r.queryFound(ctx, foundJobCols, `(f.state = ? OR (f.state = ? AND f.compat_score IS NOT NULL))`, FoundReview, FoundDismissed)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = r.read(ctx, func(q querier) error {
+		ru, e := r.loadRules(ctx, q)
+		if e != nil {
+			return e
+		}
+		companies := make([]string, len(found))
+		for i, f := range found {
+			companies[i] = f.CompanyID
+		}
+		ratings, e := r.currentRatings(ctx, q, companies...)
+		if e != nil {
+			return e
+		}
+		for _, f := range found {
+			item := ReviewItem{f, ru.fit(Job{CompanyID: f.CompanyID}, ratings[f.CompanyID])}
+			if f.State == FoundReview {
+				waiting = append(waiting, item)
+			} else {
+				discarded = append(discarded, item)
+			}
+		}
+		return nil
+	})
+	return
+}
+
+// DiscardBlocked descarta uma vaga abaixo do mínimo; ela fica em Descartadas e pode voltar.
+func (r *Repo) DiscardBlocked(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveBlocked(ctx, id, FoundReview, FoundDismissed)
+}
+
+// RestoreBlocked devolve ao grupo abaixo do mínimo a vaga descartada dali, nunca à fila (BR-038).
+func (r *Repo) RestoreBlocked(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveBlocked(ctx, id, FoundDismissed, FoundReview)
+}
+
+func (r *Repo) moveBlocked(ctx context.Context, id, from, to string) (out FoundJob, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		cur, e := r.getFoundJob(ctx, q, id)
 		if e != nil {
 			return e
 		}
-		if cur.State != FoundReview {
-			return fmt.Errorf("%w: vaga guardada %s está %q e não pode ser dispensada", ErrTransition, id, cur.State)
+		if cur.State != from || cur.CompatScore == nil && from == FoundDismissed {
+			return fmt.Errorf("%w: a vaga guardada %s está %q", ErrTransition, id, cur.State)
 		}
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
-			FoundDismissed, r.ts(), r.owner, id); e != nil {
+			to, r.ts(), r.owner, id); e != nil {
 			return e
 		}
 		out, e = r.getFoundJob(ctx, q, id)
 		return e
 	})
 	return
+}
+
+// ReleaseJob libera uma vaga da fila cuja empresa passou a ficar abaixo do mínimo: os pontos
+// que barram viram exceção dela com o motivo do usuário. Só o usuário chama: não há ferramenta MCP.
+func (r *Repo) ReleaseJob(ctx context.Context, id, reason string) (j Job, err error) {
+	reason = norm.Text(reason)
+	if norm.IsEmpty(reason) {
+		return Job{}, invalid("informe o motivo para liberar a vaga")
+	}
+	err = r.tx(ctx, func(q querier) error {
+		cur, e := r.getJob(ctx, q, id)
+		if e != nil {
+			return e
+		}
+		if e = r.withFit(ctx, q, &cur); e != nil {
+			return e
+		}
+		if cur.Status != JobToReview || cur.Fit.Group != GroupBelow {
+			return fmt.Errorf("%w: a vaga %s não está abaixo do mínimo esperando decisão", ErrTransition, id)
+		}
+		if e = r.release(ctx, q, id, reason, cur.Fit.Points); e != nil {
+			return e
+		}
+		if j, e = r.getJob(ctx, q, id); e != nil {
+			return e
+		}
+		return r.withFit(ctx, q, &j)
+	})
+	return
+}
+
+// release grava a exceção dos pontos que barram e o motivo da liberação na vaga. O ponto já
+// liberado antes fica como está.
+func (r *Repo) release(ctx context.Context, q querier, jobID, reason string, points []Point) error {
+	added := ""
+	for _, p := range points {
+		if p.Min != nil && p.Score != nil && *p.Score < *p.Min && !p.Released {
+			added += p.Key + " "
+			if _, err := r.rate(ctx, q, jobID, p.Key, Rating{Score: p.Score, Note: reason}, ActorUser); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := q.ExecContext(ctx, `UPDATE jobs SET release_reason = ?, released_points = released_points || ? WHERE owner_id = ? AND id = ?`, reason, added, r.owner, jobID)
+	return err
 }
 
 // Release libera uma vaga barrada pela empresa para a fila (para_revisar),
@@ -203,12 +296,8 @@ func (r *Repo) Release(ctx context.Context, id, reason string) (j Job, err error
 			}
 		}
 
-		for _, p := range fit.Points {
-			if p.Min != nil && p.Score != nil && *p.Score < *p.Min {
-				if _, e = r.rate(ctx, q, jobID, p.Key, Rating{Score: p.Score, Note: reason}, ActorUser); e != nil {
-					return e
-				}
-			}
+		if e = r.release(ctx, q, jobID, reason, fit.Points); e != nil {
+			return e
 		}
 
 		if _, e = q.ExecContext(ctx, `UPDATE found_jobs SET state = ?, job_id = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,

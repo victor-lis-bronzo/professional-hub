@@ -60,7 +60,11 @@ A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]
 ## Critérios e notas (2026-12-27)
 - `ler_criterio_ativo` devolve também `como_decidir`. `consultar_criterios` lista todos, inclusive os ocultos; `salvar_criterio` cria, edita, liga, oculta e exige o motivo. As duas pedem o escopo `criterios:escrever`, que é opcional.
 - Desde a issue #201, `ler_criterio_ativo` devolve também `quero_ver` (área, nível, contrato, onde e cidades) e `salvar_criterio` aceita `quero_ver` para mudar essas escolhas, a pedido do usuário. Sem critério em uso, `ler_criterio_ativo` continua respondendo com o erro de antes. Ver [[criterios-de-corte]].
-- `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta confirmar". O agente não troca nota nem tamanho corrigido pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
+- `registrar_vaga` recebe as três notas da empresa e o tamanho. Abaixo do mínimo, o hub recusa o registro; ponto sem dado entra em "Falta saber algo". O agente não troca nota nem tamanho corrigido pelo usuário. Ver [[2026-12-27-criterios-por-nota-minima]].
+
+- A liberação e o descarte abaixo do mínimo são só da tela, sem ferramenta MCP: `GET /review` (esperando e descartadas, com o encaixe de hoje), `POST /review/{id}/release`, `/discard` e `/restore`, e `POST /jobs/{id}/release` para a vaga da fila cuja empresa passou a ficar abaixo (BR-038, BR-039).
+- A vaga com `origin = candidatura` entrou junto com uma candidatura: o `fit.group` dela nunca é `abaixo`, na API, no MCP e na tela (BR-033).
+- O ponto que o usuário liberou na vaga vem com `fit.points[].released = true` e não barra. `registrar_vaga` de uma vaga que o usuário descartou abaixo do mínimo, e que agora passa, a registra como `descartada` e devolve o aviso `vaga_descartada_antes` (BR-009).
 
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub, exceto a leitura das fontes pelo coletor. O hub não chama o Gmail nem modelos de linguagem.

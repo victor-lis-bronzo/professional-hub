@@ -1,7 +1,7 @@
 ---
 title: "Decidir as vagas de empresas abaixo do mínimo dentro de Decidir"
 type: task
-status: planned
+status: completed
 vertical: "vagas"
 priority: medium
 github_issue: 213
@@ -9,7 +9,7 @@ implements: []
 depends_on: ["[[ui-decidir-opiniao-primeiro]]"]
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]", "[[tela-abaixo-do-minimo]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Decidir as vagas de empresas abaixo do mínimo dentro de Decidir
@@ -20,17 +20,20 @@ Peça 3.3 de [[plano-da-busca]], issue #213. A issue tem o passo a passo e o con
 Especificação: [[tela-abaixo-do-minimo]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
-- [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
+- [x] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
+- [x] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `tela-abaixo-do-minimo/T1`: Dada uma vaga abaixo do mínimo, quando o usuário abre Decidir, então ela está no grupo fechado e não entra no número da aba.
-- `tela-abaixo-do-minimo/T2`: Dada a caixa aberta sem motivo, quando o usuário olha os botões, então "Liberar" está desligado.
-- `tela-abaixo-do-minimo/T3`: Dado um motivo escrito, quando o usuário libera, então a vaga entra em Para decidir e a nota da empresa não muda.
-- `tela-abaixo-do-minimo/T4`: Dado o endereço `#/empresas/reavaliar/ID`, quando o usuário o abre, então a mesma vaga abre em Decidir.
-- `tela-abaixo-do-minimo/T5`: Dada uma vaga descartada daqui, quando o usuário toca em "Voltar para decidir", então ela volta para este grupo, e não para a fila.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-abaixo-do-minimo/T1` | `web/checks/abaixo-do-minimo.mjs` | green | grupo fechado, fora da soma |
+| `tela-abaixo-do-minimo/T2` | `web/checks/abaixo-do-minimo.mjs` | green | desligado também só com espaços |
+| `tela-abaixo-do-minimo/T3` | `web/checks/abaixo-do-minimo.mjs` | green | também em `internal/store/decidir_test.go` |
+| `tela-abaixo-do-minimo/T4` | `web/checks/abaixo-do-minimo.mjs` | green | o endereço é trocado sem nova entrada no histórico |
+| `tela-abaixo-do-minimo/T5` | `web/checks/abaixo-do-minimo.mjs` | green | Enter ou toque repetido não decide; também em `internal/store/decidir_test.go` |
+| `BR-038/E1` | `internal/store/decidir_test.go` | green | só os pontos liberados são exceção; o já liberado não é regravado nem listado de novo (tela em `web/checks/abaixo-do-minimo.mjs`) |
 
 ## Arquivos previstos
 - `web/src/Review.tsx`

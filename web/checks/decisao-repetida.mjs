@@ -51,13 +51,13 @@ await withPage(api, async ({ run, until, click, key, open, check }) => {
 
   await repeat('clique repetido em Aprovar decide uma vaga', 'v0', () => click('Aprovar'), AGAIN, 1)
   await repeat('tecla A repetida decide uma vaga', 'v0', () => key('a'), AGAIN, 1)
-  await repeat('clique repetido em Confirmar descarte decide uma vaga', 'v6', () => click('Confirmar descarte'), AGAIN, 1)
+  await repeat('clique repetido em Descartar uma sugerida decide uma vaga', 'v6', () => click('Descartar'), AGAIN, 1)
   await repeat('tecla D repetida decide uma vaga', 'v6', () => key('d'), AGAIN, 1)
   await repeat('passada a espera, a próxima decisão vale', 'v0', () => key('a'), 800, 2)
 
   await show('v6')
   failFrom = 2
-  await click('Confirmar os 3')
+  await click('Descartar os 3')
   await until(`!!document.querySelector('dialog[open]')`)
   await click('Descartar os marcados')
   await until(`${title} && ${title} !== 'Vaga 6'`)

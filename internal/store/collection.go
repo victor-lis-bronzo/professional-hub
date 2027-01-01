@@ -288,10 +288,11 @@ func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []
 // filtradas e dispensadas. As novas vêm primeiro, na ordem do hub; as outras, a mais
 // recente primeiro. O texto do anúncio não vem.
 func (r *Repo) ListCollectedStates(ctx context.Context, arrange Arrange) (out []FoundJob, err error) {
-	// o texto só é lido para a vaga guardada antes de existir o resumo. facts <> '': uma vaga
-	// de Reavaliar mantida barrada também fica dispensada
+	// o texto só é lido para a vaga guardada antes de existir o resumo. A descartada abaixo do
+	// mínimo também fica dispensada, mas vive em Decidir, e tem nota
 	out, err = r.queryFound(ctx, strings.Replace(foundJobCols, "f.description", "CASE WHEN f.summary = '' THEN f.description ELSE '' END", 1),
-		`f.state IN (?, ?, ?) AND f.facts <> ''`, FoundNew, FoundFiltered, FoundDismissed)
+		`f.state IN (?, ?, ?) AND f.facts <> '' AND NOT (f.state = ? AND f.compat_score IS NOT NULL)`,
+		FoundNew, FoundFiltered, FoundDismissed, FoundDismissed)
 	if err != nil {
 		return nil, err
 	}

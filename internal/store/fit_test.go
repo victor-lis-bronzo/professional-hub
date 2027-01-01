@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -23,16 +24,18 @@ func saveCrit(t *testing.T, r *Repo, in CriteriaInput) Criteria {
 
 type scene struct {
 	r             *Repo
+	store         *Store
+	db            *sql.DB
 	must, good    Criteria
 	big, mid      Criteria
 	registeredURL int
 }
 
 func newScene(t *testing.T) *scene {
-	s, _ := newStore(t)
+	s, d := newStore(t)
 	r := s.ForOwner("u1")
 	yes := true
-	return &scene{r: r,
+	return &scene{r: r, store: s, db: d,
 		must: saveCrit(t, r, CriteriaInput{Name: "Júnior, CLT e remoto", Description: "x", Activate: true}),
 		good: saveCrit(t, r, CriteriaInput{Name: "Empresa boa", Description: "x", Minimums: mins(7, 7, 7), Activate: true}),
 		big:  saveCrit(t, r, CriteriaInput{Name: "Grande e internacional", Description: "x", Role: RoleSize, ShowsFirst: &yes, Activate: true}),
@@ -145,6 +148,21 @@ func TestMudarRegraOuNotaMudaAFilaMasNaoOMotivoDaEntrada(t *testing.T) {
 	if now, _ = s.r.GetJob(ctx, j.ID); now.Job.Fit.Points[0].Min != nil {
 		t.Error("mínimo de critério oculto ainda conta")
 	}
+}
+
+// Exceção da BR-033: ponto sem nota mínima em uso não impede o envio, por mais baixa que seja a nota.
+func TestPontoSemNotaMinimaEmUsoNaoBarra(t *testing.T) {
+	t.Run("BR-033 ponto sem nota mínima em uso não barra, mesmo com nota 1", func(t *testing.T) {
+		s := newScene(t)
+		saveCrit(t, s.r, CriteriaInput{ID: s.good.ID, Name: "Empresa boa", Description: "x", Minimums: &Minimums{Hours: n(7), Benefits: n(7)}})
+		j, err := s.register(s.big.ID, n(8), n(8), n(1), "")
+		if err != nil || j.Fit.Group != GroupFirst || len(j.Fit.Missing) != 0 || j.Fit.Points[2].Min != nil || *j.Fit.Points[2].Score != 1 {
+			t.Fatalf("reputação 1 sem mínimo: %+v %v", j.Fit, err)
+		}
+		if _, err = s.register(s.big.ID, n(1), n(8), n(1), ""); !errors.Is(err, ErrBelowMinimum) {
+			t.Fatalf("horário 1 com mínimo 7: %v", err)
+		}
+	})
 }
 
 func TestVagaAntigaNaoTemMotivoDeEntrada(t *testing.T) {

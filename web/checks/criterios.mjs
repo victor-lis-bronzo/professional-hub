@@ -101,10 +101,10 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
 
   await open('#/vagas'); await until(`!!document.querySelector('.row')`)
   const sub = await run(`document.querySelector('.head').innerText`)
-  check(sub.includes('Por tamanho da empresa') && !sub.includes('grande'), 'o subtítulo da fila não supõe que o tamanho preferido é o grande', sub)
+  check(sub.includes('O Claude leu e deu nota') && !sub.includes('grande'), 'o subtítulo da fila não supõe que o tamanho preferido é o grande', sub)
 
   const queue = await run(`document.querySelector('.queue').innerText`)
-  const order = ['Vaga 2', 'Vaga 4', 'Vaga 1'].map((x) => queue.indexOf(x))
+  const order = ['Vaga 2', 'Vaga 4', 'Empresa abaixo do seu mínimo, 1'].map((x) => queue.indexOf(x))
   check(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], 'BR-034/E1: na fila, tamanho preferido com nota 6 vem antes de outro tamanho com nota 9', order.join(', '))
 
   await open('#/vagas/v3'); await until(`${heading} === 'Vaga 3' && !!document.querySelector('.company')`)
@@ -114,13 +114,18 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   rules = { must: ['CLT, remoto, júnior'], minimums: min(5, 6, 7), by_size: true, first: ['Pequena e local'], later: ['Média'] }
   await open('#/criterio/fluxo'); await until(`!!document.querySelector('.flow-wide .fc')`)
   const flow = await run(`document.querySelector('.flow-wide').innerText.replace(/\\s+/g, ' ')`)
-  const parts = ['A vaga CLT, remoto, júnior', 'Horário Nota 5 ou mais', 'Benefícios Nota 6 ou mais', 'Reputação Nota 7 ou mais', 'Tamanho Não barra, só ordena', 'Aparece primeiro Pequena e local', 'Aparece depois Média', 'Não entra Alguma nota abaixo do mínimo', 'Falta confirmar Grupo próprio']
+  const parts = ['A vaga CLT, remoto, júnior', 'Horário Nota 5 ou mais', 'Benefícios Nota 6 ou mais', 'Reputação Nota 7 ou mais', 'Tamanho Não barra, só ordena', 'Aparece primeiro Pequena e local', 'Aparece depois Média', 'Não entra Alguma nota abaixo do mínimo', 'Falta saber algo Grupo próprio']
   check(parts.every((x) => flow.includes(x)), 'REQ-003/C3: o fluxo mostra o que barra, o que só ordena e onde fica o dado faltando', parts.filter((x) => !flow.includes(x)).join('; '))
+  const whole = await run(`document.querySelector('.flow').textContent`)
+  const narrow = await run(`document.querySelector('.flow-narrow').textContent`)
+  check(narrow.split('Falta um dado: vai para “Falta saber algo”').length === 3 && whole.split('a vaga também vai para “Falta saber algo”').length === 3 && !whole.includes('Falta confirmar'),
+    'o fluxo usa o nome do grupo que está em Decidir, também na lista vertical e na nota', narrow)
 
   for (const [where, width, height, mobile] of [['notebook', 1366, 768, false], ['celular pequeno', 360, 640, true]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
-    await open('#/vagas/v1'); await until(`!!${button('Por que entrou?')}`)
+    await open('#/vagas/v1'); await until(`${heading} === 'Vaga 1' && !!document.querySelector('.dhead .menu > button')`)
+    await run(`document.querySelector('.dhead .menu > button').click()`); await until(`!!${button('Por que entrou?')}`)
     await press('Por que entrou?'); await until(`!!document.querySelector('.why-in .today')`); await sleep(100)
     const why = await run(`document.querySelector('.why-in').innerText`)
     if (mobile) check(why.includes('Horário 6, benefícios 6 e reputação 6. Mínimo 5 em cada ponto.') && why.includes('Pela regra de hoje, não entraria.') && why.includes('mínimo atual, 7'), 'REQ-001/C4: a explicação mostra os mínimos do dia da entrada e avisa que hoje não entraria', why)

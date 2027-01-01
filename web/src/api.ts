@@ -62,7 +62,7 @@ export type Rules = { must: string[]; minimums: Minimums; by_size: boolean; firs
 
 export type PointKey = 'horario' | 'beneficios' | 'qualidade'
 export type RatingScope = 'geral' | 'ti' | 'outro_setor' | 'nao_se_sabe'
-export type Point = { key: PointKey; score: number | null; min: number | null; source?: 'vaga' | 'empresa'; scope?: RatingScope; rated_at?: string }
+export type Point = { key: PointKey; score: number | null; min: number | null; source?: 'vaga' | 'empresa'; scope?: RatingScope; rated_at?: string; released?: boolean }
 export type Fit = { group: 'primeiro' | 'depois' | 'unico' | 'confirmar' | 'abaixo'; points: Point[]; missing?: string[]; required?: string; size_name?: string }
 // Por que a vaga entrou: notas e mínimos do dia do registro, que nunca mudam.
 export type Entry = Fit & { must?: string[]; compat?: number; at: string }
@@ -132,6 +132,7 @@ export type FoundJob = {
   id: string; company_id: string; company_name: string; title: string; url: string
   location?: string; description?: string; state: string; reason?: string
   compat_score?: number; compat_note?: string; job_id?: string; created_at: string; updated_at: string
+  facts?: Facts
 }
 
 // Ficha do anúncio: valores literais. Campo ausente = não informado.

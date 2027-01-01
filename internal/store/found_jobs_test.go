@@ -31,7 +31,7 @@ func TestRefusedJobCompat8SavesFoundJobAndCompanyRatings(t *testing.T) {
 	if !strings.Contains(err.Error(), "horário 3, mínimo 7") {
 		t.Errorf("expected blocking reason in error, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "guardada para você reavaliar") {
+	if !strings.Contains(err.Error(), `guardada em Decidir, no grupo "Empresa abaixo do seu mínimo"`) {
 		t.Errorf("expected saved-for-review message in error, got %v", err)
 	}
 
@@ -83,7 +83,7 @@ func TestRefusedJobCompat6SavesCompanyRatingsOnly(t *testing.T) {
 	if !errors.Is(err, ErrBelowMinimum) {
 		t.Fatalf("expected ErrBelowMinimum, got %v", err)
 	}
-	if strings.Contains(err.Error(), "guardada para você reavaliar") {
+	if strings.Contains(err.Error(), `guardada em Decidir, no grupo "Empresa abaixo do seu mínimo"`) {
 		t.Errorf("did not expect saved-for-review message for compat 6, got %v", err)
 	}
 
@@ -144,7 +144,7 @@ func TestRefusedJobSameURLDoesNotDuplicate(t *testing.T) {
 	}
 }
 
-func TestReleaseAndKeepBlocked(t *testing.T) {
+func TestReleaseAndDiscardBlocked(t *testing.T) {
 	s := newScene(t)
 	_, err := s.r.CreateJob(ctx, JobInput{
 		Title:       "Dev Plataforma",
@@ -199,7 +199,7 @@ func TestReleaseAndKeepBlocked(t *testing.T) {
 		t.Errorf("expected ErrTransition releasing promoted found_job, got %v", err)
 	}
 
-	// Testar KeepBlocked em outra vaga recusada.
+	// Testar DiscardBlocked em outra vaga recusada.
 	_, _ = s.r.CreateJob(ctx, JobInput{
 		Title:       "Dev Mobile",
 		URL:         "https://vagas.example.com/aurora/mobile",
@@ -209,17 +209,17 @@ func TestReleaseAndKeepBlocked(t *testing.T) {
 	})
 	review, err = s.r.ListReview(ctx)
 	if err != nil || len(review) != 1 {
-		t.Fatalf("expected 1 found_job for KeepBlocked, got %d (err=%v)", len(review), err)
+		t.Fatalf("expected 1 found_job for DiscardBlocked, got %d (err=%v)", len(review), err)
 	}
-	kept, err := s.r.KeepBlocked(ctx, review[0].ID)
+	kept, err := s.r.DiscardBlocked(ctx, review[0].ID)
 	if err != nil {
-		t.Fatalf("KeepBlocked: %v", err)
+		t.Fatalf("DiscardBlocked: %v", err)
 	}
 	if kept.State != FoundDismissed {
 		t.Errorf("expected state %q, got %q", FoundDismissed, kept.State)
 	}
 	if review, _ = s.r.ListReview(ctx); len(review) != 0 {
-		t.Errorf("expected empty review list after KeepBlocked, got %d", len(review))
+		t.Errorf("expected empty review list after DiscardBlocked, got %d", len(review))
 	}
 }
 
@@ -246,8 +246,8 @@ func TestFoundJobsOwnerIsolation(t *testing.T) {
 	if otherList, err := other.ListReview(ctx); err != nil || len(otherList) != 0 {
 		t.Errorf("expected 0 found_jobs for u2, got %d (err=%v)", len(otherList), err)
 	}
-	if _, err := other.KeepBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
-		t.Errorf("expected ErrNotFound for cross-owner KeepBlocked, got %v", err)
+	if _, err := other.DiscardBlocked(ctx, u1ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound for cross-owner DiscardBlocked, got %v", err)
 	}
 	if _, err := other.Release(ctx, u1ID, "tentativa indevida"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("expected ErrNotFound for cross-owner Release, got %v", err)

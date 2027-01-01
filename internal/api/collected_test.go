@@ -98,7 +98,7 @@ func TestColetadas(t *testing.T) {
 	}
 }
 
-// Vaga de Reavaliar mantida barrada também fica "dispensada", mas não veio do coletor.
+// Vaga abaixo do mínimo descartada também fica "dispensada", mas não veio do coletor.
 func TestMantidaBarradaNaoEColetada(t *testing.T) {
 	ts, st := srv(t, "alice")
 	r := st.ForOwner("alice")
@@ -112,7 +112,7 @@ func TestMantidaBarradaNaoEColetada(t *testing.T) {
 	if err != nil || len(review) != 1 {
 		t.Fatal(review, err)
 	}
-	if _, err := r.KeepBlocked(t.Context(), review[0].ID); err != nil {
+	if _, err := r.DiscardBlocked(t.Context(), review[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, b := do(t, ts, "GET", "/api/collected", ""); len(b["items"].([]any)) != 0 {

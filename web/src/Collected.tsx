@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { toDecide } from './queue'
 import { call, type CollectedJob, type Job, type SourcePlatform, type WatchlistOverview, type WorkMode } from './api'
 import { FactSheet, contractText } from './FactSheet'
 import { ITEM_TITLE, closeItem, openItem, useFirstOpen, useItemFocus, useListScroll } from './nav'
@@ -17,9 +18,9 @@ const filters: { key: Filter; label: string }[] = [
 const matches = (j: CollectedJob, f: Filter) => f === 'todas' || (j.work_mode ?? 'nao_informada') === f
 const at: Partial<Record<SourcePlatform, string>> = { greenhouse: 'no Greenhouse', lever: 'na Lever', ashby: 'no Ashby' }
 
-const states: Record<string, string> = { nova: 'Nova', filtrada: 'Cortada', dispensada: 'Dispensada', virou_vaga: 'Virou vaga', reavaliar_empresa: 'Para reavaliar' }
+const states: Record<string, string> = { nova: 'Nova', filtrada: 'Cortada', dispensada: 'Dispensada', virou_vaga: 'Virou vaga', reavaliar_empresa: 'Abaixo do seu mínimo' }
 
-const loadCollected = () => call<{ items?: CollectedJob[] }>('GET', '/collected').then((d) => d.items ?? [])
+export const loadCollected = () => call<{ items?: CollectedJob[] }>('GET', '/collected').then((d) => d.items ?? [])
 
 // "Para decidir N | Novas N". `n` é a contagem da tela aberta; a da outra é buscada aqui
 // e, se falhar, a aba fica sem número.
@@ -30,7 +31,7 @@ export function DecideViews({ view, n }: { view: 'decidir' | 'novas'; n?: number
     let live = true
     const get = (q: string) => call<{ jobs?: Job[] }>('GET', '/jobs?' + q).then((d) => d.jobs ?? [])
     const count = inCollected
-      ? Promise.all([get('status=para_revisar'), get('suggested_discard=1')]).then(([review, suggested]) => review.filter((j) => !j.discard_suggested_reason).length + suggested.length)
+      ? Promise.all([get('status=para_revisar'), get('suggested_discard=1')]).then(([review, suggested]) => toDecide(review, suggested))
       : loadCollected().then((items) => items.filter((j) => j.state === 'nova').length)
     count.then((n) => { if (live) setOther(n) }).catch(() => undefined)
     return () => { live = false }
