@@ -47,7 +47,7 @@ O campo `como_fazer` da lista acima ([[req-010-ter-os-curriculos-das-aprovadas-d
 `ler_criterio_ativo` devolve também `protocolo_de_busca`. Vai na resposta da primeira ferramenta, e não só nas instruções do servidor, porque há clientes que as cortam (visto em 2.048 e em 4.096 caracteres). As cotas são estimativas: rever depois de uma semana de uso.
 
 A ordem começa pelo que o hub já leu ([[2026-12-30-empresas-watchlist-coletor]], [[coletor-mcp-entrega-para-avaliacao]]):
-1. Chamar `consultar_coletadas` (com `found_id`, quando o usuário pedir uma vaga só), avaliar cada vaga sem abrir o anúncio e registrar (`registrar_vaga` com `found_id`) ou dispensar (`dispensar_coletada`, com motivo).
+1. Chamar `consultar_coletadas` (com `found_id`, quando o usuário pedir uma vaga só), avaliar cada vaga sem abrir o anúncio e registrar (`registrar_vaga` com `found_id`) ou dispensar (`dispensar_coletada`, com motivo). As vagas vêm na ordem do hub, cada uma com `summary` e, na lista, `order` com a posição e o motivo ([[resumo-e-ordem-das-novas]]); `GET /collected` usa a mesma ordem para a tela.
 2. Chamar `consultar_watchlist` com `only_due=true`: vêm as fontes que o hub não lê ou não conseguiu ler. Visitar todas, menos `jobs.lever.co`, que proíbe agentes de IA (o problema é contado ao usuário), e registrar cada uma com `registrar_verificacao_fonte` (`result: "ok"` com `count`, ou `result: "erro"` com `error_text`). Bloqueio de site vira `erro`, nunca contorno.
 3. Fazer busca aberta com cota menor (mínimo de 6 consultas em ao menos 3 tipos de fonte) para descobrir novas empresas.
 4. Em toda chamada de `registrar_vaga`, informar `found_id` ou `found_via` (`"watchlist"` ou `"busca_aberta"`).

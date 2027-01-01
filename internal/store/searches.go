@@ -306,12 +306,12 @@ func (r *Repo) ListSearchCuts(ctx context.Context, id, kind string) (out []CutJo
 }
 
 // PurgeCutTexts apaga o texto do anúncio das vagas cortadas há mais de 90 dias, de todos os
-// donos, e diz quantas foram. Endereço, título, corte e motivo ficam. A trazida de volta não
-// está mais 'filtrada', ou já não tem o tipo do corte. O prazo conta do dia do corte, que é o
-// da leitura, ou o de cut_at na vaga cortada depois de lida.
+// donos, e diz quantas foram; o resumo sai junto, porque traz frases do anúncio. Endereço,
+// título, corte e motivo ficam. A trazida de volta não está mais 'filtrada', ou já não tem o
+// tipo do corte. O prazo conta do dia do corte, que é o da leitura, ou o de cut_at na vaga cortada depois de lida.
 func (s *Store) PurgeCutTexts(ctx context.Context) (int64, error) {
 	cut := s.now().UTC().Add(-cutTextRetention).Format("2006-01-02T15:04:05.000Z")
-	res, err := s.db.ExecContext(ctx, `UPDATE found_jobs SET description = ''
+	res, err := s.db.ExecContext(ctx, `UPDATE found_jobs SET description = '', summary = ''
 		WHERE state = ? AND cut_kind <> '' AND description <> ''
 		AND COALESCE(NULLIF(cut_at, ''), created_at) < ?`, FoundFiltered, cut)
 	if err != nil {

@@ -20,6 +20,7 @@ type CollectedJob struct {
 	Location    string
 	Description string
 	Facts       string
+	Summary     string // o resumo, em JSON
 	Posting     string // o que a plataforma informou em campo próprio, em JSON
 	Reason      string
 	CutKind     string
@@ -134,11 +135,11 @@ func (r *Repo) recordCollection(ctx context.Context, sourceID string, count int,
 			// o agente pode ter registrado a mesma vaga durante a leitura
 			id := r.newID()
 			res, e := q.ExecContext(ctx, `INSERT INTO found_jobs
-				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, posting, created_at, updated_at)
-				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+				(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, summary, posting, created_at, updated_at)
+				SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
 				WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
 				ON CONFLICT (owner_id, url_key) DO NOTHING`,
-				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Posting, now, now,
+				id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Summary, j.Posting, now, now,
 				r.owner, key)
 			if e != nil {
 				return e
@@ -189,10 +190,55 @@ type CollectedEntry struct {
 	CompanyRatings map[string]CompanyRating `json:"company_ratings"`
 }
 
-// ListCollected devolve até limit vagas coletadas por avaliar e quantas são no total.
-func (r *Repo) ListCollected(ctx context.Context, limit int) (out []CollectedEntry, total int, err error) {
+// Order é o lugar de uma vaga nova na lista: a posição, de 1 em diante, e o motivo dela.
+type Order struct {
+	Position int    `json:"position"`
+	Reason   string `json:"reason"`
+}
+
+// Arrange completa o resumo e põe as vagas na ordem do hub. profile é o texto do Perfil, de
+// onde saem as tecnologias. Vem de fora porque o coletor é quem depende desta camada.
+type Arrange func(found []FoundJob, prefs Preferences, profile string, now time.Time)
+
+// arrange lê as escolhas e o Perfil uma vez por pedido e ordena found.
+func (r *Repo) arrange(ctx context.Context, found []FoundJob, do Arrange) error {
+	return r.read(ctx, func(q querier) error {
+		prefs, e := r.getPreferences(ctx, q)
+		if e != nil {
+			return e
+		}
+		// as regras de publicação dizem o que não citar: não são tecnologias do usuário
+		rows, e := q.QueryContext(ctx, `SELECT i.title, i.body FROM profile_items i
+			JOIN profile_categories c ON c.owner_id = i.owner_id AND c.id = i.category_id
+			WHERE i.owner_id = ? AND i.deleted_at IS NULL AND c.slug <> ? ORDER BY i.id`, r.owner, ProfileRules)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		var profile strings.Builder
+		for rows.Next() {
+			var title, body string
+			if e := rows.Scan(&title, &body); e != nil {
+				return e
+			}
+			profile.WriteString(title + "\n" + body + "\n")
+		}
+		if e := rows.Err(); e != nil {
+			return e
+		}
+		do(found, prefs, profile.String(), r.s.now().UTC())
+		return nil
+	})
+}
+
+// ListCollected devolve até limit vagas coletadas por avaliar, na ordem do hub, e quantas
+// são no total.
+func (r *Repo) ListCollected(ctx context.Context, limit int, arrange Arrange) (out []CollectedEntry, total int, err error) {
 	found, err := r.ListFound(ctx, FoundNew)
 	if err != nil {
+		return nil, 0, err
+	}
+	if err := r.arrange(ctx, found, arrange); err != nil {
 		return nil, 0, err
 	}
 	total = len(found)
@@ -239,12 +285,24 @@ func (r *Repo) withCompanyRatings(ctx context.Context, found []FoundJob) (out []
 }
 
 // ListCollectedStates devolve as vagas lidas pelo coletor que ainda não viraram vaga: novas,
-// filtradas e dispensadas, a mais recente primeiro. O texto do anúncio não vem.
-func (r *Repo) ListCollectedStates(ctx context.Context) (out []FoundJob, err error) {
-	// a descartada abaixo do mínimo também fica dispensada, mas vive em Decidir, e tem nota
-	return r.queryFound(ctx, strings.Replace(foundJobCols, "f.description", "''", 1),
+// filtradas e dispensadas. As novas vêm primeiro, na ordem do hub; as outras, a mais
+// recente primeiro. O texto do anúncio não vem.
+func (r *Repo) ListCollectedStates(ctx context.Context, arrange Arrange) (out []FoundJob, err error) {
+	// o texto só é lido para a vaga guardada antes de existir o resumo. A descartada abaixo do
+	// mínimo também fica dispensada, mas vive em Decidir, e tem nota
+	out, err = r.queryFound(ctx, strings.Replace(foundJobCols, "f.description", "CASE WHEN f.summary = '' THEN f.description ELSE '' END", 1),
 		`f.state IN (?, ?, ?) AND f.facts <> '' AND NOT (f.state = ? AND f.compat_score IS NOT NULL)`,
 		FoundNew, FoundFiltered, FoundDismissed, FoundDismissed)
+	if err != nil {
+		return nil, err
+	}
+	if err = r.arrange(ctx, out, arrange); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Description = ""
+	}
+	return out, nil
 }
 
 // GetCollected devolve uma vaga coletada, com o texto do anúncio.

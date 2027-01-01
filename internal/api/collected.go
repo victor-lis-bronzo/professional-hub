@@ -20,11 +20,12 @@ type collectedJob struct {
 func newCollectedJob(f store.FoundJob) collectedJob {
 	var facts collector.Facts
 	_ = json.Unmarshal(f.Facts, &facts) // ficha vazia ou ilegível: modalidade não informada
+	collector.FillSummary(&f)
 	return collectedJob{f, collector.WorkModeClass(facts.WorkMode.Value)}
 }
 
 func (a *API) listCollected(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
-	found, err := repo.ListCollectedStates(r.Context())
+	found, err := repo.ListCollectedStates(r.Context(), collector.Arrange)
 	if err != nil {
 		fail(w, err)
 		return

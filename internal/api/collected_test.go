@@ -119,3 +119,47 @@ func TestMantidaBarradaNaoEColetada(t *testing.T) {
 		t.Errorf("coletadas = %v", b)
 	}
 }
+
+// A tela recebe as novas na ordem do hub, com o resumo, a posição e o motivo.
+func TestColetadasNaOrdemDoHub(t *testing.T) {
+	ts, st := srv(t, "alice")
+	r := st.ForOwner("alice")
+	j, err := r.CreateJob(t.Context(), store.JobInput{Title: "Outra", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetCompanyWatch(t.Context(), j.Job.CompanyID, true, store.ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	src, err := r.AddCompanySource(t.Context(), j.Job.CompanyID, "https://boards.greenhouse.io/aurora", store.ActorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := func(title, slug, facts string) store.CollectedJob {
+		return store.CollectedJob{Title: title, URL: "https://boards.greenhouse.io/aurora/jobs/" + slug,
+			Description: "Requisitos\nGo", Facts: facts}
+	}
+	if err := r.RecordCollection(t.Context(), src.ID, 2, []store.CollectedJob{
+		job("Dev Júnior", "1", `{}`), job("Dev", "2", `{}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SavePreferences(t.Context(), store.PreferencesInput{Areas: []string{"desenvolvimento"}, Levels: []string{"junior"},
+		Contracts: []string{"clt"}, Modes: []string{"remoto"}}); err != nil {
+		t.Fatal(err)
+	}
+	_, b := do(t, ts, "GET", "/api/collected", "")
+	first := b["items"].([]any)[0].(map[string]any)
+	order, summary := first["order"].(map[string]any), first["summary"].(map[string]any)
+	if first["title"] != "Dev Júnior" || order["position"] != 1.0 || order["reason"] != "Júnior" {
+		t.Errorf("primeira = %v", first)
+	}
+	// a vaga guardada sem resumo ganha um ao ser lida, e o texto continua fora da lista
+	if summary["split"] != true || summary["asks"].([]any)[0] != "Go" || first["description"] != nil {
+		t.Errorf("resumo = %v, texto = %v", summary, first["description"])
+	}
+	_, one := do(t, ts, "GET", "/api/collected/"+first["id"].(string), "")
+	if one["description"] != "Requisitos\nGo" || one["summary"].(map[string]any)["split"] != true {
+		t.Errorf("detalhe = %v", one)
+	}
+}
