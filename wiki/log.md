@@ -559,3 +559,6 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-decidir-abaixo-do-minimo
 - Entregue [[ui-decidir-abaixo-do-minimo]] (#213, PR #252, cycle 4, ci_retries 0): Decidir as vagas de empresas abaixo do mínimo dentro de Decidir. Wiki delta: [[tela-para-decidir]] [[tela-abaixo-do-minimo]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] orchestrate | vagas-novas-interesse-e-nao-serve
+- Entregue [[vagas-novas-interesse-e-nao-serve]] (#218, PR #258, cycle 2, ci_retries 0): Interesse, e vagas que o Claude acha que não servem. Wiki delta: [[br-053-agente-nao-encerra-vaga-nova]] [[modelo-de-dominio]] [[integracoes-e-mcp]] [[criterios-de-corte]] [[resumo-e-ordem-das-novas]]. UI: na (sem mudança de tela).

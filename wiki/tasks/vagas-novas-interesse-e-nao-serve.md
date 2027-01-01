@@ -1,7 +1,7 @@
 ---
 title: "Interesse, e vagas que o Claude acha que não servem"
 type: task
-status: in_progress
+status: completed
 vertical: "vagas"
 priority: high
 github_issue: 218
@@ -20,10 +20,10 @@ Peça 4.1 de [[plano-da-busca]], issue #218. A issue tem o passo a passo e o con
 Especificação: [[br-053-agente-nao-encerra-vaga-nova]].
 
 ## Critérios de aceite
-- [ ] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
-- [ ] Nenhuma ferramenta do MCP dispensa uma vaga de vez nem marca interesse.
-- [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
-- [ ] Os dados de um dono nunca aparecem para outro.
+- [x] Todo teste esperado abaixo existe, tem o identificador no nome e passa.
+- [x] Nenhuma ferramenta do MCP dispensa uma vaga de vez nem marca interesse.
+- [x] A migração roda em um banco com dados e em um vazio, sem perder nada.
+- [x] Os dados de um dono nunca aparecem para outro.
 
 ## Rastreabilidade de testes
 | Teste | Arquivo | Estado | Nota |
