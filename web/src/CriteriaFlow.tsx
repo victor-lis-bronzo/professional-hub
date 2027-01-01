@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import type { Minimums, Rules } from './api'
+import type { Minimums, Preferences, Rules } from './api'
+import { list } from './ui'
+import { groups } from './Wanted'
 
 type Look = 'plain' | 'main' | 'go' | 'dim'
 type Out = { cond: string; title: string; off?: boolean }
@@ -29,10 +31,27 @@ function Stage({ look, title, text, body, outs, next }: { look: Look; title: str
 }
 const Down = () => <svg width="16" height="30" viewBox="0 0 16 30" aria-hidden="true"><path d="M8 1v27M3 23l5 5 5-5" /></svg>
 
+// Os quatro cortes que o hub faz sozinho, antes de o Claude conferir o resto.
+function Cuts({ wanted }: { wanted: Preferences }) {
+  return (
+    <section className="flow-cuts">
+      <h2>O hub corta sozinho</h2>
+      <p>Nas vagas que ele lê, sai o que o anúncio diz claramente que não está marcado.</p>
+      <dl>{groups.map((g) => (
+        <div key={g.key}>
+          <dt>{g.label}</dt>
+          <dd>{list(g.options.filter(([v]) => wanted[g.key].includes(v)).map(([, label]) => label))}</dd>
+          {g.key === 'modes' && wanted.modes.some((m) => m !== 'remoto') && <dd className="help">{wanted.cities.length ? list(wanted.cities) : 'Qualquer cidade'}</dd>}
+        </div>
+      ))}</dl>
+    </section>
+  )
+}
+
 // O caminho de uma vaga pelos critérios em uso. Só mostra: `rules` vem pronto do hub, com a
 // mesma regra que monta a fila. O diagrama largo é visual; a lista vertical, que aparece nas
 // telas estreitas, é também a versão para leitor de tela.
-export function CriteriaFlow({ rules }: { rules: Rules }) {
+export function CriteriaFlow({ rules, wanted }: { rules: Rules; wanted: Preferences | null }) {
   const m = rules.minimums
   const must = rules.must.join('. ')
   const held = points.some((p) => m[p.key] != null)
@@ -46,6 +65,7 @@ export function CriteriaFlow({ rules }: { rules: Rules }) {
   const job = must || 'Nada obrigatório'
   return (
     <div className="flow">
+      {wanted && <Cuts wanted={wanted} />}
       <div className="flow-wide" aria-hidden="true">
         <div className="board">
           <div className="frame"><b>A empresa</b></div>

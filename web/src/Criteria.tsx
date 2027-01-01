@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { call, type Change, type Criteria, type Minimums, type Params, type Rules } from './api'
+import { call, type Change, type Criteria, type Minimums, type Preferences, type Rules } from './api'
 import { CriteriaFlow } from './CriteriaFlow'
-import { scrollToIfCompact } from './nav'
-import { Failure, Head, LoadFailure, capital, day, hour, list } from './ui'
+import { closeItem, openItem, useCompact, useItemFocus, useListScroll } from './nav'
+import { Failure, Head, Icon, LoadFailure, capital, day, hour, list } from './ui'
+import { Wanted } from './Wanted'
 
 // O que o critério define. "A empresa" e "a vaga" são obrigatórios; o tamanho só ordena.
 type Kind = 'vaga' | 'empresa' | 'tamanho'
@@ -18,7 +19,7 @@ const points: { key: keyof Minimums; name: string; four: string; nine: string }[
 ]
 const none: Minimums = { hours: null, benefits: null, reputation: null }
 const start = 7
-const empty = { kind: 'vaga' as Kind, name: '', description: '', contrato: 'CLT', remoto: true, nivel: 'junior', stack: '', outros: '', minimums: none, first: true }
+const empty = { kind: 'vaga' as Kind, name: '', description: '', stack: '', outros: '', minimums: none, first: true }
 const kindOf = (c: Pick<Criteria, 'role' | 'minimums'>): Kind => c.role === 'tamanho' ? 'tamanho' : points.some((p) => c.minimums[p.key] != null) ? 'empresa' : 'vaga'
 
 const minimumsText = (m: Minimums) => {
@@ -69,13 +70,22 @@ export default function CriteriaPage({ view }: { view?: string }) {
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
-  const top = useRef<HTMLElement>(null)
-  const formCard = useRef<HTMLDivElement>(null)
+  const [prefs, setPrefs] = useState<Preferences | null>(null)
+  const [prefsError, setPrefsError] = useState<Error | null>(null)
+  const compact = useCompact()
   const flow = view === 'fluxo'
+  // o endereço diz o que está aberto: #/criterio/quero-ver, /novo ou /ID
+  const item = flow ? undefined : view
+  const shown = item ?? (compact ? undefined : 'quero-ver') // no computador, o cartão fixo já abre
+  const viewRef = useRef(view)
+  viewRef.current = view
 
   const load = useCallback(() => call<{ criteria: Criteria[]; rules: Rules }>('GET', '/criteria')
     .then((d) => { setItems(d.criteria); setRules(d.rules); setError(''); setLoadError(null) }).catch(setLoadError), [])
   useEffect(() => { load() }, [load])
+  const loadPrefs = useCallback(() => call<Preferences>('GET', '/preferences')
+    .then((p) => { setPrefs(p); setPrefsError(null) }).catch(setPrefsError), [])
+  useEffect(() => { loadPrefs() }, [loadPrefs])
 
   const open = (c: Criteria | null) => { current.current = c; setEditing(c) }
   const loadHistory = (id: string) => {
@@ -86,18 +96,39 @@ export default function CriteriaPage({ view }: { view?: string }) {
     const p = c.params ?? {}
     if (current.current?.id !== c.id) setHistory([])
     open(c); setFormError('')
-    setForm({ kind: kindOf(c), name: c.name, description: c.description, contrato: p.contrato ?? '', remoto: !!p.remoto, nivel: p.nivel ?? '', stack: (p.stack ?? []).join(', '), outros: p.outros ?? '',
+    setForm({ kind: kindOf(c), name: c.name, description: c.description, stack: (p.stack ?? []).join(', '), outros: p.outros ?? '',
       minimums: c.minimums, first: c.shows_first })
     loadHistory(c.id)
   }
+  function reset() {
+    open(null); setForm(empty); setHistory([]); setFormError('')
+  }
   function edit(c: Criteria) {
     fill(c)
-    scrollToIfCompact(formCard.current) // no celular o formulário fica abaixo da lista
+    openItem('criterio', c.id, item)
   }
+  // Fecha o formulário e deixa o foco na linha de onde ele saiu.
   function leave() {
-    open(null); setForm(empty); setHistory([]); setFormError('')
-    scrollToIfCompact(top.current)
+    focusNext.current = `[data-row="${current.current?.id ?? 'novo'}"]`
+    reset()
+    closeItem('criterio')
   }
+
+  // Quem chega pelo endereço (voltar, avançar, recarregar) abre o que ele diz, uma vez.
+  const synced = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (synced.current === item) return
+    const c = items.find((x) => x.id === item)
+    if (c) { if (current.current?.id !== c.id) fill(c) }
+    else if (item && item !== 'novo' && item !== 'quero-ver') {
+      if (rules) window.location.replace('#/criterio') // este critério não existe
+      return
+    } else reset()
+    synced.current = item
+  }, [item, rules])
+
+  const focusNext = useItemFocus(item, true, !!rules) // o título pode ainda não estar na tela: o foco espera por ele
+  useListScroll('criterio', item, !!rules)
 
   async function toggle(c: Criteria, on: boolean) {
     try {
@@ -119,9 +150,10 @@ export default function CriteriaPage({ view }: { view?: string }) {
     if (busy) return
     setBusy(true)
     const id = editing?.id
-    const still = () => current.current?.id === id // a pessoa pode ter aberto outro critério durante a espera
-    const typed: Params = { contrato: form.contrato, remoto: form.remoto, nivel: form.nivel,
-      stack: form.stack.split(',').map((s) => s.trim()).filter(Boolean), outros: form.outros }
+    const from = viewRef.current
+    const still = () => current.current?.id === id && viewRef.current === from // a pessoa pode ter aberto outra coisa durante a espera
+    // contrato, nível e home office guardados não estão mais no formulário, e continuam valendo
+    const typed = { ...editing?.params, stack: form.stack.split(',').map((s) => s.trim()).filter(Boolean), outros: form.outros }
     // condições da vaga só existem no critério da vaga; nos outros, o que já havia fica como está
     const params = form.kind === 'vaga' ? typed : editing && kindOf(editing) === form.kind ? undefined : {}
     const body = { name: form.name, description: form.description, params, activate, role: form.kind === 'tamanho' ? 'tamanho' : 'obrigatorio',
@@ -145,7 +177,7 @@ export default function CriteriaPage({ view }: { view?: string }) {
     } catch (e) { (still() ? setFormError : setError)((e as Error).message) } finally { setBusy(false) }
   }
 
-  const set = (k: 'name' | 'description' | 'contrato' | 'nivel' | 'stack' | 'outros') => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  const set = (k: 'name' | 'description' | 'stack' | 'outros') => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
   const pick = (kind: Kind) => setForm({ ...form, kind, minimums: kind === 'empresa' && kindOf({ role: 'obrigatorio', minimums: form.minimums }) === 'vaga' ? { hours: start, benefits: start, reputation: start } : form.minimums })
   // abaixo de 1 o ponto fica sem mínimo; subir de "sem mínimo" recomeça em 7
   const step = (k: keyof Minimums, by: number) => {
@@ -157,25 +189,32 @@ export default function CriteriaPage({ view }: { view?: string }) {
   const on = items.filter((c) => c.active).length
   const required = items.filter((c) => c.role !== 'tamanho')
   const sizes = items.filter((c) => c.role === 'tamanho').sort((a, b) => Number(b.shows_first) - Number(a.shows_first))
-  const item = (c: Criteria) => {
+  const card = (c: Criteria) => {
     const rule = c.role === 'tamanho' ? (c.shows_first ? 'Aparece primeiro' : 'Aparece depois') : minimumsText(c.minimums)
     return (
-      <div key={c.id} className="criterion" aria-current={editing?.id === c.id || undefined}>
+      <div key={c.id} className="criterion" aria-current={shown === c.id || undefined}>
         <b>{c.name}</b>
         <p>{c.description}</p>
-        {rule && <p className="rule">{rule}</p>}
+        {rule && <p className="rule">{rule.replace(/ ou mais$/, '')}</p>}
         <div>
           <label className="switch">
             <input type="checkbox" role="switch" checked={c.active} aria-label={`Usar "${c.name}" na busca`} onChange={(e) => toggle(c, e.target.checked)} />
             {c.active ? 'Em uso' : 'Oculto'}
           </label>
-          <button className="ghost" aria-label={`Editar ${c.name}`} onClick={() => edit(c)}>Editar</button>
+          <button className="ghost" data-row={c.id} aria-label={`Editar ${c.name}`} onClick={() => edit(c)}>Editar</button>
         </div>
       </div>
     )
   }
   const loadFailure = <LoadFailure error={loadError} onRetry={() => { setLoadError(null); load() }} />
-  const head = <Head n={rules ? on : undefined} title={!rules ? 'Critérios' : on === 1 ? 'critério em uso' : 'critérios em uso'} sub="Obrigatórios e tamanho de empresa" />
+  // o cartão fixo está sempre em uso
+  const head = <Head n={rules ? on + 1 : undefined} title={!rules ? 'Critérios' : on === 0 ? 'critério em uso' : 'critérios em uso'} sub="O que vale para toda vaga" />
+  const dhead = (
+    <div className="dhead">
+      <button type="button" className="ghost back" aria-label="Voltar para a lista" onClick={() => closeItem('criterio')}><Icon name="back" size={24} /></button>
+      <span className="pos">Critérios</span>
+    </div>
+  )
   const tabs = (
     <nav className="views" aria-label="Modo de ver os critérios">
       <a href="#/criterio" aria-current={!flow ? 'page' : undefined}>Lista</a>
@@ -189,24 +228,41 @@ export default function CriteriaPage({ view }: { view?: string }) {
         <div className="flow-head">{head}{tabs}</div>
         <Failure text={error} />
         {loadFailure}
-        {rules && <CriteriaFlow rules={rules} />}
+        <LoadFailure error={prefsError} onRetry={loadPrefs} />
+        {rules && <CriteriaFlow rules={rules} wanted={prefs} />}
       </div>
     )
   }
   return (
-    <div className="split criteria">
-      <section className="queue" ref={top} aria-label="Critérios de busca">
+    <div className={item ? 'split criteria has-item' : 'split criteria'}>
+      <section className="queue" aria-label="Critérios de busca">
         {head}{tabs}
         <Failure text={error} />
         {loadFailure}
-        {required.length > 0 && <section><h2 className="kindh">Toda vaga precisa cumprir</h2>{required.map(item)}</section>}
-        {sizes.length > 0 && <section><h2 className="kindh">Tamanho da empresa, em ordem</h2>{sizes.map(item)}</section>}
-        {rules && items.length === 0 && <p className="empty">Nenhum critério ainda. Crie o primeiro para o Claude saber o que buscar.</p>}
+        <section>
+          <h2 className="kindh">O hub corta sozinho</h2>
+          <div className="criterion" aria-current={shown === 'quero-ver' || undefined}>
+            <b>O que eu quero ver</b>
+            <p>Área, nível, contrato e lugar</p>
+            <div><span /><button className="ghost" data-row="quero-ver" aria-label="Editar O que eu quero ver" onClick={() => openItem('criterio', 'quero-ver', item)}>Editar</button></div>
+          </div>
+        </section>
+        {rules && <section>
+          <h2 className="kindh">O Claude confere em cada vaga</h2>
+          {required.map(card)}
+          {items.length === 0 && <p className="empty">Nenhum critério ainda. Crie o primeiro para o Claude saber o que buscar.</p>}
+        </section>}
+        {sizes.length > 0 && <section><h2 className="kindh">Quem aparece primeiro</h2>{sizes.map(card)}</section>}
+        {rules && <div className="under"><button className="btn" data-row="novo" onClick={() => openItem('criterio', 'novo', item)}>Novo critério</button></div>}
       </section>
-      <div className="read" ref={formCard}>
+      {shown === 'quero-ver' ? <Wanted saved={prefs} error={prefsError} onRetry={loadPrefs} onSaved={setPrefs} head={dhead} /> : shown && (
+      <div className="read">
         <div className="scroll">
+          {dhead}
+          {!editing && loadFailure}
+          {(shown === 'novo' || editing?.id === shown) && <>
           {rules && <div className="note"><div aria-live="polite"><b>Como fica a busca</b><p>{sentence(rules)}</p></div></div>}
-          <header className="title"><h1>{editing ? 'Editar critério' : 'Novo critério'}</h1></header>
+          <header className="title"><h1 tabIndex={-1}>{editing ? 'Editar critério' : 'Novo critério'}</h1></header>
           <form onSubmit={(e) => { e.preventDefault(); save(false) }} className="form">
             <Failure text={formError} />
             <fieldset className="kinds">
@@ -218,11 +274,6 @@ export default function CriteriaPage({ view }: { view?: string }) {
             <label className="f">Nome <input value={form.name} onChange={set('name')} required /></label>
             <label className="f">O que o Claude deve buscar <textarea rows={4} value={form.description} onChange={set('description')} required /></label>
             {form.kind === 'vaga' && <>
-              <div className="inline">
-                <label className="f">Contrato <select value={form.contrato} onChange={set('contrato')}><option>CLT</option><option>PJ</option><option value="">Qualquer</option></select></label>
-                <label className="f">Nível <select value={form.nivel} onChange={set('nivel')}><option value="junior">Júnior</option><option value="pleno">Pleno</option><option value="senior">Sênior</option><option value="">Qualquer</option></select></label>
-              </div>
-              <label className="check"><input type="checkbox" checked={form.remoto} onChange={(e) => setForm({ ...form, remoto: e.target.checked })} /> Home office</label>
               <label className="f">Stack (separada por vírgula) <input value={form.stack} onChange={set('stack')} /></label>
               <label className="f">Outros <input value={form.outros} onChange={set('outros')} /></label>
             </>}
@@ -261,8 +312,10 @@ export default function CriteriaPage({ view }: { view?: string }) {
               ))}</ul>
             </section>
           )}
+          </>}
         </div>
       </div>
+      )}
     </div>
   )
 }

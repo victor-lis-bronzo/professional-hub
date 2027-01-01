@@ -141,7 +141,7 @@ updated: 2026-12-31
 - [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: draft
 - [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: draft
 - [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: draft
-- [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: draft
+- [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: active
 - [[tela-mais]] — Mais ganha Buscas; Coletadas, Cobertura e Reavaliar deixam de existir · status: draft
 - [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: draft
 - [[tela-sites]] — O usuário liga ou desliga os sites que o hub lê além das empresas · status: draft
@@ -252,7 +252,7 @@ updated: 2026-12-31
 - [[ui-empresa-minha-nota-no-topo]] — Página da empresa com a minha nota no topo e um formato só para links · vertical: vagas · status: completed · issue: #214
 - [[ui-adicionar-pagina-passo-a-passo]] — Adicionar uma página de vagas passo a passo · vertical: vagas · status: completed · issue: #215
 - [[ui-acompanhadas-e-todas]] — Acompanhadas, Todas e adicionar empresa · vertical: vagas · status: planned · issue: #216
-- [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: planned · issue: #217
+- [[ui-criterios-com-efeito]] — Escolher o que quero ver, com o efeito antes de salvar · vertical: vagas · status: completed · issue: #217
 - [[vagas-novas-interesse-e-nao-serve]] — Interesse, e vagas que o Claude acha que não servem · vertical: vagas · status: completed · issue: #218
 - [[ui-novas]] — Novas: o que chegou e ainda não tem nota · vertical: vagas · status: planned · issue: #219
 - [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: completed · issue: #220
