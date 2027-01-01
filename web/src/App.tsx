@@ -4,7 +4,7 @@ import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import CompaniesPage from './Companies'
 import CoveragePage from './Coverage'
-import CollectedPage from './Collected'
+import NewJobsPage from './NewJobs'
 import TokensPage from './Tokens'
 import ProfilePage from './Profile'
 import TrashPage from './Trash'
@@ -107,7 +107,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {fresh ? <CollectedPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
+        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

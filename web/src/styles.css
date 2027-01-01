@@ -366,6 +366,7 @@ input[type='file']::file-selector-button { min-height: 44px; margin-right: 12px;
 .gaps > .help { margin: 8px 0 12px; }
 .gaps .loading { margin-top: 12px; }
 .gaps .say { margin: 12px 0 0; padding: 0; background: none; box-shadow: none; border: 0; }
+.ticks .dot { width: 6px; height: 6px; margin: 9px 0 0 8px; border-radius: 3px; background: var(--edge); }
 .ticks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 12px; padding: 9px 0; line-height: 1.45; }
 .ticks li + li { border-top: 1px solid var(--line); }
 .ticks .ic { margin-top: 2px; }
@@ -652,3 +653,9 @@ form.read { margin: 0; }
   .wanted .bar .then { display: none; }
   .criteria .criterion[aria-current] { background: transparent; box-shadow: none; }
 }
+
+/* ---------- novas ---------- */
+.help.missing { margin-top: 12px; }
+.views + .group { margin-top: 10px; }
+/* a falha do envio fica na barra, que está sempre à vista */
+.bar .alert { flex-basis: 100%; }
