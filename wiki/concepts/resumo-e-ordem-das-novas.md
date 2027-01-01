@@ -13,7 +13,7 @@ updated: 2027-01-01
 
 O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra.
 
-No servidor desde a peça 2.8 do [[plano-da-busca]]. A marca de interesse veio na peça 4.1 ([[br-053-agente-nao-encerra-vaga-nova]]). A tela que mostra o resumo, o motivo e os grupos é a [[tela-novas]], ainda não construída.
+No servidor desde a peça 2.8 do [[plano-da-busca]]. A marca de interesse veio na peça 4.1 ([[br-053-agente-nao-encerra-vaga-nova]]). A tela que mostra o resumo, o motivo e os grupos é a [[tela-novas]].
 
 ## Regras
 **Resumo**, até 2.000 caracteres, só com palavras do anúncio:

@@ -6,14 +6,14 @@ tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Decidir: novas
 
 O usuário vê o que chegou sem nota e, se quiser, diz o que interessa.
 
-Ainda não construído: peça 3.4 do [[plano-da-busca]].
+Construída na peça 3.4 do [[plano-da-busca]] (`web/src/NewJobs.tsx`, resumo em `web/src/FactSheet.tsx`). O resumo e a ordem vêm do hub ([[resumo-e-ordem-das-novas]]).
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -37,6 +37,13 @@ Grupos, na ordem: Você tem interesse; As que mais combinam primeiro; O título 
 | Vaga, em cima do título | `Porto Névoa. O hub achou hoje, 6h10` ou `O Claude achou hoje` |
 | Barra | `Não serve` e `Tenho interesse`; no grupo de interesse, `Tirar da lista` |
 | Avisos | `Marcada com interesse` e `Não serve mais`, com `Desfazer` |
+
+## Como está na tela
+- **Grupos:** interesse e "As que mais combinam primeiro" ficam abertos; este mostra 5 linhas e "Mostrar mais N". Os outros começam fechados. Depois dos cinco grupos há um grupo "Cortadas", com "Trazer de volta" ([[br-042-vaga-filtrada-pode-ser-recuperada]]), enquanto a tela [[tela-cortadas]] não existe.
+- **Depois de escolher:** abre a próxima do mesmo grupo; no fim dele, a anterior que sobrou. Grupo vazio: no computador abre a primeira que espera; no celular volta à lista. "Voltar para Novas" e "Trazer de volta" mantêm a vaga aberta.
+- **Desfazer:** `POST /api/collected/{id}/undo` devolve a vaga como estava antes, também com a marca e o motivo do Claude. "Tirar da lista" não tem aviso.
+- **Falha no envio:** a mensagem fica na barra, à vista, e a vaga continua.
+- **Vazio:** "Nenhuma vaga nova." com quantas páginas o hub leu e quantas têm problema.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.
