@@ -275,3 +275,8 @@ export type CutJob = {
   state: string // a situação agora: pode ter mudado desde o corte
   job_id?: string; facts?: Facts; work_mode?: WorkMode; text_deleted?: boolean
 }
+// A conferência semanal dos cortes (tela-conferir-cortes). Sem `job`, terminou, e vem `result`.
+export type CutCheck = {
+  id: string; total: number; answered: number; result?: { right: number; wrong: number; change_cuts: boolean }
+  job: (CollectedJob & { cut_kind: CutKind }) | null
+}

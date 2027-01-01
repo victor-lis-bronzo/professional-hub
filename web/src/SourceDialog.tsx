@@ -25,7 +25,10 @@ export function holdScreen() {
     e.stopPropagation()
   }
   for (const t of types) window.addEventListener(t, swallow, true)
-  setTimeout(() => { for (const t of types) window.removeEventListener(t, swallow, true) }, SETTLE)
+  // O prazo conta de quando a tela nova está desenhada (o segundo quadro), não de quando muda.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    setTimeout(() => { for (const t of types) window.removeEventListener(t, swallow, true) }, SETTLE)
+  }))
 }
 
 // O que o teste respondeu. `daily`: o hub faz a leitura diária deste endereço.

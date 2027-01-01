@@ -140,7 +140,7 @@ updated: 2026-12-31
 - [[tela-buscas]] — O usuário confere o que foi lido, o que ficou e por que o resto saiu · status: active
 - [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: draft
 - [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: active
-- [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: draft
+- [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: active
 - [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: active
 - [[tela-mais]] — Mais ganha Buscas; Coletadas, Cobertura e Reavaliar deixam de existir · status: draft
 - [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: draft
@@ -258,7 +258,7 @@ updated: 2026-12-31
 - [[mcp-busca-vagas-para-mim]] — "Busca vagas para mim" em poucas chamadas curtas · vertical: integracoes · status: completed · issue: #220
 - [[ui-buscas]] — Buscas mostra o que foi lido e por que o resto saiu · vertical: vagas · status: completed · issue: #221
 - [[ui-cortadas]] — Ver as vagas cortadas e trazer uma de volta · vertical: vagas · status: completed · issue: #222
-- [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: planned · issue: #223
+- [[ui-conferir-cortes]] — Conferir 10 vagas cortadas por semana · vertical: vagas · status: completed · issue: #223
 - [[empresas-sugeridas-pelo-claude]] — Empresas sugeridas pelo Claude e escolhidas pelo usuário · vertical: vagas · status: completed · issue: #224
 - [[ui-sugeridas]] — Escolher entre as empresas que o Claude sugeriu · vertical: vagas · status: completed · issue: #225
 - [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: planned · issue: #226

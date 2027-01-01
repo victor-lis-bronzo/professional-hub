@@ -595,3 +595,6 @@ type: log
 
 ## [2027-01-01] orchestrate | mcp-varrida-nas-empresas
 - Entregue [[mcp-varrida-nas-empresas]] (#228, PR #266, cycle 2, ci_retries 0): "Dá uma varrida nas empresas" e adicionar uma empresa citada. Wiki delta: [[integracoes-e-mcp]] [[modelo-de-dominio]] [[req-012-descobrir-e-acompanhar-empresas]]. UI: pass.
+
+## [2027-01-01] orchestrate | ui-conferir-cortes
+- Entregue [[ui-conferir-cortes]] (#223, PR #267, cycle 3, ci_retries 1): Conferir 10 vagas cortadas por semana. Wiki delta: [[tela-conferir-cortes]] [[tela-buscas]] [[modelo-de-dominio]] [[integracoes-e-mcp]]. UI: pass.

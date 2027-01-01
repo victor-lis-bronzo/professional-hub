@@ -45,7 +45,8 @@ Corte com zero não aparece. Barras são proporcionais ao total. Na varrida, dua
 - **Em andamento:** enquanto a leitura de hoje roda, a linha e a busca dizem "O hub ainda está lendo", sem dizer que deu errado.
 - **Sem vagas:** a busca que falhou inteira diz "Não consegui ler nenhuma página", sem número.
 - **Varrida:** a tela mostra vagas novas, que abre Novas, e empresas sugeridas, que abre Sugeridas.
-- **Ainda não existem:** "Confira 10 vagas cortadas" e as abas de sites.
+- **Conferir cortes:** o convite aparece no topo da lista ([[tela-conferir-cortes]]).
+- **Ainda não existem:** as abas de sites.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.
