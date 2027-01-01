@@ -156,12 +156,18 @@ func (r *Repo) AnswerCutCheck(ctx context.Context, id, found string, right bool)
 			if !right {
 				answer = "errado"
 			}
-			if _, e = q.ExecContext(ctx, `UPDATE cut_check_jobs SET answer = ?, answered_at = ? WHERE owner_id = ? AND check_id = ? AND found_id = ?`,
-				answer, r.ts(), r.owner, id, found); e != nil {
-				return e
-			}
 			cur, e := r.getFoundJob(ctx, q, found)
 			if e != nil {
+				return e
+			}
+			// o erro conta no corte que a tela mostrou, que pode ter mudado depois do sorteio;
+			// vazio (a vaga já não está cortada), fica o do sorteio
+			kind := ""
+			if cur.State == FoundFiltered {
+				kind = cur.CutKind
+			}
+			if _, e = q.ExecContext(ctx, `UPDATE cut_check_jobs SET answer = ?, answered_at = ?, cut_kind = COALESCE(NULLIF(?, ''), cut_kind) WHERE owner_id = ? AND check_id = ? AND found_id = ?`,
+				answer, r.ts(), kind, r.owner, id, found); e != nil {
 				return e
 			}
 			if !right && cur.State == FoundFiltered {

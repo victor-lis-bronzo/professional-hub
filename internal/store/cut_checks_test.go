@@ -295,6 +295,64 @@ func TestConferirCortes(t *testing.T) {
 		}
 	})
 
+	t.Run("um corte de 6 dias e 23 horas ainda entra no sorteio", func(t *testing.T) {
+		h := cortes(t, 2, 0)
+		h.now = at(37, 5, 0) // cortadas no dia 30 às 6h
+		if c := h.current(); c == nil || c.Total != 2 {
+			t.Errorf("%+v", c)
+		}
+	})
+
+	t.Run("a vaga lida há mais de 7 dias e cortada nesta semana entra", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		h.b.jobs["aurora"] = postings(0, 1, "Desenvolvedor Júnior", fits)
+		h.read(at(20, 6, 0))
+		h.now = at(30, 6, 0)
+		h.apply(wanted("pleno")) // o corte é de agora, a leitura é de 10 dias antes
+		if c := h.current(); c == nil || c.Total != 1 || c.Job.CutKind != "nivel" {
+			t.Errorf("%+v", c)
+		}
+	})
+
+	t.Run("desfazer a volta de uma não perguntada não reabre a conferência terminada", func(t *testing.T) {
+		h := cortes(t, 3, 0)
+		c := h.current()
+		back := h.drawn()[2]
+		if _, err := h.RecoverCollected(t.Context(), back); err != nil {
+			t.Fatal(err)
+		}
+		c = h.answer(c, true)
+		if c = h.answer(c, true); c.Job != nil || c.Result == nil {
+			t.Fatalf("fim: %+v", c)
+		}
+		if _, err := h.UndoRecoverCollected(t.Context(), back); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.current(); got != nil {
+			t.Errorf("reabriu: %+v", got)
+		}
+	})
+
+	t.Run("o erro conta no corte que a tela mostra, mesmo que ele tenha mudado depois do sorteio", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		h.b.jobs["aurora"] = append(postings(0, 1, "Desenvolvedor Sênior", pj), postings(100, 1, "Desenvolvedor Júnior", pj)...)
+		h.read(at(30, 6, 0))
+		c := h.current() // uma sorteada cortada pelo nível, outra pelo contrato
+		h.apply(wanted("junior", "senior"))
+		c = h.current()
+		for c.Job != nil {
+			if c.Job.CutKind != "contrato" {
+				t.Fatalf("a tela mostra %q", c.Job.CutKind)
+			}
+			c = h.answer(c, false)
+		}
+		if !c.Result.ChangeCuts {
+			t.Errorf("2 erros de contrato: %+v", c.Result)
+		}
+	})
+
 	t.Run("um dono não vê nem responde a conferência do outro", func(t *testing.T) {
 		h := cortes(t, 2, 0)
 		c := h.current()

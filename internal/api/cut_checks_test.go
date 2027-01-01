@@ -23,7 +23,8 @@ func TestConferirCortesRotasSessaoEIsolamento(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := r.RecordCollection(t.Context(), src.ID, 1, []store.CollectedJob{{Title: "Dev Sênior", URL: "https://boards.greenhouse.io/" + name + "/jobs/1",
-			Reason: "O título diz 'Sênior', nível que você não marcou", CutKind: "nivel"}}); err != nil {
+			Reason: "O título diz 'Sênior', nível que você não marcou", CutKind: "nivel",
+			Facts: `{"work_mode":{"value":"Home Office","origin":"texto"}}`}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -60,7 +61,7 @@ func TestConferirCortesRotasSessaoEIsolamento(t *testing.T) {
 	}
 
 	record("alice", "aurora")
-	if got := get(); !strings.HasPrefix(got, `{"id":"`) || !strings.Contains(got, `"total":1,"answered":0,"job":{"id":"`) || !strings.Contains(got, `"company_name":"Empresa aurora"`) {
+	if got := get(); !strings.HasPrefix(got, `{"id":"`) || !strings.Contains(got, `"total":1,"answered":0,"job":{"id":"`) || !strings.Contains(got, `"company_name":"Empresa aurora"`) || !strings.Contains(got, `"work_mode":"remoto"`) {
 		t.Errorf("atual: %s", got)
 	}
 	code, b := do(t, ts, "GET", "/api/cut-checks/current", "")
