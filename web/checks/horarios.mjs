@@ -28,30 +28,49 @@ is('dois horários: o último horário é o das 18h', s.lastSlot(sp(31, 19), [6,
 is('madrugada: o último horário é o de ontem', s.lastSlot(sp(31, 1), [6, 18]), sp(30, 18))
 is('a próxima de dois horários', [s.nextSlot(sp(31, 10), [6, 18]), s.nextSlot(sp(31, 19), [6, 18])], [sp(31, 18), sp(32, 6)])
 
-// "... o hub procura de novo"
-is('6h, à tarde', s.nextSearch(sp(31, 15), [6]), 'amanhã cedo')
-is('6h, de madrugada', s.nextSearch(sp(31, 1), [6]), 'hoje cedo')
-is('meia-noite', s.nextSearch(sp(31, 15), [0]), 'à meia-noite')
-is('dois horários, de manhã', s.nextSearch(sp(31, 10), [6, 18]), 'às 18h')
-is('um horário à tarde, já passado', s.nextSearch(sp(31, 15), [14]), 'amanhã às 14h')
-
 // a frase da caixa
 is('caixa: meia-noite conta como hoje', s.willBe(sp(31, 15, 20), [0]), 'hoje, à meia-noite')
 is('caixa: o horário de hoje que já passou', s.willBe(sp(31, 15, 20), [6]), 'amanhã, às 6h')
 is('caixa: de madrugada', s.willBe(sp(31, 1), [6]), 'hoje, às 6h')
 is('caixa: dois horários', s.willBe(sp(31, 15, 20), [6, 18]), 'hoje, às 18h')
 
+// A próxima leitura, em uma função só: a que falta agora, a nova tentativa ou a do próximo horário.
+// `due` é a busca devida que o hub diz (due_at); sem dizer nada aqui, é o último horário, que já
+// valia. `due: null`: nenhuma. `next`: o próximo horário de quando a tela perguntou (next_at).
+const read = (name, want, hours, now, last, { failed = false, retry, due, next } = {}) => {
+  const owed = due === undefined ? s.lastSlot(now, hours) : due
+  const t = { ...times(hours, retry), ...(owed && { due_at: new Date(owed).toISOString() }), ...(next && { next_at: new Date(next).toISOString() }) }
+  is(name, s.nextRead(last, failed, t, now), want)
+}
+const failed = (name, want, hours, now, last, more) => read(name, want, hours, now, last, { failed: true, ...more })
+
+// "... o hub procura de novo": a última leitura deu certo
+read('6h, à tarde', 'amanhã cedo', [6], sp(31, 15), sp(31, 6, 10))
+read('6h, de madrugada', 'hoje cedo', [6], sp(31, 1), sp(30, 6, 10))
+read('meia-noite', 'à meia-noite', [0], sp(31, 15), sp(31, 0, 10))
+read('dois horários, de manhã', 'às 18h', [6, 18], sp(31, 10), sp(31, 6, 10))
+read('um horário à tarde, já passado', 'amanhã às 14h', [14], sp(31, 15), sp(31, 14, 10))
+read('chegou a hora e o hub ainda não começou a ler', 'daqui a pouco', [6, 18], sp(31, 18, 5), sp(31, 6, 10))
+read('um horário escolhido depois de passar não é devido (BR-058/E3)', 'amanhã cedo', [6, 18], sp(31, 18, 5), sp(31, 6, 10), { due: sp(31, 6) })
+read('a hora chegou depois que a tela perguntou', 'daqui a pouco', [6, 18], sp(31, 18, 5), sp(31, 6, 10), { due: sp(31, 6), next: sp(31, 18) })
+
 // quando o hub tenta de novo, dada a hora da última tentativa
-const again = (last, t, now) => s.nextTry(last, t, now)
-is('6h: antes das 7h, a hora que o hub diz', again(sp(31, 6, 10), times([6], sp(31, 7)), sp(31, 6, 20)), 'às 7h')
-is('6h: entre 7h e a segunda tentativa', again(sp(31, 6, 10), times([6]), sp(31, 7, 30)), 'daqui a pouco')
-is('6h: depois da segunda tentativa', again(sp(31, 7, 5), times([6]), sp(31, 12)), 'amanhã cedo')
-is('6h: de madrugada', again(sp(30, 7, 5), times([6]), sp(31, 1)), 'às 6h')
-is('uma hora já passada não é promessa', again(sp(31, 6, 10), times([6], sp(31, 7)), sp(31, 7, 30)), 'daqui a pouco')
-is('meia-noite: antes da 1h', again(sp(31, 0, 5), times([0], sp(31, 1)), sp(31, 0, 30)), 'à 1h')
-is('meia-noite: já tentou', again(sp(31, 1, 5), times([0]), sp(31, 12)), 'à meia-noite')
-is('dois horários: a próxima é hoje', again(sp(31, 7, 5), times([6, 18]), sp(31, 12)), 'às 18h')
-is('dois horários seguidos: vale a outra busca', again(sp(31, 6, 10), times([6, 7]), sp(31, 6, 20)), 'às 7h')
-is('um horário à tarde: a de amanhã', again(sp(31, 15, 5), times([14]), sp(31, 16)), 'amanhã às 14h')
-is('sem os horários do hub, sem promessa', again(sp(31, 6, 10), null, sp(31, 6, 20)), '')
+failed('6h: antes das 7h, a hora que o hub diz', 'às 7h', [6], sp(31, 6, 20), sp(31, 6, 10), { retry: sp(31, 7) })
+failed('6h: entre 7h e a segunda tentativa', 'daqui a pouco', [6], sp(31, 7, 30), sp(31, 6, 10))
+failed('6h: depois da segunda tentativa', 'amanhã cedo', [6], sp(31, 12), sp(31, 7, 5))
+failed('6h: de madrugada', 'às 6h', [6], sp(31, 1), sp(30, 7, 5))
+failed('uma hora já passada não é promessa', 'daqui a pouco', [6], sp(31, 7, 30), sp(31, 6, 10), { retry: sp(31, 7) })
+failed('meia-noite: antes da 1h', 'à 1h', [0], sp(31, 0, 30), sp(31, 0, 5), { retry: sp(31, 1) })
+failed('meia-noite: já tentou', 'à meia-noite', [0], sp(31, 12), sp(31, 1, 5))
+failed('dois horários: a próxima é hoje', 'às 18h', [6, 18], sp(31, 12), sp(31, 7, 5))
+failed('dois horários seguidos: vale a outra busca', 'às 7h', [6, 7], sp(31, 6, 20), sp(31, 6, 10))
+failed('um horário à tarde: a de amanhã', 'amanhã às 14h', [14], sp(31, 16), sp(31, 15, 5))
+failed('18h05: a busca das 18h está por vir', 'daqui a pouco', [6, 18], sp(31, 18, 5), sp(31, 7, 5))
+failed('18h05 com a hora escolhida depois de passar', 'amanhã cedo', [6, 18], sp(31, 18, 5), sp(31, 7, 5), { due: sp(31, 6) })
+failed('dois horários seguidos: chegou o segundo', 'daqui a pouco', [6, 7], sp(31, 7, 5), sp(31, 6, 10))
+failed('23h: a nova tentativa da meia-noite ainda não rodou', 'daqui a pouco', [23], sp(31, 0, 5), sp(30, 23, 10))
+failed('23h: a nova tentativa já rodou', 'às 23h', [23], sp(31, 0, 30), sp(31, 0, 5))
+failed('nenhuma busca devida ainda', 'amanhã às 18h', [18], sp(31, 19), sp(31, 6, 10), { due: null })
+is('sem os horários do hub, sem promessa', s.nextRead(sp(31, 6, 10), true, null, sp(31, 6, 20)), '')
+
 process.exit(failures ? 1 : 0)

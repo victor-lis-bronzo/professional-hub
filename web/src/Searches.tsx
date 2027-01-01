@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { call, type Asker, type CutCheck, type CutJob, type CutKind, type Search, type SearchItem, type SearchList, type SearchProgress, type WatchlistOverview } from './api'
 import { contractText } from './FactSheet'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
-import { hoursOf, lastSlot, nextTry, type SearchTimes } from './schedule'
+import { hoursOf, lastSlot, nextRead, type SearchTimes } from './schedule'
 import { SearchNow } from './SearchNow'
 import { holdScreen } from './SourceDialog'
 import { DetailBar, Failure, Icon, LoadFailure, Toast, capital, day, dayMonth, daysAgo, holdFocus, hour, plural, toDate } from './ui'
@@ -72,7 +72,7 @@ function summary(s: SearchItem, times: SearchTimes | null) {
   // a leitura do horário que falhou inteira diz quando o hub tenta de novo; a pedida não é refeita
   if (s.problem === 'failed' && !s.running) {
     const due = s.kind === 'hub' && !s.asked_by && Date.parse(s.started_at) >= lastSlot(Date.now(), hoursOf(times))
-    const again = due ? nextTry(Date.parse(s.ended_at), times) : ''
+    const again = due ? nextRead(Date.parse(s.ended_at), true, times) : ''
     return again && `O hub vai tentar de novo ${again}`
   }
   return counted || (s.running ? '' : 'Nenhuma vaga lida')
@@ -89,17 +89,20 @@ function useSearchCard() {
   const [times, setTimes] = useState<SearchTimes | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [noPages, setNoPages] = useState(false)
+  const round = useRef(0) // só vale o horário pedido, ou salvo, por último
   const load = useCallback(() => {
+    const mine = ++round.current
     call<SearchTimes>('GET', '/search-times').then((t) => {
       if (!t.times?.length) throw new Error('sem horários')
-      setTimes(t); setError(null)
-    }).catch((e: Error) => setError(e))
+      if (mine === round.current) { setTimes(t); setError(null) }
+    }).catch((e: Error) => { if (mine === round.current) setError(e) })
     // sem esta resposta o botão fica ligado, e o hub recusa o pedido se não houver página
     call<WatchlistOverview>('GET', '/watchlist').then((w) => setNoPages(!w.companies?.some((c) => c.watched && c.sources.some((s) => s.active && s.platform !== 'pagina'))))
       .catch(() => undefined)
   }, [])
   useEffect(load, [load])
-  return { times, setTimes, error, noPages, setNoPages, load }
+  const saved = (t: SearchTimes) => { round.current++; setTimes(t); setError(null) }
+  return { times, saved, error, noPages, setNoPages, load }
 }
 
 // As palavras que os motivos de um corte citam, para a linha dizer o que saiu.
@@ -535,8 +538,9 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
       const r = await call<{ id: string; pages: number }>('POST', '/searches')
       await follow({ id: r.id, done: 0, pages: r.pages, asked_by: 'usuario' })
     } catch (e) {
-      const { status, data } = e as Error & { status?: number; data?: { id: string; done: number; pages: number; retry_at: string } }
-      if (status === 409 && data) await follow({ id: data.id, done: data.done, pages: data.pages, asked_by: '' })
+      const { status, data } = e as Error & { status?: number; data?: { state?: string; id?: string; done: number; pages: number; retry_at: string } }
+      // o 409 também é a recusa com a leitura automática desligada, sem busca para acompanhar
+      if (status === 409 && data?.state === 'running' && data.id) await follow({ id: data.id, done: data.done, pages: data.pages, asked_by: '' })
       else if (status === 429 && data) { away(); setRetryAt(data.retry_at) }
       else if (status === 422) { away(); info.setNoPages(true) }
       else setAskError('Não deu certo começar a busca. Tente de novo.')
@@ -731,7 +735,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
         {!info.times && <LoadFailure error={info.error} text="Não foi possível carregar o horário da busca." onRetry={info.load} />}
         {ready && info.times && (
           <SearchNow times={info.times} running={running} retryAt={retryAt} noPages={info.noPages} error={askError}
-            onSearch={searchNow} onSaved={(t) => { setAskError(''); info.setTimes(t) }} onFailed={() => setAskError('Não deu certo salvar o horário. Tente de novo.')} />
+            onSearch={searchNow} onSaved={(t) => { setAskError(''); info.saved(t) }} onFailed={() => setAskError('Não deu certo salvar o horário. Tente de novo.')} />
         )}
         {cutCheck.check?.job && (
           <div className="note invite" data-invite>

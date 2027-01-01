@@ -14,13 +14,14 @@ const item = (id, started, read, kept, more = {}) => ({ id, kind: 'hub', phrase:
 const source = { id: 's1', company_id: 'c1', url: 'https://example.com/aurora', platform: 'greenhouse', active: true, status: 'em_dia' }
 
 // estado da API falsa
-let items, running, retryAt, times, companies, post, putFail, putSlow, listGets, calls, moreFail, next, slowPost
+let items, running, retryAt, times, companies, post, putFail, putSlow, listGets, calls, moreFail, next, slowPost, cuts
 const reset = () => {
   items = [item('b5', at('06:10'), 142, 12), item('b4', at('06:10', 30), 139, 4)]
   running = null; retryAt = null; next = null
   times = { times: ['06:00'], next_at: '2027-01-01T06:00:00-03:00' }
   companies = [{ id: 'c1', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources: [source] }]
   post = 'started'; putFail = false; putSlow = 0; listGets = 0; calls = []; moreFail = false; slowPost = 0
+  cuts = { area: 0, nivel: 0, contrato: 0, lugar: 0 }
 }
 reset()
 
@@ -43,6 +44,8 @@ async function api(req, url, send) {
     if (post === 'fail') return send(500, { error: 'erro interno' })
     if (post === 'wait') return send(429, { state: 'wait', retry_at: '2026-12-31T15:40:00-03:00' })
     if (post === 'no_pages') return send(422, { state: 'no_pages' })
+    if (post === 'off') return send(409, { error: 'a leitura automática está desligada neste hub' })
+    if (post === 'running') { begin(); return send(409, { id: 'b9', state: 'running', done: 12, pages: 24 }) }
     begin()
     return send(202, { id: 'b9', state: 'started', pages: 24 })
   }
@@ -55,7 +58,7 @@ async function api(req, url, send) {
   if (id) {
     const i = items.find((x) => x.id === id)
     if (!i) return send(404, { error: 'não encontrado' })
-    return send(200, { ...i, pages: 24, seen: i.read, cuts: { area: 0, nivel: 0, contrato: 0, lugar: 0 }, new: i.kept, in_doubt: 0, brought_back: {}, pages_with_problem: [] })
+    return send(200, { ...i, pages: 24, seen: 0, cuts, new: i.kept, in_doubt: 0, brought_back: {}, pages_with_problem: [] })
   }
   if (path === '/search-times' && req.method === 'PUT') {
     const chosen = JSON.parse(body).times
@@ -101,7 +104,8 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
   const pick = (n, value) => run(`(() => { const s = document.querySelectorAll('dialog select')[${n}]; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, '${value}'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   const show = async () => { await open('#/buscas'); await until(`document.querySelector('.searchnow') && document.querySelector('[data-row]')`) }
   const posts = () => calls.filter((c) => c === 'POST /searches').length
-  const fits = () => run(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('dialog[open]')].every((d) => d.scrollWidth <= d.clientWidth)`)
+  // a lista e o detalhe têm rolagem própria: o que sobra para o lado não chega à página
+  const fits = () => run(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.queue, .read .scroll')].every((e) => !e.offsetParent || e.scrollWidth <= e.clientWidth) && [...document.querySelectorAll('dialog[open]')].every((d) => d.scrollWidth <= d.clientWidth)`)
   const banned = /\b(fontes?|watchlist|adaptador|plataforma|coletor|coletada|filtrada|lote|funil|triagem|ficha|cobertura|prioridade|foco|reconhecer|lacunas?|MCP|Groq|token)\b|verificada pelo agente/i
   const part = async (name, steps) => { try { reset(); await steps() } catch (e) { check(false, name, e.message.slice(0, 300)) } }
 
@@ -155,6 +159,9 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
       const said = await text('[role=status].toast')
       const after = await card()
       await shot(`Pronta-${w}`)
+      const ver = await run(`(() => { const b = document.querySelector('.toast .undo'), span = b.closest('span'), r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b)
+        return { width: r.width, height: r.height, gap: span.getBoundingClientRect().right - t.getBoundingClientRect().right - parseFloat(getComputedStyle(span).paddingRight) } })()`)
+      check(ver.width >= 44 && ver.height >= 44 && Math.abs(ver.gap) <= 1, `${w}: "Ver" tem toque de 44 px, sem afastar o texto da borda`, JSON.stringify(ver))
       await tap('Ver')
       await soon(`location.hash === '#/buscas/b9' && document.querySelector('.read h1')?.offsetParent`)
       check(said === 'Busca pronta. 3 vagas ficaramVer' || said === 'Busca pronta. 3 vagas ficaram Ver', `tela-buscar-agora/T3 ${w}: o aviso do fim`, said)
@@ -210,6 +217,8 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
       await until(`document.querySelector('dialog[open] select')`)
       await settled()
       await run(`document.querySelectorAll('dialog input[type=radio]')[1].click()`)
+      const radios = await run(`[...document.querySelectorAll('dialog input[type=radio]')].map((r) => [r.offsetWidth, r.offsetHeight, r.closest('label').offsetHeight])`)
+      check(radios.length === 2 && radios.every(([rw, rh, label]) => rw === 22 && rh === 22 && label >= 44), `${w}: as opções são redondas, em uma linha de toque`, JSON.stringify(radios))
       const labels = await text('dialog[open]')
       await pick(0, 9)
       await pick(1, 9)
@@ -253,7 +262,67 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     await tap('Buscar agora')
     await until(`document.querySelector('.searchnow').innerText.includes('Acompanhe uma empresa')`)
     check(await run(`${button('Buscar agora')}.disabled`) && safe(await focus()), '422: o botão desliga com o motivo', `${await card()} | ${await focus()}`)
+    reset(); post = 'running'
+    await show()
+    await tap('Buscar agora')
+    await soon(`document.querySelector('[data-row="b9"]')`)
+    check((await card()).startsWith('Buscando agora Li 12 de 24 páginas.') && !(await run(`!!document.querySelector('.searchnow [role=alert]')`)) && safe(await focus()),
+      '409 com busca em andamento: a tela passa a acompanhar', `${await card()} | ${await focus()}`)
+    reset(); post = 'off'
+    await show()
+    await tap('Buscar agora')
+    await sleep(500)
+    const got = await card()
+    check(got.includes('Não deu certo começar a busca. Tente de novo.') && !got.includes('Buscando') && await run(`!${button('Buscar agora')}.disabled`),
+      'tela-buscar-agora/T8: 409 com a leitura automática desligada é uma falha', got)
   })
+
+  await part('o botão volta na hora dita', async () => {
+    retryAt = '2026-12-31T15:20:03-03:00' // 3 s depois de a página abrir
+    await show()
+    const off = await run(`${button('Buscar agora')}.disabled`)
+    await soon(`!${button('Buscar agora')}.disabled`, 8000)
+    check(off && !(await card()).includes('Dá para buscar'), 'na hora dita, o botão volta e o motivo sai', await card())
+  })
+
+  await part('horários atrasados', async () => {
+    begin()
+    await show()
+    // na página, a próxima resposta dos horários chega ao hub na hora e à tela só quando a conferência solta
+    await run(`(() => { const real = window.fetch; window.fetch = async (url, opt) => {
+      const r = await real(url, opt)
+      if (String(url).endsWith('/search-times') && (opt?.method ?? 'GET') === 'GET' && !window.held) await new Promise((free) => { window.held = free })
+      return r
+    } })()`)
+    // ao acabar a busca, a tela pede os horários de novo
+    finish(3)
+    await soon(`window.held`)
+    await until(`${button('Mudar horário')}`)
+    await tap('Mudar horário')
+    await until(`document.querySelector('dialog[open] select')`)
+    await settled()
+    await pick(0, 8)
+    await tap('Salvar')
+    await until(`!document.querySelector('dialog') && document.querySelector('.searchnow').innerText.includes('às 8h')`)
+    await run(`window.held()`)
+    await sleep(300)
+    check((await card()).startsWith('O hub busca todo dia às 8h '), 'os horários pedidos antes de salvar e respondidos depois não voltam à tela', await card())
+  })
+
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await part(`o caminho com números grandes ${width}`, async () => {
+      await size(width, height)
+      cuts = { area: 142, nivel: 40, contrato: 0, lugar: 0 }
+      items = [item('b5', at('06:10'), 196, 14)]
+      await open('#/buscas/b5')
+      await until(`document.querySelector('.fun li:nth-child(4)')`)
+      const bad = await run(`[...document.querySelectorAll('.fun .n')].filter((n) => { const t = document.createRange(); t.selectNodeContents(n)
+        const lines = new Set([...t.getClientRects()].map((r) => Math.round(r.top))), box = t.getBoundingClientRect()
+        return lines.size > 1 || box.left < n.closest('li').getBoundingClientRect().left || box.right > n.nextElementSibling.getBoundingClientRect().left }).map((n) => n.innerText)`)
+      check(!bad.length && await fits(), `${width}: os números do caminho ficam em uma linha, sem encostar no texto`, JSON.stringify(bad))
+    })
+  }
+  await size(390, 844)
 
   await part('fins de busca', async () => {
     for (const [name, kept, more, want] of [['nenhuma', 0, {}, 'Busca pronta. Nenhuma vaga nova'], ['uma', 1, {}, 'Busca pronta. 1 vaga ficou'], ['falha', 0, { problem: 'failed', read: 0 }, 'Não consegui ler nenhuma página']]) {
@@ -271,18 +340,27 @@ await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
     const before = listGets
     await sleep(5600)
     check(listGets === before, 'sem busca em andamento, a tela não fica perguntando', `${listGets - before}`)
+    // a hora em que a próxima pergunta chega
+    const asked = async () => {
+      const seen = listGets
+      for (const end = Date.now() + 9000; Date.now() < end; await sleep(20)) if (listGets > seen) return Date.now()
+      throw new Error('a tela não perguntou de novo')
+    }
     reset(); begin()
     await show()
+    const times = [await asked(), await asked(), await asked()]
+    const gaps = [times[1] - times[0], times[2] - times[1]]
+    check(gaps.every((g) => g > 4500 && g < 6500), 'com busca e a aba à vista, pergunta a cada 5 segundos', gaps.join())
+    // logo depois de uma pergunta, a aba some
     await run(`Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange'))`)
     const hidden = listGets
-    await sleep(5600)
+    await sleep(6000)
     check(listGets === hidden, 'com a aba escondida, a tela não pergunta', `${listGets - hidden}`)
     running = { ...running, done: 21 }
+    // a próxima volta do relógio só vem em uns 4 s: quem pergunta agora é a volta da aba
     await run(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`)
-    await soon(`document.querySelector('.searchnow').innerText.includes('Li 21 de 24')`)
-    const visible = listGets
-    await sleep(11000)
-    check(listGets - visible === 2, 'com busca e a aba à vista, pergunta a cada 5 segundos', `${listGets - visible} em 11 s`)
+    await soon(`document.querySelector('.searchnow').innerText.includes('Li 21 de 24')`, 2000)
+    check(listGets === hidden + 1, 'de volta à vista, a tela pergunta na hora', `${listGets - hidden}`)
   })
 
   await part('as linhas da lista', async () => {

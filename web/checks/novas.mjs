@@ -77,6 +77,7 @@ async function api(req, url, send) {
     const { order, ...alone } = one // a vaga sozinha vem sem ordem
     return send(200, { ...alone, description: text })
   }
+  if (path === '/search-times') return send(200, { times: ['06:00'], next_at: '' }) // como o hub de quem nunca escolheu
   if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources }], totals: {} })
   if (path === '/jobs') return send(200, { jobs: decide && url.searchParams.get('status') === 'para_revisar' ? [decide] : [] })
   if (decide && path === `/jobs/${decide.id}`) return send(200, { job: decide, company: { id: 'c', name: decide.company_name }, events: [], applications: [], facts })

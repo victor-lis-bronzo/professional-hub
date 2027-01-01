@@ -29,11 +29,11 @@ const application = (id) => ({
 })
 
 // `broken`: true derruba tudo; uma lista derruba só aquelas rotas. `slow`: atraso em ms por rota.
-let items, companies, jobs, apps, waiting, broken, slowItem, slow, searches, calls
+let items, companies, jobs, apps, waiting, broken, slowItem, slow, searches, calls, hours
 const reset = () => {
   items = many(3); companies = pages(); jobs = ['j1', 'j2', 'j3'].map(job); apps = ['a1', 'a2'].map(application)
   waiting = ['w1', 'w2'].map((id) => ({ job_id: id, title: `Aprovada ${id}`, company_name: 'Porto Névoa', approved_at: at('09:10') }))
-  broken = false; slowItem = 0; slow = {}; searches = []; calls = []
+  broken = false; slowItem = 0; slow = {}; searches = []; calls = []; hours = [6]
 }
 reset()
 
@@ -53,7 +53,15 @@ async function api(req, url, send) {
     return send(200, one)
   }
   // como o hub: 6h por padrão, e a nova tentativa só até as 7h (10h UTC)
-  if (path === '/search-times') return send(200, { times: ['06:00'], next_at: '2027-01-01T06:00:00-03:00', ...(now < Date.parse(at('10:00')) && { next_retry_at: at('10:00') }) })
+  if (path === '/search-times') {
+    // a busca devida: o último horário escolhido (aqui, sempre um que já valia)
+    const slots = [1, 0].flatMap((back) => hours.map((h) => Date.parse(at('03:00', back)) + h * 3600000)).filter((t) => t <= now).sort((a, b) => a - b)
+    const retry = slots.length && slots.at(-1) + 3600000
+    // como o hub, a nova tentativa só existe para a página que falhou já na busca devida
+    const failedAt = [...companies.flatMap((c) => c.sources).filter((x) => x.collect_failed).map((x) => x.collected_at), ...searches.filter((x) => x.problem === 'failed').map((x) => x.ended_at)]
+    const tried = failedAt.some((t) => Date.parse(t) >= slots.at(-1))
+    return send(200, { times: hours.map((h) => `${String(h).padStart(2, '0')}:00`), next_at: '', due_at: iso(slots.at(-1)), ...(tried && now < retry && { next_retry_at: iso(retry) }) })
+  }
   if (path === '/watchlist') return send(200, { companies, totals: {} })
   if (path === '/jobs') {
     const status = url.searchParams.get('status')
@@ -182,10 +190,10 @@ await withPage(api, async ({ cdp, run, until: wait, open, enter, check }) => {
   const never = { collected_at: undefined, last_ok_at: undefined, last_checked_at: undefined, status: 'vencida' }
   const broke = { status: 'com_erro', collect_failed: true }
   const state = async () => ({ ...await head(), note: await text('.queue .note'), empty: await text('.queue .empty'), queue: await text('.queue') })
-  const day = async (name, time, more, want, count = 0) => part(name, async () => {
+  const day = async (name, time, more, want, count = 0, chosen = [6]) => part(name, async () => {
     await size(1440, 900)
     await setNow(time)
-    items = many(count); companies = pages(...more)
+    items = many(count); companies = pages(...more); hours = chosen
     await show('#/vagas/novas', `${novas} && document.querySelector('.queue .empty, .queue .note, .queue .row')`)
     const got = await state()
     check(Object.entries(want).every(([k, v]) => got[k] === v), name, JSON.stringify(got))
@@ -205,12 +213,21 @@ await withPage(api, async ({ cdp, run, until: wait, open, enter, check }) => {
   await day('Novas: página vazia sem ser esperado conta como incompleta', early, [{ status: 'vazia_suspeita' }], { sub: '1 empresa não foi lida por inteiro', empty: neutral })
   const dawn = '2027-01-01T04:00:00Z' // 1h: o dia do hub ainda é o de ontem
   await day('Novas: à 1h a leitura é a de ontem', dawn, [], { n: '0', sub: 'O hub leu 3 páginas ontem, 6h10', empty: 'Nada novo ontem. Hoje cedo o hub procura de novo.' })
-  await day('Novas: à 1h a falha é a de ontem, e a próxima é às 6h', dawn, [broke, broke, broke], { note: 'O hub não conseguiu ler as páginas ontem Vai tentar de novo às 6h. Ver Buscas', sub: 'Última leitura boa: ontem, 6h10' })
+  const again = { ...broke, collected_at: at('10:05') } // a segunda tentativa, 7h05
+  await day('Novas: à 1h, com a segunda tentativa por fazer, ela é para já', dawn, [broke, broke, broke], { note: 'O hub não conseguiu ler as páginas ontem Vai tentar de novo daqui a pouco. Ver Buscas' })
+  await day('Novas: à 1h a falha é a de ontem, e a próxima é às 6h', dawn, [again, again, again], { note: 'O hub não conseguiu ler as páginas ontem Vai tentar de novo às 6h. Ver Buscas', sub: 'Última leitura boa: ontem, 6h10' })
   const title = 'O hub não conseguiu ler as páginas hoje'
   await day('Novas: entre 6h e 7h', early, [broke, broke, broke], { note: `${title} Vai tentar de novo às 7h. Ver Buscas` })
   await day('Novas: entre 7h e a segunda tentativa', '2026-12-31T10:30:00Z', [broke, broke, broke], { note: `${title} Vai tentar de novo daqui a pouco. Ver Buscas` })
-  const again = { ...broke, collected_at: at('10:05') }
   await day('Novas: depois da segunda tentativa', noon, [again, again, again], { note: `${title} Vai tentar de novo amanhã cedo. Ver Buscas` })
+
+  // com outro horário escolhido, o dia do hub e a próxima leitura são os dele
+  const evening = { collected_at: at('21:10'), last_ok_at: at('21:10'), last_checked_at: at('21:10') }
+  await day('Novas: às 18h, depois da leitura', '2026-12-31T23:00:00Z', [evening, evening, evening], { sub: 'O hub leu 3 páginas hoje, 18h10', empty: 'Nada novo hoje. Amanhã às 18h o hub procura de novo.' }, 0, [18])
+  const lastEvening = { collected_at: at('21:10', 1), last_ok_at: at('21:10', 1), last_checked_at: at('21:10', 1) }
+  await day('Novas: às 18h, antes da leitura o dia ainda é o de ontem', noon, [lastEvening, lastEvening, lastEvening], { sub: 'O hub leu 3 páginas ontem, 18h10', empty: 'Nada novo ontem. Às 18h o hub procura de novo.' }, 0, [18])
+  await day('Novas: 18h05, a leitura das 18h está por vir', '2026-12-31T21:05:00Z', [{}, {}, {}], { empty: 'Nada novo hoje. Daqui a pouco o hub procura de novo.' }, 0, [6, 18])
+  await day('Novas: 18h05 com a falha da manhã', '2026-12-31T21:05:00Z', [again, again, again], { note: `${title} Vai tentar de novo daqui a pouco. Ver Buscas` }, 0, [6, 18])
 
   await part('avisos juntos e contagem', async () => {
     await size(1440, 900)

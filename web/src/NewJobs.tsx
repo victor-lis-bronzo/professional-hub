@@ -5,7 +5,7 @@ import { DecideViews, loadCollected } from './DecideViews'
 import { AdSummary, contractText } from './FactSheet'
 import { ITEM_TITLE, closeItem, openItem, useCompact, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { untouched } from './queue'
-import { dayStart, hoursOf, nextSearch, nextTry, type SearchTimes } from './schedule'
+import { dayStart, hoursOf, nextRead, type SearchTimes } from './schedule'
 import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, capital, day, daysAgo, hour, plural } from './ui'
 
 const SECTION = 'vagas/novas'
@@ -58,10 +58,10 @@ function reading(w: WatchlistOverview, times: SearchTimes | null) {
   const all = pages.length > 0 && today.length === pages.length
   const failed = all && today.every((s) => s.collect_failed && s.status === 'com_erro')
   const incomplete = watched.filter((c) => c.sources.some((s) => readable(s) && seen(s) && short(s))).length
-  const again = failed ? nextTry(Date.parse(last!), times, now) : ''
-  const retry = again && `Vai tentar de novo ${again}.`
+  const again = all && !incomplete || failed ? nextRead(Date.parse(last!), failed, times, now) : ''
+  const retry = failed && again ? `Vai tentar de novo ${again}.` : ''
   const empty = !read.length ? 'Nenhuma vaga nova. Nenhuma página lida ainda.'
-    : all && !incomplete ? `Nada novo ${day(last!)}.${times ? ` ${capital(nextSearch(now, hours))} o hub procura de novo.` : ''}` : 'Nenhuma vaga nova.'
+    : all && !incomplete ? `Nada novo ${day(last!)}.${again && ` ${capital(again)} o hub procura de novo.`}` : 'Nenhuma vaga nova.'
   const before = latest(read.map((s) => s.collected_at))
   const line = today.length ? `O hub leu ${plural(today.length, 'página', 'páginas')} ${day(last!)}, ${hour(last!)}`
     : before ? `Última leitura: ${when(before)}` : ''

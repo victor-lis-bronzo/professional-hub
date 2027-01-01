@@ -3,7 +3,7 @@
 // checks/horarios.mjs a carrega direto no Node.
 
 // GET e PUT /api/search-times.
-export type SearchTimes = { times: string[]; next_at: string; next_retry_at?: string }
+export type SearchTimes = { times: string[]; next_at: string; due_at?: string; next_retry_at?: string }
 
 const HOUR = 3600000
 const DAY = 24 * HOUR
@@ -38,28 +38,29 @@ function phrase(slot: number, now: number) {
   return today(slot, now) ? atHour(h) : `amanhã ${atHour(h)}`
 }
 
-// "<isto> o hub procura de novo".
-export const nextSearch = (now: number, hours: number[]) => phrase(nextSlot(now, hours), now)
-
 // "A próxima busca será <isto>."
 export function willBe(now: number, hours: number[]) {
   const slot = nextSlot(now, hours)
   return `${today(slot, now) ? 'hoje' : 'amanhã'}, ${atHour(hourOf(slot))}`
 }
 
-// Quando o hub tenta de novo a leitura que falhou, dada a hora da última tentativa. Vazio, sem os
-// horários do hub: a tela não promete.
-export function nextTry(last: number, times: SearchTimes | null | undefined, now = Date.now()) {
+// "<isto> o hub procura de novo" (ou "vai tentar de novo <isto>"), dada a hora da última leitura,
+// que falhou ou não. É a única regra da próxima leitura; a tabela de casos está em
+// checks/horarios.mjs. Vazio, sem os horários do hub: a tela não promete.
+export function nextRead(last: number, failed: boolean, times: SearchTimes | null | undefined, now = Date.now()) {
   if (!times?.times?.length) return ''
   const pending = Date.parse(times.next_retry_at ?? '')
-  if (pending > now) return atHour(hourOf(pending))
+  if (failed && pending > now) return atHour(hourOf(pending))
   const hours = hoursOf(times)
+  // A busca devida: só o hub sabe se um horário já valia quando passou (BR-058/E3). O que chegou
+  // depois de ele responder, já valia.
+  const due = Date.parse(times.next_at) <= now ? lastSlot(now, hours) : Date.parse(times.due_at ?? '')
+  // devida e ainda não lida, ou a nova tentativa, uma hora depois, ainda não rodou (sem busca
+  // devida, `due` é NaN e nada disto vale)
+  if (last < due || failed && last < due + HOUR && now >= due + HOUR) return 'daqui a pouco'
   const next = nextSlot(now, hours)
-  if (beforeDawn(now, hours)) return atHour(hourOf(next))
-  // a hora da nova tentativa chegou e ela ainda não rodou
-  const owed = lastSlot(now, hours)
-  if (last >= owed && last < owed + HOUR && now >= owed + HOUR) return 'daqui a pouco'
+  if (failed && beforeDawn(now, hours)) return atHour(hourOf(next))
   const said = phrase(next, now)
-  // a busca de hoje é dita pela hora: "cedo" é só a de amanhã
-  return said === 'hoje cedo' ? atHour(hourOf(next)) : said
+  // a nova tentativa de hoje é dita pela hora: "cedo" é só a de amanhã
+  return failed && said === 'hoje cedo' ? atHour(hourOf(next)) : said
 }
