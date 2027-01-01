@@ -3,7 +3,6 @@ import CriteriaPage from './Criteria'
 import JobsPage from './Jobs'
 import ApplicationsPage from './Applications'
 import CompaniesPage from './Companies'
-import CoveragePage from './Coverage'
 import NewJobsPage from './NewJobs'
 import TokensPage from './Tokens'
 import ProfilePage from './Profile'
@@ -79,7 +78,7 @@ export default function App() {
     return () => m.removeEventListener('change', on)
   }, [])
   const fresh = page === 'jobs' && focusId === 'novas'
-  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas', 'cobertura'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches'))
+  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches'))
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -108,7 +107,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && page !== 'more' && <div role="alert" className="alert err down">O servidor não está respondendo.</div>}
-        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' && focusId === 'cobertura' ? <CoveragePage /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} />
+        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} />
           : page === 'more' ? <MorePage down={down} onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

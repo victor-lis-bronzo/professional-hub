@@ -1,7 +1,7 @@
 import { CompanyWatch } from './Watchlist'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { adRows, SayPhrase, PHRASE } from './Approved'
-import { DecideViews, loadCollected } from './Collected'
+import { DecideViews, loadCollected } from './DecideViews'
 import { CopyContext } from './CopyContext'
 import { Files } from './Files'
 import { call, type CompanyDetail, type Criteria, type Job, type FoundJob, type JobDetail, type Link, type WaitingJob } from './api'

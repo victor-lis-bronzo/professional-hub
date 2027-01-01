@@ -957,12 +957,7 @@ func TestVagaDaVarridaQueViraVaga(t *testing.T) {
 		}
 		return str(out, "job", "id")
 	}
-	// o hub podia ter lido esta página: a vaga que só o Claude achou conta como escapada
-	added := register(store.FoundNew)
-	c, err := r.GetCoverage(ctx)
-	if err != nil || len(c.Escapes) != 1 || c.Escapes[0].JobID != added || c.Escapes[0].FoundVia != store.FoundViaWatchlist {
-		t.Errorf("cobertura = %+v %v", c.Escapes, err)
-	}
+	register(store.FoundNew)
 	register(store.FoundFiltered)
 }
 

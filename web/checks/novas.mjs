@@ -37,6 +37,8 @@ const seed = [
   job('x1', 'Vaga dispensada', 'Empresa Aurora', { state: 'dispensada', order: undefined }),
   job('f1', 'Vaga cortada', 'Empresa Aurora', { state: 'filtrada', reason: 'O título pede nível "Sênior"', order: undefined }),
 ]
+// para o fim: as páginas que o hub lê e uma vaga do coletor já em Decidir
+let sources = [], decide = null
 let items, calls, before, slow = 0, slowPost = 0, slowItem = 0, fail = false, listFail = false, itemFail = false
 const reset = (only) => {
   items = structuredClone(only ? seed.filter((j) => only.includes(j.id)) : seed)
@@ -75,8 +77,10 @@ async function api(req, url, send) {
     const { order, ...alone } = one // a vaga sozinha vem sem ordem
     return send(200, { ...alone, description: text })
   }
-  if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources: [] }], totals: {} })
-  if (path === '/jobs') return send(200, { jobs: [] })
+  if (path === '/watchlist') return send(200, { companies: [{ id: 'c', name: 'Empresa Aurora', watched: true, status: 'em_dia', sources }], totals: {} })
+  if (path === '/jobs') return send(200, { jobs: decide && url.searchParams.get('status') === 'para_revisar' ? [decide] : [] })
+  if (decide && path === `/jobs/${decide.id}`) return send(200, { job: decide, company: { id: 'c', name: decide.company_name }, events: [], applications: [], facts })
+  if (path === '/companies') return send(200, { companies: [] })
   return send(200, {})
 }
 
@@ -363,6 +367,24 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
       check(calls.join() === `POST /collected/${id}/${action}` && focused, `${at}: "${label}" devolve às novas, e o toque repetido não vale`, calls.join())
     }
 
+    // as cortadas e as dispensadas começam fechadas; a recuperada volta para as novas
+    reset()
+    await run(`sessionStorage.removeItem('hub-grupo-novas-dispensadas'); sessionStorage.removeItem('hub-grupo-novas-cortadas')`)
+    await open('#/vagas/novas')
+    await until(`document.querySelectorAll('.queue .group').length === 6`)
+    check(await run(`!document.querySelector('[data-row="f1"]') && !document.querySelector('[data-row="x1"]')`), `${at}: as cortadas e as que não servem começam fechadas`)
+    await toggle('Cortadas')
+    await until(`document.querySelector('[data-row="f1"]')`)
+    check(await read('[data-row="f1"] .me') === 'Empresa Aurora. O título pede nível "Sênior"', `${at}: motivo em cada cortada`, await read('[data-row="f1"] .me'))
+    await run(`document.querySelector('[data-row="f1"]').click()`)
+    await opened('Vaga cortada')
+    check(await read('.read .note') === 'Cortada O título pede nível "Sênior"', `${at}: a cortada mostra o motivo`, await read('.read .note'))
+    await settled()
+    await press('Trazer de volta')
+    await until(`document.querySelector('.bar').innerText.includes('Tenho interesse')`)
+    if (!wide) { await run(`document.querySelector('.back').click()`); await until(`document.querySelector('.queue .row')`) }
+    check(await tab() === 'Novas 15' && !(await headings()).some((h) => h.startsWith('Cortadas')), `${at}: a recuperada passa para as novas`, `${await tab()} | ${await headings()}`)
+
     // segundo toque e segundo Enter não marcam a vaga seguinte
     reset()
     await show('n1')
@@ -420,4 +442,39 @@ await withPage(api, async ({ cdp, run, until: wait, button, click, enter, open, 
   await open('#/vagas/novas')
   await until(`document.querySelector('.empty')`)
   check(await read('.empty') === 'Nenhuma vaga nova. Nenhuma página lida ainda.' && (await read('.head')).includes('0 vagas novas'), 'vazio diz que não há vaga nova', await read('.empty'))
+
+  // o vazio diz como foi a leitura do hub, sem contar o que o Claude olha
+  const page = (id, status, more = {}) => ({ id, company_id: 'c', url: `https://example.com/${id}`, platform: 'greenhouse', active: true, collected_at: today, status, ...more })
+  sources = [page('s-1', 'em_dia'), page('s-2', 'em_dia'), page('s-3', 'em_dia', { platform: 'pagina', collected_at: undefined }),
+    page('s-4', 'em_dia', { platform: 'lever', collected_at: undefined })] // s-4: quem verificou hoje foi o Claude
+  await open('#/vagas/novas')
+  await until(`document.querySelector('.empty')?.innerText.includes('2 páginas')`)
+  await sleep(50)
+  check(await read('.empty') === 'Nenhuma vaga nova. 2 páginas lidas, todas em dia.', 'vazio diz se as páginas estão em dia', await read('.empty'))
+  // leitura pela metade ou com erro não aparece como completa (BR-051)
+  sources[1].status = 'parcial'
+  await open('#/vagas/novas')
+  await until(`document.querySelector('.empty')?.innerText.includes('problema')`)
+  check(await read('.empty') === 'Nenhuma vaga nova. 2 páginas lidas, 1 com problema.', 'vazio não esconde a página com problema', await read('.empty'))
+
+  // a ficha na tela da vaga que veio do coletor, em Decidir, com as duas contagens nas abas
+  reset(['n1', 'n2', 'i1', 'd1'])
+  decide = { id: 'j1', company_id: 'c', company_name: 'Empresa Aurora', title: 'Dev React', url: 'https://example.com/j1', status: 'para_revisar', origin: 'agente', created_at: today }
+  await open('#/vagas/j1')
+  await until(`document.querySelector('.facts2') && document.querySelector('nav.views').innerText.replace(/\\s+/g, ' ').trim() === 'Para decidir 1 Novas 2'`)
+  check(await tab() === 'Para decidir 1' && (await read('.facts2')).includes('Contrato CLT'), 'vaga que veio do coletor mostra a ficha em Decidir, e as abas não contam interesse nem dúvida', await read('nav.views'))
+  decide = null
+
+  // celular pequeno
+  await size(360, 640)
+  reset()
+  await open('#/vagas/novas')
+  await until(`document.querySelectorAll('.queue .row').length >= 3`)
+  check(await fits(), '360px: lista sem rolagem lateral')
+  await run(`document.querySelector('[data-row="n1"]').click()`)
+  await opened('Vaga 1')
+  check(await fits() && await onTitle(), '360px: vaga sem rolagem lateral, com o foco no título')
+  await run(`document.querySelector('.back').click()`)
+  await until(`document.activeElement?.dataset.row === 'n1'`)
+  check(true, '360px: voltar leva o foco à linha')
 })

@@ -93,12 +93,6 @@ const criteria = [
   { id: 'k2', name: 'Pequena', description: 'Até 50 pessoas.', role: 'tamanho', minimums: {}, shows_first: true, active: false, updated_at: now },
 ]
 const history = [{ ...criteria[0], id: 'h2', action: 'editado', actor: 'agente', at: now, can_undo: true }, { ...criteria[0], id: 'h1', action: 'criado', actor: 'usuario', at: now, minimums: {} }]
-const coverage = {
-  sources_ok: 1, sources_total: 4, registered: { total: 9, percent: 60, below_target: true, origins: ['coletor', 'watchlist', 'busca_aberta', 'manual', 'candidatura', ''].map((found_via) => ({ found_via, count: 1, percent: 10 })) },
-  approved: { total: 0, below_target: false, origins: [] },
-  problems: ['sem_fonte', 'sem_adaptador', 'vazia_suspeita', 'com_erro', 'parcial', 'vencida'].map((status, i) => ({ company_id: 'c' + i, company_name: 'Casa Brisa', status, last_checked_at: now })),
-  escapes: [{ job_id: 'j1', title: 'Desenvolvedora', company_name: 'Empresa Aurora', found_via: 'watchlist' }],
-}
 const profile = {
   categories: [{ id: 'p1', slug: 'projetos', name: 'Projetos', description: 'O que você fez', builtin: false, hidden: false, items: 1 }, { id: 'p2', slug: 'vazia', name: 'Vazia', builtin: false, hidden: true, items: 0 }],
   items: [{ id: 'i1', category_id: 'p1', ref: 'x', title: 'Projeto', body: 'Texto.', status: 'falta_confirmar', visibility: 'interno', origin: 'agente', created_at: now, updated_at: now }],
@@ -118,7 +112,6 @@ const asked = new Set() // os estados em que o hub falso recebeu os pedidos da t
 const empties = {
   '/api/criteria': { criteria: [], rules: { must: [], minimums: {}, by_size: false, first: [], later: [] } },
   '/api/watchlist': { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } },
-  '/api/coverage': { sources_ok: 0, sources_total: 0, registered: { total: 0, origins: [] }, approved: { total: 0, origins: [] }, problems: [], escapes: [] },
   '/api/profile': { categories: [], items: [], questions: [], imports: [] },
   '/api/preferences': preferences,
 }
@@ -154,7 +147,6 @@ function api(req, url, send) {
     const barred = (id, state) => found(id, state, { compat_score: 9, fit: { group: 'abaixo', points } })
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
-  if (path === '/coverage') return send(200, coverage)
   if (path === '/searches') return send(200, { items: searches, next: null })
   if ((id = is(/^\/searches\/(\w+)$/))) {
     const s = searches.find((x) => x.id === id)
@@ -333,7 +325,6 @@ await withPage((req, url, send) => {
   await press('^Cancelar', 'form')
   await dialog('^Liberar esta vaga', '.bar')
   await go('#/vagas/r3')
-  await go('#/empresas/cobertura')
 
   await go('#/criterio')
   await press('^Editar O que eu quero ver')
@@ -371,7 +362,7 @@ await withPage((req, url, send) => {
   await read('#/acesso (chaves criadas)')
 
   // vazio, erro e carregando
-  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
   const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
   const wrong = [] // telas conferidas fora do estado pedido
   for (const state of ['empty', 'error', 'loading']) {

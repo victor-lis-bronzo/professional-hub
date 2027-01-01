@@ -78,32 +78,26 @@ func TestRegrasDoColetor(t *testing.T) {
 	t.Run("BR-043/E1: a fonte que falhou aparece com o motivo, e as outras são lidas", func(t *testing.T) {
 		h := newHub(t)
 		broken := h.source("Aurora", "https://jobs.lever.co/aurora")
-		h.source("Brisa", "https://jobs.lever.co/brisa")
+		other := h.source("Brisa", "https://jobs.lever.co/brisa")
 		h.b.fail["aurora"] = ErrNotFound
 		h.b.jobs["brisa"] = []Posting{post(1, "Dev")}
 		h.collect()
-		c, err := h.GetCoverage(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(c.Problems) != 1 || c.Problems[0].SourceID != broken.ID || c.Problems[0].ErrorText != ErrNotFound.Error() || c.SourcesOK != 1 || len(h.found(store.FoundNew)) != 1 {
-			t.Errorf("cobertura = %+v", c)
+		// a falha fica na fonte, com o motivo, e a outra fica em dia
+		got := h.status(broken.ID)
+		if got.Status != store.SourceStatusError || got.ErrorText != ErrNotFound.Error() || h.status(other.ID).Status != store.SourceStatusUpToDate || len(h.found(store.FoundNew)) != 1 {
+			t.Errorf("fonte que falhou = %+v, outra = %+v", got, h.status(other.ID))
 		}
 	})
 	t.Run("BR-043/E2: nenhuma vaga em quem costuma ter várias é suspeito", func(t *testing.T) {
 		h := newHub(t)
-		h.source("Aurora", "https://jobs.lever.co/aurora")
+		src := h.source("Aurora", "https://jobs.lever.co/aurora")
 		h.b.jobs["aurora"] = []Posting{post(1, "Dev"), post(2, "Dev"), post(3, "Dev")}
 		h.collect()
 		h.b.jobs["aurora"] = nil
 		h.now = h.now.Add(25 * time.Hour)
 		h.collect()
-		c, err := h.GetCoverage(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(c.Problems) != 1 || c.Problems[0].Status != store.SourceStatusSuspiciousEmpty || c.SourcesOK != 0 {
-			t.Errorf("cobertura = %+v", c)
+		if got := h.status(src.ID); got.Status != store.SourceStatusSuspiciousEmpty {
+			t.Errorf("fonte = %+v", got)
 		}
 	})
 }

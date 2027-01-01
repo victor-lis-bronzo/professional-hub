@@ -26,10 +26,12 @@ Especificação: [[tela-mais]].
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `tela-mais/T1`: Dado o menu Mais, quando o usuário o abre, então os itens estão na ordem, com a frase de cada um.
-- `tela-mais/T2`: Dados os endereços de Coletadas, Cobertura, Watchlist e Reavaliar, quando o usuário os abre, então cada um leva à tela que o substitui.
-- `tela-mais/T3`: Dado o código da interface, quando o teste de telas roda, então nenhuma tela antiga responde mais.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-mais/T1` | `web/checks/mais.mjs` | green | |
+| `tela-mais/T2` | `web/checks/mais.mjs` | green | |
+| `tela-mais/T3` | `web/checks/mais.mjs` | green | A rota do servidor é conferida por `TestRotaDaCoberturaSaiu`, em `internal/api/watchlist_test.go` |
 
 ## Arquivos previstos
 - `web/src/More.tsx`

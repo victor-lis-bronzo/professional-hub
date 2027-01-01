@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { toDecide, untouched } from './queue'
 import { call, type CollectedJob, type Job } from './api'
 
-// O que as duas abas de Decidir dividem. A tela de Novas está em NewJobs.tsx; o arquivo sai
-// com as telas antigas (#226).
+// O que as duas abas de Decidir dividem. A tela de Novas está em NewJobs.tsx.
 const SECTION = 'vagas/novas'
 
 export const loadCollected = () => call<{ items?: CollectedJob[] }>('GET', '/collected').then((d) => d.items ?? [])

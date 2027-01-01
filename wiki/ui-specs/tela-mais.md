@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 Mais ganha Buscas; Coletadas, Cobertura e Reavaliar deixam de existir.
 
-Ainda não construído: peça 3.13 do [[plano-da-busca]].
+Peça 3.13 do [[plano-da-busca]] (issue #226), construída em `web/src/More.tsx`, `web/src/nav.ts` e `web/src/DecideViews.tsx`. A rota `GET /coverage` e o cálculo dela saíram junto com a tela Cobertura; os dados ficam.
 
 ## Telas
 | Tela | Onde | Marcação |

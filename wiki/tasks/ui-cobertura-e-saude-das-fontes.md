@@ -19,6 +19,9 @@ Issue: https://github.com/victor-lis-bronzo/professional-hub/issues/110
 Make it visible when the collector is missing jobs.
 
 ## O que foi feito
+
+Esta tela, a rota e os testes dela saíram depois, em [[ui-mais-e-limpeza]] (#226): o que segue é o registro do que foi entregue na época.
+
 - **`GET /coverage`** (`internal/store/coverage.go`) e a tela `#/empresas/cobertura`, aberta por "Ver cobertura" na Watchlist.
 - **Fontes em dia:** fontes ativas de empresas observadas. Toda outra situação entra em "Com problema", também a fonte sem adaptador e a empresa observada sem fonte.
 - **Porcentagens:** parte inteira, para baixo, para nunca parecer que a meta foi atingida. "Abaixo da meta" vale para menos de 85%.
