@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -162,4 +163,70 @@ func TestColetadasNaOrdemDoHub(t *testing.T) {
 	if one["description"] != "Requisitos\nGo" || one["summary"].(map[string]any)["split"] != true {
 		t.Errorf("detalhe = %v", one)
 	}
+}
+
+// #219: o "Desfazer" da tela Novas devolve a vaga como estava antes da escolha, também a que o
+// agente achava que não servia, com o motivo.
+func TestDesfazerEscolhaNaVagaNova(t *testing.T) {
+	ts, st := srv(t, "alice")
+	r := st.ForOwner("alice")
+	j, err := r.CreateJob(t.Context(), store.JobInput{Title: "Outra", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := r.AddCompanySource(t.Context(), j.Job.CompanyID, "https://boards.greenhouse.io/aurora", store.ActorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RecordCollection(t.Context(), src.ID, 1, []store.CollectedJob{{Title: "Dev Go", URL: "https://boards.greenhouse.io/aurora/jobs/1", Facts: `{}`}}); err != nil {
+		t.Fatal(err)
+	}
+	found, err := r.ListFound(t.Context(), store.FoundNew)
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+	id := found[0].ID
+	post := func(action string, code int) map[string]any {
+		t.Helper()
+		got, b := do(t, ts, "POST", "/api/collected/"+id+"/"+action, "")
+		if got != code {
+			t.Fatalf("%s: %d %v, queria %d", action, got, b, code)
+		}
+		return b
+	}
+	is := func(b map[string]any, state, reason string, interest bool) {
+		t.Helper()
+		got, _ := b["reason"].(string)
+		marked, _ := b["interest"].(bool)
+		if b["state"] != state || got != reason || marked != interest {
+			t.Errorf("vaga = %v %q %v, queria %s %q %v", b["state"], got, marked, state, reason, interest)
+		}
+	}
+
+	post("undo", 422) // nada escolhido
+	post("dismiss", 200)
+	if _, err := st.ForOwner("bob").UndoCollected(t.Context(), id); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("desfazer de outro dono: %v", err)
+	}
+	post("undo", 200)
+	for _, choice := range []string{"dismiss", "interest"} {
+		post(choice, 200)
+		is(post("undo", 200), "nova", "", false)
+		post("undo", 422) // uma volta só
+	}
+	if _, err := r.SuggestUnfit(t.Context(), id, "exige inglês fluente"); err != nil {
+		t.Fatal(err)
+	}
+	post("undo", 422) // a marca do agente não é escolha do usuário
+	for _, choice := range []string{"dismiss", "interest"} {
+		post(choice, 200)
+		is(post("undo", 200), "acha_que_nao_serve", "exige inglês fluente", false)
+	}
+	// a com interesse que o agente recusa volta com as duas marcas
+	post("interest", 200)
+	if _, err := r.SuggestUnfit(t.Context(), id, "exige inglês fluente"); err != nil {
+		t.Fatal(err)
+	}
+	post("dismiss", 200)
+	is(post("undo", 200), "acha_que_nao_serve", "exige inglês fluente", true)
 }

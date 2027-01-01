@@ -98,6 +98,7 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("POST /collected/{id}/interest", a.repo(a.collected((*store.Repo).MarkCollectedInterest)))
 	mux.HandleFunc("POST /collected/{id}/dismiss", a.repo(a.collected((*store.Repo).DismissCollectedMine)))
 	mux.HandleFunc("POST /collected/{id}/reopen", a.repo(a.collected((*store.Repo).ReopenCollected)))
+	mux.HandleFunc("POST /collected/{id}/undo", a.repo(a.collected((*store.Repo).UndoCollected)))
 	mux.HandleFunc("POST /collected/{id}/recover", a.repo(a.collected((*store.Repo).RecoverCollected)))
 	mux.HandleFunc("GET /searches", a.repo(a.listSearches))
 	mux.HandleFunc("GET /searches/{id}", a.repo(a.getSearch))

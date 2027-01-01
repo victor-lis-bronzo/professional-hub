@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -321,7 +322,7 @@ func (r *Repo) SuggestUnfit(ctx context.Context, id, reason string) (FoundJob, e
 	if norm.IsEmpty(reason) {
 		return FoundJob{}, invalid("informe o motivo para dizer que a vaga não serve")
 	}
-	return r.moveCollected(ctx, id, ActorAgent, func(cur FoundJob) (collectedMove, error) {
+	return r.moveCollected(ctx, id, ActorAgent, func(_ querier, cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundNew {
 			return collectedMove{}, refusedMove(cur, "só uma nova pode ser marcada como \"não serve\"")
 		}
@@ -332,7 +333,7 @@ func (r *Repo) SuggestUnfit(ctx context.Context, id, reason string) (FoundJob, e
 // MarkCollectedInterest põe a vaga na frente das novas, para o agente dar nota. Vale também
 // para a que o agente acha que não serve. Só o usuário pode chamar: não tem ferramenta MCP.
 func (r *Repo) MarkCollectedInterest(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(_ querier, cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundUnfit && (cur.State != FoundNew || cur.Interest) {
 			return collectedMove{}, refusedMove(cur, "só uma nova sem interesse pode ser marcada")
 		}
@@ -342,7 +343,7 @@ func (r *Repo) MarkCollectedInterest(ctx context.Context, id string) (FoundJob, 
 
 // DismissCollectedMine encerra a vaga a pedido do usuário, que não precisa explicar.
 func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(_ querier, cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundNew && cur.State != FoundUnfit {
 			return collectedMove{}, refusedMove(cur, "só uma nova pode ser dispensada")
 		}
@@ -354,7 +355,7 @@ func (r *Repo) DismissCollectedMine(ctx context.Context, id string) (FoundJob, e
 // a dispensada, a que o agente acha que não serve e a com interesse. Recusa a que já está nas
 // vagas pelo mesmo endereço: apareceria duas vezes. Só o usuário pode chamar.
 func (r *Repo) ReopenCollected(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(_ querier, cur FoundJob) (collectedMove, error) {
 		switch {
 		// com nota de compatibilidade é a descartada em Decidir, abaixo do mínimo: ela só volta para
 		// aquele grupo, por RestoreBlocked, nunca para as novas (BR-038)
@@ -367,10 +368,41 @@ func (r *Repo) ReopenCollected(ctx context.Context, id string) (FoundJob, error)
 	})
 }
 
+// UndoCollected desfaz o "Não serve" ou o "Tenho interesse" que o usuário acabou de dar: a
+// vaga volta como estava, também com a marca e o motivo do agente, para o lugar de antes. Só
+// o usuário pode chamar.
+func (r *Repo) UndoCollected(ctx context.Context, id string) (FoundJob, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(q querier, cur FoundJob) (collectedMove, error) {
+		refused := refusedMove(cur, "não há escolha sua para desfazer nela")
+		if !(cur.State == FoundDismissed && cur.CompatScore == nil) && !(cur.State == FoundNew && cur.Interest) {
+			return collectedMove{}, refused
+		}
+		var from string
+		err := q.QueryRowContext(ctx, `SELECT from_state FROM found_job_events
+			WHERE owner_id = ? AND found_id = ? AND to_state = ? AND actor = ? ORDER BY id DESC LIMIT 1`,
+			r.owner, id, eventState(cur), ActorUser).Scan(&from)
+		if errors.Is(err, sql.ErrNoRows) {
+			return collectedMove{}, refused
+		} else if err != nil {
+			return collectedMove{}, err
+		}
+		m := collectedMove{state: FoundNew, interest: from == "com_interesse", unlessRegistered: true}
+		if from != FoundUnfit {
+			return m, nil
+		}
+		// o registro da marca diz o motivo e se o usuário já tinha marcado interesse
+		var before string
+		err = q.QueryRowContext(ctx, `SELECT from_state, reason FROM found_job_events
+			WHERE owner_id = ? AND found_id = ? AND to_state = ? ORDER BY id DESC LIMIT 1`, r.owner, id, FoundUnfit).Scan(&before, &m.reason)
+		m.unfit, m.interest = true, before == "com_interesse"
+		return m, err
+	})
+}
+
 // RecoverCollected devolve às novas uma vaga filtrada. Só o usuário pode chamar: não tem
 // ferramenta MCP.
 func (r *Repo) RecoverCollected(ctx context.Context, id string) (FoundJob, error) {
-	return r.moveCollected(ctx, id, ActorUser, func(cur FoundJob) (collectedMove, error) {
+	return r.moveCollected(ctx, id, ActorUser, func(_ querier, cur FoundJob) (collectedMove, error) {
 		if cur.State != FoundFiltered {
 			return collectedMove{}, refusedMove(cur, "só uma cortada pode voltar às novas")
 		}
@@ -417,13 +449,13 @@ func eventState(f FoundJob) string {
 	return f.State
 }
 
-func (r *Repo) moveCollected(ctx context.Context, id, actor string, plan func(FoundJob) (collectedMove, error)) (out FoundJob, err error) {
+func (r *Repo) moveCollected(ctx context.Context, id, actor string, plan func(querier, FoundJob) (collectedMove, error)) (out FoundJob, err error) {
 	err = r.tx(ctx, func(q querier) error {
 		cur, e := r.getFoundJob(ctx, q, id)
 		if e != nil {
 			return e
 		}
-		m, e := plan(cur)
+		m, e := plan(q, cur)
 		if e != nil {
 			return e
 		}
