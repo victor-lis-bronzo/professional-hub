@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
@@ -16,11 +17,19 @@ import (
 type Runner struct {
 	fetch func(context.Context, Source) (Reading, error)
 	turn  chan struct{} // uma leitura por vez no processo: cada uma ocupa memória
+
+	ctx    context.Context // vida das buscas a pedido; Stop a encerra
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+	mu     sync.Mutex // protege current
+	// current é a busca em andamento, do horário ou a pedido; nil, nenhuma
+	current *search
 }
 
 // NewRunner recebe Client.Fetch; os testes passam outra função.
 func NewRunner(fetch func(context.Context, Source) (Reading, error)) *Runner {
-	return &Runner{fetch: fetch, turn: make(chan struct{}, 1)}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Runner{fetch: fetch, turn: make(chan struct{}, 1), ctx: ctx, cancel: cancel}
 }
 
 // Schedule lê as fontes no prazo ao iniciar e a cada intervalo, até o contexto acabar.
@@ -37,22 +46,54 @@ func (r *Runner) Schedule(ctx context.Context, repo *store.Repo, every time.Dura
 	}
 }
 
-// RunDue lê cada fonte no prazo. A falha de uma não impede as outras.
+// RunDue lê cada fonte no prazo, como uma busca: com outra em andamento, espera o fim dela.
+// A falha de uma fonte não impede as outras.
 func (r *Runner) RunDue(ctx context.Context, repo *store.Repo) {
-	due, err := repo.SourcesToCollect(ctx)
-	if err != nil {
-		log.Printf("coletor: listar fontes: %v", err)
+	c, due, start, err := r.beginDue(ctx, repo)
+	if err != nil && ctx.Err() == nil {
+		log.Printf("coletor: abrir a busca do horário: %v", err)
+	}
+	if c == nil {
 		return
 	}
-	for _, src := range due {
-		if ctx.Err() != nil {
-			return
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(r.ctx, cancel)()
+	r.readAll(ctx, repo.ForRound(c.ID, start), c, due)
+}
+
+// beginDue espera a vez e abre a busca do horário, se há fonte no prazo; c nil, não há o que ler.
+// start é o instante em que o prazo foi conferido: o começo da rodada.
+func (r *Runner) beginDue(ctx context.Context, repo *store.Repo) (c *search, due []store.CompanySource, start time.Time, err error) {
+	for {
+		// sem nada no prazo, não toma a vez: um pedido não pode ser recusado à toa
+		start = repo.Now()
+		if due, err = repo.SourcesToCollect(ctx); err != nil || len(due) == 0 {
+			return nil, nil, start, err
 		}
-		// o erro da plataforma fica guardado na fonte; aqui só chega o que não deu para guardar
-		if _, err := r.Check(ctx, repo, src.ID); err != nil && ctx.Err() == nil {
-			log.Printf("coletor: fonte %s: %v", src.ID, err)
+		r.mu.Lock()
+		busy := r.current
+		if busy == nil {
+			break
+		}
+		r.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, nil, start, ctx.Err()
+		case <-r.ctx.Done():
+			return nil, nil, start, r.ctx.Err()
+		case <-busy.ended:
 		}
 	}
+	defer r.mu.Unlock()
+	if err := r.ctx.Err(); err != nil {
+		return nil, nil, start, err
+	}
+	id, err := repo.BeginDailySearch(ctx)
+	if err != nil {
+		return nil, nil, start, err
+	}
+	return r.begin(repo.Owner(), Progress{ID: id, Pages: len(due)}), due, start, nil
 }
 
 // Check lê uma fonte agora e devolve a situação dela. A falha da plataforma não é um erro

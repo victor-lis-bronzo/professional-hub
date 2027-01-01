@@ -77,8 +77,8 @@ updated: 2026-12-31
 - [[br-054-so-o-usuario-escolhe-empresa-sugerida]] — Só o usuário pode passar a acompanhar uma empresa que o agente sugeriu · BR-054 · status: active
 - [[br-055-empresa-recusada-nao-volta]] — Uma empresa sugerida que o usuário recusou não pode ser sugerida de novo · BR-055 · status: active
 - [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga · BR-056 · status: draft
-- [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento · BR-057 · status: draft
-- [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas · BR-058 · status: draft
+- [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento · BR-057 · status: active
+- [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas · BR-058 · status: active
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -104,9 +104,9 @@ updated: 2026-12-31
 - [[contencao-de-dano]] — Privilégio mínimo para limitar o estrago de uma invasão · fontes: 1 (inclui o desenho de rede do servidor)
 - [[guardrails-de-custo-aws]] — Camadas contra fatura inesperada na AWS · fontes: 1
 - [[criterios-de-corte]] — As quatro escolhas que decidem o que o hub corta: área, nível, contrato e onde · status: active
-- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida uma vez por dia, sem prioridade · status: active
+- [[leitura-diaria]] — Toda página de vagas de empresa acompanhada é lida em cada horário da busca (um ou dois por dia), sem prioridade · status: active
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: active
-- [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: draft
+- [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: active
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: active
 
 ## Decisões
@@ -264,8 +264,8 @@ updated: 2026-12-31
 - [[ui-mais-e-limpeza]] — Terminar Mais e remover as telas substituídas · vertical: base · status: in_progress · issue: #226
 - [[ui-estados-verdadeiros]] — Dizer a verdade quando está vazio, carregando, com erro ou pronto · vertical: base · status: in_progress · issue: #227
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
-- [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: planned · issue: #238
-- [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: planned · issue: #239
+- [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: completed · issue: #238
+- [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
 - [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: planned · issue: #240
 
 ## Fontes

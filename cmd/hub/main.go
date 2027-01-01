@@ -36,7 +36,8 @@ import (
 var version = "dev"
 
 // collectEvery é de quanto em quanto tempo o coletor procura fontes a ler. Cada página é lida
-// uma vez por dia, a partir das 6h de São Paulo; o que falhar tem uma nova tentativa às 7h.
+// uma vez em cada horário escolhido (sem escolha, 6h de São Paulo); o que falhar tem uma nova
+// tentativa uma hora depois.
 const collectEvery = 15 * time.Minute
 
 func main() {
@@ -73,6 +74,10 @@ func run() error {
 		return err
 	}
 	st := store.New(database)
+	// a busca que o desligamento anterior cortou não recomeça nem trava pedidos
+	if err := st.StopOpenSearches(context.Background()); err != nil {
+		return err
+	}
 	aud := auditlog.New(st)
 	var loginHandler http.Handler
 	var publicURL string
@@ -116,7 +121,8 @@ func run() error {
 	go purgeTrash(ctx, st, files, time.Duration(cfg.TrashRetentionDays)*24*time.Hour)
 	go aud.Purge(ctx, time.Duration(cfg.AuditRetentionDays)*24*time.Hour)
 	if col != nil {
-		go col.Schedule(ctx, st.ForOwner(cfg.OwnerID), collectEvery)
+		// antes de fechar o banco: a busca em andamento grava onde parou
+		defer startCollector(ctx, stop, col, st.ForOwner(cfg.OwnerID))()
 	}
 	go func() {
 		<-ctx.Done()
@@ -129,6 +135,14 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// startCollector põe o agendamento para rodar e devolve o desligamento dele, que só volta depois
+// de a busca em andamento, do horário ou a pedido, gravar onde parou.
+func startCollector(ctx context.Context, cancel context.CancelFunc, col *collector.Runner, repo *store.Repo) (stop func()) {
+	scheduled := make(chan struct{})
+	go func() { col.Schedule(ctx, repo, collectEvery); close(scheduled) }()
+	return func() { cancel(); <-scheduled; col.Stop() }
 }
 
 // migrateCheck ensaia as migrações desta versão numa cópia do banco. O hub-deploy o

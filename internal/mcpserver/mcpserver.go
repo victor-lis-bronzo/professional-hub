@@ -85,7 +85,9 @@ var toolScopes = map[string]string{
 	"consultar_empresa":   auth.ScopeVagasRead,
 	"consultar_watchlist": auth.ScopeVagasRead,
 	"consultar_coletadas": auth.ScopeVagasRead, "dispensar_coletada": auth.ScopeVagasWrite,
-	"proximas_vagas": auth.ScopeVagasWrite, "responder_vagas": auth.ScopeVagasWrite,
+	"buscar_agora": auth.ScopeVagasWrite, "consultar_busca": auth.ScopeVagasRead,
+	"mudar_horario_da_busca": auth.ScopeVagasWrite,
+	"proximas_vagas":         auth.ScopeVagasWrite, "responder_vagas": auth.ScopeVagasWrite,
 	"registrar_vaga": auth.ScopeVagasWrite, "editar_vaga": auth.ScopeVagasWrite, "avaliar_vaga": auth.ScopeVagasWrite, "sugerir_descarte_vaga": auth.ScopeVagasWrite,
 	"registrar_empresa": auth.ScopeVagasWrite, "avaliar_empresa": auth.ScopeVagasWrite, "registrar_pesquisa_empresa": auth.ScopeVagasWrite,
 	"registrar_verificacao_fonte": auth.ScopeVagasWrite, "sugerir_fonte": auth.ScopeVagasWrite,
@@ -687,6 +689,7 @@ func (s *Server) register(m *mcp.Server) {
 	addWatchlistTools(m, s)
 	addCollectedTools(m, s)
 	addSearchRequestTools(m, s)
+	addSearchTools(m, s)
 
 	mcp.AddTool(m, &mcp.Tool{Name: "contexto_candidatura", Annotations: ro("Contexto para me candidatar"),
 		Description: "Devolve, em Markdown, o contexto para ajudar o usuário a se candidatar: vaga, empresa, links de pesquisa, situação, anotações do processo e o currículo vigente (JSON). " +
