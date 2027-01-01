@@ -106,11 +106,11 @@ Rotas só de leitura, da sessão do usuário, que respondem também com a leitur
 
 | Rota | Resposta |
 |---|---|
-| `GET /api/searches?before=ID` | `{"items":[{"id","kind","phrase","started_at","read","kept","problem"}],"next"}`, 30 por vez, da mais nova para a mais antiga. `next` é o `before` da parte seguinte, ou `null` |
-| `GET /api/searches/{id}` | O mesmo, com `ended_at`, `seen`, `cuts` (`area`, `nivel`, `contrato`, `lugar`), `new`, `in_doubt`, `brought_back` (por corte) e `pages_with_problem` (`source_id`, `company_name`, `url`, `problem`: `failed` ou `partial`, e `reason` na falha) |
+| `GET /api/searches?before=ID` | `{"items":[{"id","kind","phrase","started_at","read","kept","problem","running"}],"next"}`, 30 por vez, da mais nova para a mais antiga. `next` é o `before` da parte seguinte, ou `null` |
+| `GET /api/searches/{id}` | O mesmo, com `ended_at`, `pages` (páginas lidas ou tentadas), `seen`, `cuts` (`area`, `nivel`, `contrato`, `lugar`), `new`, `in_doubt`, `brought_back` (por corte) e `pages_with_problem` (`source_id`, `company_name`, `url`, `problem`: `failed` ou `partial`, `reason` na falha, `read` com as vagas que ela mostrou e `announced` quando a lida pela metade anuncia quantas tem) |
 | `GET /api/searches/{id}/cuts/{kind}` | `{"items":[{"id","company_name","title","url","reason","brought_back"}]}`; `id` é o da vaga lida |
 
-`problem` é `failed` quando nenhuma vaga foi lida e todas as páginas falharam; `few` quando leu zero, ou menos da metade da média das 7 buscas anteriores do mesmo tipo (as que falharam inteiras ficam fora da média); senão, `null`. A busca do dia ainda em andamento pode aparecer como `few` até terminar ([[leitura-diaria]]).
+`problem` é `failed` quando nenhuma vaga foi lida e todas as páginas falharam, sem nenhuma leitura boa delas na busca; `few` quando leu zero, ou menos da metade da média das 7 buscas anteriores do mesmo tipo (as que falharam inteiras ficam fora da média); senão, `null`. `running` é verdadeiro na busca do hub de hoje enquanto há página no prazo para ler (a leitura das 6h e a nova tentativa das 7h): aí `problem` é `null`. Entre as duas, uma falha já aparece ([[leitura-diaria]]).
 
 ### Escolhas e vagas já lidas
 Rotas da sessão do usuário, sem ferramenta MCP ([[criterios-de-corte]]).

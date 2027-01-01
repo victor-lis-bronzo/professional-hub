@@ -271,7 +271,7 @@ await withPage(api, async ({ cdp, run, until, button, open, check }) => {
   )
 
   const bodyText = await run(`document.body.innerText`)
-  check(!bodyText.includes('Verificar agora') && bodyText.includes('Ver o alcance da busca'), 'leva ao alcance da busca, e o que está fora do escopo não aparece')
+  check(!bodyText.includes('Verificar agora') && !bodyText.includes('Ver o alcance da busca'), 'o link provisório do alcance saiu, e o que está fora do escopo não aparece')
 
   // Detail has status tag and a single switch
   const lineText = await run(`document.querySelector('.addresses small')?.innerText`)

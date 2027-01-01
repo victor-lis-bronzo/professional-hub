@@ -13,7 +13,7 @@ updated: 2026-12-31
 
 O usuário confere o que foi lido, o que ficou e por que o resto saiu.
 
-Ainda não construído: peça 3.9 do [[plano-da-busca]].
+Construída na peça 3.9 do [[plano-da-busca]] (`web/src/Searches.tsx`, issue #221).
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -37,6 +37,15 @@ Regras completas da área: [buscas](../../docs/design/busca/regras/buscas.md). P
 | Cortes, na ordem | `você já tinha visto`, `de outra área`, `de nível que você não quer`, `com contrato que você não quer`, `longe demais`, `ficaram para você` |
 
 Corte com zero não aparece. Barras são proporcionais ao total. Na varrida, duas linhas: vagas novas e empresas sugeridas.
+
+## Como está na tela
+- **Lista:** "Esta semana" são os últimos 7 dias; as outras ficam em "Semanas anteriores", fechadas, com "Mostrar" e, se houver mais no hub, "Mostrar mais". Dentro de Mais, no endereço `#/buscas`; a busca aberta, em `#/buscas/ID`.
+- **Palavras de cada corte:** as primeiras três que os motivos citam. Um contrato só aparece como "Só PJ".
+- **Páginas com problema:** "Ver as N" abre Empresas, em Acompanhadas, onde elas estão em "Precisam de atenção". A lida pela metade só diz "a página tem mais" quando a página anuncia mais do que veio ([[br-051-leitura-incompleta-nao-parece-completa]]).
+- **Em andamento:** enquanto a leitura de hoje roda, a linha e a busca dizem "O hub ainda está lendo", sem dizer que deu errado.
+- **Sem vagas:** a busca que falhou inteira diz "Não consegui ler nenhuma página", sem número.
+- **Varrida:** a tela mostra vagas novas, que abre Novas, e empresas sugeridas, que abre Sugeridas. O hub ainda não grava varridas.
+- **Ainda não existem:** "Confira 10 vagas cortadas" e as abas de sites.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

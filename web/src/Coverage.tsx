@@ -38,7 +38,8 @@ function problemText(p: CoverageProblem): string {
   return 'Situação desconhecida'
 }
 
-// Alcance da busca (#/empresas/cobertura): mostra se o hub está perdendo vagas.
+// Alcance da busca (#/empresas/cobertura): mostra se o hub está perdendo vagas. Sem link desde a
+// tela Buscas, que a substitui; sai junto com as outras telas antigas (tela-mais).
 export default function CoveragePage() {
   const [data, setData] = useState<Coverage | null>(null)
   const [error, setError] = useState<Error | null>(null)

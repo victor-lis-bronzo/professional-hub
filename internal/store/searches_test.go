@@ -383,6 +383,61 @@ func TestBuscaDoDia(t *testing.T) {
 		}
 	})
 
+	t.Run("leitura boa sem vagas seguida de falha no mesmo dia não é busca que falhou inteira", func(t *testing.T) {
+		h := newSearchHub(t)
+		src := h.page("aurora")
+		h.read(at(30, 6, 0))
+		h.b.fail["aurora"] = errors.New("fora do ar")
+		h.now = at(30, 15, 0)
+		if _, err := h.run.Check(t.Context(), h.Repo, src.ID); err != nil {
+			t.Fatal(err)
+		}
+		if s := h.latest(); problem(s.Problem) != "few" || len(s.PagesWithProblem) != 1 || s.Pages != 1 {
+			t.Errorf("%q %+v", problem(s.Problem), s)
+		}
+	})
+
+	t.Run("enquanto a leitura das 6h roda, a busca do dia não é dada como errada", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		h.page("brisa")
+		h.b.fail["aurora"] = errors.New("fora do ar")
+		h.b.fail["brisa"] = errors.New("fora do ar")
+		var during []store.SearchItem
+		h.b.hook = func() {
+			if items := h.searches(); len(items) > 0 {
+				during = items
+			}
+		}
+		h.read(at(30, 6, 0))
+		if len(during) != 1 || !during[0].Running || during[0].Problem != nil {
+			t.Fatalf("durante: %+v", during)
+		}
+		if s := h.latest(); s.Running || problem(s.Problem) != "failed" || s.Pages != 2 {
+			t.Errorf("depois: %q %+v", problem(s.Problem), s)
+		}
+		// a nova tentativa das 7h roda de novo; a busca de um dia passado não está rodando
+		h.now = at(30, 7, 0)
+		if s := h.latest(); !s.Running || s.Problem != nil {
+			t.Errorf("às 7h: %+v", s)
+		}
+		h.now = at(31, 8, 0)
+		if s := h.latest(); s.Running || problem(s.Problem) != "failed" {
+			t.Errorf("no dia seguinte: %+v", s)
+		}
+	})
+
+	t.Run("a página pela metade diz quantas vagas leu e quantas anuncia", func(t *testing.T) {
+		h := newSearchHub(t)
+		h.page("aurora")
+		h.b.jobs["aurora"] = postings(0, 3, "Desenvolvedor Júnior", fits)
+		h.b.half["aurora"] = true
+		h.read(at(30, 6, 0))
+		if p := h.latest().PagesWithProblem; len(p) != 1 || p[0].Read != 3 || p[0].Announced != 0 {
+			t.Errorf("%+v", p)
+		}
+	})
+
 	t.Run("os números não mudam quando a página é removida", func(t *testing.T) {
 		h := newSearchHub(t)
 		src := h.page("aurora")

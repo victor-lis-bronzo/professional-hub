@@ -17,7 +17,7 @@ function complete(address: string) {
 // Depois que a caixa sai, o segundo toque, clique ou Enter cairia na tela de trás ou no botão que a
 // abriu: por SETTLE, o que a pessoa faz não vale (Esc e Tab seguem valendo). Barrar o mousedown
 // também deixa o foco onde está.
-function holdScreen() {
+export function holdScreen() {
   const types = ['mousedown', 'mouseup', 'click', 'keydown', 'keyup']
   const swallow = (e: Event) => {
     if (!e.isTrusted || (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ')) return

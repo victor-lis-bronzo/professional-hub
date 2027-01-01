@@ -1,0 +1,246 @@
+// "Mais › Buscas" (tela-buscas, #221): a lista, o caminho de cada busca e o que não foi lido.
+// A API falsa responde com os campos do hub. Dados inventados: Empresa Aurora, example.com.
+import { setTimeout as sleep } from 'node:timers/promises'
+import { writeFileSync } from 'node:fs'
+import { withPage } from './pagina.mjs'
+
+const now = new Date()
+const ago = (days, h = 6, m = 10) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, h, m).toISOString()
+const weekday = (iso) => { const d = new Date(iso).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', ''); return d[0].toUpperCase() + d.slice(1) }
+const dm = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+
+const item = (id, kind, started, read, kept, more = {}) => ({ id, kind, phrase: kind === 'claude' ? 'Busca vagas para mim' : kind === 'varrida' ? 'Dá uma varrida nas empresas' : '', started_at: started, read, kept, problem: null, running: false, ...more })
+const none = { area: 0, nivel: 0, contrato: 0, lugar: 0 }
+const detail = (i, more = {}) => ({ ...i, ended_at: i.started_at, pages: 1, seen: 0, cuts: { ...none }, new: 0, in_doubt: 0, brought_back: {}, pages_with_problem: [], ...more })
+const broken = [
+  { source_id: 's1', company_name: 'Instituto Modelo', url: 'https://example.com/modelo', problem: 'partial', read: 40, announced: 90 },
+  { source_id: 's2', company_name: 'Rede Costa Azul', url: 'https://example.com/costa', problem: 'failed', reason: 'o site não respondeu', read: 0 },
+]
+const main = item('b7', 'hub', ago(0), 142, 12)
+const claude = item('b6', 'claude', ago(1, 15, 20), 11, 5)
+const sweep = item('b5', 'varrida', ago(1, 11, 0), 20, 2)
+const few = item('b4', 'hub', ago(2), 31, 0, { problem: 'few' })
+const failed = item('b3', 'hub', ago(3), 0, 0, { problem: 'failed' })
+const running = item('b2', 'hub', ago(4), 0, 0, { running: true })
+const oldest = item('b1', 'hub', ago(20), 136, 7)
+const searches = {
+  b7: detail(main, { pages: 24, seen: 96, cuts: { area: 14, nivel: 11, contrato: 5, lugar: 4 }, new: 9, in_doubt: 3, pages_with_problem: broken }),
+  b6: detail(claude, { claude: { suggested: 5, unfit: 6, left_for_later: 3 } }),
+  b5: detail(sweep, { new: 2, suggested_companies: 3 }),
+  b4: detail(few, { seen: 27, cuts: { ...none, nivel: 4 } }),
+  b3: detail(failed, { pages: 2, pages_with_problem: [broken[1]] }),
+  b2: detail(running),
+  b1: detail(oldest, { pages: 22, seen: 129, new: 7 }),
+}
+const words = { area: ['Vendas', 'Financeiro', 'Atendimento'], nivel: ['Sênior', 'Especialista', 'Gerente'], contrato: ['PJ'], lugar: ['Campinas'] }
+const whats = { area: 'área', nivel: 'nível', contrato: 'contrato', lugar: 'lugar' }
+const cutList = (id, kind) => Array.from({ length: searches[id].cuts[kind] }, (_, i) => {
+  const word = words[kind][i % words[kind].length]
+  return { id: `${kind}-${i}`, company_name: 'Empresa Aurora', title: `Vaga ${word} ${i + 1}`, url: `https://example.com/${kind}/${i}`, reason: `O título diz '${word}', ${whats[kind]} que você não marcou`, brought_back: false }
+})
+
+let listFail = false, itemFail = false, slow = 0, empty = false
+async function api(req, url, send) {
+  const path = url.pathname.replace('/api', '')
+  if (path === '/searches') {
+    await sleep(slow)
+    if (listFail) return send(500, { error: 'falhou' })
+    if (empty) return send(200, { items: [], next: null })
+    const rows = [main, claude, sweep, few, failed, running]
+    return url.searchParams.get('before') === 'b2' ? send(200, { items: [oldest], next: null }) : send(200, { items: rows, next: 'b2' })
+  }
+  const [, id, kind] = path.match(/^\/searches\/(\w+)(?:\/cuts\/(\w+))?$/) ?? []
+  if (id) {
+    await sleep(slow)
+    if (itemFail) return send(500, { error: 'falhou' })
+    if (!searches[id]) return send(404, { error: 'não encontrado' })
+    return send(200, kind ? { items: cutList(id, kind) } : searches[id])
+  }
+  if (path === '/watchlist') return send(200, { companies: [], totals: {} })
+  if (path === '/companies') return send(200, { companies: [] })
+  if (path === '/collected') return send(200, { items: [] })
+  if (path === '/jobs') return send(200, { jobs: [] })
+  return send(200, {})
+}
+
+await withPage(api, async ({ cdp, run, until: wait, enter, open, check }) => {
+  const until = (expression) => wait(`!!(${expression})`)
+  const size = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 1000 })
+  const shot = async (name) => {
+    if (!process.env.FOTOS) return
+    await run('document.fonts.ready.then(() => true)')
+    writeFileSync(`${process.env.FOTOS}/${name}.png`, Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'))
+  }
+  const read = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.innerText.replace(/\\s+/g, ' ').trim() ?? ''`)
+  const all = (selector) => run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())`)
+  const title = (text) => until(`document.querySelector('.read h1')?.innerText === ${JSON.stringify(text)}`)
+  const path = () => all('.fun li')
+  const row = (id) => read(`[data-row="${id}"]`)
+  const fits = () => run(`document.documentElement.scrollWidth <= innerWidth`)
+  const banned = /\b(fontes?|watchlist|adaptador|plataforma|coletor|coletada|filtrada|lote|funil|triagem|ficha|cobertura|prioridade|foco|reconhecer|lacunas?|MCP|Groq|token)\b|verificada pelo agente/i
+  const clean = async () => !banned.test(await run(`document.body.innerText`))
+  const focus = () => run(`(() => { const a = document.activeElement; return a === document.body ? 'body' : a.matches('.queue h1') ? 'lista' : a.matches('.read h1') ? 'busca' : a.dataset.row ?? a.outerHTML.slice(0, 80) })()`)
+  const center = (element) => run(`(() => { const r = (${element}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  const tapAt = async (at) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }) }
+  const settled = () => sleep(650)
+  const el = (selector) => `document.querySelector('${selector}')`
+
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await size(width, height)
+    const at = `${width}x${height}`
+    const wide = width > 1000
+
+    // a lista
+    await open('#/buscas')
+    await until(`document.querySelector('[data-row="b7"]')`)
+    if (wide) await until(`document.querySelector('.fun')`)
+    await shot(`Buscas-${width}`)
+    check(await read('.queue .head') === 'Mais Buscas Tudo o que foi lido, o que ficou e o que saiu', `${at}: topo da lista`, await read('.queue .head'))
+    check(await row('b7') === 'Hoje, 6h10 12 142 vagas lidas, 12 ficaram' && await row('b6') === 'Ontem, 15h20. Claude 5 Você pediu: “Busca vagas para mim”',
+      `${at}: linha do hub e do Claude`, `${await row('b7')} | ${await row('b6')}`)
+    check(await row('b4') === `${weekday(few.started_at)}, 6h10 0 Bem menos que o normal 31 vagas lidas, nenhuma ficou`,
+      `tela-buscas/T4 ${at}: a leitura de 31 vagas, com média de 140, diz "Bem menos que o normal"`, await row('b4'))
+    check(await row('b3') === `${weekday(failed.started_at)}, 6h10 Não consegui ler nenhuma página`,
+      `tela-buscas/T6 ${at}: a leitura que falhou inteira diz "Não consegui ler nenhuma página", sem número`, await row('b3'))
+    check(await row('b2') === `${weekday(running.started_at)}, 6h10 O hub ainda está lendo`, `${at}: a leitura em andamento não é dada como errada`, await row('b2'))
+    check((await all('.queue .gh h2')).join('|') === 'Esta semana|Semanas anteriores' && !await run(`!!${el('[data-row="b1"]')}`) && await fits() && await clean()
+      && await run(`getComputedStyle(${el('.rail')}).display !== 'none'`), `${at}: semanas anteriores começam fechadas, com o menu e sem vazar para o lado`)
+    await tapAt(await center(el('.queue .gh button')))
+    await until(`document.querySelector('[data-row="b1"]') || [...document.querySelectorAll('.queue button')].some((b) => b.innerText === 'Mostrar mais')`)
+    await until(`document.querySelector('[data-row="b1"]')`)
+    check(await row('b1') === `${dm(oldest.started_at)}, 6h10 7 136 vagas lidas, 7 ficaram` && await focus() !== 'body', `${at}: "Mostrar" traz as semanas anteriores, sem largar o foco`, `${await row('b1')} | ${await focus()}`)
+
+    // T1
+    if (!wide) { await settled(); await tapAt(await center(el('[data-row="b7"]'))) }
+    await title('12 vagas ficaram, de 142')
+    await until(`document.querySelector('.fun li:nth-child(6) small')`)
+    await shot(`Busca-${width}`)
+    const steps = await path()
+    const expected = ['142 vagas lidas Em 24 páginas de empresas', '−96 você já tinha visto Apareceram em outro dia', '−14 de outra área Vendas, financeiro, atendimento',
+      '−11 de nível que você não quer Sênior, especialista, gerente', '−5 com contrato que você não quer Só PJ', '−4 longe demais Campinas',
+      '12 ficaram para você 9 para olhar e 3 com título em dúvida, em Novas']
+    const numbers = steps.map((s) => Number(s.split(' ')[0].replace('−', '')))
+    check(JSON.stringify(steps) === JSON.stringify(expected) && numbers[0] - numbers.slice(1, -1).reduce((a, b) => a + b) === numbers.at(-1),
+      `tela-buscas/T1 ${at}: lidas menos cortes é igual às que ficaram, na ordem da especificação`, JSON.stringify(steps))
+    const bars = await run(`[...document.querySelectorAll('.fun .w i')].map((i) => i.getBoundingClientRect().width / i.parentElement.getBoundingClientRect().width)`)
+    check(bars.every((b, i) => Math.abs(b - numbers[i] / 142) < 0.01), `${at}: barras proporcionais ao total`, JSON.stringify(bars))
+    check(await read('.read .title') === 'Hoje, 6h10. O hub leu sozinho 12 vagas ficaram, de 142' && (await read('.read')).includes('O caminho até você')
+      && (await read('.read')).includes('Mudar o que é cortado') && await fits() && await clean(), `${at}: textos da busca, sem vazar nem palavra proibida`, await read('.read'))
+    const warning = await read('.read .note')
+    check(warning === '2 páginas não foram lidas por inteiro Rede Costa Azul: não consegui ler. Instituto Modelo: li 40 vagas, mas a página tem mais. Ver as 2'
+      && await run(`${el('.read .note a')}.getAttribute('href')`) === '#/empresas', `tela-buscas/T5 ${at}: o aviso diz quais páginas e leva a Empresas`, warning)
+    if (!wide) check(await focus() === 'busca' && await run(`getComputedStyle(${el('.rail')}).display === 'none'`), `${at}: abrir leva o foco ao título`, await focus())
+    await settled()
+    await tapAt(await center(el('.read .note a')))
+    await until(`location.hash === '#/empresas' && document.querySelector('.queue h1')`)
+    await sleep(400)
+    check(await focus() !== 'body', `${at}: "Ver as 2" abre Empresas, com o foco no título`, await focus())
+
+    // T2
+    await open('#/buscas/b6')
+    await title('5 vagas para decidir, de 11 lidas')
+    await shot(`Busca-Claude-${width}`)
+    const lines = await path()
+    const links = await run(`[...document.querySelectorAll('.fun a')].map((a) => a.getAttribute('href'))`)
+    check(await read('.read .title > p') === 'Ontem, 15h20. Você pediu ao Claude' && JSON.stringify(lines) === JSON.stringify([
+      '5 em Para decidir Com nota e opinião', '6 ele acha que não servem Com o motivo de cada uma, em Novas', '3 ficaram para a próxima Ele lê as que mais combinam primeiro'])
+      && links.join() === '#/vagas,#/vagas/novas,#/vagas/novas' && await fits() && await clean(),
+    `tela-buscas/T2 ${at}: para decidir, não servem e ficaram para a próxima, cada linha com o link`, `${JSON.stringify(lines)} ${links}`)
+
+    // T3
+    await open('#/buscas/b5')
+    await title('2 vagas novas')
+    const sweepLines = await path()
+    const sweepLinks = await run(`[...document.querySelectorAll('.fun a')].map((a) => a.getAttribute('href'))`)
+    check(JSON.stringify(sweepLines) === JSON.stringify(['2 vagas novas Em Novas', '3 empresas sugeridas Você escolhe quais acompanhar'])
+      && sweepLinks.join() === '#/vagas/novas,#/empresas/sugeridas' && !(await read('.read')).includes('O caminho até você'),
+    `tela-buscas/T3 ${at}: a varrida mostra vagas novas e empresas sugeridas, sem cortes`, JSON.stringify(sweepLines))
+
+    // corte com zero não aparece; lida com zero não vira erro
+    await open('#/buscas/b4')
+    await title('Nenhuma vaga ficou, de 31')
+    await until(`document.querySelector('.fun li:nth-child(3) small')`)
+    check((await path()).map((s) => s.split(' ')[0]).join() === '31,−27,−4,0', `${at}: corte com zero não aparece`, JSON.stringify(await path()))
+    await open('#/buscas/b3')
+    await title('Não consegui ler nenhuma página')
+    check(!await run(`!!${el('.fun')}`) && (await read('.read .note')).includes('Rede Costa Azul: não consegui ler.'), `${at}: a que falhou inteira não tem caminho nem número`, await read('.read'))
+    await open('#/buscas/b2')
+    await title('O hub ainda está lendo')
+    check(!/Não consegui|Bem menos|Nenhuma vaga/.test(await read('.read')), `${at}: em andamento, a busca não diz que deu errado`, await read('.read'))
+    await open('#/buscas/nada')
+    await until(`document.querySelector('.read .alert')`)
+    check(await read('.read .alert') === 'Este item não existe mais.', `${at}: busca que não existe`, await read('.read'))
+  }
+
+  // celular: voltar devolve o foco à linha, e o segundo toque não faz outra coisa
+  await size(390, 844)
+  await open('#/buscas')
+  await until(`document.querySelector('[data-row="b6"]')`)
+  let spot = await center(el('[data-row="b6"]'))
+  await tapAt(spot); await sleep(80); await tapAt(spot)
+  await title('5 vagas para decidir, de 11 lidas')
+  await sleep(200)
+  check(await run(`location.hash`) === '#/buscas/b6', '390: o segundo toque na linha não aciona o que ficou ali', await run(`location.hash`))
+  await settled()
+  spot = await center(el('.read .back'))
+  await tapAt(spot); await sleep(80); await tapAt(spot)
+  await until(`location.hash === '#/buscas' && document.querySelector('[data-row="b6"]')`)
+  await sleep(200)
+  check(await run(`location.hash`) === '#/buscas' && await focus() === 'b6', '390: voltar devolve o foco à linha, e o segundo toque não vale', `${await run('location.hash')} ${await focus()}`)
+  // pelo teclado
+  await settled()
+  await enter()
+  await title('5 vagas para decidir, de 11 lidas')
+  await sleep(100)
+  await enter()
+  check(await focus() === 'busca' && await run(`location.hash`) === '#/buscas/b6', '390: Enter abre a busca, e o segundo não faz nada', await focus())
+
+  // de Mais para Buscas, e de volta
+  await open('#/mais')
+  await until(`document.querySelector('a[href="#/buscas"]')`)
+  check((await all('.menu-list li'))[0] === 'Buscas O que o hub leu, o que ficou e o que cortou', 'Mais: Buscas é o primeiro item', (await all('.menu-list li'))[0])
+  await run(`${el('a[href="#/buscas"]')}.focus()`)
+  await enter()
+  await until(`document.querySelector('[data-row="b6"]')`)
+  await sleep(100)
+  check(await focus() === 'lista', 'de Mais para Buscas, o foco vai para o título', await focus())
+  await settled()
+  await run(`${el('.queue .head a')}.focus()`)
+  await enter()
+  await until(`location.hash === '#/mais' && document.querySelector('.menu-list')`)
+  await sleep(400)
+  check(await focus() !== 'body', 'de Buscas para Mais, o foco não cai no body', await focus())
+
+  // carregando, falha e vazio
+  slow = 400
+  await open('#/buscas')
+  await until(`document.querySelector('.queue')`)
+  check((await read('.queue')).includes('Carregando…') && !/\d vaga/.test(await read('.queue')), 'carregando não mostra número', await read('.queue'))
+  slow = 0; listFail = true
+  await open('#/buscas')
+  await until(`document.querySelector('.queue .alert')`)
+  check(!/Nenhuma busca|Carregando/.test(await read('.queue')), 'a falha não vira "nenhuma"', await read('.queue'))
+  listFail = false
+  await tapAt(await center(el('.queue .alert button')))
+  await until(`document.querySelector('[data-row="b7"]')`)
+  check(await focus() === 'lista', '"Tentar de novo" deixa o foco no título', await focus())
+  itemFail = true
+  await open('#/buscas/b7')
+  await until(`document.querySelector('.read .alert')`)
+  itemFail = false
+  await tapAt(await center(el('.read .alert button')))
+  await title('12 vagas ficaram, de 142')
+  await sleep(100)
+  check(await focus() === 'busca', '"Tentar de novo" da busca leva ao título dela', await focus())
+  empty = true
+  await open('#/buscas')
+  await until(`document.querySelector('.queue .empty')?.innerText.startsWith('Nenhuma')`)
+  check((await read('.queue .empty')).startsWith('Nenhuma busca ainda.'), 'sem busca nenhuma, a tela diz', await read('.queue .empty'))
+  empty = false
+
+  // o endereço antigo continua abrindo, mas Acompanhadas não leva mais a ele
+  await size(1440, 900)
+  await open('#/empresas')
+  await until(`document.querySelector('.queue .empty')?.innerText.startsWith('Você não')`)
+  check(!(await run(`document.body.innerText`)).includes('alcance') && !await run(`!!${el('a[href="#/empresas/cobertura"]')}`), 'Acompanhadas não tem mais o link provisório')
+})

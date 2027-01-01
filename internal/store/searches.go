@@ -39,6 +39,8 @@ type SearchItem struct {
 	Read      int     `json:"read"`
 	Kept      int     `json:"kept"`
 	Problem   *string `json:"problem"`
+	// Running: a leitura do dia ainda tem página para ler, e a busca não é julgada antes do fim.
+	Running bool `json:"running"`
 }
 
 // Search é uma busca aberta: lidas − já vistas − cortadas = novas + em dúvida (BR-049). A do
@@ -46,6 +48,7 @@ type SearchItem struct {
 type Search struct {
 	SearchItem
 	EndedAt          string         `json:"ended_at"`
+	Pages            int            `json:"pages"` // páginas de vagas que o hub leu, ou tentou ler
 	Seen             int            `json:"seen"`
 	Cuts             map[string]int `json:"cuts"` // area, nivel, contrato e lugar
 	New              int            `json:"new"`
@@ -69,6 +72,8 @@ type SearchPage struct {
 	URL         string `json:"url"`
 	Problem     string `json:"problem"`
 	Reason      string `json:"reason,omitempty"`
+	Read        int    `json:"read"`                // vagas que ela mostrou nesta busca
+	Announced   int    `json:"announced,omitempty"` // na lida pela metade, quantas anuncia; 0 é desconhecido
 }
 
 // CutJob é uma vaga que um corte tirou. ID é o da vaga lida.
@@ -113,13 +118,14 @@ func (r *Repo) recordSearch(ctx context.Context, q querier, src CompanySource, p
 	}
 	// a falha não mostra vaga nenhuma, e os números da leitura anterior ficam
 	if _, err = q.ExecContext(ctx, `INSERT INTO search_pages
-		(owner_id, search_id, source_id, company_name, url, read_count, problem, error_text)
-		VALUES (?, ?, ?, (SELECT name FROM companies WHERE owner_id = ? AND id = ?), ?, ?, ?, ?)
+		(owner_id, search_id, source_id, company_name, url, read_count, problem, error_text, read_ok)
+		VALUES (?, ?, ?, (SELECT name FROM companies WHERE owner_id = ? AND id = ?), ?, ?, ?, ?, ?)
 		ON CONFLICT (owner_id, search_id, source_id) DO UPDATE SET
+			read_ok = max(read_ok, excluded.read_ok),
 			read_count = max(read_count + ?, excluded.read_count),
 			company_name = excluded.company_name, url = excluded.url,
 			problem = excluded.problem, error_text = excluded.error_text`,
-		r.owner, id, src.ID, r.owner, src.CompanyID, src.URL, p.count, p.problem, p.errText, len(p.inserted)); err != nil {
+		r.owner, id, src.ID, r.owner, src.CompanyID, src.URL, p.count, p.problem, p.errText, p.problem != ProblemFailed, len(p.inserted)); err != nil {
 		return err
 	}
 	for _, found := range p.inserted {
@@ -141,22 +147,26 @@ const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
 	(SELECT COUNT(*) FROM search_jobs j WHERE j.owner_id = s.owner_id AND j.search_id = s.id AND j.cut_kind = '')
 	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id AND o.outcome = 'sugerida'),
 	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id),
-	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id AND p.problem = 'failed')`
+	(SELECT COUNT(*) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id AND p.problem = 'failed' AND p.read_ok = 0),
+	s.day`
 
 type searchRow struct {
 	SearchItem
-	ended         string
+	ended, day    string
 	pages, failed int
 }
 
 func scanSearch(s rowScanner) (out searchRow, err error) {
-	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed)
+	err = s.Scan(&out.ID, &out.Kind, &out.Phrase, &out.StartedAt, &out.ended, &out.Read, &out.Kept, &out.pages, &out.failed, &out.day)
 	return
 }
 
 // searchProblem diz se a busca falhou inteira ou leu bem menos que o normal: nada, ou menos
 // da metade da média das anteriores do mesmo tipo. A que falhou inteira não entra na média.
 func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*string, error) {
+	if s.Running {
+		return nil, nil
+	}
 	problem := func(p string) (*string, error) { return &p, nil }
 	switch {
 	case s.Read == 0 && s.failed > 0 && s.failed == s.pages:
@@ -181,10 +191,25 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 	return nil, nil
 }
 
+// readingPending diz se a leitura de hoje ainda tem página para ler.
+func (r *Repo) readingPending(ctx context.Context) (bool, error) {
+	due, err := r.SourcesToCollect(ctx)
+	return len(due) > 0, err
+}
+
+// running diz se a busca é a leitura de hoje, ainda em andamento.
+func (r *Repo) running(s searchRow, pending bool) bool {
+	return pending && s.Kind == SearchHub && s.day == dayStart(r.s.now()).Format(time.DateOnly)
+}
+
 // ListSearches lista as buscas, da mais nova para a mais antiga, a partir da anterior a
 // before. next é o before da parte seguinte, ou nulo.
 func (r *Repo) ListSearches(ctx context.Context, before string) (items []SearchItem, next *string, err error) {
 	items = []SearchItem{}
+	pending, err := r.readingPending(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT `+searchCols+` FROM searches s
 			WHERE s.owner_id = ? AND (? = '' OR s.id < ?) ORDER BY s.id DESC LIMIT ?`, r.owner, before, before, searchPageSize+1)
@@ -209,6 +234,7 @@ func (r *Repo) ListSearches(ctx context.Context, before string) (items []SearchI
 			next = &found[searchPageSize-1].ID
 		}
 		for _, s := range found {
+			s.Running = r.running(s, pending)
 			if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 				return e
 			}
@@ -229,15 +255,20 @@ func (r *Repo) getSearch(ctx context.Context, q querier, id string) (searchRow, 
 
 // GetSearch abre uma busca, com os cortes e as páginas com problema.
 func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error) {
+	pending, err := r.readingPending(ctx)
+	if err != nil {
+		return out, err
+	}
 	err = r.read(ctx, func(q querier) error {
 		s, e := r.getSearch(ctx, q, id)
 		if e != nil {
 			return e
 		}
+		s.Running = r.running(s, pending)
 		if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 			return e
 		}
-		out = Search{SearchItem: s.SearchItem, EndedAt: s.ended, Seen: s.Read, BroughtBack: map[string]int{}, PagesWithProblem: []SearchPage{},
+		out = Search{SearchItem: s.SearchItem, EndedAt: s.ended, Pages: s.pages, Seen: s.Read, BroughtBack: map[string]int{}, PagesWithProblem: []SearchPage{},
 			Cuts: map[string]int{"area": 0, "nivel": 0, "contrato": 0, "lugar": 0}}
 		if s.Kind == SearchClaude {
 			out.Seen, out.Claude = 0, &ClaudeResult{}
@@ -276,15 +307,17 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 			return e
 		}
 		rows.Close()
-		pages, e := q.QueryContext(ctx, `SELECT source_id, company_name, url, problem, error_text FROM search_pages
-			WHERE owner_id = ? AND search_id = ? AND problem <> '' ORDER BY company_name, url`, r.owner, id)
+		pages, e := q.QueryContext(ctx, `SELECT p.source_id, p.company_name, p.url, p.problem, p.error_text, p.read_count,
+				CASE WHEN p.problem = 'partial' THEN COALESCE(c.announced_count, 0) ELSE 0 END
+			FROM search_pages p LEFT JOIN company_sources c ON c.owner_id = p.owner_id AND c.id = p.source_id
+			WHERE p.owner_id = ? AND p.search_id = ? AND p.problem <> '' ORDER BY p.company_name, p.url`, r.owner, id)
 		if e != nil {
 			return e
 		}
 		defer pages.Close()
 		for pages.Next() {
 			var p SearchPage
-			if e := pages.Scan(&p.SourceID, &p.CompanyName, &p.URL, &p.Problem, &p.Reason); e != nil {
+			if e := pages.Scan(&p.SourceID, &p.CompanyName, &p.URL, &p.Problem, &p.Reason, &p.Read, &p.Announced); e != nil {
 				return e
 			}
 			out.PagesWithProblem = append(out.PagesWithProblem, p)

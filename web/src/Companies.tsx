@@ -401,12 +401,6 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
           <a href="#/empresas/todas" aria-current={!followed ? 'page' : undefined}>Todas</a>
         </nav>
         <div className="adicionar"><button className="ghost" onClick={addCompany}><Icon name="plus" size={18} />Adicionar empresa</button></div>
-        {/* até a tela nova existir, o alcance fica a um toque daqui */}
-        {followed && (
-          <div className="filtro">
-            <a className="ghost" href="#/empresas/cobertura">Ver o alcance da busca</a>
-          </div>
-        )}
         {loading && <p className="empty">Carregando…</p>}
         {failure}
         {known && !followed && (

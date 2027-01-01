@@ -24,13 +24,15 @@ Especificação: [[tela-buscas]].
 - [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
-## Testes esperados
-- `tela-buscas/T1`: Dada uma busca de 142 vagas, quando o usuário a abre, então lidas menos cortes é igual às que ficaram, na ordem da especificação.
-- `tela-buscas/T2`: Dada uma busca do Claude, quando o usuário a abre, então aparecem para decidir, não servem e ficaram para a próxima, cada linha com o link.
-- `tela-buscas/T3`: Dada uma varrida, quando o usuário a abre, então ela mostra vagas novas e empresas sugeridas, sem cortes.
-- `tela-buscas/T4`: Dada uma leitura com 31 vagas e média de 140, quando o usuário abre Buscas, então a linha diz "Bem menos que o normal".
-- `tela-buscas/T5`: Dadas duas páginas com problema, quando o usuário abre a busca, então o aviso diz quais e leva a Empresas.
-- `tela-buscas/T6`: Dada uma leitura que falhou inteira, quando o usuário abre Buscas, então a linha diz "Não consegui ler nenhuma página", sem número.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-buscas/T1` | web/checks/buscas.mjs | green | |
+| `tela-buscas/T2` | web/checks/buscas.mjs | green | |
+| `tela-buscas/T3` | web/checks/buscas.mjs | green | |
+| `tela-buscas/T4` | web/checks/buscas.mjs | green | |
+| `tela-buscas/T5` | web/checks/buscas.mjs | green | |
+| `tela-buscas/T6` | web/checks/buscas.mjs | green | |
 
 ## Arquivos previstos
 - `web/src/Searches.tsx` (new)
