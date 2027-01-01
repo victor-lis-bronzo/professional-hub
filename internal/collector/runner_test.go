@@ -936,7 +936,7 @@ func TestBuscaAPedido(t *testing.T) {
 		h.b = &board{jobs: h.b.jobs, fail: h.b.fail, cut: h.b.cut}
 		h.run = NewRunner(h.b.fetch)
 		all := h.searches()
-		if len(all) != 1 || !all[0].Stopped || all[0].Running || all[0].Problem != nil || all[0].Read != 1 || all[0].Pages != 1 {
+		if len(all) != 1 || !all[0].Stopped || all[0].Running || all[0].Problem != nil || all[0].Read != 1 || all[0].Pages != 1 || all[0].PagesRead != 1 {
 			t.Fatalf("depois de reiniciar: %+v", all)
 		}
 		if s := h.ask(sp(30, 15, 16)); s.State != StartStarted {
@@ -1202,6 +1202,32 @@ func TestHorarioDaBusca(t *testing.T) {
 		}
 		if len(h.searches()) != before {
 			t.Errorf("abriu outra busca: %+v", h.searches())
+		}
+	})
+
+	t.Run("BR-058/E3: a nova tentativa anunciada é a da busca devida, não a de uma hora escolhida depois de passar", func(t *testing.T) {
+		h, a := newAurora(t)
+		h.b.fail["aurora"] = ErrTooLarge
+		h.at(sp(30, 6, 0))
+		h.now = sp(30, 7, 30)
+		if _, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.times(sp(30, 7, 45), "06:00", "07:00"); got.NextRetryAt != "" {
+			t.Errorf("%+v", got)
+		}
+	})
+
+	t.Run("sem horário devido, o que for lido não entra em busca de mais de 25 horas atrás", func(t *testing.T) {
+		h, a := newAurora(t)
+		h.at(sp(29, 6, 0))
+		before := len(h.searches())
+		h.times(sp(30, 8, 0), "18:00")
+		if _, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(h.searches()); n != before+1 {
+			t.Errorf("buscas: %d, quer %d", n, before+1)
 		}
 	})
 }
