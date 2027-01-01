@@ -68,7 +68,7 @@ func (a *API) createCompany(w http.ResponseWriter, r *http.Request, repo *store.
 		httpserver.WriteError(w, http.StatusBadRequest, "corpo da requisição não é um JSON válido")
 		return
 	}
-	c, created, warns, err := repo.CreateCompany(r.Context(), b.Name, b.Website)
+	c, created, page, warns, err := repo.AddCompanyByUser(r.Context(), b.Name, b.Website)
 	if err != nil {
 		fail(w, err)
 		return
@@ -80,7 +80,7 @@ func (a *API) createCompany(w http.ResponseWriter, r *http.Request, repo *store.
 	if warns == nil {
 		warns = []store.Warning{}
 	}
-	httpserver.WriteJSON(w, status, map[string]any{"company": c, "created": created, "warnings": warns})
+	httpserver.WriteJSON(w, status, map[string]any{"company": c, "created": created, "job_page": page, "warnings": warns})
 }
 
 // matchCompany responde se o nome já é de uma empresa, antes de a tela criar ou testar
@@ -244,4 +244,41 @@ func (a *API) setCompanyNotes(w http.ResponseWriter, r *http.Request, repo *stor
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"notes": notes})
+}
+
+func (a *API) listSuggested(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	out, err := repo.SuggestedCompanies(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"companies": out})
+}
+
+// suggestion responde a "Acompanhar" e "Não quero" (BR-054 e BR-055).
+func (a *API) suggestion(choose func(*store.Repo, context.Context, string) (store.SuggestionChoice, error)) func(http.ResponseWriter, *http.Request, *store.Repo) {
+	return func(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+		out, err := choose(repo, r.Context(), r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		httpserver.WriteJSON(w, http.StatusOK, out)
+	}
+}
+
+func (a *API) undoSuggestion(w http.ResponseWriter, r *http.Request, repo *store.Repo) {
+	var b struct {
+		ChoiceID string `json:"choice_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&b); err != nil || b.ChoiceID == "" {
+		httpserver.WriteError(w, http.StatusBadRequest, "informe choice_id, devolvido por accept ou refuse")
+		return
+	}
+	c, err := repo.UndoSuggestion(r.Context(), r.PathValue("id"), b.ChoiceID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, c)
 }

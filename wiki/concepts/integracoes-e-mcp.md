@@ -15,6 +15,7 @@ updated: 2027-01-01
 O hub expõe um MCP que qualquer Claude (desktop, celular, remoto, terminal) usa. Operações de negócio:
 - ler os **critérios de busca** em uso e, com permissão separada, criar, editar, ligar e ocultar critérios a pedido do usuário ([[br-035-agente-muda-criterio-so-a-pedido]]);
 - observar **empresas** e ativar ou desativar **fontes de vagas**, só a pedido do usuário na conversa ([[watchlist-mcp-a-pedido-do-usuario]]); `consultar_watchlist` traz só fontes ativas de empresas observadas;
+- sugerir **empresas** para o usuário escolher (`sugerir_empresas`), sem acompanhar nenhuma ([[br-054-so-o-usuario-escolhe-empresa-sugerida]]);
 - cadastrar e consultar **vagas** e **empresas**, com link e anexos/links de pesquisa; uma empresa pode ser registrada sem vaga (`registrar_empresa`), e a ordem é `avaliar_empresa`, `registrar_pesquisa_empresa` e `sugerir_fonte` ([[ui-adicionar-empresa]]);
 - sugerir descarte de vaga, com motivo (o usuário confirma no hub);
 - obter o **template, as regras de ATS e as instruções** de CV;
@@ -124,6 +125,13 @@ Rotas da sessão do usuário, sem ferramenta MCP ([[criterios-de-corte]]).
 - `POST /api/companies/match` `{"name"}` responde `{"company": {...}}` quando o nome já é de uma empresa do dono, e `{"company": null}` quando não é. Não cria nem altera nada.
 - `GET /api/watchlist` traz em cada página `last_ok_at` (última leitura boa) e `new_count` (vagas novas dela, sem nota).
 - `GET /api/companies` traz `approved_count` e `review_count` (vagas para decidir, sem as barradas pelo mínimo).
+
+### Empresas sugeridas (BR-054 e BR-055)
+- `sugerir_empresas` `{"empresas":[{"nome","site","pagina_de_vagas","motivo","notas":{"horario","beneficios","reputacao"}}]}` aceita até 25; cada nota é `{"nota","texto"}` (sem evidência, só o texto). `site` e `pagina_de_vagas` são opcionais. Responde `{"itens":[{"nome","estado","company_id","erro","avisos"}]}`, com `estado` `sugerida`, `recusada_pelo_usuario` ou `erro`: sem motivo, já acompanhada, já sugerida ou recusada antes. A comparação é a da BR-005 (nome, site e links); para a recusada, o nome basta.
+- Só o usuário escolhe. `observar_empresa` e `ativar_fonte` recusam a sugerida e a recusada, e também a página delas em outro cadastro. Exceção: `observar_empresa` com `nome_citado`, quando o usuário citou o nome e pediu para acompanhar.
+- `GET /api/companies/suggested` responde `{"companies":[{"id","name","website","size","reason","job_page","daily","suggested_at","ratings"}]}`, na ordem em que chegaram. `daily`: o hub lê a página sozinho.
+- `POST /api/companies/{id}/suggestion/accept` e `refuse` respondem `{"choice_id","company"}`. `undo` recebe `{"choice_id"}` e responde 422 se a empresa mudou depois daquela escolha.
+- `POST /api/companies` com uma sugerida ou recusada a põe nas acompanhadas, com a página da sugestão (`job_page`) e `created: true`; `POST /api/companies/match` responde `null` para elas.
 
 ## Regras de negócio e casos de borda
 | Caso | Comportamento esperado | Fonte |

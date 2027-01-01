@@ -253,8 +253,31 @@ func (r *Repo) SetCompanyWatch(ctx context.Context, companyID string, watched bo
 		if c, e = r.getCompany(ctx, q, companyID); e != nil || c.Watched == watched {
 			return e
 		}
-		if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_changed_by = ?, updated_at = ?
+		page := ""
+		if watched {
+			// o agente não liga a sugerida nem a recusada (BR-054); o usuário, ao ligar, aceita
+			if actor == ActorAgent {
+				if e = r.protected(ctx, q, companyID, ""); e != nil {
+					return e
+				}
+			}
+			if c.Suggestion != "" {
+				s, e := r.suggestionRow(ctx, q, companyID)
+				if e != nil {
+					return e
+				}
+				page = s.page
+			}
+		}
+		if page != "" {
+			if _, e = r.watchWithPage(ctx, q, companyID, page, actor); e != nil {
+				return e
+			}
+		} else if _, e = q.ExecContext(ctx, `UPDATE companies SET watched = ?, watch_changed_by = ?, updated_at = ?
 			WHERE owner_id = ? AND id = ?`, flag, actor, r.ts(), r.owner, companyID); e != nil {
+			return e
+		}
+		if e = r.endSuggestion(ctx, q, companyID); e != nil {
 			return e
 		}
 		c, e = r.getCompany(ctx, q, companyID)
@@ -433,6 +456,11 @@ func (r *Repo) SetCompanySourceActive(ctx context.Context, id string, active boo
 		if src, e = r.getCompanySource(ctx, q, id); e != nil || src.Active == active {
 			return e
 		}
+		if active && actor == ActorAgent {
+			if e = r.protected(ctx, q, src.CompanyID, src.URL); e != nil {
+				return e
+			}
+		}
 		if _, e = q.ExecContext(ctx, `UPDATE company_sources SET active = ?, active_changed_by = ? WHERE owner_id = ? AND id = ?`,
 			flag, actor, r.owner, id); e != nil {
 			return e
@@ -548,7 +576,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 			FROM companies c
 			WHERE c.owner_id = ? AND (c.watched = 1 OR EXISTS (
 				SELECT 1 FROM company_sources s WHERE s.owner_id = c.owner_id AND s.company_id = c.id
-			))
+			)) AND NOT `+hiddenCompany+`
 			ORDER BY CASE WHEN c.watched = 1 THEN 0 ELSE 1 END,
 				LOWER(c.name) ASC,
 				c.id ASC`, r.owner)

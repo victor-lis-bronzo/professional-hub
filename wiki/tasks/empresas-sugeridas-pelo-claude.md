@@ -24,12 +24,14 @@ Especificação: [[br-054-so-o-usuario-escolhe-empresa-sugerida]], [[br-055-empr
 - [ ] A migração roda em um banco com dados e em um vazio, sem perder nada.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `BR-054/E1`: Dado que o agente sugeriu a Oficina Exemplo, com motivo e três notas, quando o usuário escolhe acompanhar, então a empresa e a página de vagas dela passam a ser lidas.
-- `BR-054/E2`: Dado que a Oficina Exemplo está sugerida, quando o agente usa qualquer ação disponível para ele, sem o usuário ter citado a empresa, então ela continua só sugerida.
-- `BR-054/E3`: Dado que o agente achou uma empresa, quando ele a sugere sem dizer o motivo, então o hub recusa a sugestão.
-- `BR-055/E1`: Dado que o usuário recusou a Oficina Exemplo, quando o agente a sugere de novo, então a sugestão não aparece e o agente fica sabendo que ela foi recusada.
-- `BR-055/E2`: Dado que o usuário recusou a Oficina Exemplo, quando ele mesmo adiciona a empresa, então ela passa a ser acompanhada.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `BR-054/E1` | internal/store/company_suggestions_test.go | green | |
+| `BR-054/E2` | internal/mcpserver/company_suggestions_test.go | green | |
+| `BR-054/E3` | internal/store/company_suggestions_test.go | green | |
+| `BR-055/E1` | internal/store/company_suggestions_test.go | green | |
+| `BR-055/E2` | internal/store/company_suggestions_test.go | green | |
 
 ## Arquivos previstos
 - `internal/db/migrations/` (next free number)
