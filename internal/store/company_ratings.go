@@ -36,6 +36,9 @@ type CompanySummary struct {
 	Ratings          map[string]CompanyRating `json:"ratings"`
 	JobCount         int                      `json:"job_count"`
 	ApplicationCount int                      `json:"application_count"`
+	ApprovedCount    int                      `json:"approved_count"`
+	// ReviewCount são as vagas para decidir; a barrada pelo mínimo não está para decidir.
+	ReviewCount int `json:"review_count"`
 }
 
 // Origem efetiva de um ponto no encaixe da vaga.
@@ -451,6 +454,23 @@ func (r *Repo) ListCompanySummaries(ctx context.Context) (out []CompanySummary, 
 		if e != nil {
 			return e
 		}
+		open, e := r.queryJobs(ctx, q, `AND j.status IN (?, ?)`, JobApproved, JobToReview)
+		if e != nil {
+			return e
+		}
+		ru, e := r.loadRules(ctx, q)
+		if e != nil {
+			return e
+		}
+		approved, review := map[string]int{}, map[string]int{}
+		for _, j := range open {
+			switch {
+			case j.Status == JobApproved:
+				approved[j.CompanyID]++
+			case ru.fit(j, ratingsByCompany[j.CompanyID]).Group != GroupBelow:
+				review[j.CompanyID]++
+			}
+		}
 		for _, row := range rows {
 			full, e2 := r.getCompany(ctx, q, row.ID)
 			if e2 != nil {
@@ -465,6 +485,8 @@ func (r *Repo) ListCompanySummaries(ctx context.Context) (out []CompanySummary, 
 				Ratings:          ratings,
 				JobCount:         jobCounts[row.ID],
 				ApplicationCount: appCounts[row.ID],
+				ApprovedCount:    approved[row.ID],
+				ReviewCount:      review[row.ID],
 			})
 		}
 		return nil

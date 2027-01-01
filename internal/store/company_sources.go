@@ -59,6 +59,8 @@ type CompanySource struct {
 	UsualCount      int    `json:"usual_count"`
 	ErrorText       string `json:"error_text,omitempty"`
 	CreatedAt       string `json:"created_at"`
+	// LastOKAt é a última leitura boa, até o fim: a falha e a leitura pela metade não a mudam.
+	LastOKAt string `json:"last_ok_at,omitempty"`
 	// AnnouncedCount é quantas vagas a página anunciou em uma leitura pela metade; 0, não se sabe.
 	AnnouncedCount int `json:"announced_count,omitempty"`
 
@@ -68,14 +70,14 @@ type CompanySource struct {
 }
 
 const companySourceCols = `id, company_id, url, platform, identifier, active, created_by, active_changed_by,
-	last_checked_at, last_result, last_count, usual_count, error_text, created_at, collected_at, collect_failed, partial, announced_count`
+	last_checked_at, last_result, last_count, usual_count, error_text, created_at, collected_at, collect_failed, partial, announced_count, last_ok_at`
 
 func scanCompanySource(s rowScanner) (CompanySource, error) {
 	var src CompanySource
 	var active int
 	var partial bool
 	err := s.Scan(&src.ID, &src.CompanyID, &src.URL, &src.Platform, &src.Identifier, &active, &src.CreatedBy, &src.ActiveChangedBy,
-		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.CollectedAt, &src.CollectFailed, &partial, &src.AnnouncedCount)
+		&src.LastCheckedAt, &src.LastResult, &src.LastCount, &src.UsualCount, &src.ErrorText, &src.CreatedAt, &src.CollectedAt, &src.CollectFailed, &partial, &src.AnnouncedCount, &src.LastOKAt)
 	src.Active = active == 1
 	src.markPartial(partial)
 	return src, err
@@ -297,7 +299,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 	err = r.read(ctx, func(q querier) error {
 		rows, e := q.QueryContext(ctx, `SELECT
 			s.id, s.company_id, s.url, s.platform, s.identifier, s.active, s.created_by, s.active_changed_by,
-			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at, s.collected_at, s.collect_failed, s.partial, s.announced_count,
+			s.last_checked_at, s.last_result, s.last_count, s.usual_count, s.error_text, s.created_at, s.collected_at, s.collect_failed, s.partial, s.announced_count, s.last_ok_at,
 			c.name, c.watched
 			FROM company_sources s
 			JOIN companies c ON c.owner_id = s.owner_id AND c.id = s.company_id
@@ -313,7 +315,7 @@ func (r *Repo) ListWatchlist(ctx context.Context, onlyDue bool) (out []Watchlist
 			var partial bool
 			if e := rows.Scan(
 				&eItem.ID, &eItem.CompanyID, &eItem.URL, &eItem.Platform, &eItem.Identifier, &active, &eItem.CreatedBy, &eItem.ActiveChangedBy,
-				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.CollectedAt, &eItem.CollectFailed, &partial, &eItem.AnnouncedCount,
+				&eItem.LastCheckedAt, &eItem.LastResult, &eItem.LastCount, &eItem.UsualCount, &eItem.ErrorText, &eItem.CreatedAt, &eItem.CollectedAt, &eItem.CollectFailed, &partial, &eItem.AnnouncedCount, &eItem.LastOKAt,
 				&eItem.CompanyName, &watched,
 			); e != nil {
 				return e
@@ -474,10 +476,11 @@ func (r *Repo) saveSourceCheck(ctx context.Context, q querier, cur CompanySource
 	if count == 0 && cur.UsualCount >= 3 {
 		usual = cur.UsualCount
 	}
+	now := r.ts()
 	_, err := q.ExecContext(ctx, `UPDATE company_sources
-		SET last_checked_at = ?, last_result = ?, last_count = ?, usual_count = ?, error_text = '', partial = 0, announced_count = 0
+		SET last_checked_at = ?, last_ok_at = ?, last_result = ?, last_count = ?, usual_count = ?, error_text = '', partial = 0, announced_count = 0
 		WHERE owner_id = ? AND id = ?`,
-		r.ts(), SourceResultOK, count, usual, r.owner, cur.ID)
+		now, now, SourceResultOK, count, usual, r.owner, cur.ID)
 	return err
 }
 
@@ -499,6 +502,8 @@ func (r *Repo) DeleteCompanySource(ctx context.Context, id string) error {
 type WatchlistSource struct {
 	CompanySource
 	Status string `json:"status"`
+	// NewCount é quantas vagas novas, lidas desta página, ainda não têm nota.
+	NewCount int `json:"new_count"`
 }
 
 // WatchlistCompany agrupa uma empresa da watchlist e suas fontes de vagas.
@@ -567,6 +572,10 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 			return e
 		}
 
+		news, e := r.newJobsBySource(ctx, q)
+		if e != nil {
+			return e
+		}
 		srows, e := q.QueryContext(ctx, `SELECT `+companySourceCols+`
 			FROM company_sources
 			WHERE owner_id = ?
@@ -589,6 +598,7 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 			out.Companies[i].Sources = append(out.Companies[i].Sources, WatchlistSource{
 				CompanySource: src,
 				Status:        st,
+				NewCount:      news[src.ID],
 			})
 			rawByCompany[src.CompanyID] = append(rawByCompany[src.CompanyID], src)
 			if src.Active && out.Companies[i].Watched { // sem observar, ninguém visita: não conta nem é problema
@@ -615,4 +625,24 @@ func (r *Repo) GetWatchlist(ctx context.Context) (out WatchlistOverview, err err
 		return nil
 	})
 	return
+}
+
+// newJobsBySource conta as vagas novas de cada página, sem as que não servem.
+func (r *Repo) newJobsBySource(ctx context.Context, q querier) (map[string]int, error) {
+	rows, err := q.QueryContext(ctx, `SELECT f.source_id, COUNT(*) FROM found_jobs f
+		WHERE f.owner_id = ? AND f.source_id <> '' AND `+foundState+` = ? GROUP BY f.source_id`, r.owner, FoundNew)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }

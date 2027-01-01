@@ -76,6 +76,7 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("GET /audit", a.repo(a.listAudit))
 	mux.HandleFunc("GET /companies", a.repo(a.listCompanies))
 	mux.HandleFunc("POST /companies", a.repo(a.createCompany))
+	mux.HandleFunc("POST /companies/match", a.repo(a.matchCompany))
 	mux.HandleFunc("GET /companies/{id}", a.repo(a.getCompany))
 	mux.HandleFunc("PUT /companies/{id}/ratings/{kind}", a.repo(a.rateCompany))
 	mux.HandleFunc("DELETE /companies/{id}/ratings/{kind}", a.repo(a.clearCompanyRating))

@@ -577,3 +577,32 @@ func TestPesquisaDaEmpresaSemVaga(t *testing.T) {
 		t.Errorf("link inválido: %d", code)
 	}
 }
+
+// POST /companies/match diz se o nome já é de uma empresa, sem criar nada (tela-acompanhadas/T5).
+func TestEmpresasMatchPeloNome(t *testing.T) {
+	ts, st := srv(t, "alice")
+	c, _, _, err := st.ForOwner("alice").CreateCompany(t.Context(), "Empresa Aurora", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, b := do(t, ts, "POST", "/api/companies/match", `{"name":"empresa aurora"}`)
+	if got, _ := b["company"].(map[string]any); code != 200 || got["id"] != c.ID {
+		t.Fatalf("achada: %d %v", code, b)
+	}
+	code, b = do(t, ts, "POST", "/api/companies/match", `{"name":"Porto Névoa"}`)
+	if v, ok := b["company"]; code != 200 || !ok || v != nil {
+		t.Fatalf("não achada: %d %v", code, b)
+	}
+	if code, _ = do(t, ts, "POST", "/api/companies/match", `{"name":" "}`); code != 422 {
+		t.Errorf("nome vazio: %d", code)
+	}
+	if code, _ = do(t, ts, "POST", "/api/companies/match", `x`); code != 400 {
+		t.Errorf("corpo inválido: %d", code)
+	}
+	if code := doNoAuth(t, ts.URL, "POST", "/api/companies/match", `{"name":"Empresa Aurora"}`); code != 401 {
+		t.Errorf("sem acesso: %d", code)
+	}
+	if cs, err := st.ForOwner("alice").ListCompanySummaries(t.Context()); err != nil || len(cs) != 1 {
+		t.Errorf("a consulta criou empresa: %v %v", cs, err)
+	}
+}
