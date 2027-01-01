@@ -114,6 +114,7 @@ let tested // o que o teste de um endereço responde na vez
 let mode = 'full' // full | empty | error | loading
 let pending = 0
 const held = []
+const asked = new Set() // os estados em que o hub falso recebeu os pedidos da tela
 const empties = {
   '/api/criteria': { criteria: [], rules: { must: [], minimums: {}, by_size: false, first: [], later: [] } },
   '/api/watchlist': { companies: [], totals: { watched_companies: 0, sources: 0, problems: 0, without_source: 0 } },
@@ -124,6 +125,7 @@ const empties = {
 const nothing = { jobs: [], applications: [], companies: [], items: [], tokens: [], clients: [], scopes: ['vagas:ler'] }
 
 function api(req, url, send) {
+  asked.add(mode)
   if (mode === 'loading') return held.push(send)
   if (mode === 'error') return send(500, { error: 'falha no servidor' })
   const path = url.pathname.slice(4), is = (re) => path.match(re)?.[1]
@@ -371,11 +373,18 @@ await withPage((req, url, send) => {
   // vazio, erro e carregando
   const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/empresas/cobertura', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
   const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
+  const wrong = [] // telas conferidas fora do estado pedido
   for (const state of ['empty', 'error', 'loading']) {
-    mode = state
     for (const hash of [...routes, ...(state === 'empty' ? [] : items)]) {
+      // de novo a cada tela: a de carregando termina respondendo com erro
+      mode = state
+      asked.clear()
       await open(hash)
+      // antes do primeiro pedido a tela ainda não está em estado nenhum; "Mais" não pede nada
+      const asks = hash !== '#/mais'
+      for (let i = 0; asks && i < 300 && !asked.size; i++) await sleep(10)
       await read(`${hash} (${state})`)
+      if (asks && [...asked].join() !== state) wrong.push(`${hash} pedia ${state} e teve ${[...asked].join() || 'nenhum pedido'}`)
       // Solta o que ficou esperando e sai da página: pedido preso ocupa uma das 6 conexões do
       // Chrome, e com as 6 ocupadas a próxima página não abre. Os que ainda estavam a caminho
       // chegam depois, e por isso passam a ser respondidos na hora.
@@ -387,6 +396,7 @@ await withPage((req, url, send) => {
       }
     }
   }
+  check(!wrong.length, 'cada tela vazia, com erro e carregando é conferida no estado pedido', wrong.join('; '))
   mode = 'full'
   await open('#/mais')
   await run(`sessionStorage.removeItem('hub-token'); location.hash = ''; window.antesDaRecarga = true`)
