@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -216,16 +217,16 @@ func summarize(j store.CollectedEntry, now time.Time) vagaResumo {
 	}
 	out.Resumo = strings.Join(lines, "\n")
 
-	// o JSON escapa alguns caracteres: corta até a vaga inteira caber
-	for {
+	// o JSON escapa alguns caracteres, e o custo varia: fica o maior começo do resumo
+	// com que a vaga inteira cabe. Título, empresa e ficha vêm primeiro.
+	full := out.Resumo
+	n := sort.Search(utf8.RuneCountInString(full), func(i int) bool {
+		out.Resumo = cut(full, i+1)
 		b, _ := json.Marshal(out)
-		over := utf8.RuneCount(b) - jobMax
-		size := utf8.RuneCountInString(out.Resumo)
-		if over <= 0 || size == 0 {
-			return out
-		}
-		out.Resumo = cut(out.Resumo, max(0, size-over-1))
-	}
+		return utf8.RuneCount(b) > jobMax
+	})
+	out.Resumo = cut(full, n)
+	return out
 }
 
 // ratingsOf devolve as notas da empresa e, em pesquisar, os pontos sem nota ou com nota de
