@@ -17,7 +17,7 @@ function complete(address: string) {
 // Depois que a caixa sai, o segundo toque, clique ou Enter cairia na tela de trás ou no botão que a
 // abriu: por SETTLE, o que a pessoa faz não vale (Esc e Tab seguem valendo). Barrar o mousedown
 // também deixa o foco onde está.
-function holdScreen() {
+export function holdScreen() {
   const types = ['mousedown', 'mouseup', 'click', 'keydown', 'keyup']
   const swallow = (e: Event) => {
     if (!e.isTrusted || (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ')) return
@@ -176,14 +176,16 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
 
   // A empresa, a chave e a página, nesta ordem. Repetir depois de uma falha não duplica.
   const create = async (address: string) => {
-    const saved = await call<{ company: { id: string; name: string }; created: boolean; warnings: { message: string }[] }>('POST', '/companies', { name: name.trim() })
+    const saved = await call<{ company: { id: string; name: string }; created: boolean; job_page?: string; warnings: { message: string }[] }>('POST', '/companies', { name: name.trim() })
     const id = saved.company.id
     if (!saved.created && made.current !== id) { setExisting(saved.company); return }
     made.current = id
     if (saved.warnings.length) warning.current = ` Atenção: ${saved.warnings[0].message}.`
     try {
       await call('PUT', `/companies/${id}/watch`, { watched: follow })
-      if (address) await call('POST', `/companies/${id}/sources`, { url: address })
+      // a sugerida entra com a página da sugestão já ligada
+      const same = (a: string) => a.toLowerCase().replace(/^https:\/\/(www\.)?/, '').replace(/\/+$/, '')
+      if (address && same(address) !== same(saved.job_page ?? '')) await call('POST', `/companies/${id}/sources`, { url: address })
     } catch (e) {
       throw new Error(`A empresa foi criada, mas faltou terminar: ${(e as Error).message}`, { cause: e })
     }

@@ -186,14 +186,15 @@ export function DetailBar({ onBack, position, items }: { onBack: () => void; pos
 }
 
 // Aviso curto do que acabou de acontecer (a próxima vaga já abriu).
-export function Toast({ text, onEnd, undo }: { text: string; onEnd: () => void; undo?: () => void }) {
+// `stamp` recomeça o prazo quando o mesmo texto volta.
+export function Toast({ text, onEnd, undo, stamp }: { text: string; onEnd: () => void; undo?: () => void; stamp?: number }) {
   const end = useRef(onEnd)
   end.current = onEnd
   useEffect(() => {
     if (!text) return
     const t = setTimeout(() => end.current(), 6000)
     return () => clearTimeout(t)
-  }, [text])
+  }, [text, stamp])
   return <div role="status" className="toast">{text && <span>{text}{undo && <button className="undo" onClick={undo}>Desfazer</button>}</span>}</div>
 }
 

@@ -24,18 +24,22 @@ Especificação: [[tela-sugeridas]].
 - [ ] As telas batem com as imagens em 1440 px e 390 px, sem a página vazar para o lado, e funcionam pelo teclado.
 - [ ] Nenhuma palavra da lista "Nunca apareçam na tela" fica visível.
 
-## Testes esperados
-- `tela-sugeridas/T1`: Dadas 3 empresas sugeridas, quando o usuário abre a aba, então cada cartão tem motivo, três notas e quem consegue ler.
-- `tela-sugeridas/T2`: Dada uma sugerida, quando o usuário toca em Acompanhar, então ela vai para Acompanhadas com a página de vagas ligada.
-- `tela-sugeridas/T3`: Dada uma sugerida, quando o usuário toca em "Não quero" e em Desfazer, então ela volta para o mesmo lugar.
-- `tela-sugeridas/T4`: Dada uma sugerida, quando o usuário toca no nome, então a página dela abre com os dois botões na barra.
-- `tela-sugeridas/T5`: Dado nenhuma sugerida, quando o usuário abre a aba, então a tela traz a frase "Dá uma varrida nas empresas".
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `tela-sugeridas/T1` | web/checks/sugeridas.mjs | green | |
+| `tela-sugeridas/T2` | web/checks/sugeridas.mjs | green | |
+| `tela-sugeridas/T3` | web/checks/sugeridas.mjs | green | |
+| `tela-sugeridas/T4` | web/checks/sugeridas.mjs | green | |
+| `tela-sugeridas/T5` | web/checks/sugeridas.mjs | green | |
 
 ## Arquivos previstos
 - `web/src/Suggested.tsx` (new)
 - `web/src/Companies.tsx`
 - `web/src/api.ts`
 - `web/checks/sugeridas.mjs` (new)
+- `web/checks/palavras.mjs`, `web/package.json`
+- `web/src/SourceDialog.tsx`, `Ratings.tsx`, `ui.tsx`, `nav.ts`, `styles.css`
 
 ## Fora do escopo
 - Sugerir empresas sem o agente.

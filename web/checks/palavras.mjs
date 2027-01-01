@@ -138,6 +138,7 @@ function api(req, url, send) {
   if ((id = is(/^\/applications\/(\w+)$/))) return send(200, appDetail(apps.find((a) => a.id === id)))
   if (path === '/companies/match') return send(200, { company: companies[1] })
   if (path === '/companies') return send(200, { companies })
+  if (path === '/companies/suggested') return send(200, { companies: [{ id: 'c3', name: 'Instituto Modelo', reason: 'Motivo inventado.', job_page: 'https://example.com/vagas', daily: false, suggested_at: now, ratings: {} }] })
   if ((id = is(/^\/companies\/(\w+)$/))) {
     const c = companies.find((x) => x.id === id)
     return send(200, { ...c, links: [link], files: [file], rating_history: [rating('qualidade', 3, 'outro_setor')], jobs: [jobs[0]], applications: [apps[4]] })
@@ -261,6 +262,7 @@ await withPage((req, url, send) => {
   await dialog('^Reprovada|^Marcar como', '.bar')
   for (const id of ['j4', 'w1', 'w2', 'w3', 'w4']) await go('#/candidaturas/vaga/' + id)
 
+  await go('#/empresas/sugeridas')
   await go('#/empresas')
   await go('#/empresas/c1')
   await dialog('^Adicionar link')
