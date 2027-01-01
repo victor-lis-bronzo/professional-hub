@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { call, type WatchlistSource } from './api'
+import { call, type WatchlistOverview, type WatchlistSource } from './api'
 import { Failure, SETTLE, capital, plural } from './ui'
 
 const INVALID = 'Cole o endereço completo, começando com https://'
@@ -175,6 +175,19 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
 
   const open = () => { if (!busy.current && existing) leave(() => onSaved('', existing.id)) }
 
+  // A empresa que volta pode já ter a página, guardada de antes: fica essa, ligada.
+  const link = async (id: string, address: string) => {
+    try {
+      await call('POST', `/companies/${id}/sources`, { url: address })
+    } catch (e) {
+      if ((e as { status?: number }).status !== 422) throw e
+      const { companies } = await call<WatchlistOverview>('GET', '/watchlist')
+      const own = companies.find((c) => c.id === id)?.sources.find((s) => s.url === address)
+      if (!own) throw e
+      if (!own.active) await call('PATCH', `/sources/${own.id}`, { active: true })
+    }
+  }
+
   // A empresa, a chave e a página, nesta ordem. Repetir depois de uma falha não duplica.
   const create = async (address: string) => {
     const saved = await call<{ company: { id: string; name: string }; created: boolean; job_page?: string; warnings: { message: string }[] }>('POST', '/companies', { name: name.trim() })
@@ -187,7 +200,7 @@ export function SourceDialog({ companyId, companyName = '', watched = false, rep
       await call('PUT', `/companies/${id}/watch`, { watched: follow })
       // a sugerida entra com a página da sugestão já ligada
       const same = (a: string) => a.toLowerCase().replace(/^https:\/\/(www\.)?/, '').replace(/\/+$/, '')
-      if (address && same(address) !== same(linked.current)) await call('POST', `/companies/${id}/sources`, { url: address })
+      if (address && same(address) !== same(linked.current)) await link(id, address)
     } catch (e) {
       throw new Error(`A empresa foi criada, mas faltou terminar: ${(e as Error).message}`, { cause: e })
     }

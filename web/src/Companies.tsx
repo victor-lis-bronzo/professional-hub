@@ -381,7 +381,8 @@ export default function CompaniesPage({ focusId, section }: { focusId?: string; 
   useEffect(() => {
     if (listItem && listed) seen.current = listItem
     else if (listItem && seen.current === listItem) { seen.current = ''; closeItem('empresas') }
-  }, [listItem, listed])
+    else if (!followed) seen.current = '' // fora de Acompanhadas, ela já não é a da lista
+  }, [listItem, listed, followed])
   const detailWatch = currentDetail ? watchlist.companies.find((c) => c.id === currentDetail.id) : undefined
   // Sem os critérios ou as empresas, faltam as linhas "abaixo do mínimo": diz por quê.
   const partial = followed && !itemId ? null : failed.criteria ?? null

@@ -20,7 +20,10 @@ const seed = () => [
 const all = seed()
 let open, watched, choices, posts
 let delay = 0, fail = '', listDelay = 0, broken = false
-const reset = () => { open = ['s1', 's2', 's3']; watched = []; choices = {}; posts = []; delay = 0; fail = ''; listDelay = 0; broken = false }
+// `extra`: uma acompanhada comum, que vem antes nas listas; `old`: a página antiga da que volta
+let extra = false, old = null
+const plain = { id: 'a0', name: 'Ateliê Exemplo', website: 'https://example.com', watched: true, ratings: {}, rating_history: [], jobs: [], applications: [], created_at: now, updated_at: now }
+const reset = () => { open = ['s1', 's2', 's3']; watched = []; choices = {}; posts = []; delay = 0; fail = ''; listDelay = 0; broken = false; extra = false; old = null }
 reset()
 const item = (id) => all.find((s) => s.id === id)
 const company = (id) => ({
@@ -44,6 +47,16 @@ async function api(req, url, send) {
     open = open.filter((o) => o !== 's1')
     if (!again) watched.push('s1')
     return send(again ? 200 : 201, { company: company('s1'), created: !again, job_page: again ? '' : item('s1').job_page, warnings: [] })
+  }
+  // a que volta já tinha essa página: o servidor não a cadastra outra vez
+  if (req.method === 'POST' && path === '/companies/s1/sources' && old) {
+    posts.push('link')
+    return send(422, { error: 'página de vagas já cadastrada para esta empresa' })
+  }
+  if (req.method === 'PATCH' && path === '/sources/old') {
+    old = { ...old, active: JSON.parse(body).active }
+    posts.push(`source ${old.active}`)
+    return send(200, old)
   }
   if (req.method === 'PUT') {
     posts.push('watch')
@@ -70,12 +83,17 @@ async function api(req, url, send) {
   }
   if (path === '/companies/suggested' && broken) return send(500, { error: 'erro inventado' })
   if (path === '/companies/suggested') { await sleep(listDelay); return send(200, { companies: open.map(item) }) }
-  if (path === '/companies') return send(200, { companies: watched.map((id) => ({ ...company(id), job_count: 0, application_count: 0 })) })
+  const followedNow = () => [...(extra ? [plain] : []), ...watched.map(company)]
+  if (path === '/companies') return send(200, { companies: followedNow().map((c) => ({ ...c, job_count: 0, application_count: 0 })) })
+  if (path === '/companies/a0') return send(200, plain)
   if (path === '/watchlist') {
     return send(200, {
-      companies: watched.map((id) => ({
-        id, name: item(id).name, watched: true, status: 'vencida',
-        sources: item(id).job_page ? [{ id: 'src-' + id, company_id: id, url: item(id).job_page, platform: item(id).daily ? 'lever' : 'pagina', active: true, created_by: 'agente', last_result: '', last_count: 0, usual_count: 0, status: 'vencida', new_count: 0, created_at: now }] : [],
+      companies: followedNow().map(({ id, name }) => ({
+        id, name, watched: true, status: 'vencida',
+        sources: [
+          ...(item(id)?.job_page ? [{ id: 'src-' + id, company_id: id, url: item(id).job_page, platform: item(id).daily ? 'lever' : 'pagina', active: true, created_by: 'agente', last_result: '', last_count: 0, usual_count: 0, status: 'vencida', new_count: 0, created_at: now }] : []),
+          ...(id === 's1' && old ? [old] : []),
+        ],
       })),
       totals: { watched_companies: watched.length, sources: 0, problems: 0, without_source: 0 },
     })
@@ -148,6 +166,83 @@ await withPage(api, async ({ cdp, run, until, button, click, enter, open: visit,
     await until(`!document.querySelector('.read h1') && !document.querySelector('.queue .row')`)
     await sleep(300)
     check(await focused() !== 'body' && (width < 760 || (await focused()).startsWith('H1')), `desfeita com a página aberta, o foco vai para o título da lista (${width})`, await focused())
+
+    // Escolha feita em Sugeridas e desfeita em cada aba, com a empresa aberta ou não
+    const h1 = `document.querySelector('.read h1')?.innerText`
+    const named = (selector) => `[...document.querySelectorAll('${selector}')].some((r) => r.innerText.includes('Oficina Exemplo'))`
+    const offers = () => run(`[...document.querySelectorAll('.bar .btn')].map((b) => b.innerText).join()`)
+    const tabLink = (hash) => run(`document.querySelector('.views a[href="${hash}"]').click()`)
+    const undoIt = async () => {
+      await pause()
+      await run(`document.querySelector('.toast .undo').focus()`); await enter()
+      await until(`!document.querySelector('.toast .undo')`)
+      await sleep(500)
+    }
+    const accept = async (more) => {
+      reset(); extra = !!more; await list(); await pause()
+      await focusButton(0, 'Acompanhar'); await enter()
+      await until(`document.querySelectorAll('.sug').length === 2 && !!document.querySelector('.toast .undo')`)
+      await pause()
+    }
+    // abre a empresa pela linha; no computador, a primeira da fila pode já estar aberta
+    const openRow = async () => {
+      await until(named('.queue .row'))
+      if (await run(h1) !== 'Oficina Exemplo') await run(`[...document.querySelectorAll('.queue .row')].find((r) => r.innerText.includes('Oficina Exemplo')).click()`)
+      await until(`${h1} === 'Oficina Exemplo'`)
+    }
+
+    await accept()
+    await undoIt()
+    check(await names() === 'Oficina Exemplo|Tecelagem Exemplo|Farol Exemplo' && await focused() === 'H2 Oficina Exemplo',
+      `desfazer em Sugeridas, sem empresa aberta (${width})`, `${await names()} ${await focused()}`)
+
+    // a própria empresa só se reabre em Sugeridas pelo "avançar", depois de escolhida na página
+    reset(); await list(); await pause()
+    await run(`document.querySelector('.sug h2 a').click()`)
+    await until(`!!document.querySelector('.bar .btn')`)
+    await pause()
+    await click('Acompanhar')
+    await until(`document.querySelectorAll('.sug').length === 2`)
+    await pause()
+    await run(`history.forward()`)
+    await until(`${h1} === 'Oficina Exemplo'`)
+    await undoIt()
+    check(await offers() === 'Não quero,Acompanhar' && await focused() === 'H1 Oficina Exemplo',
+      `desfazer em Sugeridas, com a empresa aberta (${width})`, `${await offers()} ${await focused()}`)
+
+    for (const [tab, hash] of [['Acompanhadas', '#/empresas'], ['Todas', '#/empresas/todas']]) {
+      // outra empresa aberta no computador, nenhuma no celular
+      await accept(true)
+      await tabLink(hash)
+      await until(named('.queue .row'))
+      if (width > 1000) await until(`${h1} === 'Ateliê Exemplo'`)
+      await undoIt()
+      check(!await run(named('.queue .row')) && await focused() !== 'body' && await run(h1) === (width > 1000 ? 'Ateliê Exemplo' : undefined),
+        `desfazer em ${tab}, sem a empresa aberta (${width})`, `${await run(h1)} ${await focused()}`)
+    }
+
+    await accept()
+    await tabLink('#/empresas')
+    await openRow()
+    await undoIt()
+    check(!await run(named('.queue .row')) && await run(h1) === undefined && await focused() !== 'body',
+      `desfazer em Acompanhadas, com a empresa aberta (${width})`, `${await run(h1)} ${await focused()}`)
+
+    // aberta primeiro em Acompanhadas e depois em Todas: a página volta a ser a de uma sugerida
+    await accept()
+    await tabLink('#/empresas')
+    await openRow()
+    await pause()
+    if (width < 1000) { // no celular, as abas ficam na lista
+      await run(`history.back()`)
+      await until(`!document.querySelector('.split.has-item')`)
+    }
+    await tabLink('#/empresas/todas')
+    await openRow()
+    await undoIt()
+    const after = await run(`document.querySelector('.read').innerText.replace(/\\s+/g, ' ')`)
+    check(await offers() === 'Não quero,Acompanhar' && after.includes('Sugerida pelo Claude') && !after.includes('Falta a página de vagas')
+      && await focused() === 'H1 Oficina Exemplo', `desfazer em Todas, com a empresa aberta (${width})`, `${await offers()} ${await focused()} ${after}`)
 
     // Não quero e Desfazer: volta para o mesmo lugar, também com a lista lenta e com falha
     reset(); await list(); await pause()
@@ -260,5 +355,25 @@ await withPage(api, async ({ cdp, run, until, button, click, enter, open: visit,
     await until(`!document.querySelector('dialog[open]')`)
     await sleep(200)
     check(posts.join() === 'create,watch,create,watch', `a sugerida adicionada pelo nome não ganha página repetida (${width})`, posts.join())
+
+    // a que volta já tinha outra página, desligada: informar esse endereço termina bem, com ela ligada
+    reset()
+    old = { id: 'old', company_id: 's1', url: 'https://example.com/oficina/antiga', platform: 'pagina', active: false, created_by: 'usuario', last_result: '', last_count: 0, usual_count: 0, status: 'vencida', new_count: 0, created_at: now }
+    await visit('#/empresas')
+    await until(`!!${button('Adicionar empresa')}`)
+    await pause()
+    await click('Adicionar empresa')
+    await until(`!!document.querySelector('dialog[open] input[name=name]')`)
+    await pause()
+    await type('dialog input[name=name]', 'Oficina Exemplo')
+    await type('dialog input[type=url]', old.url)
+    await click('Continuar')
+    await until(`!!${button('Adicionar')}`)
+    await pause()
+    await click('Adicionar')
+    await until(`!document.querySelector('dialog[open]') || !!document.querySelector('dialog [role=alert]')`)
+    await sleep(200)
+    check(posts.join() === 'create,watch,link,source true' && await run(`!document.querySelector('dialog[open]')`),
+      `a página que já era da empresa fica ligada, sem erro (${width})`, posts.join())
   }
 })
