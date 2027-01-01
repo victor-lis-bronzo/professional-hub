@@ -75,6 +75,18 @@ function trouble(w: WaitingJob) {
 }
 const nextDate = (a: Application) => { const n = upcoming(a.scheduled ?? []); return n ? toDate(n.happened_at).getTime() : Infinity }
 
+// Os grupos por enviar, em conversa e enviadas, na ordem da lista.
+function ordered(items: Application[]) {
+  return {
+    ready: items.filter((i) => i.status === 'pendente'),
+    interviews: items.filter((i) => talks.includes(i.status)).sort((a, b) => nextDate(a) - nextDate(b)),
+    sent: items.filter((i) => i.status === 'enviada').sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? '')),
+  }
+}
+
+// O endereço ainda é o do item: `openId` guarda o último mesmo depois de sair de Candidaturas.
+const stillAt = (item: string) => window.location.hash === `#/candidaturas/${item}`
+
 // `focusId` é o id de uma candidatura, ou "vaga/ID" para uma vaga aprovada sem currículo.
 export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   const jobId = focusId?.startsWith('vaga/') ? focusId.slice(5) : undefined
@@ -169,9 +181,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
   // a prévia fica abaixo do andamento: leva a tela até ela
   useEffect(() => { if (pdf && !pdf.download) preview.current?.scrollIntoView({ block: 'nearest' }) }, [pdf])
 
-  const ready = items.filter((i) => i.status === 'pendente')
-  const interviews = items.filter((i) => talks.includes(i.status)).sort((a, b) => nextDate(a) - nextDate(b))
-  const sent = items.filter((i) => i.status === 'enviada').sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? ''))
+  const { ready, interviews, sent } = ordered(items)
   const over = items.filter((i) => closed.includes(i.status))
   const offers = interviews.filter((i) => i.status === 'oferta').length
   const asking = waiting.filter((w) => !goneAd(w)).length
@@ -199,12 +209,21 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     // tira o aviso anterior, para o novo ter o tempo inteiro dele
     setError(''); setSaid(''); setUndo(undefined)
     try { await call('POST', `/jobs/${id}/discard`, { reason: GAVE_UP }) } catch (e) { setError((e as Error).message); return }
-    await load()
+    const read = await load()
     setUndo({ run: () => bringBack(id) }); setSaid('Você desistiu desta vaga')
+    // quem saiu desta vaga enquanto o hub gravava fica onde está
+    if (!stillAt(`vaga/${id}`)) return
+    // a próxima sai do que acabou de ser lido: a lista da tela pode ser a de antes, ou nem ter chegado
+    const now = read ?? { items, waiting }
+    const groups = ordered(now.items)
+    const other = now.waiting.find((w) => w.job_id !== id)
+    const following = groups.ready[0]?.id ?? (other && `vaga/${other.job_id}`) ?? groups.interviews[0]?.id ?? groups.sent[0]?.id
     // no computador a próxima já abre, com o foco no título dela; no celular volta à lista
-    const other = waiting.find((w) => w.job_id !== id)
-    const following = ready[0]?.id ?? (other && `vaga/${other.job_id}`) ?? interviews[0]?.id ?? sent[0]?.id
-    if (compact || !following) { closeItem('candidaturas'); return }
+    if (compact || !following) {
+      if (!compact) document.querySelector<HTMLElement>('.queue h1')?.focus()
+      closeItem('candidaturas')
+      return
+    }
     focusNextRef.current = ITEM_TITLE
     openItem('candidaturas', following, `vaga/${id}`)
   }
@@ -265,7 +284,7 @@ export default function ApplicationsPage({ focusId }: { focusId?: string }) {
     // enviada antes de a lista chegar: a próxima sai do que acabou de ser lido
     const other = read?.items.find((i) => i.status === 'pendente' && i.id !== id)?.id ?? (read?.waiting[0] && `vaga/${read.waiting[0].job_id}`)
     const following = at >= 0 ? listed : other
-    if (openId.current !== id) return
+    if (!stillAt(id)) return
     if (!following) { closeItem('candidaturas'); refresh(id); return }
     focusNextRef.current = ITEM_TITLE
     openItem('candidaturas', following, id)

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { holdFocus } from './ui'
 
 // Navegação fila → detalhe. O item aberto fica no endereço (#/vagas/ID), então o
@@ -69,14 +69,18 @@ export function useListScroll(section: string, focusId: string | undefined, read
 }
 
 // Aba de uma tela. Cada aba é outra tela, e o link acionado é desenhado de novo: o foco que
-// se perdeu volta para ele.
+// se perdeu volta para ele. A escolha vale só até a aba ser desenhada como atual; guardada, um
+// redesenho qualquer levaria o foco (e a rolagem) de volta à aba.
 let chosenTab = ''
 export const viewTab = (href: string, current: boolean) => ({
   href,
   'aria-current': current ? ('page' as const) : undefined,
-  onClick: () => { chosenTab = href },
+  // com Ctrl, Cmd ou Shift a aba abre em outro lugar, e esta tela não muda
+  onClick: (e: MouseEvent) => { chosenTab = current || e.ctrlKey || e.metaKey || e.shiftKey ? '' : href },
   ref: (el: HTMLAnchorElement | null) => {
-    if (el && chosenTab === href && document.activeElement === document.body) { chosenTab = ''; el.focus() }
+    if (!el || !current || chosenTab !== href) return
+    chosenTab = ''
+    if (document.activeElement === document.body) el.focus()
   },
 })
 

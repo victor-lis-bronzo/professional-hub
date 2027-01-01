@@ -184,13 +184,17 @@ export function DetailBar({ onBack, position, items }: { onBack: () => void; pos
   )
 }
 
-// O que estava com o foco vai sair da tela: ele vai para o título que está à vista ou, enquanto
-// o item carrega no celular, para o "voltar".
-export function holdFocus() {
-  for (const selector of ['.read h1', '.queue h1', '.page h1', '.read .back']) {
-    const el = document.querySelector<HTMLElement>(selector)
-    el?.focus()
-    if (el && document.activeElement === el) return
+// O que estava com o foco vai sair da tela: ele vai para o título que está à vista (o da coluna
+// de `from` primeiro) ou, enquanto o item carrega no celular, para a própria área do item. Nunca
+// para um botão: o segundo Enter faria outra coisa.
+export function holdFocus(from?: Element) {
+  const own = from?.closest('.queue, .read, .page')?.querySelector<HTMLElement>('h1')
+  const others = ['.read h1', '.queue h1', '.page h1', '.read'].map((s) => document.querySelector<HTMLElement>(s))
+  for (const el of [own, ...others]) {
+    if (!el) continue
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1
+    el.focus()
+    if (document.activeElement === el) return
   }
 }
 
@@ -218,5 +222,5 @@ export const Failure = ({ text }: { text: string }) => text ? <div role="alert" 
 export function LoadFailure({ error, text = 'Não foi possível carregar.', onRetry }: { error: Error | null; text?: string; onRetry: () => void }) {
   if (!error) return null
   if ((error as { status?: number }).status === 404) return <Failure text="Este item não existe mais." />
-  return <div role="alert" className="alert err">{text}<div><button className="btn" onClick={onRetry}>Tentar de novo</button></div></div>
+  return <div role="alert" className="alert err">{text}<div><button className="btn" onClick={(e) => { holdFocus(e.currentTarget); onRetry() }}>Tentar de novo</button></div></div>
 }
