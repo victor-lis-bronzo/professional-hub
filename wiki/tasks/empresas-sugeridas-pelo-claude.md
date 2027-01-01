@@ -1,7 +1,7 @@
 ---
 title: "Empresas sugeridas pelo Claude e escolhidas pelo usuário"
 type: task
-status: planned
+status: in_progress
 vertical: "vagas"
 priority: medium
 github_issue: 224
