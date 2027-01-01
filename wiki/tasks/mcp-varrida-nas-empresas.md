@@ -24,10 +24,12 @@ Especificação: [[req-012-descobrir-e-acompanhar-empresas]].
 - [ ] Cada página devolvida atualiza "O Claude viu em ..." na empresa.
 - [ ] Os dados de um dono nunca aparecem para outro.
 
-## Testes esperados
-- `REQ-012/C1`: Dado que o hub não consegue ler a página de 4 empresas acompanhadas, quando o usuário pede uma varrida, então o agente olha as 4 e as vagas que achar ficam entre as novas.
-- `REQ-012/C2`: Dado que o agente achou 3 empresas novas, quando a varrida termina, então as 3 aparecem como sugeridas, com motivo, três notas e quem consegue ler a página.
-- `REQ-012/C3`: Dado que o usuário diz "adiciona também a Empresa Exemplo", quando o agente a adiciona, então ela já entra como acompanhada, com a página de vagas testada.
+## Rastreabilidade de testes
+| Teste | Arquivo | Estado | Nota |
+|---|---|---|---|
+| `REQ-012/C1` | internal/mcpserver/watchlist_test.go | green | |
+| `REQ-012/C2` | internal/mcpserver/watchlist_test.go | green | |
+| `REQ-012/C3` | internal/mcpserver/watchlist_test.go | green | |
 
 ## Arquivos previstos
 - `internal/mcpserver/watchlist.go`
