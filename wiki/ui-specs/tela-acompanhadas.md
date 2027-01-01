@@ -6,7 +6,7 @@ tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Empresas: acompanhadas, todas e adicionar
@@ -45,6 +45,7 @@ Como ficou (o que o desenho não dizia ou o hub não tem como mostrar):
 - "Última leitura boa" só aparece quando o hub guardou uma: página que já falhava quando o campo passou a existir sai sem a linha.
 - Todas é de A a Z, sem filtro e sem nota solta. A linha diz o ponto abaixo do mínimo (`Horário 3, seu mínimo é 6`) ou o que falta saber, e se é acompanhada. Vaga barrada pelo mínimo não conta como "para decidir".
 - Adicionar empresa: o nome é conferido antes; com endereço, o teste de [[tela-adicionar-pagina]] roda antes, e só a confirmação cria a empresa, a chave e a página. Sem nome: `Escreva o nome da empresa.` A caixa não pede mais o site da empresa.
+- Quando a caixa fecha (também a de [[tela-adicionar-pagina]]), toque, clique e Enter não valem por um instante: a repetição não alcança a tela de trás nem reabre a caixa. Esc e Tab seguem valendo.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.
