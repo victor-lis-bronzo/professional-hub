@@ -93,12 +93,16 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
   }, [box])
   useEffect(() => {
     if (!settling) return
+    // o toque que atravessa o formulário cairia no body: sem a ação do mousedown, o foco fica em Salvar
+    const keep = (e: Event) => e.preventDefault()
+    document.addEventListener('mousedown', keep, true)
     const t = setTimeout(() => setSettling(false), SETTLE)
-    return () => clearTimeout(t)
+    return () => { clearTimeout(t); document.removeEventListener('mousedown', keep, true) }
   }, [settling])
 
   // no mesmo desenho em que a caixa sai: depois dele, um toque rápido já pegaria o formulário
-  const closeBox = () => { if (box) setSettling(true); setBox(null) }
+  const closedAt = useRef(-SETTLE) // o CSS só barra o ponteiro: um segundo Enter enviaria o formulário
+  const closeBox = () => { if (box) { closedAt.current = performance.now(); setSettling(true) } setBox(null) }
   const adopt = (p: Preferences) => { onSaved(p); setDraft(draftOf(p)) }
   const once = async (run: () => Promise<void>) => {
     if (busy.current) return
@@ -118,7 +122,7 @@ export function Wanted({ saved, error: loadError, onRetry, onSaved, head }: {
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    if (!draft || !saved) return
+    if (!draft || !saved || performance.now() - closedAt.current < SETTLE) return
     const body = bodyOf(draft)
     once(async () => {
       setToast({ text: '', undo: false })

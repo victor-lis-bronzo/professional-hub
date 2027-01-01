@@ -28,11 +28,11 @@ const decided = { ...job, id: 'v3', title: 'Vaga 3', status: 'aprovada' }
 let rules = { must: [], minimums: min(6, 7, 7), by_size: false, first: [], later: [] }
 
 // as escolhas ("O que eu quero ver"): a prévia devolve os números de `effect`, e o PUT registra o que chegou
-let prefs, effect, puts, stale, slow, broken
+let prefs, effect, puts, previews, stale, slow, broken
 const wanted = (over = {}) => {
   prefs = { areas: ['desenvolvimento', 'dados', 'testes'], levels: ['estagio', 'junior'], contracts: ['clt', 'estagio'], modes: ['remoto', 'hibrido', 'presencial'],
     cities: ['São Paulo', 'Osasco'], saved: true, updated_at: '2025-12-12T12:00:00Z', updated_by: 'usuario', ...over }
-  effect = () => ({ back: 0, leave: 0 }); puts = []; stale = null; slow = { preview: 0, put: 0 }; broken = false
+  effect = () => ({ back: 0, leave: 0 }); puts = []; previews = 0; stale = null; slow = { preview: 0, put: 0 }; broken = false
 }
 wanted()
 let saves = [] // corpos recebidos ao salvar um critério
@@ -48,6 +48,7 @@ async function api(req, url, send) {
   if (url.pathname.startsWith('/api/preferences')) {
     await sleep(50)
     if (url.pathname.endsWith('/preview')) {
+      previews++
       await sleep(slow.preview)
       const body = JSON.parse(text)
       if (!body.areas.length) return send(422, { error: 'dados inválidos: Marque ao menos uma área' })
@@ -310,6 +311,34 @@ await withPage(api, async ({ cdp, run, until, button, enter, open, check }) => {
     await sleep(700); await tap(at); await sleep(100)
     const third = await run(marks)
     check(twice === closed && third !== closed, `o segundo toque no mesmo ponto, depois de "${label}", não marca nem desmarca nada`, `${closed} -> ${twice} -> ${third}`)
+  }
+
+  // um segundo Enter logo depois de a caixa fechar não envia o formulário: o foco já voltou para Salvar
+  for (const width of [1440, 390]) {
+    for (const [label, sent] of [['Aplicar também às já lidas', 1], ['Só daqui em diante', 1], ['Cancelar e não salvar', 0]]) {
+      await seeWanted({}, width)
+      effect = (b) => ({ back: b.levels.includes('pleno') ? 4 : 0, leave: 0 })
+      await run(`${opt('levels', 'Pleno')}.click()`); await press('Salvar'); await until(`!!${box}`); await sleep(700)
+      await run(`${button(label)}.focus()`); await enter(); await until(`!${box}`); await sleep(60)
+      await enter(); await sleep(300)
+      const got = { previews, puts: puts.length, box: await run(`!!${box}`), toast: (await run(toast)).trim(), focus: await run(focused) }
+      check(got.previews === 1 && got.puts === sent && !got.box && got.focus === 'Salvar' && (sent > 0 || !got.toast.includes('Salvo')),
+        `a ${width} px, o segundo Enter depois de "${label}" não envia o formulário`, JSON.stringify(got))
+      await sleep(600); await enter(); await sleep(300)
+      check(previews === 2, `a ${width} px, passada a espera depois de "${label}", Salvar volta a funcionar`, `prévias: ${previews}`)
+    }
+  }
+
+  // a 1440 px, o segundo clique no mesmo ponto atravessa o formulário: o foco continua em Salvar
+  for (const label of ['Aplicar também às já lidas', 'Só daqui em diante', 'Cancelar e não salvar']) {
+    await seeWanted()
+    effect = () => ({ back: 4, leave: 0 })
+    await run(`${opt('levels', 'Pleno')}.click()`); await press('Salvar'); await until(`!!${box}`); await sleep(700)
+    const at = await run(`(() => { const r = ${button(label)}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+    await tap(at); await until(`!${box}`); await sleep(60)
+    await tap(at); await sleep(100)
+    check(await run(focused) === 'Salvar' && await run(`location.hash`) === '#/criterio/quero-ver',
+      `a 1440 px, o segundo clique depois de "${label}" deixa o foco em Salvar`, await run(focused))
   }
 
   await seeWanted({ saved: false, updated_at: '', updated_by: '' })
