@@ -666,3 +666,6 @@ type: log
 
 ## [2027-01-02] implement | alertas-lista-da-tela
 - Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]
+
+## [2027-01-02] implement | alertas-em-buscas
+- Feita [[alertas-em-buscas]] (#289): o dia de e-mail em Buscas, que antes aparecia como pedido ao Claude. Um nome de alerta sem espaço quebra a linha no link. Atualizados: [[tela-buscas]] [[tela-alertas-avisos]] [[index]]

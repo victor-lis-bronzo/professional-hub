@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O usuário fica sabendo que um alerta parou sem precisar abrir Alertas por e-mail, e vê o que cada dia de e-mail trouxe.
 
-> Ainda não construída. Peças A3.4 (Novas e Acesso) e A3.5 (Buscas) do [[plano-dos-alertas-por-email]].
+> Em construção. A3.5 (Buscas) está feita ([[alertas-em-buscas]]); falta a A3.4 (Novas e Acesso) do [[plano-dos-alertas-por-email]].
 
 ## Telas
 | Tela | Onde | O que mostra | Marcação |

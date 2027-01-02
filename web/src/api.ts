@@ -250,7 +250,7 @@ export type ItemChange = { id: string; action: string; actor: string; title: str
 
 // Busca: uma rodada de leitura do hub, ou um pedido ao Claude (tela-buscas).
 export type SearchItem = {
-  id: string; kind: 'hub' | 'claude' | 'varrida'; phrase: string; started_at: string; ended_at: string
+  id: string; kind: 'hub' | 'claude' | 'varrida' | 'email'; phrase: string; started_at: string; ended_at: string
   read: number; kept: number; problem: 'few' | 'failed' | null
   running: boolean // a leitura de hoje ainda não acabou
   stopped?: boolean // o hub reiniciou no meio: "Parou no meio"
@@ -263,11 +263,14 @@ export type SearchProgress = { id: string; done: number; pages: number; asked_by
 export type SearchList = { items: SearchItem[]; next: string | null; running?: SearchProgress | null; retry_at?: string | null }
 export type CutKind = 'area' | 'nivel' | 'contrato' | 'lugar'
 export type SearchPage = { source_id: string; company_name: string; url: string; problem: string; reason?: string; read: number; announced?: number }
+// O dia de e-mail: `messages` e `alerts` são os e-mails lidos; `unread`, os alertas que falharam.
+export type SearchEmail = { messages: number; alerts: { id: string; name: string }[]; unread: { id: string; name: string; messages: number }[] }
 export type Search = SearchItem & {
   pages: number; seen: number; cuts: Record<CutKind, number>; new: number; in_doubt: number
   brought_back: Partial<Record<CutKind, number>>; pages_with_problem: SearchPage[]
   claude?: { suggested: number; unfit: number; left_for_later: number }
   suggested_companies?: number // da varrida
+  email?: SearchEmail // só do dia de e-mail
 }
 export type CutJob = {
   id: string; company_name: string; title: string; url: string; reason: string; brought_back: boolean
