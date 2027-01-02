@@ -681,3 +681,9 @@ type: log
 
 ## [2027-01-02] status | tela-alertas-avisos
 - Com a A3.4 e a A3.5 feitas, [[tela-alertas-avisos]] passa para `active`, com a rastreabilidade de T1 a T14. Atualizados: [[alertas-em-buscas]] [[alertas-novas-e-acesso]] [[index]]
+
+## [2027-01-02] implement | alertas-instalar
+- Feita [[alertas-instalar]] (#287): instalar e atualizar o código, ligar o que parou e trocar a chave. [[tela-alertas-instalar]] passa para `active` e diz como reconhecer a chave criada que o hub não dá em `next`. Atualizados: [[tela-alertas-instalar]] [[index]]
+
+## [2027-01-02] fix | alertas-instalar
+- Na revisão do #287: "Não falta fazer nada" só aparece quando não falta nada (chave vencida, revogada, vencendo ou não colada e código parado mudam a frase e levam a quem resolve), a versão nova com a chave morta leva à troca, e a troca não diz que a chave revogada ainda vale. Atualizados: [[tela-alertas-instalar]]

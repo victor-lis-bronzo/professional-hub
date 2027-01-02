@@ -56,6 +56,7 @@ const jobDetail = (j) => ({
 const found = (id, state, more = {}) => ({
   id, company_id: 'c1', company_name: 'Empresa Aurora', title: `Vaga ${id}`, url: `https://example.com/${id}`, state, description: ad, facts, platform: 'lever', created_at: now, updated_at: now, ...more,
 })
+let stopped = false // só a tela do código parado pede o código parado
 const alertJobs = ['nova', 'vista', 'cortada', 'nova', 'nova'].map((outcome, i) => ({ title: `Vaga ${i}`, company: 'Empresa Aurora', url: `https://example.com/v${i}`, location: 'São Paulo', work_mode: 'remoto', outcome, reason: outcome === 'cortada' ? 'O título diz \'Sênior\', nível que você não marcou' : '' }))
 const alertRead = { received_at: now, outcome: 'com_vagas', archived: true, search_id: 'b1', jobs: alertJobs }
 const alerts = ['funcionando', 'nao_le', 'conferir', 'aguardando', 'pausado'].map((state, i) => ({
@@ -159,7 +160,8 @@ function api(req, url, send) {
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
   if (path === '/search-times') return send(200, { times: ['06:00'], next_at: now })
-  if (path === '/email-alerts') return send(200, { alerts: mode === 'empty' ? [] : alerts, code: { latest: 4, installed: 3, installed_at: now, last_run_at: now, adds: ['Vila Norte'], stopped: false }, key: { status: 'ok', expires_at: tomorrow, days_left: 77 } })
+  if (path === '/email-alerts') return send(200, { alerts: mode === 'empty' ? [] : alerts, code: { latest: 4, installed: 3, installed_at: now, last_run_at: now, adds: ['Vila Norte'], stopped }, key: { status: 'ok', expires_at: tomorrow, days_left: 77 } })
+  if (path === '/email-alerts/code') return send(200, { version: 4, source: 'function instalar() {}', manifest: '{}' })
   if (path.startsWith('/email-alerts/')) return send(200, alerts.find((a) => path.endsWith(a.id)))
   if (path === '/searches') return send(200, { items: searches, next: null })
   if ((id = is(/^\/searches\/(\w+)$/))) {
@@ -370,6 +372,11 @@ await withPage((req, url, send) => {
   await press('^Como funciona')
   await press('^Entendi', 'dialog')
   for (const id of ['a1', 'a2', 'a3', 'a4', 'a5']) await go('#/alertas/' + id)
+  await go('#/alertas/instalar')
+  await go('#/alertas/chave')
+  stopped = true
+  await go('#/alertas/parou')
+  stopped = false
   await go('#/mais')
   await go('#/lixeira')
   await go('#/acesso')

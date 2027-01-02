@@ -32,7 +32,7 @@ export function rowText(a: EmailAlert): { need?: string; me?: string } {
 }
 
 // Os conferidos: sem nenhum (o conferido foi apagado) não há o que instalar, mesmo havendo uma versão do código.
-const approved = (l: EmailAlertList) => l.alerts.filter((a) => a.approved_at).map((a) => a.name)
+export const approvedNames = (l: EmailAlertList) => l.alerts.filter((a) => a.approved_at).map((a) => a.name)
 
 // A frase do item em Mais: o que mais importa primeiro.
 export function alertsSummary(l: EmailAlertList | null): string {
@@ -41,14 +41,14 @@ export function alertsSummary(l: EmailAlertList | null): string {
   if (l.key.status === 'expired') return `A chave venceu em ${dayMonth(l.key.expires_at)}`
   if (l.key.status === 'revoked') return 'A chave foi revogada'
   if (l.code.stopped) return 'O código parou de rodar'
-  if (l.code.latest > 0 && !l.code.installed && approved(l).length) return 'Falta instalar o código'
+  if (l.code.latest > 0 && !l.code.installed && approvedNames(l).length) return 'Falta instalar o código'
   if (l.key.status === 'expiring') return l.key.days_left < 1 ? 'A chave vence hoje' : `A chave vence em ${plural(l.key.days_left, 'dia', 'dias')}`
   const n = l.alerts.filter((a) => a.state === 'conferir' || a.state === 'nao_le').length
   return n ? plural(n, 'alerta precisa de atenção', 'alertas precisam de atenção') : usual
 }
 
 // "desde as 9h", "desde a 1h", "desde ontem", "desde 30/12"
-const sinceHour = (s: string) => daysAgo(s) > 0 ? when(s) : `${new Date(s).getHours() < 2 ? 'a' : 'as'} ${hour(s)}`
+export const sinceHour = (s: string) => daysAgo(s) > 0 ? when(s) : `${new Date(s).getHours() < 2 ? 'a' : 'as'} ${hour(s)}`
 
 // O aviso no topo da lista: um só, o primeiro que servir. `page` é o endereço que ele abre.
 export function alertsNote(l: EmailAlertList | null): { title: string; text: string; label: string; page: 'chave' | 'parou' | 'instalar' } | null {
@@ -59,7 +59,7 @@ export function alertsNote(l: EmailAlertList | null): { title: string; text: str
   if (key.status === 'expired') return { title: `A chave venceu em ${dayMonth(key.expires_at)}`, text: 'As vagas por e-mail não chegam mais.', ...swap }
   if (key.status === 'revoked') return { title: 'A chave foi revogada', text: 'As vagas por e-mail não chegam mais.', ...swap }
   if (code.stopped) return { title: `O código não roda desde ${sinceHour(code.last_run_at)}`, text: 'Nenhum alerta está sendo lido.', label: 'Ver o que fazer', page: 'parou' }
-  const names = approved(l)
+  const names = approvedNames(l)
   if (code.latest > 0 && !code.installed && names.length) {
     return { title: 'Falta instalar o código', text: names.length === 1 ? `O alerta ${of(names[0])} está pronto. Instale para ele funcionar.` : `Os alertas ${of(...names)} estão prontos. Instale para eles funcionarem.`, ...install }
   }

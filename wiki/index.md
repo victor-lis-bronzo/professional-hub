@@ -156,7 +156,7 @@ updated: 2027-01-02
 - [[tela-sites]] — O usuário liga ou desliga os sites que o hub lê além das empresas · status: draft
 - [[tela-ajuste-avancado]] — Quando o teste não acha as vagas, dá para dizer onde cada informação está · status: draft
 - [[tela-alertas]] — Alertas por e-mail: lista, alerta e conferência · status: active
-- [[tela-alertas-instalar]] — Colar o código, trocar a chave e voltar a rodar · status: draft
+- [[tela-alertas-instalar]] — Colar o código, trocar a chave e voltar a rodar · status: active
 - [[tela-alertas-avisos]] — Alertas por e-mail nas outras telas · status: active
 
 ## Sínteses
@@ -290,6 +290,7 @@ updated: 2027-01-02
 - [[alertas-ferramentas-do-claude]] — Ferramentas do Claude para os alertas · vertical: integracoes · status: completed · issue: #284
 - [[alertas-lista-da-tela]] — Lista dos alertas por e-mail, ajuda e item em Mais · vertical: integracoes · status: completed · issue: #285
 - [[alertas-alerta-aberto]] — O alerta aberto: conferir, última leitura e o que acontece com o e-mail · vertical: integracoes · status: completed · issue: #286
+- [[alertas-instalar]] — Instalar o código, trocar a chave e ligar de novo · vertical: integracoes · status: completed · issue: #287
 - [[alertas-novas-e-acesso]] — Aviso dos alertas em Novas e a chave em Acesso · vertical: integracoes · status: completed · issue: #288
 - [[alertas-em-buscas]] — O dia de e-mail em Buscas · vertical: integracoes · status: completed · issue: #289
 
