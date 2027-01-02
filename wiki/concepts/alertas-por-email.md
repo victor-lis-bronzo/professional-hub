@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 **Este é o contrato.** Quem constrói qualquer peça usa estes nomes, campos, limites e códigos de erro, sem trocar. Se algo aqui não servir, pare e pergunte na issue. A parte que roda no Google está em [[codigo-do-apps-script]].
 
-> Ainda não construído. Nomes de código e de rota em inglês, como no resto do repositório; textos de tela e de erro em português.
+> Construído. Falta provar com e-mails reais (#276) e no Google (#290). Nomes de código e de rota em inglês, como no resto do repositório; textos de tela e de erro em português.
 
 ## Palavras
 | Palavra | O que é | No código |

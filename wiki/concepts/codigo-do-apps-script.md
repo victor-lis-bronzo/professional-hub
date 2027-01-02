@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O que roda no Google Apps Script do usuário, como o hub o monta e por que um leitor escrito pelo Claude não consegue fazer outra coisa além de ler vagas. As rotas que ele chama estão em [[alertas-por-email]].
 
-> Ainda não construído.
+> Construído. Falta provar com e-mails reais (#276) e no Google (#290).
 
 ## Como o código é montado
 Nesta ordem, em um arquivo só:

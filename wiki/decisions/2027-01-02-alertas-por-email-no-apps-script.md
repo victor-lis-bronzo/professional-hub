@@ -12,7 +12,7 @@ updated: 2027-01-02
 
 # Vagas dos alertas por e-mail entram por um código no Apps Script do usuário
 
-> **Nada disto está construído.** As peças estão em [[plano-dos-alertas-por-email]].
+> **Construído em 2027-01-02.** Falta provar com e-mails reais (#276) e no Google (#290). As peças estão em [[plano-dos-alertas-por-email]].
 
 ## Contexto
 O usuário recebe vagas por e-mail de sites (LinkedIn, Glassdoor, Indeed) e de empresas. Elas não chegam ao hub: o coletor só lê páginas de empresas acompanhadas. Até aqui, Gmail estava fora do escopo ([[overview]]).

@@ -1,6 +1,6 @@
 # Design: alertas por e-mail
 
-Desenho de 2027-01-02, aprovado depois de duas rodadas de revisão de UI e de UX. Segue o [Balcão](../../design.md). **Nada disto está construído ainda**, e todos os nomes, números e endereços são inventados.
+Desenho de 2027-01-02, aprovado depois de duas rodadas de revisão de UI e de UX. Segue o [Balcão](../../design.md). **As telas estão construídas**; falta provar com e-mails reais (#276) e no Google (#290). Todos os nomes, números e endereços são inventados.
 
 As vagas que chegam no Gmail do usuário entram em Novas. Um código no Google Apps Script, na conta dele, lê os e-mails; o Claude escreve a leitura de cada remetente, e o usuário confere antes de instalar.
 

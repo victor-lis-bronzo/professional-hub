@@ -87,7 +87,7 @@ As duas ferramentas pedem `vagas:escrever` e gravam o pedido como uma busca do t
 ## Fora do escopo por ora
 Gmail, Settings > Integrations e qualquer integração iniciada pelo hub, exceto a leitura das fontes pelo coletor. O hub não chama o Gmail nem modelos de linguagem.
 
-**Planejado em 2027-01-02, ainda não construído:** as vagas dos alertas por e-mail entram por um código no Google Apps Script do usuário, que chama o hub. O hub continua sem acesso ao Gmail. Ver [[2027-01-02-alertas-por-email-no-apps-script]], o contrato em [[alertas-por-email]] e [[codigo-do-apps-script]], e as peças em [[plano-dos-alertas-por-email]].
+**Construído em 2027-01-02.** Falta provar com e-mails reais (#276) e no Google (#290): as vagas dos alertas por e-mail entram por um código no Google Apps Script do usuário, que chama o hub. O hub continua sem acesso ao Gmail. Ver [[2027-01-02-alertas-por-email-no-apps-script]], o contrato em [[alertas-por-email]] e [[codigo-do-apps-script]], e as peças em [[plano-dos-alertas-por-email]].
 
 ## Coletor (2026-12-31)
 O hub lê sozinho as APIs públicas de vagas de Greenhouse, Lever (também a europeia) e Ashby, sem login. O pacote é `internal/collector`; a decisão está em [[2026-12-30-empresas-watchlist-coletor]] e o estudo em [[coletor-viabilidade]].

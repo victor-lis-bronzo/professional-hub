@@ -20,7 +20,7 @@ Plataforma 24/7 (VPS ou EC2), com front-end, back-end e um servidor MCP, para ac
 - Manter o critério de busca do momento, editável no hub e lido pelo agente.
 - Receber tudo por MCP, de qualquer Claude, e revisar na UI.
 - Fora do escopo por ora: posts, RAG, agentes ADK dentro do hub, acesso do hub ao Gmail.
-- Planejado, ainda não construído: receber as vagas dos alertas por e-mail, lidas por um código na conta Google do usuário ([[2027-01-02-alertas-por-email-no-apps-script]]).
+- Construído (falta provar com e-mails reais (#276) e no Google (#290)): receber as vagas dos alertas por e-mail, lidas por um código na conta Google do usuário ([[2027-01-02-alertas-por-email-no-apps-script]]).
 
 ## Arquitetura e Módulos Centrais
 - Domínio: [[modelo-de-dominio]] (candidatura → vaga → empresa).

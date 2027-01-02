@@ -133,7 +133,7 @@ updated: 2027-01-02
 - [[2026-12-27-criterios-por-nota-minima]] — Nota mínima por ponto, tamanho só ordena, encaixe calculado pelo hub · fontes: conversa
 - [[2026-12-30-empresas-watchlist-coletor]] — Nota na empresa, watchlist de fontes e coletor no hub · fontes: conversa
 - [[2026-12-31-busca-em-lotes-auditaveis]] — Aprovada: o hub corta só o que não está marcado, guarda cada busca, e o Claude trabalha com três frases · fontes: conversa
-- [[2027-01-02-alertas-por-email-no-apps-script]] — Vagas dos alertas por e-mail entram por um código no Apps Script do usuário; ainda não construído · fontes: conversa
+- [[2027-01-02-alertas-por-email-no-apps-script]] — Vagas dos alertas por e-mail entram por um código no Apps Script do usuário; construído, falta provar no Google · fontes: conversa
 
 ## UI Specs
 - [[tela-candidaturas]] — O usuário vê o que falta enviar e o que ainda espera currículo · status: active
