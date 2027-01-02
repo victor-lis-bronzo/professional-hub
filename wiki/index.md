@@ -266,7 +266,7 @@ updated: 2027-01-01
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
 - [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: completed · issue: #238
 - [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
-- [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: in_progress · issue: #240
+- [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: completed · issue: #240
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
