@@ -26,8 +26,7 @@ Regras completas da área: [criterios-e-mais](../../docs/design/busca/regras/cri
 ![Mais, e as telas que saem](../../docs/design/busca/telas/Mais.png)
 
 ## Textos e comportamento
-- Itens, na ordem: Buscas, Critérios, Lixeira, Acesso do Claude, Sair.
-- **Vai mudar:** a peça A3.1 do [[plano-dos-alertas-por-email]] põe `Alertas por e-mail` logo depois de Buscas ([[tela-alertas]]). Até ela entrar, vale a ordem acima.
+- Itens, na ordem: Buscas, Alertas por e-mail ([[tela-alertas]]), Critérios, Lixeira, Acesso do Claude, Sair.
 - Esta é a última tarefa das telas: só remove as antigas quando as novas estão prontas.
 - Saem `Collected.tsx`, `Coverage.tsx`, a aba Watchlist antiga, a aba Reavaliar e as rotas do servidor que só elas usam. Endereços antigos continuam levando aos novos.
 

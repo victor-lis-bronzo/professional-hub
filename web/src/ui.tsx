@@ -14,6 +14,7 @@ const paths = {
   copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', plus: 'M12 5v14M5 12h14',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   ask: 'M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.2M12 17.6h.01', enter: 'M5 12h13M12.5 6l6 6-6 6',
+  mail: 'M3 6h18v12H3zM3.5 7l8.5 6.5L20.5 7',
   key: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l8-8M16 7l3 3', out: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
 }
 export type IconName = keyof typeof paths
@@ -56,8 +57,8 @@ export const place = (s?: string) => s && (/^(remoto|híbrido|presencial)\b/i.te
 
 /* ---------- confirmação ---------- */
 // Substitui confirm() e prompt() do navegador. Devolve os campos do formulário, ou
-// null se a pessoa desistiu. `danger` (vermelho) é só para o que apaga ou derruba acesso.
-type Question = { title: string; body?: ReactNode; field?: string; placeholder?: string; required?: boolean; confirm: string; danger?: boolean; go?: boolean; cancel?: string }
+// null se a pessoa desistiu. `only`: só explica, com um botão. `danger` (vermelho) é só para o que apaga ou derruba acesso.
+type Question = { title: string; body?: ReactNode; field?: string; placeholder?: string; required?: boolean; confirm: string; danger?: boolean; go?: boolean; cancel?: string; only?: boolean }
 let show: ((q: Question, done: (f: FormData | null) => void) => void) | null = null
 export const ask = (q: Question) => new Promise<FormData | null>((done) => { if (show) show(q, done); else done(null) })
 export const dialogOpen = () => !!document.querySelector('dialog[open]')
@@ -71,7 +72,12 @@ export function AskHost() {
     show = (q, done) => { setTyped(''); setNow((old) => { old?.done(null); return { q, done } }) }
     return () => { show = null }
   }, [])
-  useEffect(() => { if (now) ref.current?.showModal() }, [now])
+  useEffect(() => {
+    if (!now) return
+    ref.current?.showModal()
+    // sem isto o foco iria para o único botão, no fim, e em tela baixa a janela abriria já rolada
+    if (now.q.only) ref.current?.querySelector('h2')?.focus()
+  }, [now])
   if (!now) return null
   const { q, done } = now
   const end = (f: FormData | null) => { ref.current?.close(); setNow(null); done(f) }
@@ -79,11 +85,11 @@ export function AskHost() {
     <dialog ref={ref} className="ask" aria-labelledby="ask-title" onCancel={(e) => { e.preventDefault(); end(null) }}
       onClick={(e) => { if (e.target === e.currentTarget) end(null) }}>
       <form onSubmit={(e) => { e.preventDefault(); end(new FormData(e.currentTarget)) }}>
-        <h2 id="ask-title">{q.title}</h2>
+        <h2 id="ask-title" tabIndex={q.only ? -1 : undefined}>{q.title}</h2>
         {q.body && <div className="ask-body">{q.body}</div>}
         {q.field && <label className="f">{q.field}<input name="text" autoComplete="off" autoFocus placeholder={q.placeholder} onChange={(e) => setTyped(e.target.value)} /></label>}
         <div className="acts end">
-          <button type="button" className="btn" onClick={() => end(null)}>{q.cancel ?? 'Cancelar'}</button>
+          {!q.only && <button type="button" className="btn" onClick={() => end(null)}>{q.cancel ?? 'Cancelar'}</button>}
           <button type="submit" disabled={q.required && !typed.trim()} className={'btn ' + (q.danger ? 'danger' : q.go ? 'go' : 'dark')}>{q.confirm}</button>
         </div>
       </form>
@@ -174,10 +180,10 @@ export function Group({ title, sub, count, action, id, force, children }: { titl
   )
 }
 
-export function DetailBar({ onBack, position, items }: { onBack: () => void; position?: string; items: Action[] }) {
+export function DetailBar({ onBack, position, items, backLabel = 'Voltar para a fila' }: { onBack: () => void; position?: string; items: Action[]; backLabel?: string }) {
   return (
     <div className="dhead">
-      <button className="ghost back" aria-label="Voltar para a fila" onClick={onBack}><Icon name="back" size={24} /></button>
+      <button className="ghost back" aria-label={backLabel} onClick={onBack}><Icon name="back" size={24} /></button>
       <span className="pos">{position}</span>
       <Menu items={items} />
     </div>

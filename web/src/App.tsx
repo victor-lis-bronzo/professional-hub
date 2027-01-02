@@ -8,12 +8,13 @@ import TokensPage from './Tokens'
 import ProfilePage from './Profile'
 import TrashPage from './Trash'
 import SearchesPage from './Searches'
+import EmailAlertsPage from './EmailAlerts'
 import MorePage from './More'
 import { claimSession, getToken, logout, startLogin } from './api'
 import { address, useCompact } from './nav'
 import { AskHost, Failure, Icon, Mark, holdFocus, type IconName } from './ui'
 
-type Page = 'jobs' | 'applications' | 'companies' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more' | 'searches'
+type Page = 'jobs' | 'applications' | 'companies' | 'criteria' | 'profile' | 'trash' | 'tokens' | 'more' | 'searches' | 'alerts'
 const menu: { key: Page; label: string; icon: IconName; desk?: boolean }[] = [
   { key: 'jobs', label: 'Decidir', icon: 'inbox' },
   { key: 'applications', label: 'Candidaturas', icon: 'send' },
@@ -23,7 +24,7 @@ const menu: { key: Page; label: string; icon: IconName; desk?: boolean }[] = [
   { key: 'more', label: 'Mais', icon: 'more' },
 ]
 
-const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', empresas: 'companies', criterio: 'criteria', perfil: 'profile', mais: 'more', lixeira: 'trash', acesso: 'tokens', buscas: 'searches' }
+const route: Record<string, Page> = { vagas: 'jobs', candidaturas: 'applications', empresas: 'companies', criterio: 'criteria', perfil: 'profile', mais: 'more', lixeira: 'trash', acesso: 'tokens', buscas: 'searches', alertas: 'alerts' }
 
 export default function App() {
   const [down, setDown] = useState(false)
@@ -79,7 +80,7 @@ export default function App() {
     return () => m.removeEventListener('change', on)
   }, [])
   const fresh = page === 'jobs' && focusId === 'novas'
-  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches'))
+  const inItem = (fresh && !!subId) || (!!focusId && !fresh && (page === 'jobs' || page === 'applications' || page === 'profile' || (page === 'companies' && !['todas', 'sugeridas'].includes(focusId)) || (page === 'criteria' && focusId !== 'fluxo') || page === 'searches' || page === 'alerts'))
   const top = saved && compact && inItem ? '#fbf9f6' : '#2a1b14'
   useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top) }, [top])
 
@@ -95,7 +96,7 @@ export default function App() {
     )
   }
 
-  const section: Page = page === 'trash' || page === 'tokens' || page === 'searches' || (phone && page === 'criteria') ? 'more' : page
+  const section: Page = page === 'trash' || page === 'tokens' || page === 'searches' || page === 'alerts' || (phone && page === 'criteria') ? 'more' : page
   return (
     <div className={inItem ? 'shell in-item' : 'shell'}>
       <nav className="rail" aria-label="Principal">
@@ -108,7 +109,7 @@ export default function App() {
       </nav>
       <main className="content">
         {down && <div role="alert" className="alert err down">O hub não está respondendo. O que já estava na tela continua aqui.<div><button className="btn" onClick={retryServer}>Tentar de novo</button></div></div>}
-        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} />
+        {fresh ? <NewJobsPage focusId={subId} /> : page === 'jobs' ? <JobsPage focusId={focusId} /> : page === 'applications' ? <ApplicationsPage focusId={subId ? `${focusId}/${subId}` : focusId} /> : page === 'companies' ? <CompaniesPage focusId={focusId} section={subId} /> : page === 'profile' ? <ProfilePage focusId={focusId} /> : page === 'tokens' ? <TokensPage /> : page === 'trash' ? <TrashPage /> : page === 'searches' ? <SearchesPage focusId={focusId} kind={subId} /> : page === 'alerts' ? <EmailAlertsPage focusId={focusId} />
           : page === 'more' ? <MorePage onLogout={() => { logout().then(() => setSaved(false)) }} /> : <CriteriaPage view={focusId} />}
       </main>
       <AskHost />

@@ -56,6 +56,13 @@ const jobDetail = (j) => ({
 const found = (id, state, more = {}) => ({
   id, company_id: 'c1', company_name: 'Empresa Aurora', title: `Vaga ${id}`, url: `https://example.com/${id}`, state, description: ad, facts, platform: 'lever', created_at: now, updated_at: now, ...more,
 })
+const alertJobs = ['nova', 'vista', 'cortada', 'nova', 'nova'].map((outcome, i) => ({ title: `Vaga ${i}`, company: 'Empresa Aurora', url: `https://example.com/v${i}`, location: 'São Paulo', work_mode: 'remoto', outcome, reason: outcome === 'cortada' ? 'O título diz \'Sênior\', nível que você não marcou' : '' }))
+const alertRead = { received_at: now, outcome: 'com_vagas', archived: true, search_id: 'b1', jobs: alertJobs }
+const alerts = ['funcionando', 'nao_le', 'conferir', 'aguardando', 'pausado'].map((state, i) => ({
+  id: `a${i + 1}`, name: ['LinkedIn', 'Glassdoor', 'Vila Norte', 'Casa Lume', 'Indeed'][i], senders: ['vagas@example.com'], state, since: now, paused_at: state === 'pausado' ? now : '', archive: true,
+  created_at: now, approved_at: now, approved_version: 4, last_message_at: now, last_jobs_at: now, last_read: 5, read_7d: 5, new_7d: 3, failed: 3, code: 'function ler(email) {}', code_hash: 'h',
+  sample: { emails: 4, from: '2026-12-03', to: '2026-12-29', without_jobs: 3, chosen: { date: '2026-12-29', subject: 'Oportunidades' }, jobs: alertJobs }, last_message: alertRead, last_good: null,
+}))
 const summary = { facts, asks: ['Go'], offers: ['Plano de saúde'], missing: ['salario'], split: true, shortened: true }
 const collected = [found('f1', 'nova', { summary }), found('f2', 'filtrada', { reason: 'O título pede nível "Sênior"' }), found('f3', 'dispensada'), found('f4', 'virou_vaga', { job_id: 'j1' }),
   found('f5', 'acha_que_nao_serve', { reason: 'Pede muitos anos.' }), found('f6', 'nova', { interest: true })]
@@ -150,6 +157,8 @@ function api(req, url, send) {
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
   if (path === '/search-times') return send(200, { times: ['06:00'], next_at: now })
+  if (path === '/email-alerts') return send(200, { alerts: mode === 'empty' ? [] : alerts, code: { latest: 4, installed: 3, installed_at: now, last_run_at: now, adds: ['Vila Norte'], stopped: false }, key: { status: 'ok', expires_at: tomorrow, days_left: 77 } })
+  if (path.startsWith('/email-alerts/')) return send(200, alerts.find((a) => path.endsWith(a.id)))
   if (path === '/searches') return send(200, { items: searches, next: null })
   if ((id = is(/^\/searches\/(\w+)$/))) {
     const s = searches.find((x) => x.id === id)
@@ -354,6 +363,10 @@ await withPage((req, url, send) => {
 
   await go('#/buscas/b0')
   await go('#/buscas/b1')
+  await go('#/alertas')
+  await press('^Como funciona')
+  await press('^Entendi', 'dialog')
+  for (const id of ['a1', 'a2', 'a3', 'a4', 'a5']) await go('#/alertas/' + id)
   await go('#/mais')
   await go('#/lixeira')
   await go('#/acesso')
@@ -365,7 +378,7 @@ await withPage((req, url, send) => {
   await read('#/acesso (chaves criadas)')
 
   // vazio, erro e carregando
-  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/lixeira', '#/acesso']
+  const routes = ['#/vagas', '#/vagas/novas', '#/candidaturas', '#/empresas', '#/empresas/todas', '#/criterio', '#/criterio/quero-ver', '#/criterio/novo', '#/criterio/fluxo', '#/perfil', '#/mais', '#/buscas', '#/alertas', '#/lixeira', '#/acesso']
   const items = ['#/vagas/j1', '#/vagas/novas/f1', '#/candidaturas/p1', '#/candidaturas/vaga/j4', '#/empresas/c1', '#/vagas/r1', '#/perfil/projetos']
   const wrong = [] // telas conferidas fora do estado pedido
   for (const state of ['empty', 'error', 'loading']) {
@@ -414,7 +427,7 @@ await withPage((req, url, send) => {
     for (const t of targets) if (!small.has(t)) small.set(t, where)
   }
   let measured = 0
-  for (const hash of [...routes, ...items, '#/empresas/sugeridas', '#/empresas/c3', '#/buscas/b0', '#/buscas/b1', '#/vagas/j4', '#/candidaturas/n1', '#/candidaturas/o1', '#/perfil/_duvidas', '#/perfil/_nova']) {
+  for (const hash of [...routes, ...items, '#/empresas/sugeridas', '#/empresas/c3', '#/buscas/b0', '#/buscas/b1', '#/alertas/a1', '#/alertas/a2', '#/alertas/a3', '#/vagas/j4', '#/candidaturas/n1', '#/candidaturas/o1', '#/perfil/_duvidas', '#/perfil/_nova']) {
     await open(hash)
     await settle()
     measured++

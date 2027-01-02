@@ -663,3 +663,6 @@ type: log
 
 ## [2027-01-02] implement | alertas-ferramentas-do-claude
 - Feita [[alertas-ferramentas-do-claude]] (#284): consultar, testar e salvar um alerta por e-mail pelo MCP. A amostra usa o e-mail com mais vagas (no empate, o mais novo), como diz o contrato. Atualizados: [[alertas-por-email]] [[index]]
+
+## [2027-01-02] implement | alertas-lista-da-tela
+- Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]

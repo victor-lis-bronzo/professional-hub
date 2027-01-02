@@ -288,6 +288,7 @@ updated: 2027-01-02
 - [[alertas-receber-vagas]] — Receber as vagas dos e-mails · vertical: integracoes · status: completed · issue: #282
 - [[alertas-rotas-da-tela]] — Rotas da tela dos alertas · vertical: integracoes · status: completed · issue: #283
 - [[alertas-ferramentas-do-claude]] — Ferramentas do Claude para os alertas · vertical: integracoes · status: completed · issue: #284
+- [[alertas-lista-da-tela]] — Lista dos alertas por e-mail, ajuda e item em Mais · vertical: integracoes · status: completed · issue: #285
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
