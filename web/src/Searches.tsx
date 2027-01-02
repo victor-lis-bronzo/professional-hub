@@ -25,7 +25,7 @@ const rules: Record<CutKind, string> = {
 const FIRST_ROWS = 4 // o resto fica atrás de "Mostrar as outras N"
 const modes = { remoto: 'Remoto', hibrido: 'Híbrido', presencial: 'Presencial' }
 // O motivo com a palavra que cortou, como a tela o escreve: O título diz “Sênior”.
-function why(reason: string) {
+export function why(reason: string) {
   const said = reason.match(/^(O título|O anúncio) diz '(.+)', [^']+ que você não marcou$/)
   return said ? `${said[1]} diz “${said[2]}”` : reason.replace(/"([^"]*)"/g, '“$1”')
 }

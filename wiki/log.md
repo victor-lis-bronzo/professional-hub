@@ -667,5 +667,17 @@ type: log
 ## [2027-01-02] implement | alertas-lista-da-tela
 - Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]
 
+## [2027-01-02] implement | alertas-alerta-aberto
+- Feita [[alertas-alerta-aberto]] (#286): o alerta aberto, com a conferência, a última leitura, o arquivamento e o menu. [[tela-alertas]] passa para `active`. Atualizados: [[tela-alertas]] [[alertas-lista-da-tela]] [[index]]
+
+## [2027-01-02] fix | alertas-alerta-aberto
+- Na revisão do #286: "Vagas achadas" diz de que e-mail são as vagas quando mais de um trouxe vaga, e o alerta aberto é lido de novo quando a aba volta. Atualizados: [[tela-alertas]]
+
+## [2027-01-02] implement | alertas-novas-e-acesso
+- Feita [[alertas-novas-e-acesso]] (#288): o aviso dos alertas em Novas, o alerta de cada vaga de e-mail e o nome da permissão em Acesso. Atualizados: [[tela-alertas-avisos]] [[tela-novas]] [[index]]
+
 ## [2027-01-02] implement | alertas-em-buscas
 - Feita [[alertas-em-buscas]] (#289): o dia de e-mail em Buscas, que antes aparecia como pedido ao Claude. Um nome de alerta sem espaço quebra a linha no link. Atualizados: [[tela-buscas]] [[tela-alertas-avisos]] [[index]]
+
+## [2027-01-02] status | tela-alertas-avisos
+- Com a A3.4 e a A3.5 feitas, [[tela-alertas-avisos]] passa para `active`, com a rastreabilidade de T1 a T14. Atualizados: [[alertas-em-buscas]] [[alertas-novas-e-acesso]] [[index]]

@@ -729,4 +729,10 @@ form.read { margin: 0; }
 .head.sub > .sh { width: 100%; }
 .first-steps { padding: 8px 20px 24px; } /* lista vazia, no celular */
 .ask-body > p + .ticks { margin-top: 16px; } /* "Como funciona": o respiro do desenho entre a frase e a lista */
+.facts2 .two { grid-column: span 2; } /* "Quem envia": um endereço não cabe em uma coluna */
+@media (max-width: 363px) { .facts2 .two { grid-column: auto; } } /* aqui só há uma coluna */
+.note .ph-say { font: 600 18px/1.4 var(--serif); margin: 12px 0 4px; }
+.note .f, .bar .f { flex: 1 0 100%; }
+.pair .help + .cutrows { margin-top: 14px; }
+.cutrows li:focus { outline: none; }
 .scroll > div > .ghost[href^="#/alertas/"] { overflow-wrap: anywhere; } /* "Ver o alerta do …": um nome sem espaço quebra a linha */

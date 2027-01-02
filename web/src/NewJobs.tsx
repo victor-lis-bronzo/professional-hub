@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call, type CollectedJob, type WatchlistOverview, type WatchlistSource } from './api'
+import { alertNotice } from './alertNotice'
+import { call, type CollectedJob, type EmailAlertList, type WatchlistOverview, type WatchlistSource } from './api'
 import { SayPhrase } from './Approved'
 import { DecideViews, loadCollected } from './DecideViews'
 import { AdSummary, contractText } from './FactSheet'
@@ -24,13 +25,14 @@ function rowText(j: CollectedJob): string {
     f.contract ? contractText(f.contract.value) : 'contrato não informado',
     f.level ? '' : 'nível não informado',
   ].filter(Boolean).join(', ')
-  return `${j.company_name}. ${capital(facts)}.`
+  return `${j.company_name}. ${capital(facts)}.${j.alert_name ? ` ${j.alert_name}, por e-mail.` : ''}`
 }
 
 // Quem achou: o hub, na leitura dele, ou o Claude, em uma varrida.
 function foundBy(j: CollectedJob): string {
   const when = day(j.created_at)
   const on = /^\d/.test(when) ? `em ${when}` : when
+  if (j.alert_name) return `Chegou no seu e-mail ${on}, ${hour(j.created_at)}. Alerta do ${j.alert_name}`
   return j.facts && j.found_by !== 'claude' ? `O hub achou ${on}, ${hour(j.created_at)}` : `O Claude achou ${on}`
 }
 
@@ -85,6 +87,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const [items, setItems] = useState<CollectedJob[] | null>(null)
   const [watch, setWatch] = useState<WatchlistOverview | null>(null)
   const [times, setTimes] = useState<SearchTimes | null>(null)
+  const [alerts, setAlerts] = useState<EmailAlertList | null>(null)
   const [watchError, setWatchError] = useState<Error | null>(null)
   const [listError, setListError] = useState<Error | null>(null)
   const [detail, setDetail] = useState<CollectedJob | null>(null)
@@ -126,6 +129,8 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
     Promise.all([call<WatchlistOverview>('GET', '/watchlist'), call<SearchTimes>('GET', '/search-times').catch(() => null)])
       .then(([w, t]) => { if (run === round.current) { setWatch(w); setTimes(t); setWatchError(null) } })
       .catch((e: Error) => { if (run === round.current) setWatchError(e) })
+    // o aviso dos alertas é um extra: sem ele, as vagas aparecem do mesmo jeito
+    call<EmailAlertList>('GET', '/email-alerts').then((r) => { if (run === round.current) setAlerts(r) }).catch(() => undefined)
     try {
       const next = await loadCollected()
       if (run === round.current) { setItems(next); setListError(null) }
@@ -166,6 +171,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   // o topo: sem número quando o hub não leu, e o que falta saber sobre a leitura e a fila
   const empty = ready && interested.length + fresh.length + doubt.length + unfit.length === 0
   const hub = watch && reading(watch, times)
+  const notice = alerts?.alerts ? alertNotice(alerts) : null
   const firstUse = !!hub && !hub.follows && list.length === 0
   // lista vazia e sem a leitura do hub (carregando ou com erro): nem zero nem vazio
   const blank = !ready || !!hub?.failed || (empty && (firstUse || !hub))
@@ -294,6 +300,12 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
             <a className="btn" href="#/buscas">Ver Buscas</a>
           </div>
         )}
+        {notice && (
+          <div className="note" data-alerts>
+            <div><b>{notice.title}</b><p>{notice.text}</p></div>
+            <a className="btn" href={notice.href}>{notice.label}</a>
+          </div>
+        )}
         {fresh.length > 25 && <SayPhrase phrase="Busca vagas para mim" sub="Ele lê até 25 por vez e diz quantas faltam." onCopied={() => say('Copiado. Cole no Claude')} />}
         {empty && !hub?.failed && (
           firstUse ? <div className="first"><p className="empty">Diga quais empresas você quer acompanhar e o hub procura vagas nelas todo dia.</p><a className="btn dark" href="#/empresas/todas">Escolher empresas</a></div>
@@ -320,7 +332,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
             <header className="title">
               <p>{job.company_name}. {foundBy(job)}</p>
               <h1 tabIndex={-1}>{job.title}</h1>
-              <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>Abrir no site da empresa</span></a>
+              <a className="out" href={job.url} target="_blank" rel="noreferrer noopener"><Icon name="link" size={18} /><span>{job.alert_name ? 'Abrir o anúncio' : 'Abrir no site da empresa'}</span></a>
             </header>
             {note && <div className="note"><div><b>{note[0]}</b>{note[1] && <p>{capital(note[1])}</p>}</div></div>}
             {job.state === 'virou_vaga' && job.job_id && <div className="note"><div><b>Já virou vaga</b><p><a href={`#/vagas/${job.job_id}`}>Abrir a vaga</a></p></div></div>}

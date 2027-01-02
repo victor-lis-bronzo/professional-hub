@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import EmailAlertPage from './EmailAlert'
 import { SayPhrase } from './Approved'
-import { alertsNote, of, rowText } from './alertText'
+import { alertsNote, rowText } from './alertText'
 import { call, type AlertState, type EmailAlertList } from './api'
 import { closeItem, openItem, useCompact, useItemFocus, useListScroll } from './nav'
 import { SubHead } from './More'
@@ -48,7 +49,9 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
   const compact = useCompact()
   const [data, setData] = useState<EmailAlertList | null>(null)
   const [error, setError] = useState<Error | null>(null)
-  const [toast, setToast] = useState({ text: '', stamp: 0 })
+  const [toast, setToast] = useState<{ text: string; stamp: number; undo?: () => void }>({ text: '', stamp: 0 })
+  const [shown, setShown] = useState('') // o alerta que já está desenhado
+  if (shown && shown !== focusId) setShown('') // ao reabrir, o foco espera o alerta de novo
   const round = useRef(0) // só vale a leitura pedida por último
   const load = useCallback(() => {
     const mine = ++round.current
@@ -64,14 +67,14 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
     return () => document.removeEventListener('visibilitychange', back)
   }, [load])
 
-  const say = (text: string) => setToast((t) => ({ text, stamp: t.stamp + 1 }))
+  const say = (text: string, undo?: () => void) => setToast((t) => ({ text, undo, stamp: t.stamp + 1 }))
   const alerts = data?.alerts ?? []
   const ready = data !== null
   const empty = ready && alerts.length === 0
   const current = alerts.find((a) => a.id === focusId)
   const note = alertsNote(data)
   useListScroll(SECTION, focusId, ready)
-  useItemFocus(focusId, !!current || PAGES.includes(focusId ?? ''), ready)
+  useItemFocus(focusId, shown === focusId || PAGES.includes(focusId ?? ''), ready)
   const back = () => { holdScreen(); closeItem(SECTION) }
   const pick = (id: string) => { if (compact) holdScreen(); openItem(SECTION, id, focusId) }
 
@@ -116,20 +119,21 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
             <p className="long">O Claude prepara a leitura de cada remetente, você confere e instala. Quando um alerta muda, você cola o código de novo. O hub nunca entra no seu Gmail.</p>
             <section className="pair"><div><h2>Como fica</h2><Steps /></div></section>
           </article>
+        ) : current ? (
+          <EmailAlertPage key={current.id} id={current.id} code={data!.code} onShown={() => setShown(current.id)} onChanged={load} onGone={back} say={say} />
         ) : (
           <div className="scroll">
-            {focusId && <DetailBar onBack={back} backLabel="Voltar para a lista" position={current?.name} items={[]} />}
+            {focusId && <DetailBar onBack={back} backLabel="Voltar para a lista" items={[]} />}
             {/* no celular a lista fica escondida: o que ela diz, a leitura repete */}
             {focusId && compact && !ready && (error
               ? <LoadFailure error={error} text={PAGES.includes(focusId) ? undefined : 'Não foi possível carregar o alerta.'} onRetry={load} />
               : <p className="placeholder">Carregando…</p>)}
-            {focusId && !current && ready && !PAGES.includes(focusId) ? <LoadFailure error={Object.assign(new Error(), { status: 404 })} onRetry={load} />
-              : current ? <header className="title"><h1 tabIndex={-1}>Vagas {of(current.name)}</h1></header>
-                : ready && !empty && <p className="placeholder">Escolha um alerta da lista.</p>}
+            {focusId && ready && !PAGES.includes(focusId) ? <LoadFailure error={Object.assign(new Error(), { status: 404 })} onRetry={load} />
+              : ready && !empty && <p className="placeholder">Escolha um alerta da lista.</p>}
           </div>
         )}
       </div>
-      <Toast text={toast.text} stamp={toast.stamp} onEnd={() => setToast((t) => ({ ...t, text: '' }))} />
+      <Toast text={toast.text} stamp={toast.stamp} undo={toast.undo} onEnd={() => setToast((t) => ({ ...t, text: '' }))} />
     </div>
   )
 }

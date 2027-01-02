@@ -159,6 +159,7 @@ export type WorkMode = 'remoto' | 'hibrido' | 'presencial'
 export type Summary = { facts: Facts; asks: string[]; offers: string[]; missing: string[]; split: boolean; shortened: boolean }
 export type CollectedJob = FoundJob & {
   facts?: Facts; work_mode?: WorkMode; platform?: SourcePlatform
+  alert_name?: string // veio de um alerta por e-mail
   interest?: boolean; in_doubt?: boolean; summary?: Summary; order?: { position: number; reason: string }
 }
 
@@ -233,6 +234,7 @@ const scopeNames: Record<string, string> = {
   'candidaturas:ler': 'Ler candidaturas e currículos', 'candidaturas:escrever': 'Registrar e editar candidaturas',
   'perfil:ler': 'Ler e exportar o perfil inteiro', 'perfil:escrever': 'Importar e editar o perfil',
   'criterios:escrever': 'Mudar critérios de busca, a seu pedido (opcional)',
+  'alertas:entregar': 'Entregar vagas dos alertas',
 }
 export const scopeName = (s: string) => scopeNames[s] ?? s
 
@@ -293,3 +295,11 @@ export type EmailAlert = {
 export type AlertCode = { latest: number; installed: number; installed_at: string; last_run_at: string; adds: string[]; stopped: boolean }
 export type AlertKey = { status: 'none' | 'ok' | 'expiring' | 'expired' | 'revoked'; expires_at: string; days_left: number; next: { created_at: string; expires_at: string } | null }
 export type EmailAlertList = { alerts: EmailAlert[]; code: AlertCode; key: AlertKey }
+export type AlertJob = { title: string; company: string; url: string; location?: string; work_mode?: string }
+export type AlertRead = AlertJob & { outcome: 'nova' | 'vista' | 'cortada'; reason: string }
+export type AlertMessage = { received_at: string; outcome: 'com_vagas' | 'sem_vagas' | 'nao_leu'; archived: boolean; search_id: string; jobs: AlertRead[] }
+export type EmailAlertDetail = EmailAlert & {
+  code: string; code_hash: string
+  sample: { emails: number; from: string; to: string; without_jobs: number; chosen: { date: string; subject: string }; jobs: AlertJob[] }
+  last_message: AlertMessage | null; last_good: AlertMessage | null
+}
