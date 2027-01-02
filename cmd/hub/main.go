@@ -23,6 +23,7 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+	"github.com/victor-lis-bronzo/professional-hub/internal/emailalerts"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
@@ -51,6 +52,10 @@ func run() error {
 	// nunca no banco de HUB_DB_PATH.
 	if len(os.Args) > 1 && os.Args[1] == "migrate-check" {
 		return migrateCheck(os.Args[2:], os.Stdout)
+	}
+	// O teste de um leitor de alerta roda sem configuração, sem banco e sem variável de ambiente.
+	if len(os.Args) > 1 && os.Args[1] == "reader-test" {
+		return emailalerts.RunTest(os.Stdin, os.Stdout)
 	}
 	cfg, err := config.Load(".env")
 	if err != nil {

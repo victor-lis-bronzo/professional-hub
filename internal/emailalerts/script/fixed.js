@@ -150,12 +150,3 @@ function idDaEtiqueta() {
 }
 
 const grupos = (lista, n) => Array.from({ length: Math.ceil(lista.length / n) }, (_, i) => lista.slice(i * n, i * n + n))
-
-// Segunda barreira: a primeira é o hub, que recusa leitor com comando fora da lista. Sem isto,
-// "[].map.constructor('…')()" criaria código novo com acesso a tudo.
-function protege() {
-  Object.defineProperty(Function.prototype, 'constructor', { value: undefined, writable: false, configurable: false })
-  for (const t of [Array, String, Object, RegExp, Number, Date, Promise, Map, Set]) Object.freeze(t) && Object.freeze(t.prototype)
-  Object.freeze(JSON)
-  Object.freeze(Math)
-}
