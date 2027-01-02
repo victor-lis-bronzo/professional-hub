@@ -666,3 +666,6 @@ type: log
 
 ## [2027-01-02] implement | alertas-lista-da-tela
 - Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]
+
+## [2027-01-02] implement | alertas-alerta-aberto
+- Feita [[alertas-alerta-aberto]] (#286): o alerta aberto, com a conferência, a última leitura, o arquivamento e o menu. [[tela-alertas]] passa para `active`. Atualizados: [[tela-alertas]] [[alertas-lista-da-tela]] [[index]]

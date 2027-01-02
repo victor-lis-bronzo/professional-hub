@@ -1,7 +1,7 @@
 ---
 title: "Mais: alertas por e-mail"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2027-01-02-alertas-por-email-no-apps-script]]", "[[alertas-por-email]]", "[[plano-dos-alertas-por-email]]", "[[tela-alertas-instalar]]", "[[tela-alertas-avisos]]", "[[tela-mais]]", "[[tela-estados]]", "[[br-059-alerta-so-vale-depois-de-conferido]]", "[[br-060-email-so-sai-da-entrada-depois-de-recebido]]", "[[br-061-email-sem-vaga-nao-e-mexido]]"]
@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O usuário vê se cada alerta está funcionando, confere o que o Claude leu antes de valer, e escolhe o que acontece com o e-mail depois de lido.
 
-> Em construção. A peça A3.1 do [[plano-dos-alertas-por-email]] (item em Mais, lista, ajuda e primeiro uso) está feita em [[alertas-lista-da-tela]]; falta a A3.2 (o alerta aberto).
+> Feita em duas peças do [[plano-dos-alertas-por-email]]: item em Mais, lista, ajuda e primeiro uso em [[alertas-lista-da-tela]]; o alerta aberto em [[alertas-alerta-aberto]].
 
 ## Telas
 | Tela | Onde | O que mostra | Marcação |

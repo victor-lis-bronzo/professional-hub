@@ -290,3 +290,11 @@ export type EmailAlert = {
 export type AlertCode = { latest: number; installed: number; installed_at: string; last_run_at: string; adds: string[]; stopped: boolean }
 export type AlertKey = { status: 'none' | 'ok' | 'expiring' | 'expired' | 'revoked'; expires_at: string; days_left: number; next: { created_at: string; expires_at: string } | null }
 export type EmailAlertList = { alerts: EmailAlert[]; code: AlertCode; key: AlertKey }
+export type AlertJob = { title: string; company: string; url: string; location?: string; work_mode?: string }
+export type AlertRead = AlertJob & { outcome: 'nova' | 'vista' | 'cortada'; reason: string }
+export type AlertMessage = { received_at: string; outcome: 'com_vagas' | 'sem_vagas' | 'nao_leu'; archived: boolean; search_id: string; jobs: AlertRead[] }
+export type EmailAlertDetail = EmailAlert & {
+  code: string; code_hash: string
+  sample: { emails: number; from: string; to: string; without_jobs: number; chosen: { date: string; subject: string }; jobs: AlertJob[] }
+  last_message: AlertMessage | null; last_good: AlertMessage | null
+}
