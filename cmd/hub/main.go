@@ -99,6 +99,10 @@ func run() error {
 		loginHandler = api.NewLogin(st, idp, cfg.OwnerID, aud.LoginFailed)
 		publicURL = api.PublicURL(idp)
 	}
+	script := emailalerts.NewScript(publicURL)
+	if err := script.Refresh(context.Background(), st.ForOwner(cfg.OwnerID)); err != nil {
+		return err
+	}
 	var col *collector.Runner // nulo: desligado
 	if cfg.Collector {
 		col = collector.NewRunner(collector.NewClient().Fetch)

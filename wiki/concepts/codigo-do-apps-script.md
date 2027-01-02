@@ -102,6 +102,7 @@ Um leitor é recusado, com a linha e o motivo em português, quando:
 6. atribui a uma propriedade, de qualquer jeito: `a.x = …`, `a[0]++`, `delete a.x`. Para montar dados, crie o objeto já pronto ou use `push`, `add` e `set`. Sem isto, `const J = JSON; J.x = …` passaria;
 7. contém `<!--` ou `-->`;
 8. tem expressão regular com espaço antes das letras, letra que não existe ou comentário logo depois. Nesses casos o goja toma o nome que vem a seguir por letra da expressão, e o nome **some** da árvore. Provado em 2027-01-02: `/x///c` com `Gmail.…` na linha de baixo passava pela checagem.
+9. tem o que o V8 recusa já ao ler e o `goja/parser` aceita: nome repetido (`let a; let a`, `let email`), `let let`, ou `"use strict"` em função com `...`. Um só leitor assim derrubaria o código montado inteiro. A checagem compila o leitor com o goja, sem rodar, e a montagem faz o mesmo com o arquivo todo.
 
 É uma **lista do que pode**, não do que não pode: nome novo do Google nasce recusado. Provado em 2027-01-02: sem a regra 4, `[].flatMap.constructor('return this')()` devolve o objeto global, com acesso a tudo.
 
@@ -368,7 +369,7 @@ Detalhes que não são acaso:
 
 ## Testes esperados
 - T1: Dado um leitor bom, quando o hub o checa e testa, então devolve as vagas, iguais às que a parte fixa entregaria.
-- T2: Dado cada um dos desvios das regras 1 a 8 (pelo menos um exemplo por item), quando o hub checa, então recusa, com a linha e o motivo.
+- T2: Dado cada um dos desvios das regras 1 a 9 (pelo menos um exemplo por item), quando o hub checa, então recusa, com a linha e o motivo.
 - T3: Dado um leitor com laço sem fim ou com `/^(a+)+$/` em um texto longo, quando o hub testa, então em até 6 segundos responde "a leitura demorou demais", e o hub continua atendendo.
 - T4: Dados dois alertas conferidos, quando o código é montado, então ele é JavaScript válido, tem os dois leitores e a versão, e não tem chave nenhuma.
 - T5: Dado um código montado, quando o usuário pausa, renomeia ou desliga o arquivamento, então a versão é a mesma; quando confere um leitor, então é a seguinte.

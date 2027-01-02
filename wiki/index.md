@@ -6,7 +6,7 @@ updated: 2027-01-02
 
 # Índice
 
-> Última atualização: 2027-01-02 · 260 páginas · 11 fontes
+> Última atualização: 2027-01-02 · 261 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -283,6 +283,7 @@ updated: 2027-01-02
 - [[alertas-dados-e-situacao]] — Guardar os alertas por e-mail e calcular a situação · vertical: integracoes · status: completed · issue: #277
 - [[alertas-leitor-checagem-e-teste]] — Conferir e testar um leitor de alerta com segurança · vertical: integracoes · status: completed · issue: #278
 - [[alertas-parte-fixa]] — A parte fixa do código do Apps Script · vertical: integracoes · status: completed · issue: #279
+- [[alertas-montar-o-codigo]] — Montar um código só, com versão · vertical: integracoes · status: completed · issue: #281
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.
