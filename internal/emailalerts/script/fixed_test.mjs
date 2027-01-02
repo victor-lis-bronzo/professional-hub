@@ -10,7 +10,7 @@ const reader = `function ler(email) { return blocos(email.html, 'job-card').map(
 
 // world monta um Google e um hub de mentira. mails: { id: [alerta, html] }; readers: { alerta: função ler }.
 function world({ mails = {}, readers = { a: reader }, archive = true, hubDown = '' } = {}) {
-  const w = { box: {}, labels: [], calls: [], queries: [], props: { CHAVE_DO_HUB: 'chave-de-teste' }, triggers: [], known: {}, lost: {}, archive, hubDown, status: 200, locked: false }
+  const w = { box: {}, labels: [], calls: [], queries: [], props: { CHAVE_DO_HUB: 'chave-de-teste' }, triggers: [], known: {}, lost: {}, archive, hubDown, status: 200, locked: false, reject: () => 0, broken: new Set() }
   for (const [id, [alert, html]] of Object.entries(mails)) w.box[id] = { from: `${alert}@example.com`, html, labels: new Set(['INBOX', 'UNREAD']) }
   const answer = {
     run: () => ({ alerts: Object.keys(readers).map((id) => ({ id, archive, since: '2026-12-20T00:00:00Z' })) }),
@@ -31,7 +31,8 @@ function world({ mails = {}, readers = { a: reader }, archive = true, hubDown = 
         const path = url.split('https://hub.example.com/ingest/email/')[1], body = JSON.parse(o.payload)
         assert.equal(o.headers.Authorization, 'Bearer chave-de-teste')
         w.calls.push([path, body])
-        const code = w.hubDown === path ? 503 : w.status
+        // o hub de verdade recusa corpo com mais de 256 KiB
+        const code = w.hubDown === path ? 503 : Buffer.byteLength(o.payload) > 262144 ? 413 : w.reject(path, body) || w.status
         const text = code === 200 ? JSON.stringify(answer[path](body)) : '{"error":"x"}'
         return { getResponseCode: () => code, getContentText: () => text }
       },
@@ -41,7 +42,7 @@ function world({ mails = {}, readers = { a: reader }, archive = true, hubDown = 
       Messages: {
         list: (_, a) => { w.queries.push(a.q); return { messages: Object.keys(w.box).filter((i) => a.q.includes(w.box[i].from)).reverse().map((id) => ({ id })) } },
         // um em base64 e outro em bytes: o serviço avançado pode entregar dos dois jeitos
-        get: (_, id) => ({ internalDate: '1767300000000', payload: { headers: [{ name: 'From', value: w.box[id].from }, { name: 'Subject', value: 'Vagas' }], mimeType: 'multipart/alternative', parts: [
+        get: (_, id) => w.broken.has(id) ? assert.fail('Gmail fora') : ({ internalDate: '1767300000000', payload: { headers: [{ name: 'From', value: w.box[id].from }, { name: 'Subject', value: 'Vagas' }], mimeType: 'multipart/alternative', parts: [
           { mimeType: 'text/html', body: { data: id.endsWith('2') ? [...Buffer.from(w.box[id].html)] : Buffer.from(w.box[id].html).toString('base64url') } }] } }),
         modify: (r, _, id) => { r.addLabelIds.forEach((l) => w.box[id].labels.add(l)); r.removeLabelIds.forEach((l) => w.box[id].labels.delete(l)) },
       },
@@ -102,7 +103,7 @@ const tests = {
   },
   'T10 a execução que caiu não trava as próximas'() {
     const w = world({ mails: { a1: ['a', card(1)], a3: ['a', card(3)] } })
-    w.props.LENDO = JSON.stringify({ alerta: 'a', id: 'a1', em: '2027-01-01T00:00:00Z' })
+    w.props.LENDO = JSON.stringify({ alerta: 'a', id: 'a1', em: '2027-01-01T00:00:00Z', versao: 4 })
     w.run()
     assert.equal(w.sent().a1.outcome, 'nao_leu')
     assert.equal(w.sent().a1.error, 'a leitura demorou demais')
@@ -140,7 +141,53 @@ const tests = {
       a: `function ler(email) { const J = JSON; J.stringify = () => 'x'; Array.from = 1; Array.prototype.map = 1; return [].map.constructor('return 1')() }`, b: reader } })
     w.run()
     assert.equal(w.sent().a1.outcome, 'nao_leu')
+    assert.match(w.sent().a1.error, /is not a function/) // a barreira, e não o retorno do leitor
     assert.equal(w.sent().b1.jobs.length, 1)
+  },
+  'resultado que o hub recusa pelo tamanho não para a fila'() {
+    const big = `function ler(email) { return Array.from({ length: 50 }, () => ({ titulo: 'ã'.repeat(3000), empresa: 'Empresa Aurora', link: 'https://example.com/jobs/view/1' })) }`
+    const w = world({ mails: { a1: ['a', card(1)], b1: ['b', card(2)] }, readers: { a: big, b: reader } })
+    w.run()
+    assert.deepEqual([w.sent().a1.outcome, w.sent().a1.jobs.length, w.sent().b1.outcome], ['nao_leu', 0, 'com_vagas'])
+    assert.equal(w.sent().a1.error, 'o hub recusou o resultado da leitura')
+    w.untouched('a1')
+  },
+  'e-mail que o Gmail não abre não para os outros, e a execução avisa'() {
+    const w = world({ mails: { a1: ['a', card(1)], a3: ['a', card(3)], b1: ['b', card(2)] }, readers: { a: reader, b: reader } })
+    w.broken.add('a1')
+    assert.throws(() => w.run(), /Não consegui abrir um e-mail: Gmail fora/)
+    assert.deepEqual(Object.keys(w.sent()).sort(), ['a3', 'b1'])
+    w.untouched('a1')
+  },
+  'alerta pausado ou apagado no meio da execução não para os outros'() {
+    for (const path of ['check', 'messages']) {
+      const w = world({ mails: { a1: ['a', card(1)], b1: ['b', card(2)] }, readers: { a: reader, b: reader } })
+      w.reject = (p, body) => (p === path && body.alert_id === 'a' ? 409 : 0)
+      w.run()
+      w.untouched('a1')
+      assert.ok(w.box.b1.labels.has('L1'), path)
+    }
+  },
+  'a marca do e-mail que derrubou só sai depois da resposta do hub'() {
+    const mark = JSON.stringify({ alerta: 'a', id: 'a1', em: '2027-01-01T00:00:00Z', versao: 4 })
+    const down = world({ mails: { a1: ['a', card(1)] } })
+    down.props.LENDO = mark
+    down.hubDown = 'messages'
+    assert.throws(() => down.run(), /503/)
+    assert.equal(down.props.LENDO, mark)
+    const paused = world({ mails: { b1: ['b', card(2)] }, readers: { b: reader } })
+    paused.props.LENDO = mark
+    paused.reject = (p, body) => (p === 'messages' && body.alert_id === 'a' ? 409 : 0)
+    paused.run()
+    assert.equal(paused.props.LENDO, undefined)
+    assert.equal(paused.sent().b1.outcome, 'com_vagas')
+  },
+  'depois de colar uma versão nova, o e-mail que derrubou a antiga é lido'() {
+    const w = world({ mails: { a1: ['a', card(1)] } })
+    w.props.LENDO = JSON.stringify({ alerta: 'a', id: 'a1', em: '2027-01-01T00:00:00Z', versao: 3 })
+    w.run()
+    assert.equal(w.sent().a1.outcome, 'com_vagas')
+    assert.equal(w.calls.filter(([p]) => p === 'messages').length, 1)
   },
 }
 

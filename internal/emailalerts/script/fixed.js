@@ -20,33 +20,59 @@ function lerAlertas() {
     const notas = PropertiesService.getScriptProperties()
     const { alerts } = hub('run', { version: VERSAO })
     const travou = JSON.parse(notas.getProperty('LENDO') || 'null') // e-mail que derrubou a execução anterior
-    notas.deleteProperty('LENDO')
-    if (travou) entrega(travou.alerta, travou.id, travou.em, 'nao_leu', [], 'a leitura demorou demais')
-    let feitos = 0
-    for (const opcao of alerts) {
-      const alerta = ALERTAS.find((a) => a.id === opcao.id)
-      if (!alerta) continue
-      for (const ids of grupos(procura(alerta, opcao.since), 200)) {
-        const { read, archive } = hub('check', { version: VERSAO, alert_id: alerta.id, message_ids: ids })
-        arquiva(archive)
-        for (const id of read) {
-          if (feitos >= POR_VEZ || Date.now() - comeco > TEMPO) return // o resto fica para a próxima hora
-          feitos++
-          const email = abre(id)
-          notas.setProperty('LENDO', JSON.stringify({ alerta: alerta.id, id, em: email.data }))
-          const { outcome, jobs, error } = le(alerta, email)
-          notas.deleteProperty('LENDO')
-          if (entrega(alerta.id, id, email.data, outcome, jobs, error).archive) arquiva([id])
-        }
+    // com outra versão colada, o leitor pode ter sido corrigido: o e-mail é lido de novo
+    if (travou && travou.versao === VERSAO) {
+      try {
+        entrega(travou.alerta, travou.id, travou.em, 'nao_leu', [], 'a leitura demorou demais')
+      } catch (e) {
+        if (e.codigo !== 409) throw e
       }
     }
+    notas.deleteProperty('LENDO')
+    let feitos = 0
+    let falha // e-mail que o Gmail não abriu: os outros seguem, e o erro aparece no fim
+    fila: for (const opcao of alerts) {
+      const alerta = ALERTAS.find((a) => a.id === opcao.id)
+      if (!alerta) continue
+      try {
+        for (const ids of grupos(procura(alerta, opcao.since), 200)) {
+          const { read, archive } = hub('check', { version: VERSAO, alert_id: alerta.id, message_ids: ids })
+          arquiva(archive)
+          for (const id of read) {
+            if (feitos >= POR_VEZ || Date.now() - comeco > TEMPO) break fila // o resto fica para a próxima hora
+            feitos++
+            let email
+            try {
+              email = abre(id)
+            } catch (e) {
+              falha = falha || new Error('Não consegui abrir um e-mail: ' + e.message)
+              continue
+            }
+            notas.setProperty('LENDO', JSON.stringify({ alerta: alerta.id, id, em: email.data, versao: VERSAO }))
+            const { outcome, jobs, error } = le(alerta, email)
+            notas.deleteProperty('LENDO')
+            if (entrega(alerta.id, id, email.data, outcome, jobs, error).archive) arquiva([id])
+          }
+        }
+      } catch (e) {
+        if (e.codigo !== 409) throw e // alerta pausado ou apagado agora: só ele para
+      }
+    }
+    if (falha) throw falha
   } finally {
     trava.releaseLock()
   }
 }
 
+// Resultado que o hub recusa (grande demais, campo estranho) vira "não li": senão o mesmo e-mail
+// voltaria a cada hora, na frente de todos os outros.
 function entrega(alert_id, message_id, received_at, outcome, jobs, error) {
-  return hub('messages', { version: VERSAO, alert_id, message_id, received_at, outcome, jobs, error })
+  try {
+    return hub('messages', { version: VERSAO, alert_id, message_id, received_at, outcome, jobs, error })
+  } catch (e) {
+    if (outcome === 'nao_leu' || ![400, 413, 422].includes(e.codigo)) throw e
+    return entrega(alert_id, message_id, received_at, 'nao_leu', [], 'o hub recusou o resultado da leitura')
+  }
 }
 
 function hub(caminho, corpo) {
@@ -58,7 +84,7 @@ function hub(caminho, corpo) {
   })
   const codigo = r.getResponseCode()
   if (codigo === 401) throw new Error('O hub não aceitou a chave. Crie outra em Alertas por e-mail')
-  if (codigo !== 200) throw new Error('O hub respondeu ' + codigo + ' em ' + caminho)
+  if (codigo !== 200) throw Object.assign(new Error('O hub respondeu ' + codigo + ' em ' + caminho), { codigo })
   return JSON.parse(r.getContentText())
 }
 
