@@ -108,6 +108,10 @@ func run() error {
 	if cfg.Collector {
 		col = collector.NewRunner(collector.NewClient().Fetch)
 	}
+	tester, err := emailalerts.NewTester()
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
@@ -116,7 +120,7 @@ func run() error {
 			PublicURL:    publicURL,
 			LoginLimiter: ratelimit.New(30, 0, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
-			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), col, aud),
+			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), col, aud, tester),
 			API:          api.New(st, files, col, script),
 			Ingest:       emailalerts.NewIngest(st),
 			Static:       static,
