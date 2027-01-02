@@ -287,6 +287,7 @@ updated: 2027-01-02
 - [[alertas-montar-o-codigo]] — Montar um código só, com versão · vertical: integracoes · status: completed · issue: #281
 - [[alertas-receber-vagas]] — Receber as vagas dos e-mails · vertical: integracoes · status: completed · issue: #282
 - [[alertas-rotas-da-tela]] — Rotas da tela dos alertas · vertical: integracoes · status: completed · issue: #283
+- [[alertas-lista-da-tela]] — Lista dos alertas por e-mail, ajuda e item em Mais · vertical: integracoes · status: completed · issue: #285
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

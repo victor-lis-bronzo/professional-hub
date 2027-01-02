@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O usuário vê se cada alerta está funcionando, confere o que o Claude leu antes de valer, e escolhe o que acontece com o e-mail depois de lido.
 
-> Ainda não construída. Peças A3.1 (item em Mais, lista, ajuda e primeiro uso) e A3.2 (o alerta aberto) do [[plano-dos-alertas-por-email]].
+> Em construção. A peça A3.1 do [[plano-dos-alertas-por-email]] (item em Mais, lista, ajuda e primeiro uso) está feita em [[alertas-lista-da-tela]]; falta a A3.2 (o alerta aberto).
 
 ## Telas
 | Tela | Onde | O que mostra | Marcação |

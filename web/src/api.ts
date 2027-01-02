@@ -279,3 +279,14 @@ export type CutCheck = {
   id: string; total: number; answered: number; result?: { right: number; wrong: number; change_cuts: boolean }
   job: (CollectedJob & { cut_kind: CutKind }) | null
 }
+
+// Alertas por e-mail (wiki/concepts/alertas-por-email.md, "Rotas da tela").
+export type AlertState = 'conferir' | 'pausado' | 'aguardando' | 'nao_le' | 'parado' | 'sem_email' | 'sem_vagas' | 'funcionando'
+export type EmailAlert = {
+  id: string; name: string; senders: string[]; state: AlertState; since: string; paused_at: string; archive: boolean
+  created_at: string; approved_at: string; approved_version: number; last_message_at: string; last_jobs_at: string
+  last_read: number; read_7d: number; new_7d: number; failed: number
+}
+export type AlertCode = { latest: number; installed: number; installed_at: string; last_run_at: string; adds: string[]; stopped: boolean }
+export type AlertKey = { status: 'none' | 'ok' | 'expiring' | 'expired' | 'revoked'; expires_at: string; days_left: number; next: { created_at: string; expires_at: string } | null }
+export type EmailAlertList = { alerts: EmailAlert[]; code: AlertCode; key: AlertKey }
