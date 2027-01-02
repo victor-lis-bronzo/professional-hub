@@ -6,7 +6,8 @@ import { withPage } from './pagina.mjs'
 process.env.TZ = 'America/Sao_Paulo' // o Chrome herda: as horas da tela são as do hub
 // o relógio da página: 02/01, 9h30 de São Paulo
 const NOW = '2027-01-02T12:30:00Z'
-const SECRET = 'hub_exemplo_Zk3vT9qLw2RxB7mNc5'
+// inventada, do tamanho das do hub: "hub_" e 43 caracteres
+const SECRET = 'hub_exemplo_' + 'Zk3vT9qLw2'.repeat(4).slice(0, 35)
 // aspas, acentos e a linha em branco do fim: o que se copia é o texto byte a byte
 const source = (v) => `// versão ${v}\nfunction instalar() {\n  var s = "ação \\"x\\" e 'y'";\n}\n`
 const manifest = '{\n  "timeZone": "America/Sao_Paulo",\n  "oauthScopes": ["https://www.googleapis.com/auth/gmail.modify"]\n}\n'
@@ -201,6 +202,15 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await seen('O código voltou a rodar')
     await has(at('tela-alertas-instalar/T8: voltou a rodar, com o título de antes'), 'Última execução hoje, 10h. Não falta fazer nada.', 'O código não roda desde as 9h', 'Última execução hoje, 9h')
     await lacks(at('tela-alertas-instalar/T8: o aviso de problema sai'), 'Nenhum alerta está sendo lido', 'O que fazer')
+    // a chave vence ou é revogada com a tela aberta: `stopped` fica falso sem nenhuma execução
+    reset((s) => { s.code.stopped = true })
+    await show('parou', 'O que fazer')
+    Object.assign(state.code, { stopped: false })
+    Object.assign(state.key, { status: 'revoked', days_left: 0 })
+    await back()
+    await until(`document.querySelector('.queue').innerText.includes('A chave foi revogada')`)
+    await has(at('tela-alertas-instalar/T8: sem execução nova, não diz que voltou'), 'O que fazer', 'Nenhum alerta está sendo lido')
+    await lacks(at('tela-alertas-instalar/T8: nem que não falta nada'), 'voltou a rodar', 'Não falta fazer nada')
     for (const [when, title] of [['2027-01-02T04:10:00Z', 'desde a 1h'], ['2027-01-01T12:00:00Z', 'desde ontem'], ['2026-12-30T12:00:00Z', 'desde 30/12']]) {
       reset((s) => Object.assign(s.code, { stopped: true, last_run_at: when }))
       await show('parou', 'O que fazer')
@@ -269,9 +279,11 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await show('instalar', 'Não foi possível carregar o código.')
     check(await run(`${button('Copiar o código')}.disabled && document.querySelectorAll('.read .cutrows li').length === 3`), at('tela-alertas-instalar/T12: os passos aparecem, com o copiar desligado'))
     codeFails = false
+    await run(`${button('Tentar de novo')}.focus()`)
     await press('Tentar de novo')
     await until(`!${button('Copiar o código')}.disabled`)
     check(!(await text()).includes('Não foi possível'), at('tela-alertas-instalar/T12: depois de tentar, dá para copiar'))
+    check(await run(`document.activeElement !== document.body`), at('tela-alertas-instalar/T12: o foco não se perde'))
     reset((s) => { s.code.installed = 0; s.code.last_run_at = '' })
     codeFails = true
     await show('instalar', 'Não foi possível carregar o código.')
@@ -336,8 +348,9 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
       const measure = async (when) => {
         const out = await run(`new Promise((ok) => requestAnimationFrame(() => { const small = [...document.querySelectorAll('.read button, .read a, .read summary')].filter((e) => e.checkVisibility()).map((e) => [e.innerText.trim() || e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([t, r]) => t + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))
           const out = [...document.querySelectorAll('.read *')].filter((e) => e.checkVisibility() && !e.closest('textarea') && e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.tagName + '.' + e.className)
-          ok({ small, out, wide: document.documentElement.scrollWidth > innerWidth, dark: document.querySelectorAll('.read .btn.dark').length }) }))`)
-        if (out.small.length || out.out.length || out.wide || out.dark > 1) wrong.push(`${width} ${view}#${i} ${when}: ${JSON.stringify(out)}`)
+          const spill = [...document.querySelectorAll('.read code')].some((e) => e.scrollWidth > e.clientWidth)
+          ok({ small, out, spill, wide: document.documentElement.scrollWidth > innerWidth, dark: document.querySelectorAll('.read .btn.dark').length }) }))`)
+        if (out.small.length || out.out.length || out.spill || out.wide || out.dark > 1) wrong.push(`${width} ${view}#${i} ${when}: ${JSON.stringify(out)}`)
       }
       await measure('aberta')
       await run(`document.querySelectorAll('.read details').forEach((d) => { d.open = true })`)

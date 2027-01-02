@@ -43,7 +43,7 @@ Tudo vem de `GET /api/email-alerts` ([[alertas-por-email#Rotas da tela]]).
 | `#/alertas/instalar` | `code.installed` menor que `code.latest` | Instalar a versão nova |
 | `#/alertas/instalar` | os dois iguais | Código em dia |
 | `#/alertas/parou` | `code.stopped` verdadeiro | O código parou |
-| `#/alertas/parou` | `code.stopped` falso | Código em dia |
+| `#/alertas/parou` | `code.stopped` falso | A mesma de `#/alertas/instalar`: com a versão em dia, Código em dia |
 | `#/alertas/chave` | `key.status` é `ok` ou `expiring` | Trocar a chave |
 | `#/alertas/chave` | `key.status` é `expired` ou `revoked` | A chave não vale mais |
 | `#/alertas/chave` | `key.status` é `none` | Leva a `#/alertas/instalar` |
@@ -159,7 +159,7 @@ Enquanto a tela está aberta e a aba visível, ela pergunta ao hub a cada 30 seg
 | Tela | Funcionou quando | Aviso, no lugar de "O que fazer" |
 |---|---|---|
 | Primeira instalação e versão nova | `code.installed` chega a `code.latest` | `A versão 4 está funcionando`, `Última execução hoje, 10h. Não falta fazer nada.` |
-| O código parou | `code.stopped` vira falso | `O código voltou a rodar`, `Última execução hoje, 10h. Não falta fazer nada.` |
+| O código parou | `code.stopped` vira falso e chega uma execução nova | `O código voltou a rodar`, `Última execução hoje, 10h. Não falta fazer nada.` |
 | Troca da chave | havia `key.next`, e agora é `null`, com `key.status` `ok` | `O hub recebeu a chave nova`, `Ela vale até 02/04. Não falta fazer nada.` |
 
 Com o aviso vem `Ver os alertas`, que leva a `#/alertas`. O título fica o mesmo até o usuário sair. O leitor de tela lê o aviso, e o foco não sai do lugar.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { approvedNames, moment, sinceHour, when } from './alertText'
 import { call, type AlertsCode, type AlertsKey, type EmailAlertList } from './api'
-import { DetailBar, Icon, capital, dayMonth, list } from './ui'
+import { DetailBar, Icon, capital, dayMonth, holdFocus, list } from './ui'
 
 // As telas do código (tela-alertas-instalar): instalar, ligar de novo e trocar a chave. O hub só
 // mostra o que mandou; quem diz que funcionou é a próxima execução.
@@ -81,7 +81,7 @@ export default function EmailAlertsInstall({ view, data, reload, onBack, say }: 
   const [waited, setWaited] = useState(false) // houve uma chave esperando enquanto a tela estava aberta
   if (waiting && !waited) setWaited(true)
   const done = opened === 'primeira' || opened === 'versao' ? data.code.installed >= data.code.latest
-    : opened === 'parou' ? !data.code.stopped
+    : opened === 'parou' ? !data.code.stopped && data.code.last_run_at !== first.code.last_run_at // `stopped` também cai com a chave vencida
       : (opened === 'chave' || opened === 'sem_chave') && waited && !waiting && data.key.status === 'ok'
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function EmailAlertsInstall({ view, data, reload, onBack, say }: 
       <textarea className="code" readOnly rows={4} value={fallback.text} onFocus={(e) => e.currentTarget.select()} /></label>
   )
   const codeError = codeFailed && !ready && (
-    <div role="alert" className="alert err">Não foi possível carregar o código.<div><button className="btn" onClick={loadCode}>Tentar de novo</button></div></div>
+    <div role="alert" className="alert err">Não foi possível carregar o código.<div><button className="btn" onClick={(e) => { holdFocus(e.currentTarget); loadCode() }}>Tentar de novo</button></div></div>
   )
   const copyButton = (at: string, dark: boolean) =>
     <button className={dark ? 'btn dark' : 'btn'} disabled={!ready} onClick={() => copyCode(at)}><Icon name="copy" />Copiar o código</button>
