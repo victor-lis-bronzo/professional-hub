@@ -6,7 +6,7 @@ updated: 2027-01-02
 
 # Índice
 
-> Última atualização: 2027-01-02 · 263 páginas · 11 fontes
+> Última atualização: 2027-01-02 · 264 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -155,7 +155,7 @@ updated: 2027-01-02
 - [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: active
 - [[tela-sites]] — O usuário liga ou desliga os sites que o hub lê além das empresas · status: draft
 - [[tela-ajuste-avancado]] — Quando o teste não acha as vagas, dá para dizer onde cada informação está · status: draft
-- [[tela-alertas]] — Alertas por e-mail: lista, alerta e conferência · status: draft
+- [[tela-alertas]] — Alertas por e-mail: lista, alerta e conferência · status: active
 - [[tela-alertas-instalar]] — Colar o código, trocar a chave e voltar a rodar · status: draft
 - [[tela-alertas-avisos]] — Alertas por e-mail nas outras telas · status: draft
 
@@ -289,6 +289,7 @@ updated: 2027-01-02
 - [[alertas-rotas-da-tela]] — Rotas da tela dos alertas · vertical: integracoes · status: completed · issue: #283
 - [[alertas-ferramentas-do-claude]] — Ferramentas do Claude para os alertas · vertical: integracoes · status: completed · issue: #284
 - [[alertas-lista-da-tela]] — Lista dos alertas por e-mail, ajuda e item em Mais · vertical: integracoes · status: completed · issue: #285
+- [[alertas-alerta-aberto]] — O alerta aberto: conferir, última leitura e o que acontece com o e-mail · vertical: integracoes · status: completed · issue: #286
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

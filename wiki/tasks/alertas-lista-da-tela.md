@@ -26,7 +26,7 @@ Peça A3.1 de [[plano-dos-alertas-por-email]]: "Alertas por e-mail" em Mais e a 
 - [x] Nada passa da largura em 390 e 360 px, e os alvos têm 44 px.
 
 ## Testes já feitos
-[[tela-alertas]] continua em `draft` até a A3.2. Estes testes passam para "Rastreabilidade de testes" quando ela for ativada.
+A tabela de rastreabilidade de [[tela-alertas]] está em [[alertas-alerta-aberto]].
 
 | Teste | Arquivo |
 |---|---|

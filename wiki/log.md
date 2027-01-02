@@ -666,3 +666,9 @@ type: log
 
 ## [2027-01-02] implement | alertas-lista-da-tela
 - Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]
+
+## [2027-01-02] implement | alertas-alerta-aberto
+- Feita [[alertas-alerta-aberto]] (#286): o alerta aberto, com a conferência, a última leitura, o arquivamento e o menu. [[tela-alertas]] passa para `active`. Atualizados: [[tela-alertas]] [[alertas-lista-da-tela]] [[index]]
+
+## [2027-01-02] fix | alertas-alerta-aberto
+- Na revisão do #286: "Vagas achadas" diz de que e-mail são as vagas quando mais de um trouxe vaga, e o alerta aberto é lido de novo quando a aba volta. Atualizados: [[tela-alertas]]

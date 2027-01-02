@@ -1,7 +1,7 @@
 ---
 title: "Mais: alertas por e-mail"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2027-01-02-alertas-por-email-no-apps-script]]", "[[alertas-por-email]]", "[[plano-dos-alertas-por-email]]", "[[tela-alertas-instalar]]", "[[tela-alertas-avisos]]", "[[tela-mais]]", "[[tela-estados]]", "[[br-059-alerta-so-vale-depois-de-conferido]]", "[[br-060-email-so-sai-da-entrada-depois-de-recebido]]", "[[br-061-email-sem-vaga-nao-e-mexido]]"]
@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O usuário vê se cada alerta está funcionando, confere o que o Claude leu antes de valer, e escolhe o que acontece com o e-mail depois de lido.
 
-> Em construção. A peça A3.1 do [[plano-dos-alertas-por-email]] (item em Mais, lista, ajuda e primeiro uso) está feita em [[alertas-lista-da-tela]]; falta a A3.2 (o alerta aberto).
+> Feita em duas peças do [[plano-dos-alertas-por-email]]: item em Mais, lista, ajuda e primeiro uso em [[alertas-lista-da-tela]]; o alerta aberto em [[alertas-alerta-aberto]].
 
 ## Telas
 | Tela | Onde | O que mostra | Marcação |
@@ -89,7 +89,7 @@ Endereço `#/alertas`; um alerta aberto, `#/alertas/ID`. Topo: `Mais`, `Como fun
 **No fim,** `Para criar outro alerta, peça ao Claude`, `“Cria um alerta para as vagas do Indeed”`, `Ele lê alguns e-mails, prepara a leitura e põe aqui para você conferir.` e `Copiar`. Depois de copiar: `Copiado. Cole no Claude`.
 
 - **Nenhum alerta abre sozinho,** nem no computador: a coluna da direita diz `Escolha um alerta da lista.`
-- O alerta nasce na conversa com o Claude, fora daqui. Quando o usuário volta para esta aba, a lista é lida de novo.
+- O alerta nasce na conversa com o Claude, fora daqui. Quando o usuário volta para esta aba, a lista e o alerta aberto são lidos de novo.
 
 ### Sem nenhum alerta
 - Na lista: `Nenhum alerta ainda.`, `Peça ao Claude`, `“Cria um alerta para as vagas do LinkedIn”`, a mesma explicação e `Copiar`.
@@ -124,7 +124,7 @@ Em cima do título, `Criado pelo Claude em 20/12` (ou `hoje, 9h05`). Título, `V
 **Os fatos:**
 | Situação | Fatos |
 |---|---|
-| `conferir` e `aguardando` | `E-mails conferidos`: `4`, `De 03/12 a 29/12`. `Vagas achadas`: `3`, `Em 1 e-mail. Os outros não trazem vaga` |
+| `conferir` e `aguardando` | `E-mails conferidos`: `4`, `De 03/12 a 29/12`. `Vagas achadas`: `3`, `Em 1 e-mail. Os outros não trazem vaga`. A amostra guarda as vagas de um e-mail só: com vagas em mais de um, `No e-mail de 29/12` |
 | `nao_le` | `Última leitura boa`: `27/12, 7h35`, `5 vagas`. `Último e-mail`: `Hoje, 7h40`, `Nenhuma vaga lida` |
 | as outras | `Últimos 7 dias`: `41 vagas lidas`, `14 foram para Novas`. `Último e-mail`: `Hoje, 8h12`, `6 vagas. Já saiu da caixa de entrada` |
 | todas | `Quem envia`: um endereço por linha |
