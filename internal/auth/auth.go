@@ -27,6 +27,11 @@ const (
 	ScopeAll         = "*"
 )
 
+// ScopeAlerts é o da chave que o código do Google usa para entregar as vagas dos alertas por e-mail.
+// Fica fora de AllScopes de propósito: não é padrão, não se escolhe ao criar uma chave do Claude e
+// não vale no MCP.
+const ScopeAlerts = "alertas:entregar"
+
 // AllScopes lista os escopos que um token de API pode ter.
 var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite, ScopePerfilRead, ScopePerfilWrite, ScopeCritWrite}
 

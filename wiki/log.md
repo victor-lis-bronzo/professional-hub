@@ -627,3 +627,6 @@ type: log
 
 ## [2027-01-02] task | alertas-dados-e-situacao
 - Entregue [[alertas-dados-e-situacao]] (#277): tabelas dos alertas por e-mail, gravação e situação, sem rota nem tela. Segue o contrato [[alertas-por-email]]: "desde quando" vazio em parado.
+
+## [2027-01-02] task | alertas-chave
+- Entregue [[alertas-chave]] (#280): chave própria dos alertas por e-mail, porta `/ingest/email/` e troca sem cortar a chave em uso. Segue o contrato [[alertas-por-email]], com duas diferenças na situação da chave anotadas na página.
