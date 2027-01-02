@@ -159,6 +159,7 @@ export type WorkMode = 'remoto' | 'hibrido' | 'presencial'
 export type Summary = { facts: Facts; asks: string[]; offers: string[]; missing: string[]; split: boolean; shortened: boolean }
 export type CollectedJob = FoundJob & {
   facts?: Facts; work_mode?: WorkMode; platform?: SourcePlatform
+  alert_name?: string // veio de um alerta por e-mail
   interest?: boolean; in_doubt?: boolean; summary?: Summary; order?: { position: number; reason: string }
 }
 
@@ -233,6 +234,7 @@ const scopeNames: Record<string, string> = {
   'candidaturas:ler': 'Ler candidaturas e currículos', 'candidaturas:escrever': 'Registrar e editar candidaturas',
   'perfil:ler': 'Ler e exportar o perfil inteiro', 'perfil:escrever': 'Importar e editar o perfil',
   'criterios:escrever': 'Mudar critérios de busca, a seu pedido (opcional)',
+  'alertas:entregar': 'Entregar vagas dos alertas',
 }
 export const scopeName = (s: string) => scopeNames[s] ?? s
 

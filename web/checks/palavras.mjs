@@ -64,7 +64,7 @@ const alerts = ['funcionando', 'nao_le', 'conferir', 'aguardando', 'pausado'].ma
   sample: { emails: 4, from: '2026-12-03', to: '2026-12-29', without_jobs: 3, chosen: { date: '2026-12-29', subject: 'Oportunidades' }, jobs: alertJobs }, last_message: alertRead, last_good: null,
 }))
 const summary = { facts, asks: ['Go'], offers: ['Plano de saúde'], missing: ['salario'], split: true, shortened: true }
-const collected = [found('f1', 'nova', { summary }), found('f2', 'filtrada', { reason: 'O título pede nível "Sênior"' }), found('f3', 'dispensada'), found('f4', 'virou_vaga', { job_id: 'j1' }),
+const collected = [found('f1', 'nova', { summary, alert_name: 'LinkedIn' }), found('f2', 'filtrada', { reason: 'O título pede nível "Sênior"' }), found('f3', 'dispensada'), found('f4', 'virou_vaga', { job_id: 'j1' }),
   found('f5', 'acha_que_nao_serve', { reason: 'Pede muitos anos.' }), found('f6', 'nova', { interest: true })]
 const crit = (key, status, more = {}) => ({ key, status, detail: 'Texto inventado.', ...more })
 const gap = { term: 'Kubernetes', detail: 'Texto inventado.' }

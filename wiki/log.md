@@ -666,3 +666,6 @@ type: log
 
 ## [2027-01-02] implement | alertas-lista-da-tela
 - Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]
+
+## [2027-01-02] implement | alertas-novas-e-acesso
+- Feita [[alertas-novas-e-acesso]] (#288): o aviso dos alertas em Novas, o alerta de cada vaga de e-mail e o nome da permissão em Acesso. Atualizados: [[tela-alertas-avisos]] [[tela-novas]] [[index]]
