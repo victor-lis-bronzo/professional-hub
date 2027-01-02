@@ -226,33 +226,59 @@ function lerAlertas() {
     const notas = PropertiesService.getScriptProperties()
     const { alerts } = hub('run', { version: VERSAO })
     const travou = JSON.parse(notas.getProperty('LENDO') || 'null') // e-mail que derrubou a execução anterior
-    notas.deleteProperty('LENDO')
-    if (travou) entrega(travou.alerta, travou.id, travou.em, 'nao_leu', [], 'a leitura demorou demais')
-    let feitos = 0
-    for (const opcao of alerts) {
-      const alerta = ALERTAS.find((a) => a.id === opcao.id)
-      if (!alerta) continue
-      for (const ids of grupos(procura(alerta, opcao.since), 200)) {
-        const { read, archive } = hub('check', { version: VERSAO, alert_id: alerta.id, message_ids: ids })
-        arquiva(archive)
-        for (const id of read) {
-          if (feitos >= POR_VEZ || Date.now() - comeco > TEMPO) return // o resto fica para a próxima hora
-          feitos++
-          const email = abre(id)
-          notas.setProperty('LENDO', JSON.stringify({ alerta: alerta.id, id, em: email.data }))
-          const { outcome, jobs, error } = le(alerta, email)
-          notas.deleteProperty('LENDO')
-          if (entrega(alerta.id, id, email.data, outcome, jobs, error).archive) arquiva([id])
-        }
+    // com outra versão colada, o leitor pode ter sido corrigido: o e-mail é lido de novo
+    if (travou && travou.versao === VERSAO) {
+      try {
+        entrega(travou.alerta, travou.id, travou.em, 'nao_leu', [], 'a leitura demorou demais')
+      } catch (e) {
+        if (e.codigo !== 409) throw e
       }
     }
+    notas.deleteProperty('LENDO')
+    let feitos = 0
+    let falha // e-mail que o Gmail não abriu ou não arquivou: os outros seguem, e o erro aparece no fim
+    fila: for (const opcao of alerts) {
+      const alerta = ALERTAS.find((a) => a.id === opcao.id)
+      if (!alerta) continue
+      try {
+        for (const ids of grupos(procura(alerta, opcao.since), 200)) {
+          const { read, archive } = hub('check', { version: VERSAO, alert_id: alerta.id, message_ids: ids })
+          falha = arquiva(archive) || falha
+          for (const id of read) {
+            if (feitos >= POR_VEZ || Date.now() - comeco > TEMPO) break fila // o resto fica para a próxima hora
+            feitos++
+            let email
+            try {
+              email = abre(id)
+            } catch (e) {
+              falha = falha || new Error('Não consegui abrir um e-mail: ' + e.message)
+              continue
+            }
+            notas.setProperty('LENDO', JSON.stringify({ alerta: alerta.id, id, em: email.data, versao: VERSAO }))
+            const { outcome, jobs, error } = le(alerta, email)
+            notas.deleteProperty('LENDO')
+            if (entrega(alerta.id, id, email.data, outcome, jobs, error).archive) falha = arquiva([id]) || falha
+          }
+        }
+      } catch (e) {
+        if (e.codigo !== 409) throw e // alerta pausado ou apagado agora: só ele para
+      }
+    }
+    if (falha) throw falha
   } finally {
     trava.releaseLock()
   }
 }
 
+// Resultado que o hub recusa (grande demais, campo estranho) vira "não li": senão o mesmo e-mail
+// voltaria a cada hora, na frente de todos os outros.
 function entrega(alert_id, message_id, received_at, outcome, jobs, error) {
-  return hub('messages', { version: VERSAO, alert_id, message_id, received_at, outcome, jobs, error })
+  try {
+    return hub('messages', { version: VERSAO, alert_id, message_id, received_at, outcome, jobs, error })
+  } catch (e) {
+    if (outcome === 'nao_leu' || ![400, 413, 422].includes(e.codigo)) throw e
+    return entrega(alert_id, message_id, received_at, 'nao_leu', [], 'o hub recusou o resultado da leitura')
+  }
 }
 
 function hub(caminho, corpo) {
@@ -264,7 +290,7 @@ function hub(caminho, corpo) {
   })
   const codigo = r.getResponseCode()
   if (codigo === 401) throw new Error('O hub não aceitou a chave. Crie outra em Alertas por e-mail')
-  if (codigo !== 200) throw new Error('O hub respondeu ' + codigo + ' em ' + caminho)
+  if (codigo !== 200) throw Object.assign(new Error('O hub respondeu ' + codigo + ' em ' + caminho), { codigo })
   return JSON.parse(r.getContentText())
 }
 
@@ -302,11 +328,26 @@ function letras(data) {
   return Utilities.newBlob(bytes).getDataAsString('UTF-8')
 }
 
+// Só avisa o hub do que arquivou mesmo. O erro do Gmail é devolvido, não lançado.
 function arquiva(ids) {
   if (!ids.length) return
-  const etiqueta = idDaEtiqueta()
-  for (const id of ids) Gmail.Users.Messages.modify({ addLabelIds: [etiqueta], removeLabelIds: ['INBOX', 'UNREAD'] }, 'me', id)
-  hub('archived', { message_ids: ids })
+  const arquivados = []
+  let falha
+  try {
+    const etiqueta = idDaEtiqueta()
+    for (const id of ids) {
+      try {
+        Gmail.Users.Messages.modify({ addLabelIds: [etiqueta], removeLabelIds: ['INBOX', 'UNREAD'] }, 'me', id)
+        arquivados.push(id)
+      } catch (e) {
+        falha = e
+      }
+    }
+  } catch (e) {
+    falha = e
+  }
+  if (arquivados.length) hub('archived', { message_ids: arquivados })
+  return falha && new Error('Não consegui arquivar um e-mail: ' + falha.message)
 }
 
 function idDaEtiqueta() {
@@ -319,9 +360,10 @@ const grupos = (lista, n) => Array.from({ length: Math.ceil(lista.length / n) },
 
 Detalhes que não são acaso:
 - **Nada é arquivado antes de o hub responder.** Se `messages` falha, a execução para, e o e-mail fica como estava.
-- **`LENDO`** guarda o e-mail que está sendo lido. Se o Google derrubar a execução no meio, a próxima entrega esse e-mail como `nao_leu` e segue. Sem isto, um leitor travado pararia todos os alertas para sempre.
+- **`LENDO`** guarda o e-mail que está sendo lido. Se o Google derrubar a execução no meio, a próxima entrega esse e-mail como `nao_leu` e segue. A marca só sai depois da resposta do hub, e é ignorada se outra versão do código foi colada: o leitor novo tem a chance de ler. Sem isto, um leitor travado pararia todos os alertas para sempre.
 - **Arquiva a mensagem, não a conversa.** Se outro e-mail da mesma conversa ainda está na caixa de entrada, a conversa continua aparecendo.
 - **Erro com a chave ou com o hub interrompe a execução** e aparece em Execuções, no Apps Script. O Google também manda um e-mail de resumo de falhas.
+- **Um e-mail ou um alerta com problema não segura a fila.** Resultado recusado (400, 413, 422) é entregue de novo como `nao_leu`, sem vagas. Alerta pausado ou apagado no meio (409) para só ele. E-mail que o Gmail não abre ou não arquiva é pulado, e o erro aparece no fim da execução. O hub só fica sabendo do que foi arquivado mesmo, e pede o resto de novo.
 - **`instalar` pode rodar de novo** sem criar execução repetida.
 
 ## Testes esperados

@@ -206,7 +206,7 @@ func TestBarreirasNoV8(t *testing.T) {
 	if err != nil {
 		t.Skip("sem node")
 	}
-	script := common + `
+	script := fixedPart + `
 protege()
 const roda = (ler) => le({ ler }, {})
 const falhas = []

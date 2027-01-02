@@ -633,3 +633,12 @@ type: log
 
 ## [2027-01-02] fix | alertas-leitor-checagem-e-teste (revisão de segurança)
 - Fechado: o goja engolia o nome depois de uma expressão regular com comentário, e o leitor alcançava o Gmail. Fechadas também a escrita no que é de todos, a leitura do texto do leitor anterior por `RegExp.input` e três falhas de limite no teste. Wiki delta: [[codigo-do-apps-script]] [[alertas-leitor-checagem-e-teste]] [[index]]
+
+## [2027-01-02] implement | alertas-parte-fixa
+- Feita [[alertas-parte-fixa]] (#279): a parte fixa do código do Apps Script, testada em Node com um Gmail de mentira. [[codigo-do-apps-script]] e BR-060 a BR-062 continuam em `draft`. Atualizado: [[index]].
+
+## [2027-01-02] fix | Parte fixa: um e-mail ou alerta com problema não para os outros
+- Revisão do PR #292 (#279): resultado recusado pelo hub, e-mail que o Gmail não abre, alerta pausado no meio e falha do Gmail ao arquivar paravam a execução; a marca do e-mail que derrubou saía antes da resposta do hub. Atualizados: [[codigo-do-apps-script]].
+
+## [2027-01-02] fix | Um só `protege()`, em common.js
+- Ao juntar a parte fixa (#279) com a revisão de segurança (#278), o `protege()` antigo de `fixed.js` substituía o novo no código montado. Ficou só o de `common.js`, que o teste em V8 agora confere com a parte fixa inteira. Atualizados: [[codigo-do-apps-script]] [[index]]
