@@ -936,13 +936,45 @@ func TestBuscaAPedido(t *testing.T) {
 		h.b = &board{jobs: h.b.jobs, fail: h.b.fail, cut: h.b.cut}
 		h.run = NewRunner(h.b.fetch)
 		all := h.searches()
-		if len(all) != 1 || !all[0].Stopped || all[0].Running || all[0].Problem != nil || all[0].Read != 1 || all[0].Pages != 1 {
+		if len(all) != 1 || !all[0].Stopped || all[0].Running || all[0].Problem != nil || all[0].Read != 1 || all[0].Pages != 1 || all[0].PagesRead != 1 {
 			t.Fatalf("depois de reiniciar: %+v", all)
 		}
 		if s := h.ask(sp(30, 15, 16)); s.State != StartStarted {
 			t.Errorf("novo pedido: %+v", s)
 		}
 		h.run.Wait()
+	})
+
+	t.Run("busca-a-pedido/T5: parada no meio, a página que só falhou não conta como lida", func(t *testing.T) {
+		h := newHub(t)
+		h.source("Aurora", "https://jobs.lever.co/aurora")
+		h.source("Brisa", "https://jobs.lever.co/brisa")
+		h.source("Cedro", "https://jobs.lever.co/cedro")
+		h.b.fail["aurora"] = ErrTooLarge
+		h.b.jobs["brisa"] = []Posting{post(1, "Dev")}
+		gate := make(chan struct{})
+		reading := make(chan struct{})
+		h.b.hook = func(context.Context, Source) {
+			if len(h.b.asked) == 3 {
+				close(reading)
+				<-gate
+			}
+		}
+		h.ask(sp(30, 15, 0))
+		<-reading
+		old := h.run
+		t.Cleanup(func() { close(gate); old.Wait() })
+		if err := h.st.StopOpenSearches(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		h.run = NewRunner(h.b.fetch)
+		all := h.searches()
+		if len(all) != 1 || !all[0].Stopped || all[0].Pages != 2 || all[0].PagesRead != 1 {
+			t.Fatalf("depois de reiniciar: %+v", all)
+		}
+		if one, err := h.GetSearch(t.Context(), all[0].ID); err != nil || one.PagesRead != 1 {
+			t.Errorf("aberta: %+v %v", one, err)
+		}
 	})
 
 	t.Run("busca-a-pedido/T5: desligar no meio para a leitura, grava o que leu e não aceita outra", func(t *testing.T) {
@@ -1056,6 +1088,19 @@ func TestHorarioDaBusca(t *testing.T) {
 		return h, a
 	}
 	read, none := "[aurora]", "[]"
+
+	t.Run("BR-058/E3: a busca devida é a de um horário que já valia, não a de uma hora escolhida depois de passar", func(t *testing.T) {
+		h, _ := newAurora(t)
+		if got := h.times(sp(30, 7, 30), "06:00", "07:00"); got.DueAt != "2026-12-30T06:00:00-03:00" {
+			t.Errorf("%+v", got)
+		}
+		if got := h.times(sp(31, 7, 30), "06:00", "07:00"); got.DueAt != "2026-12-31T07:00:00-03:00" {
+			t.Errorf("no dia seguinte: %+v", got)
+		}
+		if got := h.times(sp(31, 19, 0), "18:00"); got.DueAt != "" {
+			t.Errorf("só uma hora nova, já passada: %+v", got)
+		}
+	})
 
 	t.Run("BR-058/E1: escolhida a meia-noite, a próxima é à meia-noite, e não às 6h", func(t *testing.T) {
 		h, _ := newAurora(t)
@@ -1202,6 +1247,32 @@ func TestHorarioDaBusca(t *testing.T) {
 		}
 		if len(h.searches()) != before {
 			t.Errorf("abriu outra busca: %+v", h.searches())
+		}
+	})
+
+	t.Run("BR-058/E3: a nova tentativa anunciada é a da busca devida, não a de uma hora escolhida depois de passar", func(t *testing.T) {
+		h, a := newAurora(t)
+		h.b.fail["aurora"] = ErrTooLarge
+		h.at(sp(30, 6, 0))
+		h.now = sp(30, 7, 30)
+		if _, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.times(sp(30, 7, 45), "06:00", "07:00"); got.NextRetryAt != "" {
+			t.Errorf("%+v", got)
+		}
+	})
+
+	t.Run("sem horário devido, o que for lido não entra em busca de mais de 25 horas atrás", func(t *testing.T) {
+		h, a := newAurora(t)
+		h.at(sp(29, 6, 0))
+		before := len(h.searches())
+		h.times(sp(30, 8, 0), "18:00")
+		if _, err := h.run.Check(t.Context(), h.Repo, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(h.searches()); n != before+1 {
+			t.Errorf("buscas: %d, quer %d", n, before+1)
 		}
 	})
 }

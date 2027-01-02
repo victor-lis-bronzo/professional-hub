@@ -149,6 +149,7 @@ function api(req, url, send) {
     const barred = (id, state) => found(id, state, { compat_score: 9, fit: { group: 'abaixo', points } })
     return send(200, { items: [barred('r1', 'reavaliar_empresa'), barred('r2', 'reavaliar_empresa')], discarded: [barred('r3', 'dispensada')] })
   }
+  if (path === '/search-times') return send(200, { times: ['06:00'], next_at: now })
   if (path === '/searches') return send(200, { items: searches, next: null })
   if ((id = is(/^\/searches\/(\w+)$/))) {
     const s = searches.find((x) => x.id === id)

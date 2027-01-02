@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -141,6 +142,64 @@ func TestPedirBusca(t *testing.T) {
 	off, _ := srv(t, "alice")
 	if code, _ := do(t, off, "POST", "/api/searches", ""); code != 409 {
 		t.Errorf("coletor desligado: %d", code)
+	}
+}
+
+// A busca que termina no meio da resposta de GET não deixa um item em andamento sem `running`: a
+// tela pararia de conferir e o aviso do fim não sairia.
+func TestBuscaQueTerminaDuranteAResposta(t *testing.T) {
+	gate := make(chan struct{})
+	col := collector.NewRunner(func(context.Context, collector.Source) (collector.Reading, error) {
+		<-gate
+		return collector.Reading{Complete: true}, nil
+	})
+	ts, st := srvWith(t, "alice", col)
+	var once sync.Once
+	release := func() { once.Do(func() { close(gate) }) }
+	t.Cleanup(func() { release(); col.Wait() })
+	var skew, calls, finishAt atomic.Int64
+	st.SetClock(func() time.Time {
+		// no pedido marcado, a leitura acaba antes de o hub responder
+		if calls.Add(1) == finishAt.Load() {
+			release()
+			col.Wait()
+		}
+		return time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC).Add(time.Duration(skew.Load()))
+	})
+	r := st.ForOwner("alice")
+	j, err := r.CreateJob(t.Context(), store.JobInput{Title: "Dev", URL: "https://aurora.example.com/1", CompanyName: "Empresa Aurora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetCompanyWatch(t.Context(), j.Company.ID, true, store.ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.AddCompanySource(t.Context(), j.Company.ID, "https://boards.greenhouse.io/aurora", store.ActorUser); err != nil {
+		t.Fatal(err)
+	}
+	// uma busca já terminada, para a resposta trazer também a hora do próximo pedido
+	if code, b := do(t, ts, "POST", "/api/searches", ""); code != 202 {
+		t.Fatalf("começar: %d %v", code, b)
+	}
+	gate <- struct{}{}
+	col.Wait()
+	skew.Store(int64(time.Hour))
+	if code, b := do(t, ts, "POST", "/api/searches", ""); code != 202 {
+		t.Fatalf("segunda: %d %v", code, b)
+	}
+	// conta as leituras do relógio de um GET; no seguinte, a busca acaba na última delas
+	calls.Store(0)
+	do(t, ts, "GET", "/api/searches", "")
+	n := calls.Load()
+	calls.Store(0)
+	finishAt.Store(n)
+	_, b := do(t, ts, "GET", "/api/searches", "")
+	if calls.Load() < n {
+		t.Fatalf("a busca não acabou durante a resposta: %d de %d", calls.Load(), n)
+	}
+	first := b["items"].([]any)[0].(map[string]any)
+	if first["running"] == true && b["running"] == nil {
+		t.Errorf("item em andamento sem `running`: %v", b)
 	}
 }
 

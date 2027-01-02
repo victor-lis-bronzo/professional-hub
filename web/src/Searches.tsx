@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { call, type CutCheck, type CutJob, type CutKind, type Search, type SearchItem } from './api'
+import { call, type Asker, type CutCheck, type CutJob, type CutKind, type Search, type SearchItem, type SearchList, type SearchProgress, type WatchlistOverview } from './api'
 import { contractText } from './FactSheet'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
+import { hoursOf, lastSlot, nextRead, type SearchTimes } from './schedule'
+import { SearchNow } from './SearchNow'
 import { holdScreen } from './SourceDialog'
-import { DetailBar, Failure, Icon, LoadFailure, capital, day, dayMonth, dayStart, daysAgo, hour, nextTry, plural, toDate } from './ui'
+import { DetailBar, Failure, Icon, LoadFailure, Toast, capital, day, dayMonth, daysAgo, holdFocus, hour, plural, toDate } from './ui'
 
 // "Mais › Buscas" (tela-buscas): o que foi lido, o que ficou e por que o resto saiu.
 const SECTION = 'buscas'
@@ -49,19 +51,58 @@ const when = (s: string) => `${dayName(s)}, ${hour(s)}`
 const thisWeek = (s: SearchItem) => daysAgo(s.started_at) < 7
 const byClaude = (s: SearchItem) => s.kind !== 'hub'
 
+// Quem pediu a busca a pedido.
+const asked = (by: Asker) => by === 'agente' ? 'Você pediu ao Claude' : 'Você pediu'
+
 // O que a linha diz que há de errado. Enquanto a leitura roda, nada está errado ainda.
 function trouble(s: SearchItem) {
   if (s.running) return ''
+  if (s.stopped) return 'Parou no meio'
   if (s.problem === 'failed') return 'Não consegui ler nenhuma página'
   return s.problem === 'few' ? 'Bem menos que o normal' : ''
 }
 
-function summary(s: SearchItem) {
+const kept = (n: number) => n === 0 ? 'nenhuma ficou' : n === 1 ? '1 ficou' : `${n} ficaram`
+
+function summary(s: SearchItem, times: SearchTimes | null) {
   if (byClaude(s)) return `Você pediu: “${s.phrase}”`
-  // a leitura do dia que falhou inteira diz quando o hub tenta de novo
-  if (s.problem === 'failed' && !s.running) return s.kind === 'hub' && Date.parse(s.started_at) >= dayStart(Date.now()) ? `O hub vai tentar de novo ${nextTry(Date.parse(s.ended_at))}` : ''
-  if (!s.read) return s.running ? '' : 'Nenhuma vaga lida'
-  return `${plural(s.read, 'vaga lida', 'vagas lidas')}, ${s.kept === 0 ? 'nenhuma ficou' : s.kept === 1 ? '1 ficou' : `${s.kept} ficaram`}`
+  if (s.running && s.asked_by) return 'Lendo as páginas'
+  const counted = s.read ? `${plural(s.read, 'vaga lida', 'vagas lidas')}, ${kept(s.kept)}` : ''
+  if (s.stopped) return [`Leu ${plural(s.pages_read ?? 0, 'página', 'páginas')}`, counted].filter(Boolean).join('. ')
+  // a leitura do horário que falhou inteira diz quando o hub tenta de novo; a pedida não é refeita
+  if (s.problem === 'failed' && !s.running) {
+    const due = s.kind === 'hub' && !s.asked_by && Date.parse(s.started_at) >= lastSlot(Date.now(), hoursOf(times))
+    const again = due ? nextRead(Date.parse(s.ended_at), true, times) : ''
+    return again && `O hub vai tentar de novo ${again}`
+  }
+  return counted || (s.running ? '' : 'Nenhuma vaga lida')
+}
+
+// O aviso do fim de uma busca que a tela acompanhou.
+function ended(s: SearchItem) {
+  if (s.problem === 'failed') return 'Não consegui ler nenhuma página'
+  return `Busca pronta. ${s.kept === 0 ? 'Nenhuma vaga nova' : s.kept === 1 ? '1 vaga ficou' : `${s.kept} vagas ficaram`}`
+}
+
+// Os horários e se há página que o hub leia: o que o cartão precisa além da lista.
+function useSearchCard() {
+  const [times, setTimes] = useState<SearchTimes | null>(null)
+  const [error, setError] = useState<Error | null>(null)
+  const [noPages, setNoPages] = useState(false)
+  const round = useRef(0) // só vale o horário pedido, ou salvo, por último
+  const load = useCallback(() => {
+    const mine = ++round.current
+    call<SearchTimes>('GET', '/search-times').then((t) => {
+      if (!t.times?.length) throw new Error('sem horários')
+      if (mine === round.current) { setTimes(t); setError(null) }
+    }).catch((e: Error) => { if (mine === round.current) setError(e) })
+    // sem esta resposta o botão fica ligado, e o hub recusa o pedido se não houver página
+    call<WatchlistOverview>('GET', '/watchlist').then((w) => setNoPages(!w.companies?.some((c) => c.watched && c.sources.some((s) => s.active && s.platform !== 'pagina'))))
+      .catch(() => undefined)
+  }, [])
+  useEffect(load, [load])
+  const saved = (t: SearchTimes) => { round.current++; setTimes(t); setError(null) }
+  return { times, saved, error, noPages, setNoPages, load }
 }
 
 // As palavras que os motivos de um corte citam, para a linha dizer o que saiu.
@@ -132,7 +173,7 @@ function HubSearch({ search, lists, onCut }: { search: Search; lists: Lists; onC
   const cut = CUTS.some(([kind]) => search.cuts[kind] > 0)
   return (<>
     <header className="title">
-      <p>{when(search.started_at)}. O hub leu sozinho</p>
+      <p>{when(search.started_at)}. {search.asked_by ? asked(search.asked_by) : 'O hub leu sozinho'}</p>
       <h1 tabIndex={-1}>{heading}</h1>
       {running && read > 0 && <p>O hub ainda está lendo as páginas. Os números podem mudar.</p>}
     </header>
@@ -376,6 +417,11 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
   const [itemError, setItemError] = useState<Error | null>(null)
   const [attempt, setAttempt] = useState(0) // "Tentar de novo" carrega a busca outra vez
   const [older, setOlder] = useState(false) // "Semanas anteriores"
+  const [running, setRunning] = useState<SearchProgress | null>(null)
+  const [retryAt, setRetryAt] = useState<string | null>(null)
+  const [askError, setAskError] = useState('')
+  const [done, setDone] = useState<{ id: string; text: string } | null>(null) // o aviso do fim
+  const info = useSearchCard()
   const busy = useRef(false)
   const [listsFailed, setListsFailed] = useState<Partial<Record<CutKind, Error>>>({})
   const [mine, setMine] = useState(() => new Set<string>()) // as trazidas de volta nesta tela
@@ -409,11 +455,97 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
       .catch((e: Error) => { if (latest()) setListsFailed((f) => ({ ...f, [cut]: e })) })
   }, [])
 
+  const listRead = useRef(0) // só a leitura da lista pedida por último vale
+  const followed = useRef('') // a busca em andamento que a tela está acompanhando
+  const started = (p: SearchProgress) => { followed.current = p.id; setDone(null); setRunning(p) }
+  // A primeira parte da lista, com o andamento. As partes já abertas por "Mostrar mais" ficam.
+  const receive = (r: SearchList) => {
+    const last = r.items.at(-1)?.id
+    setItems((old) => {
+      const rest = r.next && last ? (old ?? []).filter((s) => s.id < last) : []
+      if (!rest.length) setNext(r.next)
+      return [...r.items, ...rest]
+    })
+    setListError(null)
+    setRetryAt(r.retry_at ?? null)
+    const now = r.running ?? null
+    const was = followed.current
+    if (was && was !== now?.id) {
+      const item = r.items.find((s) => s.id === was)
+      if (item && !item.running && !item.stopped) setDone({ id: was, text: ended(item) })
+      finished(was)
+    }
+    followed.current = now?.id ?? ''
+    // o botão vai sair da tela: o foco sai dele antes
+    if (now && document.activeElement?.closest('.searchnow .acts')) holdFocus(document.activeElement)
+    setRunning(now)
+  }
+  // A busca acabou: a nova tentativa pode ter mudado, e a que está aberta ganha os números do fim.
+  const finished = (id: string) => {
+    info.load()
+    if (openId.current !== id) return
+    const mine = ++searchRound.current
+    call<Search>('GET', `/searches/${id}`).then((s) => {
+      if (openId.current !== id || mine !== searchRound.current) return
+      setSearch(s)
+      for (const [cut] of CUTS.filter(([k]) => s.cuts[k] > 0)) loadCut(id, cut)
+    }).catch(() => undefined)
+  }
+  const apply = useRef(receive)
+  useLayoutEffect(() => { apply.current = receive })
   const load = useCallback(() => {
-    call<{ items: SearchItem[]; next: string | null }>('GET', '/searches')
-      .then((r) => { setItems(r.items); setNext(r.next); setListError(null) }).catch((e: Error) => setListError(e))
+    const mine = ++listRead.current
+    return call<SearchList>('GET', '/searches')
+      .then((r) => { if (mine === listRead.current) apply.current(r) })
+      .catch((e: Error) => { if (mine === listRead.current && !followed.current) setListError(e) })
   }, [])
-  useEffect(load, [load])
+  useEffect(() => { load() }, [load])
+
+  // O andamento é conferido a cada 5 segundos, só com busca em andamento e a aba à vista.
+  const live = !!running
+  useEffect(() => {
+    if (!live) return
+    let waiting = false
+    const check = () => {
+      if (waiting || document.visibilityState !== 'visible') return
+      waiting = true
+      load().finally(() => { waiting = false })
+    }
+    const every = setInterval(check, 5000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', check) }
+  }, [live, load])
+  // na hora dita, o botão volta
+  useEffect(() => {
+    if (!retryAt) return
+    const t = setTimeout(() => setRetryAt(null), Date.parse(retryAt) - Date.now())
+    return () => clearTimeout(t)
+  }, [retryAt])
+
+  const asking = useRef(false) // vale já no segundo Enter, antes de a tela redesenhar
+  async function searchNow() {
+    if (asking.current) return
+    asking.current = true
+    setAskError('')
+    // o botão sai da tela ou desliga: o foco vai para o título, e o segundo toque não vale
+    const away = () => {
+      const now = document.activeElement
+      holdScreen()
+      if (now && (now === document.body || now.closest('.searchnow'))) holdFocus(now)
+    }
+    const follow = (p: SearchProgress) => { away(); listRead.current++; started(p); return load() }
+    try {
+      const r = await call<{ id: string; pages: number }>('POST', '/searches')
+      await follow({ id: r.id, done: 0, pages: r.pages, asked_by: 'usuario' })
+    } catch (e) {
+      const { status, data } = e as Error & { status?: number; data?: { state?: string; id?: string; done: number; pages: number; retry_at: string } }
+      // o 409 também é a recusa com a leitura automática desligada, sem busca para acompanhar
+      if (status === 409 && data?.state === 'running' && data.id) await follow({ id: data.id, done: data.done, pages: data.pages, asked_by: '' })
+      else if (status === 429 && data) { away(); setRetryAt(data.retry_at) }
+      else if (status === 422) { away(); info.setNoPages(true) }
+      else setAskError('Não deu certo começar a busca. Tente de novo.')
+    } finally { asking.current = false }
+  }
 
   useEffect(() => {
     visit.current++
@@ -563,13 +695,23 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
     } catch (e) { setMoreError(e as Error) } finally { busy.current = false }
   }
 
+  // "Mostrar mais" dá lugar ao aviso: o foco vai para ele, e ele fica à vista.
+  useLayoutEffect(() => {
+    if (!moreError) return
+    const box = document.querySelector<HTMLElement>('.queue .group .alert')
+    if (!box) return
+    const now = document.activeElement
+    if (now === document.body || now?.matches('.queue h1')) { box.tabIndex = -1; box.focus({ preventScroll: true }) }
+    box.scrollIntoView({ block: 'nearest' })
+  }, [moreError])
+
   const row = (s: SearchItem) => (
     <button key={s.id} data-row={s.id} className="row" onClick={() => pick(s.id)} aria-current={focusId === s.id || undefined}>
-      <span className="tt">{when(s.started_at)}{byClaude(s) && '. Claude'}</span>
-      {s.problem !== 'failed' && !(s.running && !s.read) && <span className="count">{s.kept}</span>}
+      <span className="tt">{s.running && s.asked_by ? `Agora, ${hour(s.started_at)}` : when(s.started_at)}{byClaude(s) ? '. Claude' : s.asked_by && `. ${asked(s.asked_by)}`}</span>
+      {s.problem !== 'failed' && !(s.running && (!s.read || s.asked_by)) && <span className="count">{s.kept}</span>}
       {trouble(s) && <span className="need">{trouble(s)}</span>}
-      {summary(s) && <span className="me">{summary(s)}</span>}
-      {s.running && <span className="me">O hub ainda está lendo</span>}
+      {summary(s, info.times) && <span className="me">{summary(s, info.times)}</span>}
+      {s.running && !s.asked_by && <span className="me">O hub ainda está lendo</span>}
     </button>
   )
   const recent = (items ?? []).filter(thisWeek)
@@ -590,6 +732,11 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
         </header>
         <LoadFailure error={listError} onRetry={retryList} />
         {!ready && !listError && <p className="empty">Carregando…</p>}
+        {!info.times && <LoadFailure error={info.error} text="Não foi possível carregar o horário da busca." onRetry={info.load} />}
+        {ready && info.times && (
+          <SearchNow times={info.times} running={running} retryAt={retryAt} noPages={info.noPages} error={askError}
+            onSearch={searchNow} onSaved={(t) => { setAskError(''); info.saved(t) }} onFailed={() => setAskError('Não deu certo salvar o horário. Tente de novo.')} />
+        )}
         {cutCheck.check?.job && (
           <div className="note invite" data-invite>
             <div>
@@ -643,6 +790,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
           </div>
         )}
       </div>
+      <Toast text={done?.text ?? ''} label="Ver" onEnd={() => setDone(null)} undo={done ? () => { holdScreen(); setDone(null); pick(done.id) } : undefined} />
     </div>
   )
 }

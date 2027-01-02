@@ -47,6 +47,8 @@ type SearchItem struct {
 	Stopped bool `json:"stopped"`
 	// AskedBy é quem pediu a busca a pedido; vazio nas outras.
 	AskedBy string `json:"asked_by,omitempty"`
+	// PagesRead são as páginas que a busca leu, sem as que só falharam.
+	PagesRead int `json:"pages_read"`
 }
 
 // Search é uma busca aberta: lidas − já vistas − cortadas = novas + em dúvida (BR-049). A do
@@ -254,6 +256,7 @@ func (r *Repo) ListSearches(ctx context.Context, before string) (items []SearchI
 			next = &found[searchPageSize-1].ID
 		}
 		for _, s := range found {
+			s.PagesRead = s.pages - s.failed
 			r.judge(&s, pending)
 			if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 				return e
@@ -284,6 +287,7 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 		if e != nil {
 			return e
 		}
+		s.PagesRead = s.pages - s.failed
 		r.judge(&s, pending)
 		if s.Problem, e = r.searchProblem(ctx, q, s); e != nil {
 			return e

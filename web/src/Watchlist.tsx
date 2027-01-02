@@ -37,7 +37,7 @@ function pageLine(s: WatchlistSource, watched: boolean, news = 0, since = '') {
     return [`Não consegui ler${s.error_text ? `: ${s.error_text}` : ''}`, since && `Desde ${dayMonth(since)}`].filter(Boolean).join('. ')
   }
   if (s.status === 'parcial') return missingLine(s) || `Leitura pela metade. ${plural(s.last_count, 'vaga lida', 'vagas lidas')}`
-  // o coletor lê uma página nova na rodada seguinte, sem esperar as 6h (wiki/concepts/leitura-diaria.md)
+  // o coletor lê uma página nova na rodada seguinte, sem esperar o horário (wiki/concepts/leitura-diaria.md)
   if (!s.last_checked_at) return 'Ainda não lida. A primeira leitura sai em alguns minutos'
   if (s.status === 'vazia_suspeita') {
     return `${readAt(s.last_checked_at)}. Nenhuma vaga aberta${s.usual_count > 0 ? `. Costuma ter ${s.usual_count}` : ''}`

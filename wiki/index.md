@@ -138,7 +138,7 @@ updated: 2027-01-01
 - [[tela-adicionar-pagina]] — O usuário cola o endereço, vê exemplos e só então adiciona · status: active
 - [[tela-sugeridas]] — O usuário escolhe quais empresas achadas pelo Claude quer acompanhar · status: active
 - [[tela-buscas]] — O usuário confere o que foi lido, o que ficou e por que o resto saiu · status: active
-- [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: draft
+- [[tela-buscar-agora]] — O usuário busca vagas na hora e muda quando o hub busca sozinho · status: active
 - [[tela-cortadas]] — O usuário vê o que saiu por um motivo e traz de volta o que quiser · status: active
 - [[tela-conferir-cortes]] — Uma vez por semana, o usuário confere 10 vagas cortadas em dois minutos · status: active
 - [[tela-criterios]] — O usuário marca o que quer ver e sabe o efeito antes de aplicar · status: active
@@ -266,7 +266,7 @@ updated: 2027-01-01
 - [[mcp-varrida-nas-empresas]] — "Dá uma varrida nas empresas" e adicionar uma empresa citada · vertical: integracoes · status: completed · issue: #228
 - [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: completed · issue: #238
 - [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
-- [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: planned · issue: #240
+- [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: completed · issue: #240
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

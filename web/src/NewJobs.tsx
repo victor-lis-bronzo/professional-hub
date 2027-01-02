@@ -5,7 +5,8 @@ import { DecideViews, loadCollected } from './DecideViews'
 import { AdSummary, contractText } from './FactSheet'
 import { ITEM_TITLE, closeItem, openItem, useCompact, useFirstOpen, useItemFocus, useListScroll } from './nav'
 import { untouched } from './queue'
-import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, beforeDawn, capital, day, dayStart, daysAgo, hour, nextTry, plural } from './ui'
+import { dayStart, hoursOf, nextRead, type SearchTimes } from './schedule'
+import { DetailBar, Failure, Group, Head, Icon, LoadFailure, SETTLE, Toast, capital, day, daysAgo, hour, plural } from './ui'
 
 const SECTION = 'vagas/novas'
 const FIRST_ROWS = 5 // o resto do segundo grupo fica atrás de "Mostrar mais"
@@ -39,8 +40,9 @@ const when = (t: string) => `${day(t)}, ${hour(t)}`
 // A regra do dia, só aqui: o que a tela pode afirmar sobre a leitura do hub (o que o Claude olha
 // não conta). Valem as páginas ativas, com leitor, de empresa acompanhada, também as nunca lidas.
 // "Nada novo" e "não conseguiu ler" só com TODAS lidas no dia do hub; com parte delas, o texto é
-// neutro. Antes das 6h o dia do hub ainda é o de ontem, e a próxima leitura é hoje cedo.
-function reading(w: WatchlistOverview) {
+// neutro. O dia do hub começa no primeiro horário escolhido; a regra das horas mora em schedule.ts.
+// Sem os horários (`times` nulo), a tela não promete a próxima leitura.
+function reading(w: WatchlistOverview, times: SearchTimes | null) {
   const readable = (s: WatchlistSource) => s.active && s.platform !== 'pagina'
   const seen = (s: WatchlistSource) => !!s.collected_at && !Number.isNaN(daysAgo(s.collected_at))
   // o Claude muda a situação ao conferir a página: a falha do hub é o `collect_failed`
@@ -49,16 +51,17 @@ function reading(w: WatchlistOverview) {
   const pages = watched.flatMap((c) => c.sources).filter(readable)
   const read = pages.filter(seen)
   const now = Date.now()
-  const start = dayStart(now)
-  const dawn = beforeDawn(now)
+  const hours = hoursOf(times)
+  const start = dayStart(now, hours)
   const today = read.filter((s) => Date.parse(s.collected_at!) >= start)
   const last = latest(today.map((s) => s.collected_at))
   const all = pages.length > 0 && today.length === pages.length
   const failed = all && today.every((s) => s.collect_failed && s.status === 'com_erro')
   const incomplete = watched.filter((c) => c.sources.some((s) => readable(s) && seen(s) && short(s))).length
-  const retry = !failed ? '' : `Vai tentar de novo ${nextTry(Date.parse(last!))}.`
+  const again = all && !incomplete || failed ? nextRead(Date.parse(last!), failed, times, now) : ''
+  const retry = failed && again ? `Vai tentar de novo ${again}.` : ''
   const empty = !read.length ? 'Nenhuma vaga nova. Nenhuma página lida ainda.'
-    : all && !incomplete ? `Nada novo ${day(last!)}. ${dawn ? 'Hoje' : 'Amanhã'} cedo o hub procura de novo.` : 'Nenhuma vaga nova.'
+    : all && !incomplete ? `Nada novo ${day(last!)}.${again && ` ${capital(again)} o hub procura de novo.`}` : 'Nenhuma vaga nova.'
   const before = latest(read.map((s) => s.collected_at))
   const line = today.length ? `O hub leu ${plural(today.length, 'página', 'páginas')} ${day(last!)}, ${hour(last!)}`
     : before ? `Última leitura: ${when(before)}` : ''
@@ -81,6 +84,7 @@ const notices: Partial<Record<Choice, string>> = { interest: 'Marcada com intere
 export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const [items, setItems] = useState<CollectedJob[] | null>(null)
   const [watch, setWatch] = useState<WatchlistOverview | null>(null)
+  const [times, setTimes] = useState<SearchTimes | null>(null)
   const [watchError, setWatchError] = useState<Error | null>(null)
   const [listError, setListError] = useState<Error | null>(null)
   const [detail, setDetail] = useState<CollectedJob | null>(null)
@@ -118,7 +122,9 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
 
   const load = useCallback(async () => {
     const run = ++round.current
-    call<WatchlistOverview>('GET', '/watchlist').then((w) => { if (run === round.current) { setWatch(w); setWatchError(null) } })
+    // os horários entram junto: o que a tela diz sobre a leitura depende deles
+    Promise.all([call<WatchlistOverview>('GET', '/watchlist'), call<SearchTimes>('GET', '/search-times').catch(() => null)])
+      .then(([w, t]) => { if (run === round.current) { setWatch(w); setTimes(t); setWatchError(null) } })
       .catch((e: Error) => { if (run === round.current) setWatchError(e) })
     try {
       const next = await loadCollected()
@@ -159,7 +165,7 @@ export default function NewJobsPage({ focusId }: { focusId?: string }) {
   const ready = items !== null
   // o topo: sem número quando o hub não leu, e o que falta saber sobre a leitura e a fila
   const empty = ready && interested.length + fresh.length + doubt.length + unfit.length === 0
-  const hub = watch && reading(watch)
+  const hub = watch && reading(watch, times)
   const firstUse = !!hub && !hub.follows && list.length === 0
   // lista vazia e sem a leitura do hub (carregando ou com erro): nem zero nem vazio
   const blank = !ready || !!hub?.failed || (empty && (firstUse || !hub))

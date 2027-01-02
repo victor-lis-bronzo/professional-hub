@@ -1,19 +1,19 @@
 ---
 title: "Buscas: buscar agora e horário"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Buscas: buscar agora e horário
 
 O usuário busca vagas na hora e muda quando o hub busca sozinho.
 
-Ainda não construído: peça 3.15 do [[plano-da-busca]].
+Construído na peça 3.15 do [[plano-da-busca]] (#240).
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -46,6 +46,15 @@ O cartão fica no topo de Buscas, antes de "Confira 10 vagas cortadas". O resto 
 - Meia-noite, na lista de horários: `0h (meia-noite)`.
 - A tela confere o andamento a cada 5 segundos, só enquanto há busca e a aba está visível.
 - O aviso de fim é lido por leitor de tela. O andamento não é lido a cada página.
+
+## Como está na tela
+- **A regra das datas e horas** (próxima busca, nova tentativa, antes do primeiro horário do dia) fica em `web/src/schedule.ts` e vale também para Novas e para a lista de Buscas. O dia do hub começa no primeiro horário escolhido. A próxima leitura (`nextRead`) é "daqui a pouco" quando o horário devido chegou e o hub ainda não leu, ou quando a nova tentativa, uma hora depois, ainda não rodou; o devido vem do hub (`due_at`), porque o horário escolhido depois de passar não é devido (BR-058).
+- **Cartão:** `web/src/SearchNow.tsx`. Aparece quando a lista e os horários chegaram; sem os horários, "Não foi possível carregar o horário da busca" com "Tentar de novo". Durante qualquer busca do hub, também a do horário, ele mostra o andamento.
+- **Botão desligado:** pela espera de 15 minutos (`retry_at`) ou sem página ativa, de empresa acompanhada, que o hub saiba ler. A frase do motivo fica junto dos botões e volta a ligar o botão na hora dita.
+- **Falha ao pedir:** "Não deu certo começar a busca. Tente de novo.", com o botão ligado. Vale também para o 409 da leitura automática desligada; só o 409 de busca em andamento faz a tela acompanhar.
+- **Aviso do fim:** dura 6 segundos, como os outros, e só aparece para a busca que a tela acompanhou. Com 1 vaga, "Busca pronta. 1 vaga ficou"; se não leu nenhuma página, "Não consegui ler nenhuma página"; a que parou no meio não avisa.
+- **Lista:** a busca pedida continua marcada com "Você pediu" (ou "Você pediu ao Claude") depois de terminar, e não promete nova tentativa. A que parou no meio diz "Parou no meio" e "Leu N páginas".
+- **Caixa:** enquanto salva, a escolha não muda; a falha aparece na caixa ou, se ela já fechou, no cartão. Ao fechar, o foco vai para o título.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

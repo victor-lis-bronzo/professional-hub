@@ -616,3 +616,6 @@ type: log
 
 ## [2027-01-01] fix | Consulta de empresa acha nome parecido (BR-005)
 - `consultar_empresa` por nome dizia "não encontrado" quando o nome gravado tinha uma palavra a mais. Agora devolve a parecida com aviso, ou lista as candidatas; o registro e os dados não mudam. Wiki delta: [[integracoes-e-mcp]]
+
+## [2027-01-01] orchestrate | ui-buscar-agora
+- Entregue [[ui-buscar-agora]] (#240, PR #272, cycle 1, ci_retries 1): Buscar agora e mudar o horário, em Buscas. Wiki delta: [[tela-buscar-agora]] [[tela-buscas]] [[tela-estados]] [[integracoes-e-mcp]]. UI: pass.
