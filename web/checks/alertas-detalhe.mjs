@@ -7,11 +7,12 @@ const now = new Date(); now.setHours(8, 12, 0, 0)
 const ago = (days) => new Date(now.getTime() - days * 86400000).toISOString()
 const dm = (days) => new Date(ago(days)).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 const job = (i, outcome = 'nova', reason = '') => ({ title: `Vaga inventada ${i}`, company: 'Empresa Aurora', url: `https://example.com/vagas/${i}`, location: 'São Paulo', work_mode: 'remoto', outcome, reason })
+const sampled = (i) => ({ ...job(i), outcome: undefined, reason: undefined })
 const read = (days, jobs, more = {}) => ({ received_at: ago(days), outcome: 'com_vagas', archived: true, search_id: 'b1', jobs, ...more })
 const base = (id, name, state, more = {}) => ({
   id, name, senders: [`vagas@${id}.example`], state, since: '', paused_at: '', archive: true, created_at: ago(20), approved_at: ago(20), approved_version: 3,
   last_message_at: ago(0), last_jobs_at: ago(0), last_read: 6, read_7d: 41, new_7d: 14, failed: 0, code: 'function ler(email) {\n  return null\n}', code_hash: 'h1',
-  sample: { emails: 4, from: '2026-12-03', to: '2026-12-29', without_jobs: 3, chosen: { date: '2026-12-29', subject: 'Oportunidades para o seu perfil' }, jobs: [1, 2, 3].map((i) => job(i)) },
+  sample: { emails: 4, from: '2026-12-03', to: '2026-12-29', without_jobs: 3, chosen: { date: '2026-12-29', subject: 'Oportunidades para o seu perfil' }, jobs: [1, 2, 3].map(sampled) },
   last_message: read(0, [job(1), job(2, 'vista'), job(3, 'cortada', `O título diz 'Sênior', nível que você não marcou`), { ...job(4), url: 'javascript:alert(1)' }, job(5), job(6)]), last_good: null, ...more,
 })
 let alerts, calls, refuse
@@ -39,7 +40,7 @@ function api(req, url, send) {
     calls.push([req.method, path, body])
     if (refuse) {
       // o Claude trocou o leitor com a tela aberta: a leitura seguinte já vem com o novo
-      if (act) Object.assign(one, { code_hash: 'h2', sample: { ...one.sample, jobs: [job(10)] } })
+      if (act) Object.assign(one, { code_hash: 'h2', sample: { ...one.sample, jobs: [sampled(10)] } })
       return send(act ? 409 : 500, { error: 'recusado' })
     }
     if (act) Object.assign(one, { state: 'aguardando', approved_at: ago(0), approved_version: 4 })
@@ -79,6 +80,7 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
 
   await show('vn')
   await has('tela-alertas/T8: conferir', 'Confira se está certo. O alerta só entra no código depois do seu sim.', 'E-mails conferidos 4 De 03/12 a 29/12', 'Em 1 e-mail. Os outros não trazem vaga', 'Compare com o e-mail de 29/12, “Oportunidades para o seu perfil”.', 'E-mail sem vaga, como um convite, não sai da caixa de entrada.')
+  check(!(await text()).includes('Foi para Novas'), 'tela-alertas/T8: a amostra não diz para onde a vaga foi')
   refuse = true
   await click('Está certo')
   await until(`!!document.querySelector('.read [role=alert]')`)
@@ -123,6 +125,18 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   await said('Apagado: Rede')
   await until(`location.hash === '#/alertas' && !document.querySelector('[data-row="li"]')`)
   check(true, 'tela-alertas/T10: apagar volta à lista, sem ele')
+
+  // no celular, a falha de uma ação feita lá embaixo aparece na tela
+  reset()
+  await size(390, 844)
+  await show('li')
+  await run(`document.querySelector('.switch').scrollIntoView({ block: 'center' })`)
+  refuse = true
+  await run(`document.querySelector('.switch input').click()`)
+  await until(`!!document.querySelector('.read [role=alert]')`)
+  await until(`(() => { const r = document.querySelector('.read [role=alert]').getBoundingClientRect(); return r.top >= 52 && r.bottom <= innerHeight })()`)
+  check(true, 'tela-alertas/T9: no celular, a falha fica à vista')
+  refuse = false
 
   // no celular, reabrir o mesmo alerta volta a levar o foco ao título
   reset()

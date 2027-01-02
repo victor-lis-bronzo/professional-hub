@@ -100,6 +100,8 @@ export default function EmailAlertPage({ id, code, onShown, onChanged, onGone, s
   // A página é montada de novo a cada alerta (key={id}).
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => { holdScreen(); closeItem('alertas') }
+  // No celular a ação pode partir do fim da página: o erro, que fica sob o título, vem para a vista.
+  useEffect(() => { if (error) document.querySelector('.read [role=alert]')?.scrollIntoView({ block: 'center' }) }, [error])
 
   if (!alert) {
     return (
