@@ -1,7 +1,7 @@
 ---
 title: "Instalar o código dos alertas"
 type: ui-spec
-status: draft
+status: active
 tags: [ui, integracoes]
 sources: []
 related: ["[[2027-01-02-alertas-por-email-no-apps-script]]", "[[alertas-por-email]]", "[[codigo-do-apps-script]]", "[[tela-alertas]]", "[[tela-alertas-avisos]]", "[[plano-dos-alertas-por-email]]"]
@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O usuário copia o código do hub, cola no Google Apps Script e a tela diz quando funcionou. A mesma área serve para religar o código e para trocar a chave.
 
-Peça A3.3 do [[plano-dos-alertas-por-email]]. **Ainda não construída.**
+Peça A3.3 do [[plano-dos-alertas-por-email]].
 
 ## Telas
 | Tela | Onde | Marcação |
@@ -51,6 +51,8 @@ Tudo vem de `GET /api/email-alerts` ([[alertas-por-email#Rotas da tela]]).
 Quando a chave não vale mais, `code.stopped` é falso: o aviso é o da chave.
 
 **A chave em uso e a que espera são duas.** `key.status` e `key.expires_at` falam da chave que o código usou por último. A chave criada e ainda não usada vem em `key.next` (`{"created_at","expires_at"}` ou `null`). Por isso o aviso não some quando o usuário cria a chave, e sim quando o hub a recebe.
+
+Sem outra chave válida (a primeira, ou a que se cria depois de uma revogada), o hub dá a chave nova como a própria chave em uso, sem `next`. A tela a reconhece como "esperando" quando a data de criação (`expires_at` menos 90 dias) é depois de `code.last_run_at`, ou quando não houve execução.
 
 ## Textos e comportamento
 

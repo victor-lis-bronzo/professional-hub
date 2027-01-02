@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import EmailAlertPage from './EmailAlert'
+import EmailAlertsInstall, { type InstallView } from './EmailAlertsInstall'
 import { SayPhrase } from './Approved'
 import { alertsNote, rowText } from './alertText'
 import { call, type AlertState, type EmailAlertList } from './api'
@@ -53,15 +54,21 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
   const [shown, setShown] = useState('') // o alerta que já está desenhado
   if (shown && shown !== focusId) setShown('') // ao reabrir, o foco espera o alerta de novo
   const round = useRef(0) // só vale a leitura pedida por último
-  const load = useCallback(() => {
+  // `quiet`: com uma tela do código aberta, a pergunta que falha não muda nada do que está nela
+  const loaded = useRef(false)
+  const load = useCallback((quiet = false) => {
     const mine = ++round.current
     return call<EmailAlertList>('GET', '/email-alerts')
-      .then((r) => { if (mine === round.current) { setData(r); setError(null) } })
-      .catch((e: Error) => { if (mine === round.current) setError(e) })
+      .then((r) => { if (mine === round.current) { loaded.current = true; setData(r); setError(null) } })
+      .catch((e: Error) => { if (mine === round.current && !(quiet && loaded.current)) setError(e) })
   }, [])
+  const refresh = useCallback(() => load(true), [load])
+  const page = !!focusId && PAGES.includes(focusId)
+  const onPage = useRef(page)
+  onPage.current = page
   // O alerta nasce fora daqui, na conversa com o Claude: ao voltar para esta aba, a lista é lida de novo.
   useEffect(() => {
-    const back = () => { if (document.visibilityState === 'visible') load() }
+    const back = () => { if (document.visibilityState === 'visible') load(onPage.current) }
     load()
     document.addEventListener('visibilitychange', back)
     return () => document.removeEventListener('visibilitychange', back)
@@ -74,7 +81,7 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
   const current = alerts.find((a) => a.id === focusId)
   const note = alertsNote(data)
   useListScroll(SECTION, focusId, ready)
-  useItemFocus(focusId, shown === focusId || PAGES.includes(focusId ?? ''), ready)
+  useItemFocus(focusId, shown === focusId || page, ready)
   const back = () => { holdScreen(); closeItem(SECTION) }
   const pick = (id: string) => { if (compact) holdScreen(); openItem(SECTION, id, focusId) }
 
@@ -82,7 +89,7 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
     <div className={focusId ? 'split has-item' : 'split'}>
       <section className="queue" aria-label="Alertas por e-mail">
         <SubHead title="Alertas por e-mail" sub="Vagas que chegam no seu Gmail" action={<button className="ghost" onClick={help}><Icon name="ask" />Como funciona</button>} />
-        <LoadFailure error={error} text="Não foi possível carregar os alertas." onRetry={load} />
+        <LoadFailure error={error} text="Não foi possível carregar os alertas." onRetry={() => load()} />
         {!ready && !error && <p className="empty">Carregando…</p>}
         {empty && !error && <p className="empty">Nenhum alerta ainda.</p>}
         {note && (
@@ -113,22 +120,24 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
       </section>
 
       <div className="read">
-        {empty && !error && !focusId ? (
+        {page && data ? (
+          <EmailAlertsInstall key={focusId} view={focusId as InstallView} data={data} reload={refresh} onBack={back} say={say} />
+        ) : empty && !error && !focusId ? (
           <article className="scroll">
             <header className="title"><p>Nenhum alerta ainda</p><h1>Receba aqui as vagas que chegam por e-mail</h1></header>
             <p className="long">O Claude prepara a leitura de cada remetente, você confere e instala. Quando um alerta muda, você cola o código de novo. O hub nunca entra no seu Gmail.</p>
             <section className="pair"><div><h2>Como fica</h2><Steps /></div></section>
           </article>
         ) : current ? (
-          <EmailAlertPage key={current.id} id={current.id} code={data!.code} onShown={() => setShown(current.id)} onChanged={load} onGone={back} say={say} />
+          <EmailAlertPage key={current.id} id={current.id} code={data!.code} onShown={() => setShown(current.id)} onChanged={() => load()} onGone={back} say={say} />
         ) : (
           <div className="scroll">
             {focusId && <DetailBar onBack={back} backLabel="Voltar para a lista" items={[]} />}
-            {/* no celular a lista fica escondida: o que ela diz, a leitura repete */}
-            {focusId && compact && !ready && (error
-              ? <LoadFailure error={error} text={PAGES.includes(focusId) ? undefined : 'Não foi possível carregar o alerta.'} onRetry={load} />
+            {/* no celular a lista fica escondida: o que ela diz, a leitura repete; as telas do código repetem sempre */}
+            {focusId && (compact || page) && !ready && (error
+              ? <LoadFailure error={error} text={page ? undefined : 'Não foi possível carregar o alerta.'} onRetry={() => load()} />
               : <p className="placeholder">Carregando…</p>)}
-            {focusId && ready && !PAGES.includes(focusId) ? <LoadFailure error={Object.assign(new Error(), { status: 404 })} onRetry={load} />
+            {focusId && ready && !page ? <LoadFailure error={Object.assign(new Error(), { status: 404 })} onRetry={() => load()} />
               : ready && !empty && <p className="placeholder">Escolha um alerta da lista.</p>}
           </div>
         )}
