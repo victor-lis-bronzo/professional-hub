@@ -136,6 +136,24 @@ func TestReceberVagasNaRevisao(t *testing.T) {
 			t.Error(got)
 		}
 	})
+	run("o link da empresa que veio no e-mail deixa de ser da página antiga", func(t *testing.T, x *hub) {
+		repo := x.st.ForOwner("dono")
+		c, _, _, err := repo.CreateCompany(t.Context(), "Vila Norte", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		src, err := repo.AddCompanySource(t.Context(), c.ID, "https://vilanorte.example/vagas", store.ActorUser)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.RecordCollection(t.Context(), src.ID, 1, []store.CollectedJob{{Title: "Analista de Dados", URL: "https://www.linkedin.com/jobs/view/7", Location: "São Paulo"}}); err != nil {
+			t.Fatal(err)
+		}
+		x.msg(4, "m1", job("Analista de Dados", "Vila Norte", "https://vilanorte.example/vagas/7"))
+		if got := x.one(`SELECT url || ' ' || (source_id IS NULL) FROM found_jobs`); got != "https://vilanorte.example/vagas/7 1" {
+			t.Error(got)
+		}
+	})
 	run("mensagem relida por outro alerta sai da linha do antigo", func(t *testing.T, x *hub) {
 		x.msg(3, "m1", job("", "", ""))
 		x.exec(`INSERT INTO email_alerts (id, owner_id, name, senders, code, sample, approved_senders, approved_code, approved_version, first_approved_at, approved_at, created_at, updated_at)
