@@ -687,3 +687,6 @@ type: log
 
 ## [2027-01-02] fix | alertas-instalar
 - Na revisão do #287: "Não falta fazer nada" só aparece quando não falta nada (chave vencida, revogada, vencendo ou não colada e código parado mudam a frase e levam a quem resolve), a versão nova com a chave morta leva à troca, e a troca não diz que a chave revogada ainda vale. Atualizados: [[tela-alertas-instalar]]
+
+## [2027-01-02] fix | alertas-instalar
+- No teste de ponta a ponta com o hub real: com o código parado e uma chave nova por colar, a tela de religar diz que falta colar a chave e leva à troca. Atualizados: [[tela-alertas-instalar]]

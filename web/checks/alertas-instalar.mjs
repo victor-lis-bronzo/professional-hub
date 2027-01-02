@@ -202,6 +202,11 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await seen('O código voltou a rodar')
     await has(at('tela-alertas-instalar/T8: voltou a rodar, com o título de antes'), 'Última execução hoje, 10h. Não falta fazer nada.', 'O código não roda desde as 9h', 'Última execução hoje, 9h')
     await lacks(at('tela-alertas-instalar/T8: o aviso de problema sai'), 'Nenhum alerta está sendo lido', 'O que fazer')
+    // parado porque a chave nova não foi colada (revogada a antiga, o hub já responde `ok` sem `next`)
+    reset((s) => { s.code.stopped = true; s.key = { status: 'ok', expires_at: fresh.expires_at, days_left: 90, next: null } })
+    await show('parou', 'O que fazer')
+    await has(at('tela-alertas-instalar/T8: parado com a chave nova por colar'), 'Falta colar a chave nova no Apps Script.')
+    check(await run(`document.querySelector('.read a[href="#/alertas/chave"]')?.innerText.trim()`) === 'Trocar a chave' && await dark() === 'Abrir o Apps Script', at('tela-alertas-instalar/T8: e leva à troca da chave'), await dark())
     // a chave vence ou é revogada com a tela aberta: `stopped` fica falso sem nenhuma execução
     reset((s) => { s.code.stopped = true })
     await show('parou', 'O que fazer')

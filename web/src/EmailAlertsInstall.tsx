@@ -240,6 +240,10 @@ export default function EmailAlertsInstall({ view, data, reload, onBack, say }: 
       {opened === 'primeira' && <p className="long">São uns 10 minutos, no computador. Depois, só cole o código de novo quando um alerta mudar.</p>}
       {opened === 'chave' && <p className="long">A antiga vale até a nova ser usada, no máximo até {dayMonth(first.key.expires_at)}. O código não muda.</p>}
       {opened === 'parou' && !done && <Problem text="Quando o código voltar, ele lê os que faltaram." />}
+      {/* parado com uma chave por colar: ligar de novo não basta */}
+      {opened === 'parou' && !done && waiting && (
+        <div className="note"><div><b>Falta colar a chave nova no Apps Script.</b></div><a className="btn" href="#/alertas/chave">Trocar a chave</a></div>
+      )}
       {opened === 'sem_chave' && !done && <Problem text="Com a chave nova, o código lê os que faltaram." />}
       {(opened === 'versao' || opened === 'em_dia') && (
         <dl className="facts2">{facts.map(([t, v, sub]) => <div key={t}><dt>{t}</dt><dd>{v}{sub && <small>{sub}</small>}</dd></div>)}</dl>
