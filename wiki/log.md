@@ -660,3 +660,6 @@ type: log
 
 ## [2027-01-02] implement | alertas-rotas-da-tela
 - Feita [[alertas-rotas-da-tela]] (#283): as sete rotas de `/api/email-alerts` e `alert_name` em Novas. A migração 0046 guarda a modalidade de cada vaga de e-mail. Atualizados: [[alertas-por-email]] [[index]]
+
+## [2027-01-02] implement | alertas-ferramentas-do-claude
+- Feita [[alertas-ferramentas-do-claude]] (#284): consultar, testar e salvar um alerta por e-mail pelo MCP. A amostra usa o e-mail com mais vagas (no empate, o mais novo), como diz o contrato. Atualizados: [[alertas-por-email]] [[index]]
