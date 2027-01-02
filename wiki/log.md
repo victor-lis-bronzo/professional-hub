@@ -627,3 +627,9 @@ type: log
 
 ## [2027-01-02] task | alertas-dados-e-situacao
 - Entregue [[alertas-dados-e-situacao]] (#277): tabelas dos alertas por e-mail, gravação e situação, sem rota nem tela. Segue o contrato [[alertas-por-email]]: "desde quando" vazio em parado.
+
+## [2027-01-02] implement | alertas-parte-fixa
+- Feita [[alertas-parte-fixa]] (#279): a parte fixa do código do Apps Script, testada em Node com um Gmail de mentira. [[codigo-do-apps-script]] e BR-060 a BR-062 continuam em `draft`. Atualizado: [[index]].
+
+## [2027-01-02] fix | Parte fixa: um e-mail ou alerta com problema não para os outros
+- Revisão do PR #292 (#279): resultado recusado pelo hub, e-mail que o Gmail não abre, alerta pausado no meio e falha do Gmail ao arquivar paravam a execução; a marca do e-mail que derrubou saía antes da resposta do hub. Atualizados: [[codigo-do-apps-script]].
