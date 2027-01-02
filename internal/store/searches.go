@@ -14,6 +14,7 @@ const (
 	SearchHub    = "hub"
 	SearchClaude = "claude"
 	SearchSweep  = "varrida"
+	SearchEmail  = "email" // no banco, kind varrida com channel email
 )
 
 // O que há de errado com uma busca, ou com uma página dela.
@@ -65,6 +66,8 @@ type Search struct {
 	Claude           *ClaudeResult  `json:"claude,omitempty"`
 	// SuggestedCompanies é quantas empresas a varrida sugeriu.
 	SuggestedCompanies int `json:"suggested_companies,omitempty"`
+	// Email só vem na busca dos alertas por e-mail.
+	Email *EmailResult `json:"email,omitempty"`
 }
 
 // ClaudeResult é o que o Claude fez com as vagas de um pedido.
@@ -148,7 +151,7 @@ func (r *Repo) recordSearch(ctx context.Context, q querier, src CompanySource, p
 const readCount = `(SELECT COALESCE(SUM(read_count), 0) FROM search_pages p WHERE p.owner_id = s.owner_id AND p.search_id = s.id)
 	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id)`
 
-const searchCols = `s.id, s.kind, s.phrase, s.started_at, s.ended_at,
+const searchCols = `s.id, CASE WHEN s.channel = 'email' THEN 'email' ELSE s.kind END, s.phrase, s.started_at, s.ended_at,
 	` + readCount + `,
 	(SELECT COUNT(*) FROM search_jobs j WHERE j.owner_id = s.owner_id AND j.search_id = s.id AND j.cut_kind = '')
 	+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id AND o.outcome = 'sugerida'),
@@ -179,6 +182,8 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 		return nil, nil
 	case s.Read == 0 && s.failed > 0 && s.failed == s.pages:
 		return problem(ProblemFailed)
+	case s.Kind == SearchEmail: // o volume muda naturalmente: não há normal a comparar
+		return nil, nil
 	case s.Read == 0:
 		return problem(ProblemFew)
 	}
@@ -187,7 +192,7 @@ func (r *Repo) searchProblem(ctx context.Context, q querier, s searchRow) (*stri
 		SELECT COALESCE(SUM(p.read_count), 0)
 			+ (SELECT COUNT(*) FROM search_offers o WHERE o.owner_id = s.owner_id AND o.search_id = s.id) AS n FROM searches s
 		LEFT JOIN search_pages p ON p.owner_id = s.owner_id AND p.search_id = s.id
-		WHERE s.owner_id = ? AND s.kind = ? AND s.id < ? AND s.state = ''
+		WHERE s.owner_id = ? AND s.kind = ? AND s.channel = '' AND s.id < ? AND s.state = ''
 		GROUP BY s.id
 		HAVING n > 0 OR COUNT(p.source_id) > SUM(p.problem = 'failed' AND p.read_ok = 0)
 		ORDER BY s.id DESC LIMIT ?)`, r.owner, s.Kind, s.ID, searchAverageOf).Scan(&average); err != nil {
@@ -300,6 +305,11 @@ func (r *Repo) GetSearch(ctx context.Context, id string) (out Search, err error)
 				(SELECT COUNT(*) FROM search_offers WHERE owner_id = ?1 AND search_id = ?2 AND outcome = 'sugerida'),
 				(SELECT COUNT(*) FROM search_offers WHERE owner_id = ?1 AND search_id = ?2 AND outcome = 'nao_serve')
 				FROM searches WHERE owner_id = ?1 AND id = ?2`, r.owner, id).Scan(&out.Claude.LeftForLater, &out.Claude.Suggested, &out.Claude.Unfit)
+		}
+		if s.Kind == SearchEmail {
+			if out.Email, e = r.emailResult(ctx, q, id); e != nil {
+				return e
+			}
 		}
 		if s.Kind == SearchSweep {
 			if e := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM search_companies WHERE owner_id = ? AND search_id = ?`,

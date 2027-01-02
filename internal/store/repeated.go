@@ -120,7 +120,7 @@ func (r *Repo) keepCompanyPage(ctx context.Context, q querier, src CompanySource
 			url, key, norm.PublishAddress(url), r.ts(), r.owner, r.owner, l.id); err != nil {
 			return err
 		}
-		_, err = q.ExecContext(ctx, `UPDATE found_jobs SET url = ?, url_key = ?, source_id = ? WHERE owner_id = ? AND id = ?`,
+		_, err = q.ExecContext(ctx, `UPDATE found_jobs SET url = ?, url_key = ?, source_id = COALESCE(NULLIF(?, ''), source_id) WHERE owner_id = ? AND id = ?`,
 			url, key, src.ID, r.owner, l.id)
 	}
 	l.url = url

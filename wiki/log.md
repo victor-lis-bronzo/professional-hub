@@ -651,3 +651,6 @@ type: log
 
 ## [2027-01-02] fix | alertas-montar-o-codigo (revisão)
 - A falha ao montar o código ao subir não derruba mais o hub. A montagem ao subir lê e guarda na mesma transação, e o endereço é conferido só no cabeçalho. Atualizados: [[codigo-do-apps-script]] [[alertas-montar-o-codigo]]
+
+## [2027-01-02] implement | alertas-receber-vagas
+- Feita [[alertas-receber-vagas]] (#282): as quatro rotas do código do Google, com a busca por e-mail do dia. A chave nova só troca a antiga num pedido aceito. Atualizados: [[alertas-por-email]] [[alertas-chave]] [[index]]

@@ -35,7 +35,9 @@ type Options struct {
 	LoginLimiter *ratelimit.Keyed // limite do login por endereço, que não tem credencial ainda
 	RequireHTTPS bool             // recusa chamadas que não chegaram por HTTPS (atrás do proxy)
 	Limiter      *Limiter         // limite de chamadas da credencial (pode ser nil)
-	// AlertsKeyUsed é chamada em cada pedido aceito em /ingest/email/, antes dele (pode ser nil).
+	// AlertsKeyCheck confere a chave antes de cada pedido a /ingest/email/ (pode ser nil).
+	AlertsKeyCheck func(ctx context.Context, p auth.Principal) error
+	// AlertsKeyUsed é chamada depois de cada pedido que a rota aceitou, com 2xx (pode ser nil).
 	AlertsKeyUsed func(ctx context.Context, p auth.Principal) error
 	// LockdownFile: se este arquivo existir, toda chamada autenticada é recusada
 	// (interruptor que "revoga" todos os acessos de uma vez). Vazio desliga.
@@ -80,7 +82,7 @@ func New(o Options) http.Handler {
 	}
 	if o.Ingest != nil {
 		mux.Handle("/ingest/email/", noStore(requireToken(resolve, configured, o.Audit, []string{auth.KindAPI}, "",
-			guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, alertsOnly(o.AlertsKeyUsed, http.StripPrefix("/ingest/email", o.Ingest)))))))
+			guard(o.LockdownFile, o.Limiter, auditChanges(o.Audit, alertsOnly(o.AlertsKeyCheck, o.AlertsKeyUsed, http.StripPrefix("/ingest/email", o.Ingest)))))))
 	}
 	// Sem isto a SPA responderia 200 com HTML, e clientes MCP que procuram os
 	// metadados de OAuth aqui entenderiam errado.
@@ -199,8 +201,9 @@ func noStore(next http.Handler) http.Handler {
 	})
 }
 
-// alertsOnly deixa passar só a chave dos alertas por e-mail, e só POST. `used` avisa que ela foi usada.
-func alertsOnly(used func(context.Context, auth.Principal) error, next http.Handler) http.Handler {
+// alertsOnly deixa passar só a chave dos alertas por e-mail, e só POST. `check` recusa a que deixou
+// de valer; `used` só é avisada do pedido que a rota aceitou, e é ele que troca a chave.
+func alertsOnly(check, used func(context.Context, auth.Principal) error, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := auth.From(r.Context())
 		if !ok || !p.Has(auth.ScopeAlerts) {
@@ -212,20 +215,28 @@ func alertsOnly(used func(context.Context, auth.Principal) error, next http.Hand
 			WriteError(w, http.StatusMethodNotAllowed, "use POST")
 			return
 		}
-		if used != nil {
-			err := used(r.Context(), p)
+		if check != nil {
+			err := check(r.Context(), p)
 			if errors.Is(err, auth.ErrCredential) { // revogada ou trocada depois de reconhecida
 				w.Header().Set("WWW-Authenticate", "Bearer")
 				WriteError(w, http.StatusUnauthorized, err.Error())
 				return
 			}
 			if err != nil {
-				log.Printf("alertas: registrar o uso da chave: %v", err)
+				log.Printf("alertas: conferir a chave: %v", err)
 				WriteError(w, http.StatusInternalServerError, "erro interno ao acessar o banco; nada foi alterado, tente novamente")
 				return
 			}
 		}
-		next.ServeHTTP(w, r)
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(sw, r)
+		if used == nil || sw.status < 200 || sw.status > 299 {
+			return
+		}
+		// o pedido já foi gravado: uma falha aqui só adia a troca para o próximo pedido aceito
+		if err := used(context.WithoutCancel(r.Context()), p); err != nil {
+			log.Printf("alertas: registrar o uso da chave: %v", err)
+		}
 	})
 }
 

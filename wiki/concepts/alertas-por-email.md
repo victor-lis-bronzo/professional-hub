@@ -152,7 +152,7 @@ ALTER TABLE companies ADD COLUMN from_email INTEGER NOT NULL DEFAULT 0 CHECK (fr
 - Criada por `CreateAlertsKey`, com `createToken(KindAPI, "Alertas por e-mail", [ScopeAlerts], 90 dias, "hub_")`. Pede MFA recente, como as outras.
 - **Só serve em `/ingest/email/`.** Em `/mcp` responde 403, e em `/api/`, 401, como hoje.
 - **Uma chave sem esse escopo** é recusada em `/ingest/email/` com 403, mesmo que tenha todos os outros. `ScopeAll` é só de teste.
-- **Troca:** a nova não derruba a antiga na hora. No primeiro pedido aceito com a nova, o hub revoga as chaves de alertas **mais antigas** do dono, na mesma transação. As mais novas ficam. Sem usar a nova, a antiga vale até vencer.
+- **Troca:** a nova não derruba a antiga na hora. No primeiro pedido aceito (resposta 2xx) com a nova, o hub revoga as chaves de alertas **mais antigas** do dono. Um pedido recusado não troca nada. As mais novas ficam. Sem usar a nova, a antiga vale até vencer.
 - Aparece em Acesso do Claude como qualquer chave, com o texto de escopo `Entregar vagas dos alertas`. "Revogar" e "Revogar tudo" valem para ela.
 
 A tela recebe duas coisas: a chave **em uso** (`key.status`, `expires_at`, `days_left`) e a **nova ainda não usada** (`key.next`).
@@ -244,7 +244,7 @@ O registro de auditoria e o log **não** trazem link, título, id de mensagem ne
 Numa transação por mensagem (`RecordEmailMessage`, em `internal/store/email_messages.go`):
 1. Cada vaga vira um `collector.Posting`: `Title`, `URL`, `Locations: [location]`, `WorkMode`, `Contract`, `Salary`, `PublishedAt`. `Text` fica vazio. **Nada é inventado:** campo vazio continua vazio.
 2. `collector.Prepare` aplica a ficha, o resumo e os cortes de sempre.
-3. Para cada empresa citada, `ensureCompany(nome, "", "")`. Se ela foi criada agora, `from_email = 1`. Quando o usuário cadastra à mão uma empresa que já existe assim (`CreateCompany`), ela volta para `from_email = 0`.
+3. Para cada empresa citada, `ensureCompany(nome, "", "")`. Se ela foi criada agora, `from_email = 1`. Quando o usuário ou o Claude adiciona de propósito uma empresa que já existe assim (`AddCompanyByUser`, `CreateCompany`, `AddCitedCompany`), ela volta para `from_email = 0`.
 4. `insertRead` grava, com `CompanySource{CompanyID: ...}` e sem fonte. `source_id` vazio tem de virar `NULL` no `INSERT` (`NULLIF(?, '')`), senão a chave estrangeira recusa; o mesmo vale para `keepCompanyPage` (`internal/store/repeated.go`). Depois, `alert_id` recebe o id do alerta.
 5. O resultado de cada vaga: `nova` (entrou sem corte), `cortada` (entrou com corte, e o motivo), `vista` (`insertRead` não a inseriu). Chame `insertRead` com uma vaga por vez, para saber o resultado de cada uma.
 6. A leitura é somada à busca por e-mail do dia.

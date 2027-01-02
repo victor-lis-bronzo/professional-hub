@@ -160,7 +160,7 @@ func (r *Repo) insertRead(ctx context.Context, q querier, src CompanySource, job
 		id := r.newID()
 		res, e := q.ExecContext(ctx, `INSERT INTO found_jobs
 			(id, owner_id, company_id, title, url, url_key, location, description, state, reason, cut_kind, in_doubt, source_id, facts, summary, posting, found_by, created_at, updated_at)
-			SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+			SELECT ?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, ''),?,?,?,?,?,?
 			WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE owner_id = ? AND url_key = ?)
 			ON CONFLICT (owner_id, url_key) DO NOTHING`,
 			id, r.owner, src.CompanyID, norm.Text(j.Title), norm.Text(j.URL), key, j.Location, j.Description, state, j.Reason, j.CutKind, j.InDoubt, src.ID, j.Facts, j.Summary, j.Posting, foundBy, now, now,

@@ -423,7 +423,11 @@ func (r *Repo) ListCompanySummaries(ctx context.Context) (out []CompanySummary, 
 		if e != nil {
 			return e
 		}
-		rows = slices.DeleteFunc(rows, func(c companyRow) bool { return hidden[c.ID] })
+		fromEmail, e := r.emailOnlyCompanies(ctx, q)
+		if e != nil {
+			return e
+		}
+		rows = slices.DeleteFunc(rows, func(c companyRow) bool { return hidden[c.ID] || fromEmail[c.ID] })
 		if len(rows) == 0 {
 			return nil
 		}
