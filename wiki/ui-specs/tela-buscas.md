@@ -6,7 +6,7 @@ tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Mais: buscas
@@ -49,6 +49,8 @@ Corte com zero não aparece. Barras são proporcionais ao total. Na varrida, dua
 - **Varrida:** a tela mostra vagas novas, que abre Novas, e empresas sugeridas, que abre Sugeridas.
 - **Conferir cortes:** o convite aparece no topo da lista ([[tela-conferir-cortes]]).
 - **Ainda não existem:** as abas de sites.
+
+> **Vai mudar (ainda não construído):** as vagas que chegam por e-mail terão uma linha por dia, `Hoje, por e-mail`, e o próprio caminho. Está em [[tela-alertas-avisos]]; até lá, esta página vale como está.
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

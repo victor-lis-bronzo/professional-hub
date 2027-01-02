@@ -7,7 +7,7 @@ sources: [raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, integracoes-e-mcp, modelo-de-dominio, 2026-12-21-hospedar-em-ec2]
 supersedes: "decisões de 2026-12-12 (stack Python/ADK, modelos e embeddings, Gmail somente leitura, dossiê como fonte), removidas"
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2027-01-02
 ---
 
 # Claude como cérebro e hub como plataforma MCP 24/7
@@ -15,6 +15,7 @@ updated: 2026-12-26
 > [!NOTE] Superada em parte em 2026-12-26: o hub passou a guardar o dossiê na aba Perfil ([[2026-12-26-perfil-no-hub]]). O resto continua valendo.
 
 > **Exceção prevista em 2026-12-31:** na etapa 5 do [[plano-da-busca]], e só se passar no teste, o hub chama um modelo para ler títulos em dúvida. Ver [[2026-12-31-busca-em-lotes-auditaveis]].
+> **Parte reaberta em 2027-01-02:** as vagas dos alertas por e-mail voltam ao escopo. Quem lê o e-mail é um código na conta do usuário, e o hub continua sem acesso ao Gmail. Ver [[2027-01-02-alertas-por-email-no-apps-script]].
 
 ## Contexto
 O desenho de 2026-12-12 colocava agentes ADK dentro do hub, rodando local e sob demanda. O usuário quer fazer tudo pelo Claude, de qualquer lugar (desktop, celular, remoto, terminal), e usar o hub só para guardar e acompanhar.

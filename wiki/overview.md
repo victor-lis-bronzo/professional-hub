@@ -6,7 +6,7 @@ tags: [overview]
 sources: [raw/2026-12-12-pedido-inicial.md, raw/2026-12-12-grill-professional-hub.md, raw/2026-12-21-pivot-claude-como-cerebro.md]
 related: [pipeline-de-vagas, modelo-de-dominio, integracoes-e-mcp, 2026-12-21-claude-como-cerebro-hub-como-mcp]
 created: 2026-12-12
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 # Professional Hub
@@ -19,7 +19,8 @@ Plataforma 24/7 (VPS ou EC2), com front-end, back-end e um servidor MCP, para ac
 - Guardar o perfil profissional, editável no hub e pelo agente ([[2026-12-26-perfil-no-hub]]).
 - Manter o critério de busca do momento, editável no hub e lido pelo agente.
 - Receber tudo por MCP, de qualquer Claude, e revisar na UI.
-- Fora do escopo por ora: posts, RAG, agentes ADK dentro do hub, Gmail.
+- Fora do escopo por ora: posts, RAG, agentes ADK dentro do hub, acesso do hub ao Gmail.
+- Planejado, ainda não construído: receber as vagas dos alertas por e-mail, lidas por um código na conta Google do usuário ([[2027-01-02-alertas-por-email-no-apps-script]]).
 
 ## Arquitetura e Módulos Centrais
 - Domínio: [[modelo-de-dominio]] (candidatura → vaga → empresa).

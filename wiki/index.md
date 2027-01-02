@@ -1,12 +1,12 @@
 ---
 title: Índice
 type: index
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Índice
 
-> Última atualização: 2027-01-01 · 198 páginas · 11 fontes
+> Última atualização: 2027-01-02 · 257 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -79,6 +79,11 @@ updated: 2027-01-01
 - [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga · BR-056 · status: draft
 - [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento · BR-057 · status: active
 - [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas · BR-058 · status: active
+- [[br-059-alerta-so-vale-depois-de-conferido]] — Um alerta por e-mail só passa a valer depois que o usuário confere as vagas que o agente leu · BR-059 · status: draft
+- [[br-060-email-so-sai-da-entrada-depois-de-recebido]] — Um e-mail de alerta só pode sair da caixa de entrada depois que o hub confirmar que recebeu as vagas dele · BR-060 · status: draft
+- [[br-061-email-sem-vaga-nao-e-mexido]] — Um e-mail em que nenhuma vaga foi lida não pode ser mexido · BR-061 · status: draft
+- [[br-062-alerta-que-falha-nao-para-os-outros]] — A falha de um alerta por e-mail não pode parar os outros e deve ser mostrada ao usuário · BR-062 · status: draft
+- [[br-063-vaga-de-email-passa-pelos-mesmos-cortes]] — Uma vaga que chega por e-mail deve passar pelos mesmos cortes, pela mesma checagem de repetição e pela mesma decisão do usuário que as outras vagas · BR-063 · status: draft
 - [[req-001-revisar-vagas-encontradas]] — Revisar com facilidade as vagas que o agente encontrou · REQ-001 · prioridade: must · status: active
 - [[req-002-acompanhar-candidaturas]] — Acompanhar cada candidatura do envio até o resultado · REQ-002 · prioridade: must · status: active
 - [[req-003-manter-criterio-de-busca]] — Definir e mudar o critério de busca quando quiser · REQ-003 · prioridade: must · status: active
@@ -91,6 +96,7 @@ updated: 2027-01-01
 - [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei · REQ-010 · prioridade: must · status: active
 - [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião · REQ-011 · prioridade: must · status: active
 - [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas · REQ-012 · prioridade: must · status: active
+- [[req-013-receber-as-vagas-dos-alertas-por-email]] — Receber no hub as vagas dos alertas por e-mail · REQ-013 · prioridade: must · status: draft
 
 ## Entidades
 - [[dossie-linkedin-skill]] — Repo privado com os fatos profissionais; origem e destino do perfil do hub · fontes: 2
@@ -108,6 +114,8 @@ updated: 2027-01-01
 - [[resumo-e-ordem-das-novas]] — O hub monta um resumo curto de cada vaga nova e explica a posição dela na lista, tudo por regra · status: active
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: active
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: active
+- [[alertas-por-email]] — Alertas por e-mail: dados, rotas e situações · status: draft
+- [[codigo-do-apps-script]] — O código dos alertas: parte fixa, leitor e checagem · status: draft
 
 ## Decisões
 - [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1
@@ -125,6 +133,7 @@ updated: 2027-01-01
 - [[2026-12-27-criterios-por-nota-minima]] — Nota mínima por ponto, tamanho só ordena, encaixe calculado pelo hub · fontes: conversa
 - [[2026-12-30-empresas-watchlist-coletor]] — Nota na empresa, watchlist de fontes e coletor no hub · fontes: conversa
 - [[2026-12-31-busca-em-lotes-auditaveis]] — Aprovada: o hub corta só o que não está marcado, guarda cada busca, e o Claude trabalha com três frases · fontes: conversa
+- [[2027-01-02-alertas-por-email-no-apps-script]] — Vagas dos alertas por e-mail entram por um código no Apps Script do usuário; ainda não construído · fontes: conversa
 
 ## UI Specs
 - [[tela-candidaturas]] — O usuário vê o que falta enviar e o que ainda espera currículo · status: active
@@ -146,10 +155,14 @@ updated: 2027-01-01
 - [[tela-estados]] — Cada tela diz a verdade quando não há nada, quando falhou e depois de uma ação · status: active
 - [[tela-sites]] — O usuário liga ou desliga os sites que o hub lê além das empresas · status: draft
 - [[tela-ajuste-avancado]] — Quando o teste não acha as vagas, dá para dizer onde cada informação está · status: draft
+- [[tela-alertas]] — Alertas por e-mail: lista, alerta e conferência · status: draft
+- [[tela-alertas-instalar]] — Colar o código, trocar a chave e voltar a rodar · status: draft
+- [[tela-alertas-avisos]] — Alertas por e-mail nas outras telas · status: draft
 
 ## Sínteses
 - [[coletor-viabilidade]] — Viabilidade do coletor: APIs, cobertura e memória · fontes: documentação das plataformas
 - [[plano-da-busca]] — As 45 peças da busca, das empresas e dos currículos: etapas, ordem e páginas de cada uma · fontes: conversa
+- [[plano-dos-alertas-por-email]] — As peças dos alertas por e-mail: etapas, ordem e páginas de cada uma · fontes: conversa
 
 ## Tasks de Implementação
 - [[scaffold-projeto]] — Criar scaffold do hub em Go (SQLite) com front-end React estático · vertical: base · status: completed · issue: #1
