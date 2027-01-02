@@ -112,6 +112,14 @@ func (c *checker) own(name string) bool {
 	return slices.ContainsFunc(c.scopes, func(s map[string]bool) bool { return s[name] })
 }
 
+// regexp recusa o que o goja engoliu: quando um comentário vem logo depois da expressão, ele lê o
+// nome seguinte como se fosse a letra dela, e o nome some da árvore. O Google rodaria esse nome.
+func (c *checker) regexp(e *ast.RegExpLiteral) {
+	if strings.Trim(e.Flags, "dgimsuvy") != "" || !strings.HasPrefix(e.Literal, "/"+e.Pattern+"/"+e.Flags) {
+		c.fail(e.Idx, "escreva a expressão regular com as letras coladas nela, como /a/g, e sem comentário logo depois")
+	}
+}
+
 // name confere um nome lido.
 func (c *checker) name(id ast.Identifier) {
 	if n := id.Name.String(); !c.own(n) && !slices.Contains(allowedNames, n) {
@@ -264,7 +272,9 @@ func (c *checker) expr(e ast.Expression) {
 		return
 	}
 	switch e := e.(type) {
-	case nil, *ast.NullLiteral, *ast.BooleanLiteral, *ast.NumberLiteral, *ast.StringLiteral, *ast.RegExpLiteral:
+	case nil, *ast.NullLiteral, *ast.BooleanLiteral, *ast.NumberLiteral, *ast.StringLiteral:
+	case *ast.RegExpLiteral:
+		c.regexp(e)
 	case *ast.Identifier:
 		c.name(*e)
 	case *ast.ArrayLiteral:

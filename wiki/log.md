@@ -627,3 +627,6 @@ type: log
 
 ## [2027-01-02] orchestrate | alertas-leitor-checagem-e-teste
 - Entregue [[alertas-leitor-checagem-e-teste]] (#278): conferir e testar um leitor de alerta. Fechados três desvios da checagem (valor padrão com `var` no corpo; valor em `for (var … in …)`; `{ a = valor }` fora de padrão). Wiki delta: [[index]]. UI: na (no screen).
+
+## [2027-01-02] fix | alertas-leitor-checagem-e-teste (revisão de segurança)
+- Fechado: o goja engolia o nome depois de uma expressão regular com comentário, e o leitor alcançava o Gmail. Fechadas também a escrita no que é de todos, a leitura do texto do leitor anterior por `RegExp.input` e três falhas de limite no teste. Wiki delta: [[codigo-do-apps-script]] [[alertas-leitor-checagem-e-teste]] [[index]]

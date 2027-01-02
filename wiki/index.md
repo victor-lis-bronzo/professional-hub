@@ -115,7 +115,7 @@ updated: 2027-01-02
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: active
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: active
 - [[alertas-por-email]] — Alertas por e-mail: dados, rotas e situações · status: draft
-- [[codigo-do-apps-script]] — O código dos alertas: parte fixa, leitor e checagem · status: draft
+- [[codigo-do-apps-script]] — O código dos alertas: parte fixa, leitor, checagem e travas · status: draft
 
 ## Decisões
 - [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1

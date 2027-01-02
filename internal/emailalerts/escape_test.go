@@ -1,7 +1,10 @@
 package emailalerts
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -89,5 +92,115 @@ func TestLeitorComAcento(t *testing.T) {
 	}
 	if again, err := CheckReader(clean); err != nil || again != clean {
 		t.Errorf("%v %q", err, again)
+	}
+}
+
+// O goja lê o que vem depois de uma expressão regular seguida de comentário como se fosse a letra
+// dela, e o nome some da árvore. No Google, é um comando, com acesso a tudo.
+func TestLeitorEscondeNomeDepoisDeRegex(t *testing.T) {
+	for _, body := range []string{
+		"/x///c\nGmail.Users.Messages.send({}, 'me')",
+		"return /x///c\nGmail",
+		"/x//*\n*/UrlFetchApp.fetch('https://example.com')",
+		"/x//**/PropertiesService",
+		"/x///c\u2028globalThis",
+		"/x///c\n" + `\u0047mail`,
+		"/x//*\n*/s",
+		"return /x/ g",
+	} {
+		if _, err := CheckReader("function ler(email) {\n" + body + "\n}"); !errors.Is(err, ErrReader) {
+			t.Errorf("%q: aceitou (%v)", body, err)
+		}
+	}
+	for _, body := range []string{
+		"return /a/g.test(email.html)",
+		"return /a/gimsuy .source",
+		"return [/a/g , /=b/i\n, /c//* c */.source, /d/ // c\n]",
+		"const r = /a/\nreturn r",
+	} {
+		if _, err := CheckReader("function ler(email) {\n" + body + "\n}"); err != nil {
+			t.Errorf("%q: %v", body, err)
+		}
+	}
+}
+
+// O leitor não atribui, mas um método emprestado escreve por ele. O que é de todos fica travado.
+var sharedWrites = []string{
+	"[1].forEach([].push, JSON)",
+	"[1].map([].push, Math)",
+	"[1].forEach([].push, Array)",
+	"Array.from([1], [].push, JSON.parse)",
+	"[1].forEach([].push, blocos)",
+	"[1].forEach([].push, texto)",
+	"[1].forEach([].push, parseInt)",
+	"[1].forEach([].push, [].push)",
+	"[1].forEach([].push, ''.trim)",
+	"[1].forEach([].push, [].values().next)",
+	"[1].forEach([].unshift, /a/.exec)",
+	"[].fill.call(blocos, 1, 0, 1)",
+	"Array.from.call(function () { return JSON }, [1])",
+	"Array.of.call(function () { return String }, 1)",
+}
+
+func TestLeitorNaoMudaOQueEDeTodos(t *testing.T) {
+	for _, body := range sharedWrites {
+		_, out, err := newTester(t).Test(t.Context(), "function ler(email) { "+body+"; return null }", []Email{{}})
+		if err != nil || out[0].Outcome != "nao_leu" {
+			t.Errorf("%s: %v %+v", body, err, out)
+		}
+	}
+}
+
+// O resultado é medido depois de virar texto, e um erro estranho não para os outros alertas.
+func TestLeitorNaoEscapaDaLeitura(t *testing.T) {
+	for name, c := range map[string]struct{ body, want string }{
+		"texto que cresce":       {"return [{ titulo: { toJSON() { return '' }, toString() { return 'a'.repeat(3000000) } }, empresa: 'A', link: 'https://example.com/1' }]", "resultado grande demais"},
+		"mensagem que falha":     {"throw { message: { toString() { throw 1 } } }", "erro sem mensagem"},
+		"mensagem sem conversão": {"throw { message: { toString: null, valueOf: null } }", "erro sem mensagem"},
+	} {
+		_, out, err := newTester(t).Test(t.Context(), "function ler(email) { "+c.body+" }", []Email{{}})
+		if err != nil || out[0].Outcome != "nao_leu" || out[0].Error != c.want {
+			t.Errorf("%s: %v %+v", name, err, out)
+		}
+	}
+}
+
+// os/exec copia com io.Copy, que não passa por Write se houver ReadFrom.
+func TestSaidaDoTesteTemLimite(t *testing.T) {
+	var c capped
+	_, err := io.Copy(&c, struct{ io.Reader }{strings.NewReader(strings.Repeat("a", maxTestOutput+1))})
+	if err == nil {
+		t.Errorf("guardou %d bytes", len(c.Bytes()))
+	}
+}
+
+// O Google roda V8, não goja: as mesmas barreiras, no Node.
+func TestBarreirasNoV8(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("sem node")
+	}
+	script := common + `
+protege()
+const roda = (ler) => le({ ler }, {})
+const falhas = []
+for (const corpo of JSON.parse(process.argv[1])) {
+  if (roda(new Function('email', corpo + '; return null')).outcome !== 'nao_leu') falhas.push(corpo)
+}
+roda(() => { /(segredo)/.exec('um segredo de outro alerta'); return null })
+roda(() => null)
+const resto = [RegExp.input, RegExp.lastMatch, RegExp.$1, RegExp.leftContext].join('')
+if (resto) falhas.push('sobrou do leitor anterior: ' + resto)
+roda(() => { /(segredo)/.exec('um segredo de outro alerta'); return null })
+const lido = roda(() => [{ titulo: RegExp.input, empresa: RegExp.$1 }]).jobs[0]
+if (lido.title || lido.company) falhas.push('o leitor seguinte leu: ' + lido.title)
+process.stdout.write(falhas.join('\n'))`
+	bodies, err := json.Marshal(sharedWrites)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(node, "-e", script, string(bodies)).CombinedOutput()
+	if err != nil || len(out) != 0 {
+		t.Errorf("%v\n%s", err, out)
 	}
 }

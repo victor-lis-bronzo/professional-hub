@@ -122,14 +122,17 @@ func (t *Tester) Test(ctx context.Context, code string, emails []Email) (clean s
 }
 
 // capped guarda a saída até um limite.
-type capped struct{ bytes.Buffer }
+// O Buffer não é embutido: o ReadFrom dele deixaria o io.Copy passar do limite.
+type capped struct{ buf bytes.Buffer }
 
 func (c *capped) Write(p []byte) (int, error) {
-	if c.Len()+len(p) > maxTestOutput {
+	if c.buf.Len()+len(p) > maxTestOutput {
 		return 0, errors.New("saída grande demais")
 	}
-	return c.Buffer.Write(p)
+	return c.buf.Write(p)
 }
+
+func (c *capped) Bytes() []byte { return c.buf.Bytes() }
 
 // RunTest é o lado de dentro do processo separado (`hub reader-test`): lê o pedido, roda o leitor e
 // escreve as leituras.
@@ -141,7 +144,7 @@ func RunTest(in io.Reader, out io.Writer) error {
 	}
 	vm := goja.New()
 	vm.SetMaxCallStackSize(1000)
-	if _, err := vm.RunString(common + "\nconst ALERTA = { ler: " + t.Code + "\n}\nconst testa = (json) => JSON.stringify(le(ALERTA, JSON.parse(json)))"); err != nil {
+	if _, err := vm.RunString(common + "\nprotege()\nconst ALERTA = { ler: " + t.Code + "\n}\nconst testa = (json) => JSON.stringify(le(ALERTA, JSON.parse(json)))"); err != nil {
 		return err
 	}
 	var testa func(string) (string, error)
