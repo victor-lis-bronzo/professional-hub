@@ -36,7 +36,7 @@ func setup(t *testing.T) (*httptest.Server, *store.Store, *Recorder) {
 	st := store.New(d)
 	aud := New(st)
 	ts := httptest.NewServer(httpserver.New(httpserver.Options{
-		APIToken: "segredo-do-teste", OwnerID: "dono", MCP: mcpserver.New("t", st, nil, nil, aud), API: api.New(st, nil, nil, emailalerts.NewScript("https://hub.example.com")), Audit: aud,
+		APIToken: "segredo-do-teste", OwnerID: "dono", MCP: mcpserver.New("t", st, nil, nil, aud, nil), API: api.New(st, nil, nil, emailalerts.NewScript("https://hub.example.com")), Audit: aud,
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	}))
 	t.Cleanup(ts.Close)

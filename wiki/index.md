@@ -6,7 +6,7 @@ updated: 2027-01-02
 
 # Índice
 
-> Última atualização: 2027-01-02 · 262 páginas · 11 fontes
+> Última atualização: 2027-01-02 · 263 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -287,6 +287,7 @@ updated: 2027-01-02
 - [[alertas-montar-o-codigo]] — Montar um código só, com versão · vertical: integracoes · status: completed · issue: #281
 - [[alertas-receber-vagas]] — Receber as vagas dos e-mails · vertical: integracoes · status: completed · issue: #282
 - [[alertas-rotas-da-tela]] — Rotas da tela dos alertas · vertical: integracoes · status: completed · issue: #283
+- [[alertas-ferramentas-do-claude]] — Ferramentas do Claude para os alertas · vertical: integracoes · status: completed · issue: #284
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

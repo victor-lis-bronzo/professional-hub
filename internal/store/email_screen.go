@@ -84,6 +84,19 @@ func (r *Repo) LastEmails(ctx context.Context, alertID string) (last, good *Read
 	return
 }
 
+// LastEmailFailure devolve por que o último e-mail não lido falhou, mesmo que outro, sem vagas,
+// tenha chegado depois. Sem falha, vazio.
+func (r *Repo) LastEmailFailure(ctx context.Context, alertID string) (why string, err error) {
+	err = r.read(ctx, func(q querier) error {
+		m, e := r.lastEmail(ctx, q, alertID, MailFailed)
+		if m != nil {
+			why = m.Error
+		}
+		return e
+	})
+	return
+}
+
 // lastEmail lê o e-mail mais novo do alerta; outcome vazio, qualquer um. Sem nenhum, nulo.
 func (r *Repo) lastEmail(ctx context.Context, q querier, alertID, outcome string) (*ReadEmail, error) {
 	m := ReadEmail{Jobs: []ReadEmailJob{}}
