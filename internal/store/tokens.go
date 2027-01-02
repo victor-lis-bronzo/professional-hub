@@ -18,7 +18,7 @@ import (
 
 // ErrCredential é devolvido quando o segredo não vale (inexistente, expirado ou revogado).
 // A mensagem é a mesma nos três casos, para não ajudar quem tenta adivinhar.
-var ErrCredential = errors.New("credencial ausente ou inválida")
+var ErrCredential = auth.ErrCredential
 
 // Token descreve uma credencial (nunca inclui o segredo nem o hash).
 type Token struct {
@@ -129,6 +129,10 @@ func (s *Store) ResolveToken(ctx context.Context, secret string) (auth.Principal
 		p.Scopes = strings.Fields(scopes)
 		if mfa.Valid {
 			p.MFAAt, _ = time.Parse(auditTS, mfa.String)
+		}
+		// A chave dos alertas só conta como usada em um pedido aceito (UseAlertsKey), e não aqui.
+		if scopes == auth.ScopeAlerts {
+			return nil
 		}
 		_, e = q.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ? WHERE id = ?`, now, p.TokenID)
 		return e

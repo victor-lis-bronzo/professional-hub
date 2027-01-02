@@ -281,6 +281,7 @@ updated: 2027-01-02
 - [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
 - [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: completed · issue: #240
 - [[alertas-dados-e-situacao]] — Guardar os alertas por e-mail e calcular a situação · vertical: integracoes · status: completed · issue: #277
+- [[alertas-chave]] — Uma chave que só entrega as vagas dos alertas · vertical: integracoes · status: completed · issue: #280
 - [[alertas-leitor-checagem-e-teste]] — Conferir e testar um leitor de alerta com segurança · vertical: integracoes · status: completed · issue: #278
 - [[alertas-parte-fixa]] — A parte fixa do código do Apps Script · vertical: integracoes · status: completed · issue: #279
 - [[alertas-montar-o-codigo]] — Montar um código só, com versão · vertical: integracoes · status: completed · issue: #281
