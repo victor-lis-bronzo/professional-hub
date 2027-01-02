@@ -58,43 +58,43 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
   for (const [width, height] of [[1440, 900], [390, 844], [360, 640]]) {
     await size(width, height)
     let said = await news({ ...good(), alerts: [alert('a1', 'LinkedIn'), unread('a2', 'Glassdoor')] })
-    check(said === `O alerta do Glassdoor parou Não consigo ler os e-mails desde ${dm(at(5, 9))}. Ver o alerta` && await href() === '#/alertas/a2', `${width}: T1: um alerta que não leio`, said)
-    check(await fits() && (width > 760 || await run(`document.querySelector('[data-alerts] a').getBoundingClientRect().height >= 44`)), `${width}: T14: o aviso cabe, e o botão tem 44 px`)
+    check(said === `O alerta do Glassdoor parou Não consigo ler os e-mails desde ${dm(at(5, 9))}. Ver o alerta` && await href() === '#/alertas/a2', `tela-alertas-avisos/T1 ${width}: um alerta que não leio`, said)
+    check(await fits() && (width > 760 || await run(`document.querySelector('[data-alerts] a').getBoundingClientRect().height >= 44`)), `tela-alertas-avisos/T14 ${width}: o aviso cabe, e o botão tem 44 px`)
 
     said = await news({ ...good(), alerts: [unread('a2', 'Glassdoor'), unread('a3', 'Indeed')] })
-    check(said === '2 alertas por e-mail pararam Não consigo ler os e-mails do Glassdoor e do Indeed. Ver os alertas' && await href() === '#/alertas', `${width}: T2: dois alertas, um aviso`, said)
+    check(said === '2 alertas por e-mail pararam Não consigo ler os e-mails do Glassdoor e do Indeed. Ver os alertas' && await href() === '#/alertas', `tela-alertas-avisos/T2 ${width}: dois alertas, um aviso`, said)
 
     said = await news({ ...good(), code: { stopped: true, last_run_at: at(1, 9) } })
-    check(said === 'Os alertas por e-mail pararam O código não roda desde ontem, 9h. Ver o que fazer' && await href() === '#/alertas/parou', `${width}: T3: código parado ontem`, said)
+    check(said === 'Os alertas por e-mail pararam O código não roda desde ontem, 9h. Ver o que fazer' && await href() === '#/alertas/parou', `tela-alertas-avisos/T3 ${width}: código parado ontem`, said)
     said = await news({ ...good(), code: { stopped: true, last_run_at: at(0, 9) } })
-    check(said.includes('O código não roda desde as 9h.'), `${width}: T3: código parado hoje`, said)
+    check(said.includes('O código não roda desde as 9h.'), `tela-alertas-avisos/T3 ${width}: código parado hoje`, said)
 
     const expired = { status: 'expired', expires_at: at(2, 9), days_left: 0 }
     said = await news({ ...good(), alerts: [unread('a2', 'Glassdoor')], code: { stopped: false, last_run_at: at(2, 9) }, key: expired })
-    check(said === `A chave dos alertas venceu em ${dm(at(2, 9))} As vagas por e-mail não chegam mais. Trocar a chave` && await href() === '#/alertas/chave' && await run(`document.querySelectorAll('[data-alerts]').length`) === 1, `${width}: T4: a chave vem antes do alerta`, said)
+    check(said === `A chave dos alertas venceu em ${dm(at(2, 9))} As vagas por e-mail não chegam mais. Trocar a chave` && await href() === '#/alertas/chave' && await run(`document.querySelectorAll('[data-alerts]').length`) === 1, `tela-alertas-avisos/T4 ${width}: a chave vem antes do alerta`, said)
     said = await news({ ...good(), key: { ...expired, status: 'revoked' } })
     check(said.startsWith('A chave dos alertas foi revogada'), `${width}: chave revogada`, said)
 
     said = await news({ ...good(), alerts: [alert('a1', 'LinkedIn', { paused_at: at(1, 9), state: 'pausado' })], key: expired }, false)
-    check(said === '', `${width}: T5: só alertas pausados, sem aviso`, said)
+    check(said === '', `tela-alertas-avisos/T5 ${width}: só alertas pausados, sem aviso`, said)
     said = await news({ ...good(), alerts: [], key: expired }, false)
-    check(said === '', `${width}: T5: nenhum alerta, sem aviso`, said)
+    check(said === '', `tela-alertas-avisos/T5 ${width}: nenhum alerta, sem aviso`, said)
     broken = true
     said = await news(good(), false)
-    check(said === '' && !(await run(`!!document.querySelector('.queue .alert')`)), `${width}: T6: falha nos alertas não aparece em Novas`, said)
+    check(said === '' && !(await run(`!!document.querySelector('.queue .alert')`)), `tela-alertas-avisos/T6 ${width}: falha nos alertas não aparece em Novas`, said)
     broken = false
 
     await news(good(), false)
-    check(await read('[data-row="m1"] .me') === 'Porto Névoa. Remoto, CLT. LinkedIn, por e-mail. Júnior e remoto' && !(await read('[data-row="h1"] .me')).includes('e-mail'), `${width}: T7: a linha diz o alerta`, await read('[data-row="m1"] .me'))
+    check(await read('[data-row="m1"] .me') === 'Porto Névoa. Remoto, CLT. LinkedIn, por e-mail. Júnior e remoto' && !(await read('[data-row="h1"] .me')).includes('e-mail'), `tela-alertas-avisos/T7 ${width}: a linha diz o alerta`, await read('[data-row="m1"] .me'))
     await open('#/vagas/novas/m1')
     await until(`document.querySelector('.read h1')?.innerText === 'Pessoa Desenvolvedora Go'`)
     const page = await read('.read')
     check(page.includes('Chegou no seu e-mail hoje, 0h. Alerta do LinkedIn') && page.includes('Abrir o anúncio') && page.includes('O e-mail não informa: salário.') && page.includes('O e-mail não traz o texto do anúncio.')
-      && !page.includes('O hub achou') && !page.includes('site da empresa'), `${width}: T7: a vaga aberta diz de onde veio`, page)
+      && !page.includes('O hub achou') && !page.includes('site da empresa'), `tela-alertas-avisos/T7 ${width}: a vaga aberta diz de onde veio`, page)
 
     await open('#/acesso')
     await until(`document.querySelector('.records li b')?.innerText === 'Alertas por e-mail'`)
     const row = await read('.records li')
-    check(row.includes('Entregar vagas dos alertas') && row.includes('Revogar') && !(await read('.scopes')).includes('alertas') && await fits(), `${width}: T8: a chave em Acesso`, row)
+    check(row.includes('Entregar vagas dos alertas') && row.includes('Revogar') && !(await read('.scopes')).includes('alertas') && await fits(), `tela-alertas-avisos/T8 ${width}: a chave em Acesso`, row)
   }
 })
