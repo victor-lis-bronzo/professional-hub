@@ -624,3 +624,6 @@ type: log
 - Planejado, sem código: receber as vagas dos alertas por e-mail por um código no Apps Script do usuário.
 - Criados: [[2027-01-02-alertas-por-email-no-apps-script]], [[alertas-por-email]], [[codigo-do-apps-script]], [[plano-dos-alertas-por-email]], [[tela-alertas]], [[tela-alertas-instalar]], [[tela-alertas-avisos]], [[req-013-receber-as-vagas-dos-alertas-por-email]], [[br-059-alerta-so-vale-depois-de-conferido]], [[br-060-email-so-sai-da-entrada-depois-de-recebido]], [[br-061-email-sem-vaga-nao-e-mexido]], [[br-062-alerta-que-falha-nao-para-os-outros]], [[br-063-vaga-de-email-passa-pelos-mesmos-cortes]], e o desenho em `docs/design/alertas/`.
 - Atualizados: [[overview]], [[catalog]], [[glossary]], [[integracoes-e-mcp]], [[2026-12-21-claude-como-cerebro-hub-como-mcp]], [[index]]. A contagem de páginas do índice foi corrigida.
+
+## [2027-01-02] implement | alertas-parte-fixa
+- Feita [[alertas-parte-fixa]] (#279): a parte fixa do código do Apps Script, testada em Node com um Gmail de mentira. [[codigo-do-apps-script]] e BR-060 a BR-062 continuam em `draft`. Atualizado: [[index]].
