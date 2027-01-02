@@ -291,6 +291,7 @@ updated: 2027-01-02
 - [[alertas-lista-da-tela]] — Lista dos alertas por e-mail, ajuda e item em Mais · vertical: integracoes · status: completed · issue: #285
 - [[alertas-alerta-aberto]] — O alerta aberto: conferir, última leitura e o que acontece com o e-mail · vertical: integracoes · status: completed · issue: #286
 - [[alertas-instalar]] — Instalar o código, trocar a chave e ligar de novo · vertical: integracoes · status: completed · issue: #287
+- [[alertas-novas-e-acesso]] — Aviso dos alertas em Novas e a chave em Acesso · vertical: integracoes · status: completed · issue: #288
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

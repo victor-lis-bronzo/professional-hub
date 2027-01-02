@@ -36,12 +36,13 @@ export function AdSummary({ job }: { job: CollectedJob }) {
   ].filter(([, value]) => value)
   const missing = (s?.missing ?? []).map((m) => missingNames[m] ?? m)
   const split = !!s?.split
+  const mail = !!job.alert_name // o e-mail não traz o texto do anúncio
   return (<>
     <section>
       {rows.length > 0 && <dl className="facts2">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-      {missing.length > 0 && <p className="help missing">O anúncio não informa: {list(missing)}.</p>}
+      {missing.length > 0 && <p className="help missing">{mail ? 'O e-mail' : 'O anúncio'} não informa: {list(missing)}.</p>}
     </section>
-    {split ? (<>
+    {mail && !job.description ? <p className="help">O e-mail não traz o texto do anúncio. Abra o anúncio para ler.</p> : split ? (<>
       <section className="pair">
         <Items title="O que a vaga pede" items={s!.asks} />
         <Items title="O que oferece" items={s!.offers} />
