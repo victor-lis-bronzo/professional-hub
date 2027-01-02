@@ -4,6 +4,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -88,3 +89,7 @@ func Owner(ctx context.Context) (string, bool) {
 	id, ok := ctx.Value(ownerKey{}).(string)
 	return id, ok && id != ""
 }
+
+// ErrCredential é devolvido quando o segredo não vale (inexistente, expirado ou revogado).
+// A mensagem é a mesma nos três casos, para não ajudar quem tenta adivinhar.
+var ErrCredential = errors.New("credencial ausente ou inválida")

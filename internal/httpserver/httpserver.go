@@ -213,7 +213,13 @@ func alertsOnly(used func(context.Context, auth.Principal) error, next http.Hand
 			return
 		}
 		if used != nil {
-			if err := used(r.Context(), p); err != nil {
+			err := used(r.Context(), p)
+			if errors.Is(err, auth.ErrCredential) { // revogada ou trocada depois de reconhecida
+				w.Header().Set("WWW-Authenticate", "Bearer")
+				WriteError(w, http.StatusUnauthorized, err.Error())
+				return
+			}
+			if err != nil {
 				log.Printf("alertas: registrar o uso da chave: %v", err)
 				WriteError(w, http.StatusInternalServerError, "erro interno ao acessar o banco; nada foi alterado, tente novamente")
 				return

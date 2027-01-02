@@ -101,3 +101,113 @@ func TestEscopoDosAlertasNaoSeEscolhe(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Só um pedido aceito em /ingest/email/ conta como uso: reconhecer a chave (como em uma recusa no
+// MCP) não troca nada.
+func TestChaveDosAlertasSoPedidoAceitoConta(t *testing.T) {
+	r, create, resolve := alertsKeys(t)
+	old := resolve(create())
+	if err := r.UseAlertsKey(ctx, old.TokenID); err != nil {
+		t.Fatal(err)
+	}
+	expires := keyStatus(t, r).ExpiresAt
+	r.s.SetClock(func() time.Time { return time.Date(2027, 1, 3, 12, 0, 0, 0, time.UTC) })
+	resolve(create())
+	if k := keyStatus(t, r); k.ExpiresAt != expires || k.Next == nil {
+		t.Errorf("a chave em uso ainda é a antiga, com a nova por colar: %+v", k)
+	}
+}
+
+// Troca e revogação entre reconhecer a chave e aceitar o pedido.
+func TestChaveDosAlertasRevogadaNoMeioDoPedido(t *testing.T) {
+	t.Run("nova revogada pelo usuário não derruba a antiga", func(t *testing.T) {
+		r, create, resolve := alertsKeys(t)
+		old := create()
+		fresh := resolve(create())
+		if err := r.RevokeToken(ctx, fresh.TokenID); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.UseAlertsKey(ctx, fresh.TokenID); !errors.Is(err, ErrCredential) {
+			t.Errorf("%v; quer credencial recusada", err)
+		}
+		resolve(old)
+	})
+	t.Run("antiga trocada não é mais aceita", func(t *testing.T) {
+		r, create, resolve := alertsKeys(t)
+		old := resolve(create())
+		if err := r.UseAlertsKey(ctx, resolve(create()).TokenID); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.UseAlertsKey(ctx, old.TokenID); !errors.Is(err, ErrCredential) {
+			t.Errorf("%v; quer credencial recusada", err)
+		}
+	})
+}
+
+// "revoked" só quando não há outra chave de alertas valendo.
+func TestChaveDosAlertasRevogadaComOutraValendo(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		use           int // índice da chave usada; -1, nenhuma
+		revoke        int
+		expireTheRest bool
+		want          string
+	}{
+		{"em uso revogada, nova por usar", 0, 0, false, AlertKeyOK},
+		{"nenhuma usada, mais nova revogada", -1, 1, false, AlertKeyOK},
+		{"em uso revogada, outra vencida", 0, 0, true, AlertKeyRevoked},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, create, resolve := alertsKeys(t)
+			ids := []string{resolve(create()).TokenID, resolve(create()).TokenID}
+			if c.use >= 0 {
+				if err := r.UseAlertsKey(ctx, ids[c.use]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := r.RevokeToken(ctx, ids[c.revoke]); err != nil {
+				t.Fatal(err)
+			}
+			if c.expireTheRest {
+				r.s.SetClock(func() time.Time { return time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC) })
+			}
+			if k := keyStatus(t, r); k.Status != c.want || k.Next != nil {
+				t.Errorf("%+v; quer %s", k, c.want)
+			}
+		})
+	}
+}
+
+// alertsKeys abre um banco novo, com o relógio parado, para os casos da chave dos alertas.
+func alertsKeys(t *testing.T) (*Repo, func() string, func(string) auth.Principal) {
+	t.Helper()
+	s, _ := newStore(t)
+	s.SetClock(func() time.Time { return time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC) })
+	r := s.ForOwner("a")
+	create := func() string {
+		t.Helper()
+		_, secret, err := r.CreateAlertsKey(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return secret
+	}
+	resolve := func(secret string) auth.Principal {
+		t.Helper()
+		p, err := s.ResolveToken(ctx, secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	return r, create, resolve
+}
+
+func keyStatus(t *testing.T, r *Repo) AlertsKey {
+	t.Helper()
+	k, err := r.AlertsKeyStatus(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}

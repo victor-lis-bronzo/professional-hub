@@ -37,16 +37,28 @@ func (r *Repo) CreateAlertsKey(ctx context.Context) (Token, string, error) {
 
 // UseAlertsKey registra um pedido aceito com a chave `id` e revoga as chaves de alertas mais antigas
 // que ela. A mais nova, ainda sem uso, continua valendo: a antiga não derruba a que vai entrar.
+// Se a chave deixou de valer depois de reconhecida, devolve ErrCredential e não revoga nada.
 func (r *Repo) UseAlertsKey(ctx context.Context, id string) error {
 	return r.tx(ctx, func(q querier) error {
-		_, err := q.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE owner_id = ? AND kind = 'api' AND scopes = ? AND id < ? AND revoked_at IS NULL`,
+		res, err := q.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ? WHERE owner_id = ? AND kind = 'api' AND scopes = ? AND id = ?
+			AND revoked_at IS NULL AND expires_at > ?`, r.ts(), r.owner, auth.ScopeAlerts, id, r.ts())
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			return ErrCredential
+		}
+		_, err = q.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE owner_id = ? AND kind = 'api' AND scopes = ? AND id < ? AND revoked_at IS NULL`,
 			r.ts(), r.owner, auth.ScopeAlerts, id)
 		return err
 	})
 }
 
 // AlertsKeyStatus diz a situação da chave em uso: a mais nova que já foi usada; sem nenhuma usada, a
-// mais nova. Assim, criar uma chave e não colar não esconde que a antiga está vencendo.
+// mais nova. Assim, criar uma chave e não colar não esconde que a antiga está vencendo. Se essa foi
+// revogada e outra ainda vale, é a outra que conta.
 func (r *Repo) AlertsKeyStatus(ctx context.Context) (k AlertsKey, err error) {
 	k.Status = AlertKeyNone
 	err = r.read(ctx, func(q querier) error {
@@ -59,6 +71,15 @@ func (r *Repo) AlertsKeyStatus(ctx context.Context) (k AlertsKey, err error) {
 		}
 		if e != nil {
 			return e
+		}
+		if revoked {
+			e = q.QueryRowContext(ctx, `SELECT id, expires_at FROM api_tokens WHERE owner_id = ? AND kind = 'api' AND scopes = ?
+				AND revoked_at IS NULL AND expires_at > ? ORDER BY last_used_at IS NULL, id DESC LIMIT 1`,
+				r.owner, auth.ScopeAlerts, r.ts()).Scan(&id, &k.ExpiresAt)
+			if e != nil && !errors.Is(e, sql.ErrNoRows) {
+				return e
+			}
+			revoked = e != nil
 		}
 		expires, e := time.Parse(auditTS, k.ExpiresAt)
 		if e != nil {

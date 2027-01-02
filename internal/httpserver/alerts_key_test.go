@@ -87,3 +87,27 @@ func TestChaveDosAlertasRecusaSemCache(t *testing.T) {
 	}
 	check("segredo", http.StatusServiceUnavailable)
 }
+
+// Se o registro do uso recusa o pedido, a rota não roda.
+func TestChaveDosAlertasRecusadaNoRegistroDoUso(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want int
+	}{{auth.ErrCredential, http.StatusUnauthorized}, {errors.New("banco"), http.StatusInternalServerError}} {
+		ran := false
+		h := New(Options{Ingest: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { ran = true }),
+			Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
+			Resolve: func(context.Context, string) (auth.Principal, error) {
+				return auth.Principal{Owner: "o", TokenID: "k1", Kind: auth.KindAPI, Scopes: []string{auth.ScopeAlerts}}, nil
+			},
+			AlertsKeyUsed: func(context.Context, auth.Principal) error { return c.err },
+		})
+		r := httptest.NewRequest("POST", "/ingest/email/run", nil)
+		r.Header.Set("Authorization", "Bearer x")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != c.want || ran {
+			t.Errorf("%v: %d, rota rodou: %v; quer %d", c.err, w.Code, ran, c.want)
+		}
+	}
+}

@@ -32,9 +32,9 @@ Peça A2.3 de [[plano-dos-alertas-por-email]]: o escopo `alertas:entregar`, a cr
 | alertas-por-email/T10 | internal/store/alerts_key_test.go | green |
 
 ## Notas
-Diferenças em relação ao contrato, a resolver antes da tela:
-- "Em uso" considera o último uso da credencial, gravado quando ela é reconhecida. Um pedido recusado com a chave nova (em `/mcp`, por exemplo) já a conta como em uso na situação. A antiga não é revogada por isso.
-- A situação pode ser `revoked` havendo outra chave de alertas ainda valendo; o contrato diz "e não há outra valendo".
+- `last_used_at` da chave dos alertas só é gravado por um pedido aceito em `/ingest/email/`. Uma recusa em outro lugar não conta como uso.
+- `UseAlertsKey` confere na mesma transação se a chave ainda vale: revogada ou trocada no meio do pedido, ele responde 401 e não revoga nada.
+- Com a chave em uso revogada e outra valendo, a situação é a da outra.
 
 ## Fora do escopo
 - Rotas de dentro de `/ingest/email/` (A2.6), `POST /api/email-alerts/key` com MFA recente (A2.7) e o nome do escopo na tela (A3.4).
