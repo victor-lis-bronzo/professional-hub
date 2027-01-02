@@ -299,6 +299,32 @@ await withPage(api, async ({ cdp, run, until, open, enter, check }) => {
     await seen('Instalar a versão 4')
     check(true, at('tela-alertas-instalar/T12: a situação que não carregou tenta de novo'))
 
+    // em dia, mas com algo por fazer: a tela não diz que não falta nada (T14)
+    for (const [name, change, why, label, hash] of [
+      ['vencida', (s) => { s.key = { status: 'expired', expires_at: '2027-01-01T13:00:00Z', days_left: 0, next: null } }, 'A chave venceu em 01/01.', 'Trocar a chave', 'chave'],
+      ['revogada', (s) => { s.key = { status: 'revoked', expires_at: '2027-03-20T13:00:00Z', days_left: 0, next: null } }, 'A chave foi revogada.', 'Trocar a chave', 'chave'],
+      ['parado', (s) => { s.code.stopped = true }, 'O código não roda desde as 9h.', 'Ver o que fazer', 'parou'],
+      ['chave esperando', (s) => { s.key.next = fresh }, 'Falta colar a chave nova no Apps Script.', 'Trocar a chave', 'chave'],
+      ['vencendo', (s) => { s.key = { ...expiring } }, 'A chave vence em 10 dias.', 'Trocar a chave', 'chave'],
+    ]) {
+      reset((s) => { s.code.installed = 4; change(s) })
+      await show('instalar', 'O código está em dia')
+      await has(at(`tela-alertas-instalar/T14: em dia, ${name}, diz o que falta`), 'Última execução hoje, 9h.', why)
+      await lacks(at(`tela-alertas-instalar/T14: em dia, ${name}, sem "Não falta fazer nada"`), 'Não falta fazer nada')
+      check(await dark() === label && await run(`document.querySelector('.read a.btn.dark').getAttribute('href')`) === '#/alertas/' + hash, at(`tela-alertas-instalar/T14: em dia, ${name}, leva a quem resolve`), await dark())
+    }
+    // a versão nova com a chave morta: os passos não bastam, e há como trocar a chave
+    reset((s) => { s.key = { status: 'revoked', expires_at: NOW, days_left: 0, next: null } })
+    await show('instalar', 'O que fazer')
+    await has(at('tela-alertas-instalar/T10: versão nova com a chave revogada'), 'Nenhum alerta está sendo lido')
+    check(await run(`document.querySelector('.read a[href="#/alertas/chave"]')?.innerText.trim()`) === 'Trocar a chave' && await dark() === 'Copiar o código', at('tela-alertas-instalar/T10: a versão nova leva à troca da chave'))
+
+    // saiu e voltou à troca depois de criar a chave que substitui uma revogada: a antiga não vale
+    reset((s) => { s.key = { status: 'ok', expires_at: fresh.expires_at, days_left: 90, next: null } })
+    await show('chave', 'O que fazer')
+    await has(at('tela-alertas-instalar/T11: a chave nova sem outra válida'), 'As vagas por e-mail não chegam mais', 'Falta colar a chave nova', 'Nenhum alerta está sendo lido', 'Criada hoje', 'Criar outra')
+    await lacks(at('tela-alertas-instalar/T11: não diz que a antiga vale'), 'A antiga vale', 'A chave de agora')
+
     // nada a fazer
     reset((s) => Object.assign(s.code, { installed: 4, adds: [] }))
     await show('instalar', 'O código está em dia')

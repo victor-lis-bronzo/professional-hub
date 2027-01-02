@@ -46,6 +46,7 @@ Tudo vem de `GET /api/email-alerts` ([[alertas-por-email#Rotas da tela]]).
 | `#/alertas/parou` | `code.stopped` falso | A mesma de `#/alertas/instalar`: com a versão em dia, Código em dia |
 | `#/alertas/chave` | `key.status` é `ok` ou `expiring` | Trocar a chave |
 | `#/alertas/chave` | `key.status` é `expired` ou `revoked` | A chave não vale mais |
+| `#/alertas/chave` | a chave nova espera sem `next` e `code.installed` não é 0 | A chave não vale mais (falta colar a nova) |
 | `#/alertas/chave` | `key.status` é `none` | Leva a `#/alertas/instalar` |
 
 Quando a chave não vale mais, `code.stopped` é falso: o aviso é o da chave.
@@ -65,7 +66,7 @@ Sem outra chave válida (a primeira, ou a que se cria depois de uma revogada), o
 | Dado 1 | `Versão nova`: `4`, e embaixo os nomes dos alertas conferidos: `LinkedIn, Glassdoor e Vila Norte` |
 | Dado 2 | `Instalada`: `3`, e embaixo `Desde 20/12` |
 | Dado 3 | `Última execução`: `Hoje, 9h`, e embaixo `O hub recebe uma por hora` |
-| Dado 4 | `Chave`: `Vale até 20/03`, e embaixo `Faltam 77 dias`. Com 1, `Falta 1 dia`; com 0, `Vence hoje`. Vencida: `Venceu em 12/01`. Revogada: `Revogada`. Nas duas últimas, embaixo, `Troque a chave` |
+| Dado 4 | `Chave`: `Vale até 20/03`, e embaixo `Faltam 77 dias`. Com 1, `Falta 1 dia`; com 0, `Vence hoje`. Vencida: `Venceu em 12/01`. Revogada: `Revogada`. Nas duas últimas, embaixo, `Troque a chave`, e, na versão nova, a nota de problema de [[#A chave não vale mais]] com o botão claro `Trocar a chave`, que leva a `#/alertas/chave` |
 | Seção | `O que fazer` |
 | Passo 1 | `1. Copie o código`, `Ele já traz os três alertas. A chave não vai junto.`, botão escuro `Copiar o código`. Com um alerta só: `Ele já traz o seu alerta. A chave não vai junto.` De dois a dez, por extenso; acima, em número |
 | Passo 2 | `2. Cole no lugar do antigo`, `Abra o seu projeto, apague tudo, cole e salve.`, `Abrir o Apps Script` |
@@ -121,6 +122,8 @@ Os mesmos três passos. Muda o começo:
 | Abertura | não há | não há |
 | Nota de problema | `Nenhum alerta está sendo lido`, `Seus e-mails continuam na caixa de entrada. Com a chave nova, o código lê os que faltaram.` | igual |
 
+Depois de uma revogada, a chave recém-criada já é a da situação. Quem sai e volta à troca antes de colá-la vê o mesmo começo, com o título `Falta colar a chave nova`: a antiga não vale, e a tela não diz que ela vale.
+
 ### A chave recém-criada
 Igual na primeira instalação e na troca. Aparece logo abaixo do passo que a criou.
 
@@ -169,6 +172,16 @@ Com o aviso vem `Ver os alertas`, que leva a `#/alertas`. O título fica o mesmo
 ### Código em dia
 Quando não há o que instalar nem religar. Título `O código está em dia`; em cima, `Um código só, com todos os alertas`; os quatro dados, com `Versão` no lugar de `Versão nova` e sem `Instalada`; `Última execução hoje, 9h. Não falta fazer nada.`; e `Ver o código`, com `Copiar o código`, para quem apagou o projeto.
 
+`Não falta fazer nada.` só aparece quando não falta mesmo, aqui e nos avisos de [[#Como a tela sabe que funcionou]]. Se falta algo, a frase muda para a primeira linha que servir, e aqui vem embaixo um botão escuro:
+
+| Situação | Frase | Botão |
+|---|---|---|
+| Chave vencida | `A chave venceu em 12/01.` | `Trocar a chave` |
+| Chave revogada | `A chave foi revogada.` | `Trocar a chave` |
+| Chave criada e não usada | `Falta colar a chave nova no Apps Script.` | `Trocar a chave` |
+| `code.stopped` | `O código não roda desde as 9h.` | `Ver o que fazer`, para `#/alertas/parou` |
+| Chave vencendo | `A chave vence em 10 dias.` ou `A chave vence hoje.` | `Trocar a chave` |
+
 ### Nada para instalar
 Título `Nada para instalar ainda`, texto `Confira um alerta primeiro. O código é montado com os que você conferiu.` e `Ver os alertas`.
 
@@ -203,4 +216,4 @@ Os passos são uma lista. Ao abrir no celular, o foco vai para o título. A chav
 - T11: Dado que o usuário saiu sem copiar a chave, quando volta, então vê "Criada hoje" e "Criar outra".
 - T12: Dada uma falha ao carregar o código, quando a tela abre, então os passos aparecem, os botões de copiar ficam desligados e há "Tentar de novo".
 - T13: Dadas as telas em 1.440, 768, 390 e 360 px, quando abertas, então nada passa da largura, os alvos têm 44 px ou mais e não há palavra proibida.
-- T14: Dado o código em dia ou nenhum alerta conferido, quando o usuário abre o endereço da instalação, então a tela diz isso e não mostra passos.
+- T14: Dado o código em dia ou nenhum alerta conferido, quando o usuário abre o endereço da instalação, então a tela diz isso e não mostra passos; se a chave ou o código pedem algo, ela diz o que falta e não diz que não falta nada.

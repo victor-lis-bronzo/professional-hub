@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { approvedNames, moment, sinceHour, when } from './alertText'
 import { call, type AlertsCode, type AlertsKey, type EmailAlertList } from './api'
-import { DetailBar, Icon, capital, dayMonth, holdFocus, list } from './ui'
+import { DetailBar, Icon, capital, dayMonth, holdFocus, list, plural } from './ui'
 
 // As telas do código (tela-alertas-instalar): instalar, ligar de novo e trocar a chave. O hub só
 // mostra o que mandou; quem diz que funcionou é a próxima execução.
 export type InstallView = 'instalar' | 'parou' | 'chave'
 type Screen = 'vazio' | 'primeira' | 'versao' | 'em_dia' | 'parou' | 'chave' | 'sem_chave'
 
+const dead = ({ key }: EmailAlertList) => key.status === 'expired' || key.status === 'revoked'
+// A chave nova já é a da situação (sem `next`) e o código ainda tem a antiga, que não vale mais.
+const unpasted = (d: EmailAlertList) => !!d.code.installed && !d.key.next && !!waitingKey(d)
+
 export function screenOf(view: InstallView, d: EmailAlertList): Screen {
   if (view === 'parou' && d.code.stopped) return 'parou'
-  if (view === 'chave' && d.key.status !== 'none') return d.key.status === 'expired' || d.key.status === 'revoked' ? 'sem_chave' : 'chave'
+  if (view === 'chave' && d.key.status !== 'none') return dead(d) || unpasted(d) ? 'sem_chave' : 'chave'
   if (!d.code.latest) return 'vazio'
   if (!d.code.installed) return 'primeira'
   return d.code.installed < d.code.latest ? 'versao' : 'em_dia'
@@ -39,7 +43,7 @@ function heading(s: Screen, d: EmailAlertList): [string, string] {
     case 'primeira': return ['Alertas por e-mail', 'Instalar pela primeira vez']
     case 'parou': return [`Última execução ${moment(d.code.last_run_at)}`, `O código não roda desde ${sinceHour(d.code.last_run_at)}`]
     case 'chave': return [`A chave de agora vale até ${dayMonth(d.key.expires_at)}`, 'Trocar a chave']
-    case 'sem_chave': return ['As vagas por e-mail não chegam mais', d.key.status === 'revoked' ? 'A chave foi revogada' : `A chave venceu em ${dayMonth(d.key.expires_at)}`]
+    case 'sem_chave': return ['As vagas por e-mail não chegam mais', d.key.status === 'revoked' ? 'A chave foi revogada' : !dead(d) ? 'Falta colar a chave nova' : `A chave venceu em ${dayMonth(d.key.expires_at)}`]
     default: return ['Um código só, com todos os alertas', s === 'versao' ? `Instalar a versão ${d.code.latest}` : 'O código está em dia']
   }
 }
@@ -50,8 +54,21 @@ const Step = ({ n, title, text, side, children }: { n: number; title: string; te
 const Script = ({ href, dark }: { href: 'create' | 'home'; dark?: boolean }) =>
   <a className={dark ? 'btn dark' : 'btn'} target="_blank" rel="noreferrer" href={`https://script.google.com/${href}`}><Icon name="link" />Abrir o Apps Script</a>
 
-const Problem = ({ text }: { text: string }) =>
-  <div className="note problem"><div><b>Nenhum alerta está sendo lido</b><p>Seus e-mails continuam na caixa de entrada. {text}</p></div></div>
+const Problem = ({ text, children }: { text: string; children?: ReactNode }) =>
+  <div className="note problem"><div><b>Nenhum alerta está sendo lido</b><p>Seus e-mails continuam na caixa de entrada. {text}</p></div>{children}</div>
+
+// O que ainda depende do usuário quando não há código para instalar: com isto, a tela não diz que
+// não falta nada.
+function pending(d: EmailAlertList): { text: string; label: string; page: 'chave' | 'parou' } | null {
+  const { key, code } = d
+  const swap = { label: 'Trocar a chave', page: 'chave' as const }
+  if (key.status === 'expired') return { text: `A chave venceu em ${dayMonth(key.expires_at)}.`, ...swap }
+  if (key.status === 'revoked') return { text: 'A chave foi revogada.', ...swap }
+  if (waitingKey(d)) return { text: 'Falta colar a chave nova no Apps Script.', ...swap }
+  if (code.stopped) return { text: `O código não roda desde ${sinceHour(code.last_run_at)}.`, label: 'Ver o que fazer', page: 'parou' }
+  if (key.status === 'expiring') return { text: key.days_left < 1 ? 'A chave vence hoje.' : `A chave vence em ${plural(key.days_left, 'dia', 'dias')}.`, ...swap }
+  return null
+}
 
 function keyFact({ key }: EmailAlertList): [string, string] {
   if (key.status === 'expired') return [`Venceu em ${dayMonth(key.expires_at)}`, 'Troque a chave']
@@ -198,7 +215,8 @@ export default function EmailAlertsInstall({ view, data, reload, onBack, say }: 
     <section className="pair"><div><h2>O que fazer</h2><ul className="cutrows">{children}</ul>{after}</div></section>
   )
   const toList = <a className="btn" href="#/alertas" onClick={(e) => { e.preventDefault(); onBack() }}>Ver os alertas</a>
-  const ran = data.code.last_run_at ? `Última execução ${moment(data.code.last_run_at)}. Não falta fazer nada.` : 'Não falta fazer nada.'
+  const todo = pending(data)
+  const ran = [data.code.last_run_at && `Última execução ${moment(data.code.last_run_at)}.`, todo ? todo.text : 'Não falta fazer nada.'].filter(Boolean).join(' ')
   const notice: [string, string] = opened === 'parou' ? ['O código voltou a rodar', ran]
     : opened === 'chave' || opened === 'sem_chave' ? ['O hub recebeu a chave nova', `Ela vale até ${dayMonth(data.key.expires_at)}. Não falta fazer nada.`]
       : [`A versão ${data.code.installed} está funcionando`, ran]
@@ -232,6 +250,10 @@ export default function EmailAlertsInstall({ view, data, reload, onBack, say }: 
         <div role="status" className={done ? 'note' : 'sr'}>
           {done && <><div><b>{notice[0]}</b><p>{notice[1]}</p></div>{toList}</>}
         </div>
+      )}
+
+      {opened === 'versao' && dead(data) && (
+        <Problem text="Com a chave nova, o código lê os que faltaram."><a className="btn" href="#/alertas/chave">Trocar a chave</a></Problem>
       )}
 
       {opened === 'versao' && steps(<>
@@ -277,6 +299,7 @@ export default function EmailAlertsInstall({ view, data, reload, onBack, say }: 
 
       {opened === 'em_dia' && (<>
         <p className="long">{ran}</p>
+        {todo && <div className="acts"><a className="btn dark" href={`#/alertas/${todo.page}`}>{todo.label}</a></div>}
         {details}
         <div className="acts">{copyButton('code', false)}</div>
         {codeError}{byHand('code')}
