@@ -630,3 +630,9 @@ type: log
 
 ## [2027-01-02] task | alertas-chave
 - Entregue [[alertas-chave]] (#280): chave própria dos alertas por e-mail, porta `/ingest/email/` e troca sem cortar a chave em uso. Segue o contrato [[alertas-por-email]], com duas diferenças na situação da chave anotadas na página.
+
+## [2027-01-02] implement | alertas-parte-fixa
+- Feita [[alertas-parte-fixa]] (#279): a parte fixa do código do Apps Script, testada em Node com um Gmail de mentira. [[codigo-do-apps-script]] e BR-060 a BR-062 continuam em `draft`. Atualizado: [[index]].
+
+## [2027-01-02] fix | Parte fixa: um e-mail ou alerta com problema não para os outros
+- Revisão do PR #292 (#279): resultado recusado pelo hub, e-mail que o Gmail não abre, alerta pausado no meio e falha do Gmail ao arquivar paravam a execução; a marca do e-mail que derrubou saía antes da resposta do hub. Atualizados: [[codigo-do-apps-script]].
