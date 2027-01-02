@@ -613,3 +613,6 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-estados-verdadeiros
 - Entregue [[ui-estados-verdadeiros]] (#227, PR #268, cycle 2, ci_retries 0): Dizer a verdade quando está vazio, carregando, com erro ou pronto. Wiki delta: [[tela-mais]] [[tela-estados]] [[tela-novas]] [[tela-buscas]] [[tela-nomes-e-enderecos]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-01] fix | Consulta de empresa acha nome parecido (BR-005)
+- `consultar_empresa` por nome dizia "não encontrado" quando o nome gravado tinha uma palavra a mais. Agora devolve a parecida com aviso, ou lista as candidatas; o registro e os dados não mudam. Wiki delta: [[integracoes-e-mcp]]

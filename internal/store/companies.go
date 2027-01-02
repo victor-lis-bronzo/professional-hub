@@ -126,6 +126,54 @@ func (r *Repo) ListCompanies(ctx context.Context) (out []Company, err error) {
 	return
 }
 
+// CompanyMatch identifica uma empresa achada pelo nome.
+type CompanyMatch struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Website string `json:"website"`
+}
+
+// MatchCompaniesByName procura a empresa pelo nome, para consulta (BR-005); não cria nem
+// altera nada. Devolve as de nome igual, com exact verdadeiro. Sem nenhuma igual, devolve as
+// parecidas: pela distância de edição ou porque um nome contém o outro em palavras inteiras
+// ("Acme" e "Acme Brasil"). Essa segunda forma só vale na consulta, nunca para juntar.
+func (r *Repo) MatchCompaniesByName(ctx context.Context, name string) (out []CompanyMatch, exact bool, err error) {
+	key := norm.NameKey(name)
+	if norm.IsEmpty(name) || key == "" {
+		return nil, false, invalid("informe company_id ou company_name")
+	}
+	var same, similar []CompanyMatch
+	err = r.read(ctx, func(q querier) error {
+		rows, e := r.companyRows(ctx, q)
+		for _, c := range rows {
+			m := CompanyMatch{ID: c.ID, Name: c.Name, Website: c.Website}
+			switch {
+			case c.nameKey == key:
+				same = append(same, m)
+			case c.nameKey != "" && (hasWords(c.nameKey, key) || hasWords(key, c.nameKey) ||
+				norm.Similarity(key, c.nameKey) >= norm.NameSimilarityThreshold):
+				similar = append(similar, m)
+			}
+		}
+		return e
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	if len(same) > 0 {
+		return same, true, nil
+	}
+	if len(similar) == 0 {
+		return nil, false, fmt.Errorf("%w: empresa %q", ErrNotFound, norm.Text(name))
+	}
+	return similar, false, nil
+}
+
+// hasWords diz se a chave de nome contém a outra em palavras inteiras e seguidas.
+func hasWords(key, part string) bool {
+	return strings.Contains(" "+key+" ", " "+part+" ")
+}
+
 // addresses reúne os endereços de divulgação conhecidos de cada empresa:
 // o domínio do site, os links de divulgação e os endereços das suas vagas.
 func (r *Repo) addresses(ctx context.Context, q querier) (map[string]map[string]bool, error) {
