@@ -628,6 +628,9 @@ type: log
 ## [2027-01-02] task | alertas-dados-e-situacao
 - Entregue [[alertas-dados-e-situacao]] (#277): tabelas dos alertas por e-mail, gravação e situação, sem rota nem tela. Segue o contrato [[alertas-por-email]]: "desde quando" vazio em parado.
 
+## [2027-01-02] task | alertas-chave
+- Entregue [[alertas-chave]] (#280): chave própria dos alertas por e-mail, porta `/ingest/email/` e troca sem cortar a chave em uso. Segue o contrato [[alertas-por-email]].
+
 ## [2027-01-02] orchestrate | alertas-leitor-checagem-e-teste
 - Entregue [[alertas-leitor-checagem-e-teste]] (#278): conferir e testar um leitor de alerta. Fechados três desvios da checagem (valor padrão com `var` no corpo; valor em `for (var … in …)`; `{ a = valor }` fora de padrão). Wiki delta: [[index]]. UI: na (no screen).
 

@@ -117,6 +117,9 @@ func run() error {
 			Audit:        aud,
 			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
 			LockdownFile: cfg.LockdownFile,
+			AlertsKeyUsed: func(ctx context.Context, p auth.Principal) error {
+				return st.ForOwner(p.Owner).UseAlertsKey(ctx, p.TokenID)
+			},
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
