@@ -56,7 +56,9 @@ func (s Script) Build(version int, alerts []store.ScriptAlert) (string, error) {
 
 // current diz se um código já montado tem a parte fixa e o endereço de agora.
 func (s Script) current(source string) bool {
-	return strings.HasSuffix(source, fixedPart) && strings.Contains(source, "\n"+s.hubLine())
+	// só a terceira linha: mais abaixo, o texto de um leitor pode ter uma linha igual
+	lines := strings.SplitAfterN(source, "\n", 4)
+	return len(lines) == 4 && lines[2] == s.hubLine() && strings.HasSuffix(source, fixedPart)
 }
 
 // Refresh monta uma versão nova quando esta versão do hub traz outra parte fixa ou outro endereço.

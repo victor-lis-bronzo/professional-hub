@@ -648,3 +648,6 @@ type: log
 
 ## [2027-01-02] implement | alertas-montar-o-codigo
 - Feita [[alertas-montar-o-codigo]] (#281): conferir um alerta monta o código inteiro com versão. A checagem passou a recusar o que o V8 não lê. Atualizados: [[codigo-do-apps-script]] [[index]]
+
+## [2027-01-02] fix | alertas-montar-o-codigo (revisão)
+- A falha ao montar o código ao subir não derruba mais o hub. A montagem ao subir lê e guarda na mesma transação, e o endereço é conferido só no cabeçalho. Atualizados: [[codigo-do-apps-script]] [[alertas-montar-o-codigo]]

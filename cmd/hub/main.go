@@ -100,8 +100,9 @@ func run() error {
 		publicURL = api.PublicURL(idp)
 	}
 	script := emailalerts.NewScript(publicURL)
+	// o código é só para quem usa os alertas: falhar aqui não derruba o hub, e a última versão fica
 	if err := script.Refresh(context.Background(), st.ForOwner(cfg.OwnerID)); err != nil {
-		return err
+		log.Printf("aviso: o código dos alertas não foi montado de novo; vale a última versão: %v", err)
 	}
 	var col *collector.Runner // nulo: desligado
 	if cfg.Collector {

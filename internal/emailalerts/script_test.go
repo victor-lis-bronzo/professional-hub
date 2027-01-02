@@ -2,7 +2,9 @@ package emailalerts
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/dop251/goja"
@@ -143,6 +145,64 @@ func TestMontarCodigo(t *testing.T) {
 		}
 		if _, err := repo.LatestCode(t.Context()); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("criou versão: %v", err)
+		}
+	})
+	t.Run("codigo-do-apps-script/T5 texto do leitor não passa por endereço do hub", func(t *testing.T) {
+		repo, s := setup(t)
+		code := "function ler(email) { const a = `\nconst HUB = \"https://outro.exemplo.dev\"\n`; return null }"
+		id, hash := saveAlert(t, repo, store.EmailAlertInput{Name: "LinkedIn", Senders: []string{"vagas@example.com"}, Code: code})
+		approve(t, repo, s, id, hash)
+		if err := NewScript("https://outro.exemplo.dev").Refresh(t.Context(), repo); err != nil {
+			t.Fatal(err)
+		}
+		if v := latest(t, repo).Version; v != 2 {
+			t.Errorf("endereço novo não criou versão: %d", v)
+		}
+	})
+	t.Run("conferências e montagens ao mesmo tempo não repetem versão", func(t *testing.T) {
+		repo, s := setup(t)
+		id, hash := saveAlert(t, repo, store.EmailAlertInput{Name: "LinkedIn", Senders: []string{"vagas@example.com"}, Code: nullReader})
+		together := func(f func() error) {
+			var wg sync.WaitGroup
+			for range 20 {
+				wg.Go(func() {
+					if err := f(); err != nil {
+						t.Error(err)
+					}
+				})
+			}
+			wg.Wait()
+		}
+		together(func() error {
+			v, err := repo.ApproveEmailAlert(t.Context(), id, hash, s.Build)
+			if err == nil && v != 1 {
+				err = fmt.Errorf("conferência deu a versão %d", v)
+			}
+			return err
+		})
+		moved := NewScript("https://outro.exemplo.dev")
+		together(func() error { return moved.Refresh(t.Context(), repo) })
+		if v := latest(t, repo).Version; v != 2 {
+			t.Errorf("versão %d", v)
+		}
+	})
+	t.Run("um dono não confere nem leva o leitor do outro", func(t *testing.T) {
+		d, err := db.Open(":memory:")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { d.Close() })
+		st, s := store.New(d), NewScript("https://hub.exemplo.dev")
+		one, other := st.ForOwner("dono"), st.ForOwner("outro")
+		id, hash := saveAlert(t, one, store.EmailAlertInput{Name: "Só do primeiro", Senders: []string{"vagas@example.com"}, Code: nullReader})
+		if _, err := other.ApproveEmailAlert(t.Context(), id, hash, s.Build); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("conferiu o alerta de outro: %v", err)
+		}
+		approve(t, one, s, id, hash)
+		id, hash = saveAlert(t, other, store.EmailAlertInput{Name: "Do segundo", Senders: []string{"vagas@example.com"}, Code: nullReader})
+		approve(t, other, s, id, hash)
+		if c := latest(t, other); c.Version != 1 || strings.Contains(c.Source, "Só do primeiro") {
+			t.Errorf("%d %s", c.Version, c.Source)
 		}
 	})
 	t.Run("código que não é JavaScript desfaz a conferência", func(t *testing.T) {

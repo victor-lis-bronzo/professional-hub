@@ -105,33 +105,39 @@ func (r *Repo) addCode(ctx context.Context, q querier, adds []string, build Buil
 
 // LatestCode é o último código montado. Sem nenhum, ErrNotFound.
 func (r *Repo) LatestCode(ctx context.Context) (out CodeVersion, err error) {
-	err = r.read(ctx, func(q querier) error {
-		var adds string
-		e := q.QueryRowContext(ctx, `SELECT version, source, adds, created_at, installed_at, last_run_at FROM email_code_versions
-			WHERE owner_id = ? ORDER BY version DESC LIMIT 1`, r.owner).
-			Scan(&out.Version, &out.Source, &adds, &out.CreatedAt, &out.InstalledAt, &out.LastRunAt)
-		if errors.Is(e, sql.ErrNoRows) {
-			return fmt.Errorf("%w: ainda não há código; confira um alerta primeiro", ErrNotFound)
-		}
-		if e != nil {
-			return e
-		}
-		return json.Unmarshal([]byte(adds), &out.Adds)
+	err = r.read(ctx, func(q querier) (e error) {
+		out, e = r.latestCode(ctx, q)
+		return e
 	})
 	return
 }
 
+func (r *Repo) latestCode(ctx context.Context, q querier) (out CodeVersion, err error) {
+	var adds string
+	err = q.QueryRowContext(ctx, `SELECT version, source, adds, created_at, installed_at, last_run_at FROM email_code_versions
+		WHERE owner_id = ? ORDER BY version DESC LIMIT 1`, r.owner).
+		Scan(&out.Version, &out.Source, &adds, &out.CreatedAt, &out.InstalledAt, &out.LastRunAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return out, fmt.Errorf("%w: ainda não há código; confira um alerta primeiro", ErrNotFound)
+	}
+	if err != nil {
+		return out, err
+	}
+	return out, json.Unmarshal([]byte(adds), &out.Adds)
+}
+
 // RefreshCode monta uma versão nova se a última não serve mais, como quando o hub traz outra parte fixa.
+// Ler a última e guardar a nova são uma transação só, para a mesma mudança não criar duas versões.
 func (r *Repo) RefreshCode(ctx context.Context, current func(source string) bool, build BuildScript) error {
-	last, err := r.LatestCode(ctx)
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil || current(last.Source) {
-		return err
-	}
 	return r.tx(ctx, func(q querier) error {
-		_, e := r.addCode(ctx, q, []string{}, build)
-		return e
+		last, err := r.latestCode(ctx, q)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil || current(last.Source) {
+			return err
+		}
+		_, err = r.addCode(ctx, q, []string{}, build)
+		return err
 	})
 }

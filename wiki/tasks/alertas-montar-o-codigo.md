@@ -15,7 +15,7 @@ updated: 2027-01-02
 # Montar um código só, com versão
 
 ## Contexto
-Peça A2.5 de [[plano-dos-alertas-por-email]], issue #281. Conferir um alerta monta o código inteiro com os leitores conferidos, dá um número de versão e guarda. O hub monta de novo ao iniciar se a parte fixa ou o endereço mudou. Sem rota nem tela.
+Peça A2.5 de [[plano-dos-alertas-por-email]], issue #281. Conferir um alerta monta o código inteiro com os leitores conferidos, dá um número de versão e guarda. O hub monta de novo ao iniciar se a parte fixa ou o endereço mudou; se a montagem falhar, ele sobe assim mesmo, com a última versão. Sem rota nem tela.
 
 Especificação: [[codigo-do-apps-script]] ("Como o código é montado" e "As permissões"), [[alertas-por-email]].
 
@@ -43,6 +43,7 @@ As páginas [[codigo-do-apps-script]] e [[alertas-por-email]] continuam em `draf
 - `internal/emailalerts/reader.go`
 - `internal/emailalerts/v8_test.go`
 - `cmd/hub/main.go`
+- `cmd/hub/main_test.go`
 
 ## Fora do escopo
 - As rotas e a chave (peça A2.7).

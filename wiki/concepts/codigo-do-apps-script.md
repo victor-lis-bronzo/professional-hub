@@ -33,8 +33,9 @@ const ALERTAS = [
 - Nome, id e remetentes entram com `json.Marshal`, nunca concatenados. Ordem dos alertas: a de criação.
 - Entram os alertas conferidos e não apagados, **também os pausados**: pausar é opção, não muda o código.
 - **A chave nunca vai no código.** Fica em Propriedades do script, com o nome `CHAVE_DO_HUB`.
-- **Versão nova só quando o texto muda**, sem contar a linha de `VERSAO`. Isso acontece quando o usuário confere um leitor ou quando uma versão do hub traz outra parte fixa. Renomear, pausar, desligar o arquivamento e apagar um alerta não criam versão: o apagado sai do código na próxima.
+- **Versão nova só quando o texto muda**, sem contar a linha de `VERSAO`. Isso acontece quando o usuário confere um leitor, ou quando o hub sobe com outra parte fixa ou outro endereço. Renomear, pausar, desligar o arquivamento e apagar um alerta não criam versão: o apagado sai do código na próxima.
 - Antes de guardar a versão, o hub confere que o arquivo inteiro é JavaScript válido. Se não for, não cria a versão e devolve erro.
+- **A montagem ao subir nunca impede o hub de subir.** Se ela falhar (por exemplo, um leitor guardado que a checagem passou a recusar), o hub registra o aviso no log, mantém a última versão e continua atendendo.
 
 ## As permissões (`appsscript.json`)
 ```json
