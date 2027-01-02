@@ -391,7 +391,8 @@ await withPage(api, async ({ cdp, run, until: wait, open, enter, check }) => {
     for (const [name, time, more, want] of cases) {
       reset(); await setNow(time)
       searches = [search('b1', 'hub', at('09:10'), more), search('b2', 'hub', at('09:10', 1)), search('b3', 'claude', at('09:15'), { problem: null })]
-      await show('#/buscas', `document.querySelector('[data-row="b2"]')`)
+      // o cartão só aparece com os horários: antes deles a linha não promete nada
+      await show('#/buscas', `document.querySelector('[data-row="b2"]') && document.querySelector('.searchnow')`)
       const got = await row('b1')
       check(got.includes('Não consegui ler nenhuma página') && (want ? got.endsWith(want) : !got.includes('tentar de novo')) && !(await row('b2')).includes('tentar de novo') && !(await row('b3')).includes('tentar de novo'),
         `Buscas: ${name}, a linha da busca que falhou diz quando o hub tenta de novo`, got)
