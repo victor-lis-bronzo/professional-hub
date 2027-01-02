@@ -20,6 +20,8 @@ Todas as imagens desta página usam dados inventados.
 
 **Desenho novo, ainda não construído:** [busca de vagas, empresas e currículos](design/busca/README.md), aprovado em 2026-12-31. Ele muda Decidir, Candidaturas, Empresas, Critérios e Mais, e cria Buscas. Para mexer nessas telas, siga o desenho novo.
 
+**Construído, falta provar no Google:** [alertas por e-mail](design/alertas/README.md), de 2027-01-02. Cria a tela Alertas por e-mail, dentro de Mais, e acrescenta avisos em Novas, Acesso do Claude e Buscas.
+
 ![Decidir no computador](ui/02-decidir.png)
 
 As demais capturas estão em [`docs/ui`](ui).

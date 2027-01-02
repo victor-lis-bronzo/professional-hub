@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md]
 related: ["[[catalog]]"]
 created: 2026-12-21
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 # Glossário de negócio
@@ -16,6 +16,7 @@ updated: 2026-12-31
 | Termo | Definição | Não confundir com / sinônimos proibidos | Exemplo |
 |---|---|---|---|
 | Agente | Assistente de inteligência artificial (Claude, Codex ou Gemini) que trabalha para o usuário, em qualquer lugar. | ~~robô~~, ~~bot~~ | O agente busca vagas e monta o currículo. |
+| Alerta por e-mail | As vagas que um remetente (um site ou uma empresa) manda por e-mail e que o hub recebe. Cada remetente ou grupo de endereços dele é um alerta. | Aviso (mensagem do hub sobre um problema) | O alerta "LinkedIn" trouxe 6 vagas hoje. |
 | Busca | Uma rodada de leitura de vagas: a leitura diária do hub ou um pedido ao agente. Guarda o que foi lido, o que ficou e por que o resto saiu. | ~~coleta~~, ~~lote~~, ~~rodada~~ | A busca de hoje leu 142 vagas e 12 ficaram. |
 | Candidatura | A tentativa do usuário de disputar uma vaga: reúne o currículo usado, a situação e o histórico. Sempre pertence a uma vaga. | ~~aplicação~~ | A candidatura à vaga de analista ficou pendente. |
 | Categoria do perfil | Grupo de itens do perfil (ex.: Projetos, Pontos de vista). | — | O usuário criou a categoria "Trabalho voluntário". |

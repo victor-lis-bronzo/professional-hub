@@ -619,3 +619,74 @@ type: log
 
 ## [2027-01-01] orchestrate | ui-buscar-agora
 - Entregue [[ui-buscar-agora]] (#240, PR #272, cycle 1, ci_retries 1): Buscar agora e mudar o horário, em Buscas. Wiki delta: [[tela-buscar-agora]] [[tela-buscas]] [[tela-estados]] [[integracoes-e-mcp]]. UI: pass.
+
+## [2027-01-02] grill-design | Alertas por e-mail
+- Planejado, sem código: receber as vagas dos alertas por e-mail por um código no Apps Script do usuário.
+- Criados: [[2027-01-02-alertas-por-email-no-apps-script]], [[alertas-por-email]], [[codigo-do-apps-script]], [[plano-dos-alertas-por-email]], [[tela-alertas]], [[tela-alertas-instalar]], [[tela-alertas-avisos]], [[req-013-receber-as-vagas-dos-alertas-por-email]], [[br-059-alerta-so-vale-depois-de-conferido]], [[br-060-email-so-sai-da-entrada-depois-de-recebido]], [[br-061-email-sem-vaga-nao-e-mexido]], [[br-062-alerta-que-falha-nao-para-os-outros]], [[br-063-vaga-de-email-passa-pelos-mesmos-cortes]], e o desenho em `docs/design/alertas/`.
+- Atualizados: [[overview]], [[catalog]], [[glossary]], [[integracoes-e-mcp]], [[2026-12-21-claude-como-cerebro-hub-como-mcp]], [[index]]. A contagem de páginas do índice foi corrigida.
+
+## [2027-01-02] task | alertas-dados-e-situacao
+- Entregue [[alertas-dados-e-situacao]] (#277): tabelas dos alertas por e-mail, gravação e situação, sem rota nem tela. Segue o contrato [[alertas-por-email]]: "desde quando" vazio em parado.
+
+## [2027-01-02] task | alertas-chave
+- Entregue [[alertas-chave]] (#280): chave própria dos alertas por e-mail, porta `/ingest/email/` e troca sem cortar a chave em uso. Segue o contrato [[alertas-por-email]].
+
+## [2027-01-02] orchestrate | alertas-leitor-checagem-e-teste
+- Entregue [[alertas-leitor-checagem-e-teste]] (#278): conferir e testar um leitor de alerta. Fechados três desvios da checagem (valor padrão com `var` no corpo; valor em `for (var … in …)`; `{ a = valor }` fora de padrão). Wiki delta: [[index]]. UI: na (no screen).
+
+## [2027-01-02] fix | alertas-leitor-checagem-e-teste (revisão de segurança)
+- Fechado: o goja engolia o nome depois de uma expressão regular com comentário, e o leitor alcançava o Gmail. Fechadas também a escrita no que é de todos, a leitura do texto do leitor anterior por `RegExp.input` e três falhas de limite no teste. Wiki delta: [[codigo-do-apps-script]] [[alertas-leitor-checagem-e-teste]] [[index]]
+
+## [2027-01-02] implement | alertas-parte-fixa
+- Feita [[alertas-parte-fixa]] (#279): a parte fixa do código do Apps Script, testada em Node com um Gmail de mentira. [[codigo-do-apps-script]] e BR-060 a BR-062 continuam em `draft`. Atualizado: [[index]].
+
+## [2027-01-02] fix | Parte fixa: um e-mail ou alerta com problema não para os outros
+- Revisão do PR #292 (#279): resultado recusado pelo hub, e-mail que o Gmail não abre, alerta pausado no meio e falha do Gmail ao arquivar paravam a execução; a marca do e-mail que derrubou saía antes da resposta do hub. Atualizados: [[codigo-do-apps-script]].
+
+## [2027-01-02] fix | Um só `protege()`, em common.js
+- Ao juntar a parte fixa (#279) com a revisão de segurança (#278), o `protege()` antigo de `fixed.js` substituía o novo no código montado. Ficou só o de `common.js`, que o teste em V8 agora confere com a parte fixa inteira. Atualizados: [[codigo-do-apps-script]] [[index]]
+
+## [2027-01-02] implement | alertas-montar-o-codigo
+- Feita [[alertas-montar-o-codigo]] (#281): conferir um alerta monta o código inteiro com versão. A checagem passou a recusar o que o V8 não lê. Atualizados: [[codigo-do-apps-script]] [[index]]
+
+## [2027-01-02] fix | alertas-montar-o-codigo (revisão)
+- A falha ao montar o código ao subir não derruba mais o hub. A montagem ao subir lê e guarda na mesma transação, e o endereço é conferido só no cabeçalho. Atualizados: [[codigo-do-apps-script]] [[alertas-montar-o-codigo]]
+
+## [2027-01-02] implement | alertas-receber-vagas
+- Feita [[alertas-receber-vagas]] (#282): as quatro rotas do código do Google, com a busca por e-mail do dia. A chave nova só troca a antiga num pedido aceito. Atualizados: [[alertas-por-email]] [[alertas-chave]] [[index]]
+
+## [2027-01-02] fix | alertas-receber-vagas (revisão)
+- A empresa de e-mail sugerida e depois recusada não aparece mais nas listas, e o limite do corpo vale para o pedido inteiro. Atualizados: [[alertas-receber-vagas]]
+
+## [2027-01-02] implement | alertas-rotas-da-tela
+- Feita [[alertas-rotas-da-tela]] (#283): as sete rotas de `/api/email-alerts` e `alert_name` em Novas. A migração 0046 guarda a modalidade de cada vaga de e-mail. Atualizados: [[alertas-por-email]] [[index]]
+
+## [2027-01-02] implement | alertas-ferramentas-do-claude
+- Feita [[alertas-ferramentas-do-claude]] (#284): consultar, testar e salvar um alerta por e-mail pelo MCP. A amostra usa o e-mail com mais vagas (no empate, o mais novo), como diz o contrato. Atualizados: [[alertas-por-email]] [[index]]
+
+## [2027-01-02] implement | alertas-lista-da-tela
+- Feita [[alertas-lista-da-tela]] (#285): o item em Mais, a lista de alertas, a ajuda e o primeiro uso. Atualizados: [[tela-alertas]] [[tela-mais]] [[index]]
+
+## [2027-01-02] implement | alertas-alerta-aberto
+- Feita [[alertas-alerta-aberto]] (#286): o alerta aberto, com a conferência, a última leitura, o arquivamento e o menu. [[tela-alertas]] passa para `active`. Atualizados: [[tela-alertas]] [[alertas-lista-da-tela]] [[index]]
+
+## [2027-01-02] fix | alertas-alerta-aberto
+- Na revisão do #286: "Vagas achadas" diz de que e-mail são as vagas quando mais de um trouxe vaga, e o alerta aberto é lido de novo quando a aba volta. Atualizados: [[tela-alertas]]
+
+## [2027-01-02] implement | alertas-novas-e-acesso
+- Feita [[alertas-novas-e-acesso]] (#288): o aviso dos alertas em Novas, o alerta de cada vaga de e-mail e o nome da permissão em Acesso. Atualizados: [[tela-alertas-avisos]] [[tela-novas]] [[index]]
+
+## [2027-01-02] implement | alertas-em-buscas
+- Feita [[alertas-em-buscas]] (#289): o dia de e-mail em Buscas, que antes aparecia como pedido ao Claude. Um nome de alerta sem espaço quebra a linha no link. Atualizados: [[tela-buscas]] [[tela-alertas-avisos]] [[index]]
+
+## [2027-01-02] status | tela-alertas-avisos
+- Com a A3.4 e a A3.5 feitas, [[tela-alertas-avisos]] passa para `active`, com a rastreabilidade de T1 a T14. Atualizados: [[alertas-em-buscas]] [[alertas-novas-e-acesso]] [[index]]
+
+## [2027-01-02] implement | alertas-instalar
+- Feita [[alertas-instalar]] (#287): instalar e atualizar o código, ligar o que parou e trocar a chave. [[tela-alertas-instalar]] passa para `active` e diz como reconhecer a chave criada que o hub não dá em `next`. Atualizados: [[tela-alertas-instalar]] [[index]]
+
+## [2027-01-02] fix | alertas-instalar
+- Na revisão do #287: "Não falta fazer nada" só aparece quando não falta nada (chave vencida, revogada, vencendo ou não colada e código parado mudam a frase e levam a quem resolve), a versão nova com a chave morta leva à troca, e a troca não diz que a chave revogada ainda vale. Atualizados: [[tela-alertas-instalar]]
+
+## [2027-01-02] fix | alertas-instalar
+- No teste de ponta a ponta com o hub real: com o código parado e uma chave nova por colar, a tela de religar diz que falta colar a chave e leva à troca. Atualizados: [[tela-alertas-instalar]]

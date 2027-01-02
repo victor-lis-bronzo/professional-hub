@@ -23,6 +23,7 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/config"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+	"github.com/victor-lis-bronzo/professional-hub/internal/emailalerts"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
@@ -51,6 +52,10 @@ func run() error {
 	// nunca no banco de HUB_DB_PATH.
 	if len(os.Args) > 1 && os.Args[1] == "migrate-check" {
 		return migrateCheck(os.Args[2:], os.Stdout)
+	}
+	// O teste de um leitor de alerta roda sem configuração, sem banco e sem variável de ambiente.
+	if len(os.Args) > 1 && os.Args[1] == "reader-test" {
+		return emailalerts.RunTest(os.Stdin, os.Stdout)
 	}
 	cfg, err := config.Load(".env")
 	if err != nil {
@@ -94,9 +99,18 @@ func run() error {
 		loginHandler = api.NewLogin(st, idp, cfg.OwnerID, aud.LoginFailed)
 		publicURL = api.PublicURL(idp)
 	}
+	script := emailalerts.NewScript(publicURL)
+	// o código é só para quem usa os alertas: falhar aqui não derruba o hub, e a última versão fica
+	if err := script.Refresh(context.Background(), st.ForOwner(cfg.OwnerID)); err != nil {
+		log.Printf("aviso: o código dos alertas não foi montado de novo; vale a última versão: %v", err)
+	}
 	var col *collector.Runner // nulo: desligado
 	if cfg.Collector {
 		col = collector.NewRunner(collector.NewClient().Fetch)
+	}
+	tester, err := emailalerts.NewTester()
+	if err != nil {
+		return err
 	}
 	srv := &http.Server{
 		Addr: cfg.Addr,
@@ -106,12 +120,19 @@ func run() error {
 			PublicURL:    publicURL,
 			LoginLimiter: ratelimit.New(30, 0, time.Minute),
 			RequireHTTPS: cfg.RequireHTTPS,
-			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), col, aud),
-			API:          api.New(st, files, col),
+			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), col, aud, tester),
+			API:          api.New(st, files, col, script),
+			Ingest:       emailalerts.NewIngest(st),
 			Static:       static,
 			Audit:        aud,
 			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
 			LockdownFile: cfg.LockdownFile,
+			AlertsKeyCheck: func(ctx context.Context, p auth.Principal) error {
+				return st.ForOwner(p.Owner).CheckAlertsKey(ctx, p.TokenID)
+			},
+			AlertsKeyUsed: func(ctx context.Context, p auth.Principal) error {
+				return st.ForOwner(p.Owner).UseAlertsKey(ctx, p.TokenID)
+			},
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

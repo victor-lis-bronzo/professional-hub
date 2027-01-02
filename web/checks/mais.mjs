@@ -25,6 +25,7 @@ await withPage(api, async ({ cdp, run, until, open, check }) => {
 
   const menu = [
     'Buscas: O que o hub leu, o que ficou e o que cortou',
+    'Alertas por e-mail: Vagas que chegam no seu Gmail',
     'Critérios: O que o hub corta e o que o Claude confere',
     'Lixeira: Recuperar o que foi apagado',
     'Acesso do Claude: Quem pode usar o hub e como desligar',

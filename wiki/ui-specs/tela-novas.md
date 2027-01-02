@@ -6,7 +6,7 @@ tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Decidir: novas
@@ -45,6 +45,8 @@ Grupos, na ordem: Você tem interesse; As que mais combinam primeiro; O título 
 - **Toque repetido:** quando o botão acionado some ou muda de lugar (fechar a vaga, "Mostrar mais", "Ocultar", "Desfazer", "Tentar de novo" e, no celular, abrir uma linha), por 0,6 s o segundo toque no mesmo ponto e o segundo Enter não valem.
 - **Falha no envio:** a mensagem fica na barra, à vista, e a vaga continua.
 - **Vazio, topo e leitura que falhou:** como em [[tela-estados]].
+
+- **Alertas por e-mail:** quando um alerta para, um aviso aparece embaixo do aviso da busca do hub e antes dos grupos; a vaga que veio por e-mail diz de qual alerta, na linha e aberta. Textos e ordem em [[tela-alertas-avisos]] (`web/src/alertNotice.ts`).
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

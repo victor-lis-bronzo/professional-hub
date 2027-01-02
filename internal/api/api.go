@@ -13,14 +13,16 @@ import (
 	"github.com/victor-lis-bronzo/professional-hub/internal/auth"
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
 	"github.com/victor-lis-bronzo/professional-hub/internal/cv"
+	"github.com/victor-lis-bronzo/professional-hub/internal/emailalerts"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/store"
 	cvtemplate "github.com/victor-lis-bronzo/professional-hub/templates/cv"
 )
 
-// New devolve as rotas da API (montadas sob /api). col nulo: coletor desligado.
-func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
-	a := &API{store: s, files: files, collector: col}
+// New devolve as rotas da API (montadas sob /api). col nulo: coletor desligado. script monta o
+// código dos alertas por e-mail.
+func New(s *store.Store, files Blobs, col *collector.Runner, script emailalerts.Script) http.Handler {
+	a := &API{store: s, files: files, collector: col, script: script}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /criteria", a.repo(a.listCriteria))
 	mux.HandleFunc("POST /criteria", a.repo(a.saveCriteria))
@@ -113,6 +115,13 @@ func New(s *store.Store, files Blobs, col *collector.Runner) http.Handler {
 	mux.HandleFunc("GET /searches/{id}/cuts/{kind}", a.repo(a.listSearchCuts))
 	mux.HandleFunc("GET /cut-checks/current", a.repo(a.currentCutCheck))
 	mux.HandleFunc("POST /cut-checks/{id}/answers", a.repo(a.answerCutCheck))
+	mux.HandleFunc("GET /email-alerts", a.repo(a.listEmailAlerts))
+	mux.HandleFunc("GET /email-alerts/code", a.repo(a.emailCode))
+	mux.HandleFunc("POST /email-alerts/key", a.repo(needMFA(a.createAlertsKey)))
+	mux.HandleFunc("GET /email-alerts/{id}", a.repo(a.getEmailAlert))
+	mux.HandleFunc("POST /email-alerts/{id}/approve", a.repo(a.approveEmailAlert))
+	mux.HandleFunc("PATCH /email-alerts/{id}", a.repo(a.updateEmailAlert))
+	mux.HandleFunc("DELETE /email-alerts/{id}", a.repo(a.deleteEmailAlert))
 	mux.HandleFunc("GET /review", a.repo(a.listReview))
 	mux.HandleFunc("POST /review/{id}/release", a.repo(a.releaseReview))
 	mux.HandleFunc("POST /review/{id}/discard", a.repo(a.collected((*store.Repo).DiscardBlocked)))
@@ -128,6 +137,7 @@ type API struct {
 	store     *store.Store
 	files     Blobs
 	collector *collector.Runner
+	script    emailalerts.Script
 }
 
 func (a *API) repo(fn func(http.ResponseWriter, *http.Request, *store.Repo)) http.HandlerFunc {

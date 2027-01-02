@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sem nenhum alerta · celular</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,500;7..72,600&amp;display=swap">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+
+
+<div class="shell"><nav class="rail" aria-label="Principal"><span class="mark"><svg width="33" height="33" viewBox="16 16 68 68" aria-hidden="true"><ellipse cx="50" cy="50" rx="23" ry="32" fill="#ecd9c0" transform="rotate(38 50 50)"></ellipse><path d="M33 51l12.5 13 23-30" fill="none" stroke="#2a1b14" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><button data-go="Novas-c.html"><span><svg class="ic" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5"></path></svg></span>Decidir</button>
+<button><span><svg class="ic" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"></path></svg></span>Candidaturas</button>
+<button><span><svg class="ic" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M5 21V4h10v17M15 9h4v12M8 8h4M8 12h4M8 16h4M3 21h18"></path></svg></span>Empresas</button>
+<button class="desk"><span><svg class="ic" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"></path></svg></span>Critérios</button>
+<button><span><svg class="ic" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6"></path></svg></span>Perfil</button>
+<button data-go="Mais-c.html" aria-current="page"><span><svg class="ic" width="24" height="24" viewBox="0 0 24 24" stroke-width="3" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></span>Mais</button>
+</nav><main class="content"><div class="split"><section class="queue" aria-label="Alertas por e-mail"><header class="head sub"><div class="sh" style="width:100%"><button class="ghost flush" data-go="Mais-c.html"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Mais</button>
+<button class="ghost" data-go="Ajuda-c.html"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.2M12 17.6h.01"></path></svg>Como funciona</button>
+</div><div><h1>Alertas por e-mail</h1><p>Vagas que chegam no seu Gmail</p></div></header>
+<p class="empty">Nenhum alerta ainda.</p><div class="say"><div><b>Peça ao Claude</b><p class="ph-say">“Cria um alerta para as vagas do LinkedIn”</p><small>Ele lê alguns e-mails, prepara a leitura e põe aqui para você conferir.</small></div><button class="btn"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M8 8h11v12H8zM5 16V4h11"></path></svg>Copiar</button>
+</div><div class="only-compact"><section style="padding:8px 20px 24px"><ul class="cutrows"><li><div><b>1. Você pede ao Claude</b><small>Diga de quem quer receber: LinkedIn, Glassdoor ou uma empresa.</small></div></li>
+<li><div><b>2. Você confere</b><small>O alerta aparece aqui com vagas de um e-mail de verdade.</small></div></li>
+<li><div><b>3. Você instala</b><small>Copia o código e cola no Apps Script, do Google.</small></div></li>
+</ul></section>
+</div></section>
+<div class="read"><article class="scroll"><header class="title"><p>Nenhum alerta ainda</p><h1>Receba aqui as vagas que chegam por e-mail</h1></header>
+<p class="long">O Claude prepara a leitura de cada remetente, você confere e instala. Quando um alerta muda, você cola o código de novo. O hub nunca entra no seu Gmail.</p><section class="pair"><div><h2>Como fica</h2><ul class="cutrows"><li><div><b>1. Você pede ao Claude</b><small>Diga de quem quer receber: LinkedIn, Glassdoor ou uma empresa.</small></div></li>
+<li><div><b>2. Você confere</b><small>O alerta aparece aqui com vagas de um e-mail de verdade.</small></div></li>
+<li><div><b>3. Você instala</b><small>Copia o código e cola no Apps Script, do Google.</small></div></li>
+</ul></div></section>
+</article></div></div></main></div>
+
+<script>document.addEventListener('click',(e)=>{const a=e.target.closest('[data-go],a');if(!a)return;e.preventDefault();if(a.dataset.go)location=a.dataset.go})</script>
+</body>
+</html>

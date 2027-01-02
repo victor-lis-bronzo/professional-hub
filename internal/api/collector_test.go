@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/victor-lis-bronzo/professional-hub/internal/blob"
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+	"github.com/victor-lis-bronzo/professional-hub/internal/emailalerts"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"io"
 	"net/http"
@@ -108,7 +109,7 @@ func TestTestarNaoGrava(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts := httptest.NewServer(httpserver.New(httpserver.Options{APIToken: "t", OwnerID: "alice",
-		API: New(st, files, collector.NewRunner(client.Fetch)), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}}))
+		API: New(st, files, collector.NewRunner(client.Fetch), emailalerts.NewScript("https://hub.example.com")), Static: fstest.MapFS{"index.html": {Data: []byte("x")}}}))
 	t.Cleanup(ts.Close)
 
 	// o banco inteiro, de todos os donos

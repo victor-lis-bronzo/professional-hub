@@ -102,7 +102,7 @@ func (r *Repo) OfferJobs(ctx context.Context, limit int, fresh bool, arrange Arr
 // openRequest devolve o pedido mais novo deste tipo e diz se ele ainda está em andamento.
 func (r *Repo) openRequest(ctx context.Context, q querier, kind string) (id string, open bool, err error) {
 	var last string
-	err = q.QueryRowContext(ctx, `SELECT id, ended_at FROM searches WHERE owner_id = ? AND kind = ? ORDER BY id DESC LIMIT 1`,
+	err = q.QueryRowContext(ctx, `SELECT id, ended_at FROM searches WHERE owner_id = ? AND kind = ? AND channel = '' ORDER BY id DESC LIMIT 1`,
 		r.owner, kind).Scan(&id, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil

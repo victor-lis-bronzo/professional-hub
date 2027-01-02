@@ -6,7 +6,7 @@ tags: [business]
 sources: [raw/2026-12-21-pivot-claude-como-cerebro.md, raw/2026-12-21-respostas-dominio-e-seguranca.md, raw/2026-12-21-cv-sob-demanda-e-campos-vazios.md]
 related: ["[[glossary]]"]
 created: 2026-12-21
-updated: 2026-12-30
+updated: 2027-01-02
 ---
 
 # Catálogo de negócio — Professional Hub
@@ -23,10 +23,11 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 - Pesquisa sobre a empresa guardada com a vaga.
 - Currículo montado por qualquer agente a partir de um modelo único.
 - Perfil profissional do usuário, editável por ele e pelo agente.
+- Vagas dos alertas que o usuário recebe por e-mail (previsto, ainda não existe).
 
 ### Fora do escopo
 - Posts e comunicação em redes sociais.
-- Leitura de e-mails para atualizar situações.
+- Leitura de e-mails para atualizar situações. (As **vagas** que chegam por e-mail entram no escopo: [[req-013-receber-as-vagas-dos-alertas-por-email]].)
 - Uso por mais de uma pessoa (por ora).
 
 ## Atores
@@ -104,6 +105,11 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | BR-056 | [[br-056-falha-na-triagem-de-titulo-nao-corta]] — Uma falha na leitura dos títulos por inteligência artificial não pode cortar uma vaga. | constraint | draft |
 | BR-057 | [[br-057-usuario-pode-buscar-a-qualquer-momento]] — O usuário pode pedir ao hub uma busca em todas as páginas de vagas a qualquer momento. | enablement | active |
 | BR-058 | [[br-058-usuario-escolhe-o-horario-da-busca]] — O usuário pode escolher um ou dois horários por dia para o hub buscar vagas. | enablement | active |
+| BR-059 | [[br-059-alerta-so-vale-depois-de-conferido]] — Um alerta por e-mail só passa a valer depois que o usuário confere as vagas que o agente leu. | constraint | draft |
+| BR-060 | [[br-060-email-so-sai-da-entrada-depois-de-recebido]] — Um e-mail de alerta só pode sair da caixa de entrada depois que o hub confirmar que recebeu as vagas dele. | constraint | draft |
+| BR-061 | [[br-061-email-sem-vaga-nao-e-mexido]] — Um e-mail em que nenhuma vaga foi lida não pode ser mexido. | constraint | draft |
+| BR-062 | [[br-062-alerta-que-falha-nao-para-os-outros]] — A falha de um alerta por e-mail não pode parar os outros e deve ser mostrada ao usuário. | constraint | draft |
+| BR-063 | [[br-063-vaga-de-email-passa-pelos-mesmos-cortes]] — Uma vaga que chega por e-mail deve passar pelos mesmos cortes, pela mesma checagem de repetição e pela mesma decisão do usuário que as outras vagas. | constraint | draft |
 
 ## Requisitos
 | ID | Necessidade | Prioridade | Regras | Situação |
@@ -120,6 +126,7 @@ Acompanhar as vagas e candidaturas do usuário sem perder o histórico, receber 
 | REQ-010 | [[req-010-ter-os-curriculos-das-aprovadas-de-uma-vez]] — Ter de uma vez os currículos de todas as vagas que aprovei | must | BR-017, BR-029, BR-030, BR-044, BR-045, BR-046 | active |
 | REQ-011 | [[req-011-receber-as-melhores-vagas-novas]] — Receber as melhores vagas novas já com nota e opinião | must | BR-039, BR-047, BR-048, BR-052, BR-053 | active |
 | REQ-012 | [[req-012-descobrir-e-acompanhar-empresas]] — Descobrir empresas boas e acompanhar as vagas delas | must | BR-043, BR-051, BR-054, BR-055 | active |
+| REQ-013 | [[req-013-receber-as-vagas-dos-alertas-por-email]] — Receber no hub as vagas dos alertas por e-mail | must | BR-059, BR-060, BR-061, BR-062, BR-063 | draft |
 
 ## Perguntas em aberto
 - [ ] Reenviar o mesmo currículo cria uma nova versão ou mantém a anterior? — dono: usuário

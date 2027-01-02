@@ -113,8 +113,15 @@ func (r *Repo) GetCompany(ctx context.Context, id string) (c Company, err error)
 // ListCompanies devolve as empresas do dono.
 func (r *Repo) ListCompanies(ctx context.Context) (out []Company, err error) {
 	err = r.read(ctx, func(q querier) error {
+		hidden, e := r.emailOnlyCompanies(ctx, q)
+		if e != nil {
+			return e
+		}
 		rows, e := r.companyRows(ctx, q)
 		for _, c := range rows {
+			if hidden[c.ID] {
+				continue
+			}
 			full, e2 := r.getCompany(ctx, q, c.ID)
 			if e2 != nil {
 				return e2
@@ -310,15 +317,18 @@ func (r *Repo) ensureCompany(ctx context.Context, q querier, name, website, publ
 // existe (BR-005), devolve a que existe, com created falso.
 func (r *Repo) CreateCompany(ctx context.Context, name, website string) (c Company, created bool, warns []Warning, err error) {
 	err = r.tx(ctx, func(q querier) (e error) {
-		c, created, warns, e = r.ensureCompany(ctx, q, name, website, "")
+		if c, created, warns, e = r.ensureCompany(ctx, q, name, website, ""); e != nil || created {
+			return e
+		}
+		_, e = r.keepListed(ctx, q, c.ID)
 		return e
 	})
 	return
 }
 
 // FindCompanyByName devolve a empresa que já tem este nome, ou nil. Não cria nem altera
-// nada: é o nome que CreateCompany, sem site, trataria como a mesma (BR-005). A sugerida e a
-// recusada não contam: adicioná-las vale como acompanhar (AddCompanyByUser).
+// nada: é o nome que CreateCompany, sem site, trataria como a mesma (BR-005). A sugerida, a
+// recusada e a que só veio em e-mail não contam: adicioná-las é com AddCompanyByUser.
 func (r *Repo) FindCompanyByName(ctx context.Context, name string) (out *Company, err error) {
 	name = norm.Text(name)
 	if norm.IsEmpty(name) {
@@ -326,12 +336,16 @@ func (r *Repo) FindCompanyByName(ctx context.Context, name string) (out *Company
 	}
 	key := norm.NameKey(name)
 	err = r.read(ctx, func(q querier) error {
+		hidden, e := r.emailOnlyCompanies(ctx, q)
+		if e != nil {
+			return e
+		}
 		rows, e := r.companyRows(ctx, q)
 		if e != nil {
 			return e
 		}
 		for _, row := range rows {
-			if key != "" && row.nameKey == key {
+			if key != "" && row.nameKey == key && !hidden[row.ID] {
 				c, e := r.getCompany(ctx, q, row.ID)
 				if e != nil {
 					return e
@@ -438,6 +452,9 @@ func (r *Repo) MergeCompanies(ctx context.Context, keepID, dropID string) (d Com
 			`UPDATE company_ratings SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
 			`UPDATE found_jobs SET company_id = ? WHERE owner_id = ? AND company_id = ?`,
 		}
+		// se uma das duas não veio só de e-mail, a que fica também não
+		stmts = append(stmts, `UPDATE companies SET from_email = min(from_email,
+			(SELECT d.from_email FROM companies d WHERE d.owner_id = companies.owner_id AND d.id = ?3)) WHERE id = ?1 AND owner_id = ?2`)
 		for _, stmt := range stmts {
 			if _, e = q.ExecContext(ctx, stmt, keepID, r.owner, dropID); e != nil {
 				return e

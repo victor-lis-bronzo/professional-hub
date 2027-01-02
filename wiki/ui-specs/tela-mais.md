@@ -6,7 +6,7 @@ tags: [ui]
 sources: []
 related: ["[[2026-12-31-busca-em-lotes-auditaveis]]", "[[plano-da-busca]]"]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 # Mais, e as telas que saem
@@ -26,7 +26,7 @@ Regras completas da área: [criterios-e-mais](../../docs/design/busca/regras/cri
 ![Mais, e as telas que saem](../../docs/design/busca/telas/Mais.png)
 
 ## Textos e comportamento
-- Itens, na ordem: Buscas, Critérios, Lixeira, Acesso do Claude, Sair.
+- Itens, na ordem: Buscas, Alertas por e-mail ([[tela-alertas]]), Critérios, Lixeira, Acesso do Claude, Sair.
 - Esta é a última tarefa das telas: só remove as antigas quando as novas estão prontas.
 - Saem `Collected.tsx`, `Coverage.tsx`, a aba Watchlist antiga, a aba Reavaliar e as rotas do servidor que só elas usam. Endereços antigos continuam levando aos novos.
 

@@ -4,6 +4,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -26,6 +27,11 @@ const (
 	ScopeCritWrite   = "criterios:escrever" // opcional: o usuário liga por agente (BR-035)
 	ScopeAll         = "*"
 )
+
+// ScopeAlerts é o da chave que o código do Google usa para entregar as vagas dos alertas por e-mail.
+// Fica fora de AllScopes de propósito: não é padrão, não se escolhe ao criar uma chave do Claude e
+// não vale no MCP.
+const ScopeAlerts = "alertas:entregar"
 
 // AllScopes lista os escopos que um token de API pode ter.
 var AllScopes = []string{ScopeVagasRead, ScopeVagasWrite, ScopeCandRead, ScopeCandWrite, ScopePerfilRead, ScopePerfilWrite, ScopeCritWrite}
@@ -83,3 +89,7 @@ func Owner(ctx context.Context) (string, bool) {
 	id, ok := ctx.Value(ownerKey{}).(string)
 	return id, ok && id != ""
 }
+
+// ErrCredential é devolvido quando o segredo não vale (inexistente, expirado ou revogado).
+// A mensagem é a mesma nos três casos, para não ajudar quem tenta adivinhar.
+var ErrCredential = errors.New("credencial ausente ou inválida")

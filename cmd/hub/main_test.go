@@ -1,11 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/collector"
@@ -67,6 +71,61 @@ func TestSubirFechaABuscaAberta(t *testing.T) {
 	s, err := open().GetSearch(t.Context(), id)
 	if err != nil || !s.Stopped || s.Running {
 		t.Errorf("%+v %v", s, err)
+	}
+}
+
+// Um leitor guardado que o hub já não monta não impede o hub de subir: fica a última versão.
+func TestSubirComCodigoQueNaoMonta(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	open := func() *store.Repo {
+		d, err := db.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { d.Close() })
+		return store.New(d).ForOwner("dono")
+	}
+	repo := open()
+	id, err := repo.SaveEmailAlert(t.Context(), store.EmailAlertInput{Name: "Exemplo", Senders: []string{"vagas@example.com"},
+		Code: "function ler(email) { let a; let a }", Sample: []byte(`{"jobs":[]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := repo.GetEmailAlert(t.Context(), id, store.AlertKeyOK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// o código de uma versão antiga do hub, que aceitava o leitor
+	old := func(int, []store.ScriptAlert) (string, error) { return "// código antigo\n", nil }
+	if _, err := repo.ApproveEmailAlert(t.Context(), id, a.CodeHash(), old); err != nil {
+		t.Fatal(err)
+	}
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	t.Chdir(t.TempDir()) // sem .env
+	t.Setenv("HUB_OWNER_ID", "dono")
+	t.Setenv("HUB_DB_PATH", path)
+	t.Setenv("HUB_FILES_DIR", t.TempDir())
+	t.Setenv("HUB_ADDR", busy.Addr().String())
+	args := os.Args
+	t.Cleanup(func() { os.Args = args })
+	os.Args = []string{"hub"}
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	var listen *net.OpError // a porta ocupada: run passou da montagem e foi atender
+	if err := run(); !errors.As(err, &listen) {
+		t.Fatalf("o hub não subiu: %v", err)
+	}
+	log.SetOutput(os.Stderr) // antes de ler: as limpezas em segundo plano ainda escrevem
+	if !strings.Contains(logs.String(), "código dos alertas") {
+		t.Errorf("sem aviso no log: %s", logs.String())
+	}
+	if c, err := open().LatestCode(t.Context()); err != nil || c.Version != 1 || c.Source != "// código antigo\n" {
+		t.Errorf("%+v %v", c, err)
 	}
 }
 
