@@ -284,6 +284,7 @@ updated: 2027-01-02
 - [[alertas-chave]] — Uma chave que só entrega as vagas dos alertas · vertical: integracoes · status: completed · issue: #280
 - [[alertas-leitor-checagem-e-teste]] — Conferir e testar um leitor de alerta com segurança · vertical: integracoes · status: completed · issue: #278
 - [[alertas-parte-fixa]] — A parte fixa do código do Apps Script · vertical: integracoes · status: completed · issue: #279
+- [[alertas-montar-o-codigo]] — Montar um código só, com versão · vertical: integracoes · status: completed · issue: #281
 
 ## Fontes
 > A pasta `raw/` guarda os pedidos originais e não faz parte do repositório público.

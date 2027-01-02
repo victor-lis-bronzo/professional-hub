@@ -645,3 +645,9 @@ type: log
 
 ## [2027-01-02] fix | Um só `protege()`, em common.js
 - Ao juntar a parte fixa (#279) com a revisão de segurança (#278), o `protege()` antigo de `fixed.js` substituía o novo no código montado. Ficou só o de `common.js`, que o teste em V8 agora confere com a parte fixa inteira. Atualizados: [[codigo-do-apps-script]] [[index]]
+
+## [2027-01-02] implement | alertas-montar-o-codigo
+- Feita [[alertas-montar-o-codigo]] (#281): conferir um alerta monta o código inteiro com versão. A checagem passou a recusar o que o V8 não lê. Atualizados: [[codigo-do-apps-script]] [[index]]
+
+## [2027-01-02] fix | alertas-montar-o-codigo (revisão)
+- A falha ao montar o código ao subir não derruba mais o hub. A montagem ao subir lê e guarda na mesma transação, e o endereço é conferido só no cabeçalho. Atualizados: [[codigo-do-apps-script]] [[alertas-montar-o-codigo]]

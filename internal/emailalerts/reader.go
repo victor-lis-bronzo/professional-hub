@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/dop251/goja"
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/file"
 	"github.com/dop251/goja/parser"
@@ -63,7 +64,23 @@ func CheckReader(code string) (string, error) {
 	if c.err != nil {
 		return "", c.err
 	}
+	// O goja/parser aceita nome repetido, "let let" e outros erros que só o compilador vê. O Google
+	// recusa o arquivo inteiro por um deles.
+	if err := compile(prog); err != nil {
+		line, why := 1, err.Error()
+		var se *goja.CompilerSyntaxError
+		if errors.As(err, &se) && se.File != nil {
+			line, why = se.File.Position(se.Offset).Line, se.Message
+		}
+		return "", fmt.Errorf("%w: linha %d: não é JavaScript válido (%s)", ErrReader, line, why)
+	}
 	return code[int(fn.Idx0())-1 : int(fn.Idx1())-1], nil
+}
+
+// compile faz as checagens de um script que o parser não faz, sem rodar nada.
+func compile(prog *ast.Program) error {
+	_, err := goja.CompileAST(prog, false)
+	return err
 }
 
 type checker struct {
@@ -185,11 +202,33 @@ func (c *checker) function(f *ast.FunctionLiteral) {
 		c.fail(f.Function, "o leitor não pode usar função async nem geradora")
 		return
 	}
+	c.strictRest(f.ParameterList, f.Body.List)
 	c.push()
 	defer c.pop()
 	c.declare(f.Name)
 	c.params(f.ParameterList, f.DeclarationList)
 	c.block(f.Body.List)
+}
+
+// strictRest recusa "use strict" em função com parâmetro ...resto: o V8 não lê, e o goja aceita.
+// Com valor padrão ou desestruturação, o compilador já recusa.
+func (c *checker) strictRest(p *ast.ParameterList, body []ast.Statement) {
+	if p.Rest == nil {
+		return
+	}
+	for _, s := range body {
+		e, ok := s.(*ast.ExpressionStatement)
+		if !ok {
+			return
+		}
+		text, ok := e.Expression.(*ast.StringLiteral)
+		if !ok {
+			return // acabaram as diretivas
+		}
+		if text.Literal == `"use strict"` || text.Literal == `'use strict'` {
+			c.fail(text.Idx, `o leitor não pode usar "use strict" em função com ...`)
+		}
+	}
 }
 
 func (c *checker) params(p *ast.ParameterList, vars []*ast.VariableDeclaration) {
@@ -347,6 +386,9 @@ func (c *checker) expr(e ast.Expression) {
 		if e.Async {
 			c.fail(e.Start, "o leitor não pode usar função async nem geradora")
 			return
+		}
+		if b, ok := e.Body.(*ast.BlockStatement); ok {
+			c.strictRest(e.ParameterList, b.List)
 		}
 		c.push()
 		defer c.pop()
