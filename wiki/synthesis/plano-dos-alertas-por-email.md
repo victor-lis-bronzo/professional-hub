@@ -31,8 +31,8 @@ flowchart LR
   A21 & A22 & A24 --> A25[A2.5 Código e versões]
   A25 --> A26
   A25 & A26 --> A27[A2.7 Rotas da tela]
-  A25 --> A28[A2.8 Ferramentas do Claude]
-  A27 --> A31[A3.1 Lista] --> A32[A3.2 Alerta] & A33[A3.3 Instalar]
+  A25 & A27 --> A28[A2.8 Ferramentas do Claude]
+  A27 --> A31[A3.1 Lista] --> A32[A3.2 Alerta] --> A33[A3.3 Instalar]
   A31 --> A34[A3.4 Novas e Acesso] & A35[A3.5 Buscas]
   A28 & A32 & A33 & A34 & A35 --> A41[A4.1 Prova<br/>de ponta a ponta]
 ```
@@ -54,7 +54,7 @@ flowchart LR
 | A2.5 | feat(alerts): build one script with a version | A2.1, A2.2, A2.4 | [[codigo-do-apps-script]] T4, T5, T6; [[alertas-por-email]] T16 |
 | A2.6 | feat(alerts): receive jobs from e-mails | A2.3, A2.5 | [[alertas-por-email]] T2 a T8, T12, T13, T15; BR-060 a BR-063 |
 | A2.7 | feat(api): routes for the alerts screen | A2.5, A2.6 | [[alertas-por-email]] |
-| A2.8 | feat(mcp): let Claude create and fix an e-mail alert | A2.5 | [[alertas-por-email]]; [[req-013-receber-as-vagas-dos-alertas-por-email]] |
+| A2.8 | feat(mcp): let Claude create and fix an e-mail alert | A2.5, A2.7 | [[alertas-por-email]]; [[req-013-receber-as-vagas-dos-alertas-por-email]] |
 
 ## Etapa A3: As telas
 | Peça | Título da issue | Depende de | Regras e telas |
@@ -72,7 +72,7 @@ flowchart LR
 
 ## O que pode andar junto
 - Depois da A1.1: A2.1, A2.2 e A2.4 não mexem nos mesmos arquivos.
-- A2.7 e A2.8 também não.
+- A2.8 entra depois da A2.7, porque usa o que ela cria.
 - A3.3 entra depois da A3.2: as duas mexem na mesma tela.
 - A3.4 e A3.5 são independentes das duas.
 

@@ -154,6 +154,7 @@ function le(alerta, email) {
     const vagas = alerta.ler(Object.freeze(email))
     if (vagas === null) return { outcome: 'sem_vagas', jobs: [], error: '' }
     if (!Array.isArray(vagas) || !vagas.length) return { outcome: 'nao_leu', jobs: [], error: 'nenhuma vaga encontrada' }
+    if (vagas.length > 50 || JSON.stringify(vagas).length > 200000) return { outcome: 'nao_leu', jobs: [], error: 'resultado grande demais' }
     return { outcome: 'com_vagas', jobs: vagas.map(vaga), error: '' }
   } catch (e) {
     return { outcome: 'nao_leu', jobs: [], error: String(e && e.message).slice(0, 200) }

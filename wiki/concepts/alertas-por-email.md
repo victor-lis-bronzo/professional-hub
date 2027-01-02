@@ -244,8 +244,8 @@ O registro de auditoria e o log **não** trazem link, título, id de mensagem ne
 Numa transação por mensagem (`RecordEmailMessage`, em `internal/store/email_messages.go`):
 1. Cada vaga vira um `collector.Posting`: `Title`, `URL`, `Locations: [location]`, `WorkMode`, `Contract`, `Salary`, `PublishedAt`. `Text` fica vazio. **Nada é inventado:** campo vazio continua vazio.
 2. `collector.Prepare` aplica a ficha, o resumo e os cortes de sempre.
-3. Para cada empresa citada, `ensureCompany(nome, "", "")`. Se ela foi criada agora, `from_email = 1`.
-4. `insertRead` grava, com `CompanySource{CompanyID: ...}` e sem fonte. `source_id` vazio tem de virar `NULL` no `INSERT` (`NULLIF(?, '')`), senão a chave estrangeira recusa. Depois, `alert_id` recebe o id do alerta.
+3. Para cada empresa citada, `ensureCompany(nome, "", "")`. Se ela foi criada agora, `from_email = 1`. Quando o usuário cadastra à mão uma empresa que já existe assim (`CreateCompany`), ela volta para `from_email = 0`.
+4. `insertRead` grava, com `CompanySource{CompanyID: ...}` e sem fonte. `source_id` vazio tem de virar `NULL` no `INSERT` (`NULLIF(?, '')`), senão a chave estrangeira recusa; o mesmo vale para `keepCompanyPage` (`internal/store/repeated.go`). Depois, `alert_id` recebe o id do alerta.
 5. O resultado de cada vaga: `nova` (entrou sem corte), `cortada` (entrou com corte, e o motivo), `vista` (`insertRead` não a inseriu). Chame `insertRead` com uma vaga por vez, para saber o resultado de cada uma.
 6. A leitura é somada à busca por e-mail do dia.
 
@@ -255,7 +255,8 @@ A ordem dos pacotes não muda: `internal/store` não importa `internal/collector
 
 ## Como aparece em Buscas
 - **Uma busca por dia**, no dia do calendário de São Paulo (`day = '2027-01-02'`, `channel = 'email'`). Criada na primeira mensagem `com_vagas` ou `nao_leu` do dia. Execução sem e-mail não cria linha.
-- Uma linha por alerta em `search_pages`: `source_id = 'email:<id>'`, `company_name` = nome do alerta, `url = ''`. `read_count` **soma** as vagas de cada mensagem: não use a regra do `max` de `recordSearch`, que é para a mesma página lida de novo.
+- `openRequest` (`internal/store/claude_search.go`) precisa de `AND channel = ''`, senão a varrida do Claude se junta à busca por e-mail.
+- Uma linha por alerta em `search_pages`: `source_id = 'email:<id>'`, `company_name` = nome do alerta, `url = ''`. `read_count` é recalculado a partir de `email_messages` (a soma das vagas das mensagens daquela busca): não use a regra do `max` de `recordSearch`. Uma `nao_leu` relida depois passa para a busca de hoje, e a linha antiga é apagada se ficar vazia.
 - `nao_leu` marca `problem = 'failed'` na linha do alerta, e `read_ok` diz se alguma mensagem do dia deu certo.
 - As contas de BR-049 continuam fechando: lidas − vistas − cortadas = ficaram.
 - **"Bem menos que o normal" não vale para e-mail:** o volume muda naturalmente. `searchProblem` devolve nada para `channel = 'email'`, a não ser que tudo tenha falhado. A média da varrida também precisa ignorar essas linhas (`AND s.channel = ''`).
