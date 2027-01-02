@@ -82,6 +82,56 @@ func TestRemetenteEmUmAlertaSo(t *testing.T) {
 	}
 }
 
+// O leitor conferido continua rodando enquanto a correção espera: o remetente dele ainda é do alerta.
+func TestRemetenteConferidoContinuaDoAlerta(t *testing.T) {
+	s, d := newStore(t)
+	r := s.ForOwner("a")
+	in := EmailAlertInput{Name: "Um", Senders: []string{"a@example.com"}, Code: "x", Sample: []byte(`{}`)}
+	in.ID = newAlert(t, r, in.Name, in.Senders...)
+	approveAlert(t, d, in.ID, 1)
+	fix := in
+	fix.Senders = []string{"b@example.com"}
+	if _, err := r.SaveEmailAlert(ctx, fix); err != nil {
+		t.Fatal(err)
+	}
+	other := EmailAlertInput{Name: "Dois", Senders: []string{"a@example.com"}, Code: "x", Sample: []byte(`{}`)}
+	if _, err := r.SaveEmailAlert(ctx, other); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), `"Um"`) {
+		t.Errorf("outro alerta levou o remetente conferido: %v", err)
+	}
+	if _, err := r.SaveEmailAlert(ctx, in); err != nil {
+		t.Errorf("o alerta não voltou ao próprio remetente: %v", err)
+	}
+}
+
+func TestIdVazioNaoAbreAlerta(t *testing.T) {
+	r := newRepo(t)
+	newAlert(t, r, "Um", "a@example.com")
+	if a, err := r.GetEmailAlert(ctx, "", AlertKeyOK); !errors.Is(err, ErrNotFound) {
+		t.Errorf("abriu %q: %v", a.Name, err)
+	}
+}
+
+// Nem abrir, nem mudar, nem corrigir o alerta de outro dono; o remetente dele não ocupa o meu.
+func TestAlertaDeOutroDono(t *testing.T) {
+	s, _ := newStore(t)
+	mine, other := s.ForOwner("a"), s.ForOwner("outro")
+	id := newAlert(t, mine, "LinkedIn", "a@example.com")
+	before := alertOf(t, mine, id)
+	name, yes := "Trocado", true
+	_, get := other.GetEmailAlert(ctx, id, AlertKeyOK)
+	update := other.UpdateEmailAlert(ctx, id, EmailAlertPatch{Name: &name, Paused: &yes})
+	_, fix := other.SaveEmailAlert(ctx, EmailAlertInput{ID: id, Name: name, Senders: []string{"a@example.com"}, Code: "y", Sample: []byte(`{}`)})
+	for what, err := range map[string]error{"abrir": get, "mudar": update, "corrigir": fix} {
+		if !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	if a := alertOf(t, mine, id); a.Name != before.Name || a.Code != before.Code || a.PausedAt != "" {
+		t.Errorf("mudou: %+v", a)
+	}
+	newAlert(t, other, "LinkedIn", "a@example.com")
+}
+
 // approveAlert faz o que a conferência do usuário faz (ela chega com o código montado, na peça A2.5).
 func approveAlert(t *testing.T, d *sql.DB, id string, version int) {
 	t.Helper()
@@ -121,8 +171,8 @@ func TestCorrecaoEsperaAConferencia(t *testing.T) {
 		}
 	}
 	in.ID = "nao-existe"
-	if _, err := r.SaveEmailAlert(ctx, in); err == nil {
-		t.Error("corrigiu um alerta que não existe")
+	if _, err := r.SaveEmailAlert(ctx, in); !errors.Is(err, ErrNotFound) {
+		t.Error("corrigiu um alerta que não existe:", err)
 	}
 }
 
@@ -183,7 +233,15 @@ func TestNumerosDoAlertaEDonos(t *testing.T) {
 	if a := alertOf(t, r, id); a.State != AlertUnread || a.Since != "2026-12-21T10:00:00.000Z" || a.Failed != 2 {
 		t.Errorf("%+v", a)
 	}
-	s.SetClock(func() time.Time { return time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC) })
+	// os 7 dias: exatamente 7 conta, um milésimo antes não
+	s.SetClock(func() time.Time { return time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC) })
+	if a := alertOf(t, r, id); a.Read7d != 3 {
+		t.Errorf("no limite dos 7 dias: %d", a.Read7d)
+	}
+	s.SetClock(func() time.Time { return time.Date(2026, 12, 27, 10, 0, 0, int(time.Millisecond), time.UTC) })
+	if a := alertOf(t, r, id); a.Read7d != 0 || a.New7d != 0 {
+		t.Errorf("passados os 7 dias: %d %d", a.Read7d, a.New7d)
+	}
 	if list, err := s.ForOwner("outro").ListEmailAlerts(ctx, AlertKeyOK); err != nil || len(list) != 0 {
 		t.Errorf("outro dono vê %d alertas: %v", len(list), err)
 	}

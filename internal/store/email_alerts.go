@@ -141,22 +141,21 @@ func (r *Repo) SaveEmailAlert(ctx context.Context, in EmailAlertInput) (id strin
 		if e != nil {
 			return e
 		}
-		found := false
+		if in.ID != "" && !slices.ContainsFunc(rows, func(a EmailAlert) bool { return a.ID == in.ID }) {
+			return fmt.Errorf("%w: alerta %s", ErrNotFound, in.ID)
+		}
 		for _, a := range rows {
 			if a.ID == in.ID {
-				found = true
 				continue
 			}
 			for _, s := range senders {
-				if slices.Contains(a.Senders, s) {
+				// o remetente conferido também: o leitor antigo roda até o usuário conferir o novo
+				if slices.Contains(a.Senders, s) || slices.Contains(a.ApprovedSenders, s) {
 					return invalid("o remetente %s já está no alerta %q; corrija aquele alerta", s, a.Name)
 				}
 			}
 		}
 		if in.ID != "" {
-			if !found {
-				return fmt.Errorf("%w: alerta %s", ErrNotFound, in.ID)
-			}
 			id = in.ID
 			_, e = q.ExecContext(ctx, `UPDATE email_alerts SET name = ?, senders = ?, code = ?, sample = ?, updated_at = ? WHERE owner_id = ? AND id = ?`,
 				name, string(list), in.Code, string(in.Sample), r.ts(), r.owner, id)
@@ -230,6 +229,9 @@ func (r *Repo) ListEmailAlerts(ctx context.Context, keyStatus string) (out []Ema
 // GetEmailAlert devolve um alerta.
 func (r *Repo) GetEmailAlert(ctx context.Context, id, keyStatus string) (a EmailAlert, err error) {
 	err = r.read(ctx, func(q querier) error {
+		if id == "" { // em alertsWithState, vazio quer dizer todos
+			return fmt.Errorf("%w: alerta sem id", ErrNotFound)
+		}
 		list, e := r.alertsWithState(ctx, q, id, keyStatus)
 		if e != nil {
 			return e
