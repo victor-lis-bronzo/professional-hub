@@ -133,7 +133,7 @@ ALTER TABLE companies ADD COLUMN from_email INTEGER NOT NULL DEFAULT 0 CHECK (fr
 - A migração `0046_modalidade_da_vaga_do_email.sql` acrescenta `work_mode` a `email_message_jobs`.
 - Um remetente pertence a um alerta só. Cadastrar o mesmo em outro é recusado.
 - Apagar um alerta preenche `deleted_at`. As vagas que ele trouxe ficam.
-- `sample`: `{"emails":4,"from":"2026-12-03","to":"2026-12-29","chosen":{"date":"2026-12-29","subject":"Oportunidades para o seu perfil"},"without_jobs":3,"jobs":[{"title","company","url","location","work_mode","contract","salary","published_at"}]}`. `chosen` é o e-mail com vagas mais novo, o que o usuário compara; o assunto entra cortado em 300 caracteres. É o único assunto de e-mail que o hub guarda.
+- `sample`: `{"emails":4,"from":"2026-12-03","to":"2026-12-29","chosen":{"date":"2026-12-29","subject":"Oportunidades para o seu perfil"},"without_jobs":3,"jobs":[{"title","company","url","location","work_mode","contract","salary","published_at"}]}`. `chosen` é o e-mail com mais vagas (no empate, o mais novo), o que o usuário compara; o assunto entra cortado em 300 caracteres. É o único assunto de e-mail que o hub guarda.
 
 ## Limites
 | O quê | Valor | Passou disso |

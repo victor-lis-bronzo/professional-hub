@@ -38,6 +38,7 @@ func jobEmail(day, subject string, titles ...string) map[string]any {
 
 func TestAlertasPorEmail(t *testing.T) {
 	t.Run("REQ-013/C1 o Claude cria, o hub testa e o usuário confere", testCreateAlert)
+	t.Run("no empate de vagas, a amostra é o e-mail mais novo", testAlertSampleTie)
 	t.Run("o motivo da última falha não some com um e-mail sem vagas", testAlertFailureReason)
 	t.Run("limites do teste e do assunto guardado", testAlertLimits)
 	t.Run("o texto do e-mail é dado nas descrições", testAlertDescriptions)
@@ -62,7 +63,7 @@ func testCreateAlert(t *testing.T) {
 	args := map[string]any{"nome": "LinkedIn", "remetentes": []any{"Vagas@Example.com"}, "codigo": alertReader + "\n// fim", "emails": emails}
 	out = e.mustCall(t, "salvar_alerta_email", args)
 	id := str(out, "id")
-	if out["estado"] != "conferir" || out["vagas"] != 2.0 {
+	if out["estado"] != "conferir" || out["vagas"] != 3.0 {
 		t.Errorf("salvar: %v", out)
 	}
 	a, err := repo.GetEmailAlert(ctx, id, store.AlertKeyOK)
@@ -72,7 +73,7 @@ func testCreateAlert(t *testing.T) {
 	if a.Code != alertReader || a.Senders[0] != "vagas@example.com" {
 		t.Errorf("guardado: %q %v", a.Code, a.Senders)
 	}
-	if got := string(a.Sample); !strings.HasPrefix(got, `{"emails":3,"from":"2026-12-03","to":"2026-12-29","without_jobs":1,"chosen":{"date":"2026-12-29","subject":"Novas vagas"},"jobs":[{"title":"Desenvolvedora Go"`) || strings.Contains(got, "job-card") {
+	if got := string(a.Sample); !strings.HasPrefix(got, `{"emails":3,"from":"2026-12-03","to":"2026-12-29","without_jobs":1,"chosen":{"date":"2026-12-03","subject":"Antigo"},"jobs":[{"title":"Analista"`) || strings.Contains(got, "job-card") {
 		t.Errorf("amostra: %s", got)
 	}
 	out = e.mustCall(t, "consultar_alertas_email", map[string]any{"id": id})
@@ -103,6 +104,21 @@ func testCreateAlert(t *testing.T) {
 				t.Errorf("mensagem %q", msg)
 			}
 		})
+	}
+}
+
+func testAlertSampleTie(t *testing.T) {
+	older, newer := jobEmail("2026-12-03", "Antigo", "Analista"), jobEmail("2026-12-29", "Novo", "Suporte")
+	for _, emails := range [][]any{{older, newer}, {newer, older}} {
+		e := setup(t)
+		id := str(e.mustCall(t, "salvar_alerta_email", map[string]any{"nome": "LinkedIn", "remetentes": []any{"vagas@example.com"}, "codigo": alertReader, "emails": emails}), "id")
+		a, err := e.st.ForOwner("dono-1").GetEmailAlert(ctx, id, store.AlertKeyOK)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(a.Sample); !strings.Contains(got, `"chosen":{"date":"2026-12-29","subject":"Novo"}`) {
+			t.Errorf("amostra: %s", got)
+		}
 	}
 }
 

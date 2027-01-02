@@ -170,7 +170,7 @@ func (s *Server) salvarAlerta(ctx context.Context, r *store.Repo, in salvarAlert
 		return nil, err
 	}
 	sample := alertSample{Emails: len(emails)}
-	newest := ""
+	chosenAt := ""
 	for i, got := range readings {
 		if got.Outcome == store.MailFailed {
 			return nil, fmt.Errorf("%w: o leitor não leu o e-mail %d (%s); corrija e teste de novo", store.ErrInvalid, i+1, got.Error)
@@ -186,15 +186,16 @@ func (s *Server) salvarAlerta(ctx context.Context, r *store.Repo, in salvarAlert
 			sample.WithoutJobs++
 			continue
 		}
-		if emails[i].Date > newest {
-			newest = emails[i].Date
+		// o com mais vagas; no empate, o mais novo
+		if n := len(got.Jobs); n > len(sample.Jobs) || n == len(sample.Jobs) && emails[i].Date > chosenAt {
+			chosenAt = emails[i].Date
 			// o assunto é o único texto do e-mail que fica guardado: entra com o limite de um campo
 			subject := []rune(emails[i].Subject)
 			subject = subject[:min(len(subject), emailalerts.MaxField)]
 			sample.Chosen, sample.Jobs = sampleEmail{day, string(subject)}, got.Jobs
 		}
 	}
-	if newest == "" {
+	if chosenAt == "" {
 		return nil, fmt.Errorf("%w: mande ao menos um e-mail com vagas, para o usuário ter o que conferir", store.ErrInvalid)
 	}
 	raw, err := json.Marshal(sample)

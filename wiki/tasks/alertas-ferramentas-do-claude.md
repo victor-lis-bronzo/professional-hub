@@ -33,4 +33,4 @@ Peça A2.8 de [[plano-dos-alertas-por-email]]: `consultar_alertas_email` (`vagas
 | REQ-013/C1 | internal/mcpserver/email_alerts_test.go |
 
 ## Notas
-- O e-mail escolhido para a amostra é o **mais novo com vagas**, como na issue. O contrato dizia "o com mais vagas" e foi acertado.
+- O e-mail escolhido para a amostra é o **com mais vagas** (no empate, o mais novo), como no contrato. A issue diz "o mais novo com vagas"; vale o contrato.
