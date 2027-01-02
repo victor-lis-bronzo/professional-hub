@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -50,7 +51,7 @@ func handle[In any](h *ingest, fn func(*http.Request, *store.Repo, In) (any, err
 			return
 		}
 		var in In
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&in); err != nil {
+		if err := decode(http.MaxBytesReader(w, r.Body, maxBody), &in); err != nil {
 			var tooBig *http.MaxBytesError
 			if errors.As(err, &tooBig) {
 				httpserver.WriteError(w, http.StatusRequestEntityTooLarge, "o pedido é grande demais")
@@ -74,6 +75,22 @@ func handle[In any](h *ingest, fn func(*http.Request, *store.Repo, In) (any, err
 			log.Printf("alertas: erro interno: %v", err)
 			httpserver.WriteError(w, http.StatusInternalServerError, "erro interno ao acessar o banco; nada foi alterado, tente novamente")
 		}
+	}
+}
+
+// decode lê o corpo inteiro, que é um JSON só: a sobra também conta no limite de tamanho.
+func decode(body io.Reader, in any) error {
+	d := json.NewDecoder(body)
+	if err := d.Decode(in); err != nil {
+		return err
+	}
+	switch _, err := d.Token(); err {
+	case io.EOF:
+		return nil
+	case nil:
+		return errors.New("sobra depois do JSON")
+	default:
+		return err
 	}
 }
 

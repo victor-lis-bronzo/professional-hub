@@ -39,3 +39,5 @@ Peça A2.6 de [[plano-dos-alertas-por-email]]: as quatro rotas que o código do 
 - A tela adiciona empresa por `/companies/match` e `AddCompanyByUser`: a que só veio em e-mail não conta como existente e entra como nova.
 - Uma vaga com título ou empresa vazios depois de aparados (também "-" e "n/a"), ou com endereço que o hub não aceita, vira `nao_leu`, e não 422.
 - Mensagem relida por outro alerta sai da linha do alerta antigo.
+- A empresa que só veio em e-mail e o Claude sugere conta como criada pela sugestão: recusada, continua fora das listas.
+- O corpo do pedido é um JSON só: sobra depois dele é 400, e o limite de 256 KiB vale para o corpo inteiro.

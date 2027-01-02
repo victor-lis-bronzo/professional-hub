@@ -221,4 +221,47 @@ func TestReceberVagasNaRevisao(t *testing.T) {
 			t.Errorf("%v; quer since %s", out, first)
 		}
 	})
+	run("empresa de e-mail sugerida e recusada não aparece nas listas", func(t *testing.T, x *hub) {
+		repo := x.st.ForOwner("dono")
+		listed := func() string {
+			t.Helper()
+			cs, err := repo.ListCompanySummaries(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, err := repo.GetWatchlist(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fmt.Sprint(len(cs), len(w.Companies))
+		}
+		x.msg(4, "m1", junior)
+		note := store.Rating{Note: "sem dado"}
+		c, _, err := repo.SuggestCompany(t.Context(), store.SuggestionInput{Name: "Empresa Aurora", Reason: "contrata júnior",
+			Page: "https://aurora.example.com/vagas", Ratings: map[string]store.Rating{
+				store.RatingHours: note, store.RatingBenefits: note, store.RatingQuality: note}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.RefuseSuggestion(t.Context(), c.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := listed(); got != "0 0" {
+			t.Errorf("a recusada apareceu: %s", got)
+		}
+		if _, entered, _, _, err := repo.AddCompanyByUser(t.Context(), "Empresa Aurora", ""); err != nil || !entered {
+			t.Errorf("entrou: %v, %v", entered, err)
+		}
+		if got := listed(); got != "1 1" {
+			t.Errorf("depois de adicionar: %s", got)
+		}
+	})
+	run("corpo com sobra depois do JSON é recusado", func(t *testing.T, x *hub) {
+		c, out := x.post("run", `{"version":4}`+strings.Repeat(" ", 300<<10))
+		x.is(c, out, 413, `{"error":"o pedido é grande demais"}`)
+		c, out = x.post("run", `{"version":4} x`)
+		x.is(c, out, 400, `{"error":"corpo da requisição não é um JSON válido"}`)
+		c, out = x.post("run", "{\"version\":4}\n")
+		x.is(c, out, 200, "")
+	})
 }

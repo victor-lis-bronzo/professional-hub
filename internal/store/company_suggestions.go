@@ -215,6 +215,13 @@ func (r *Repo) SuggestCompany(ctx context.Context, in SuggestionInput) (c Compan
 			}
 			existing = company.ID
 		}
+		// a que só veio em e-mail nunca esteve nas listas: recusada, continua fora. Antes das
+		// notas, que a tirariam dessa conta.
+		emailOnly, e := r.emailOnlyCompanies(ctx, q)
+		if e != nil {
+			return e
+		}
+		created = created || emailOnly[existing]
 		current, e := r.currentRatings(ctx, q, existing)
 		if e != nil {
 			return e
