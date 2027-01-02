@@ -50,7 +50,7 @@ Corte com zero não aparece. Barras são proporcionais ao total. Na varrida, dua
 - **Conferir cortes:** o convite aparece no topo da lista ([[tela-conferir-cortes]]).
 - **Ainda não existem:** as abas de sites.
 
-> **Vai mudar (ainda não construído):** as vagas que chegam por e-mail terão uma linha por dia, `Hoje, por e-mail`, e o próprio caminho. Está em [[tela-alertas-avisos]]; até lá, esta página vale como está.
+- **Por e-mail:** as vagas dos alertas têm uma linha por dia, `Hoje, por e-mail`, com o mesmo caminho e os mesmos cortes, o aviso dos alertas não lidos e um link por alerta. Textos em [[tela-alertas-avisos]] (`web/checks/buscas-alertas.mjs`, issue #289).
 
 ## Estados, acessibilidade e tamanhos
 Vazio, carregando, erro e avisos seguem [[tela-estados]]. Computador: lista à esquerda e item à direita. Até 1.000 px, um de cada vez; até 760 px, menu embaixo. Toque com 44 px ou mais.

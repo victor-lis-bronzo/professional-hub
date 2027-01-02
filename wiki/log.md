@@ -676,5 +676,11 @@ type: log
 ## [2027-01-02] implement | alertas-novas-e-acesso
 - Feita [[alertas-novas-e-acesso]] (#288): o aviso dos alertas em Novas, o alerta de cada vaga de e-mail e o nome da permissão em Acesso. Atualizados: [[tela-alertas-avisos]] [[tela-novas]] [[index]]
 
+## [2027-01-02] implement | alertas-em-buscas
+- Feita [[alertas-em-buscas]] (#289): o dia de e-mail em Buscas, que antes aparecia como pedido ao Claude. Um nome de alerta sem espaço quebra a linha no link. Atualizados: [[tela-buscas]] [[tela-alertas-avisos]] [[index]]
+
+## [2027-01-02] status | tela-alertas-avisos
+- Com a A3.4 e a A3.5 feitas, [[tela-alertas-avisos]] passa para `active`, com a rastreabilidade de T1 a T14. Atualizados: [[alertas-em-buscas]] [[alertas-novas-e-acesso]] [[index]]
+
 ## [2027-01-02] implement | alertas-instalar
 - Feita [[alertas-instalar]] (#287): instalar e atualizar o código, ligar o que parou e trocar a chave. [[tela-alertas-instalar]] passa para `active` e diz como reconhecer a chave criada que o hub não dá em `next`. Atualizados: [[tela-alertas-instalar]] [[index]]

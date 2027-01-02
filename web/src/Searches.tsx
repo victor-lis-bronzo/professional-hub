@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { call, type Asker, type CutCheck, type CutJob, type CutKind, type Search, type SearchItem, type SearchList, type SearchProgress, type WatchlistOverview } from './api'
+import { call, type Asker, type CutCheck, type CutJob, type CutKind, type Search, type SearchEmail, type SearchItem, type SearchList, type SearchProgress, type WatchlistOverview } from './api'
 import { contractText } from './FactSheet'
 import { closeItem, openItem, useCompact, useFirstOpen, useListScroll } from './nav'
 import { hoursOf, lastSlot, nextRead, type SearchTimes } from './schedule'
 import { SearchNow } from './SearchNow'
 import { holdScreen } from './SourceDialog'
-import { DetailBar, Failure, Icon, LoadFailure, Toast, capital, day, dayMonth, daysAgo, holdFocus, hour, plural, toDate } from './ui'
+import { DetailBar, Failure, Icon, LoadFailure, Toast, capital, day, dayMonth, daysAgo, holdFocus, hour, list as joined, plural, toDate } from './ui'
 
 // "Mais › Buscas" (tela-buscas): o que foi lido, o que ficou e por que o resto saiu.
 const SECTION = 'buscas'
@@ -49,7 +49,9 @@ function dayName(s: string) {
 }
 const when = (s: string) => `${dayName(s)}, ${hour(s)}`
 const thisWeek = (s: SearchItem) => daysAgo(s.started_at) < 7
-const byClaude = (s: SearchItem) => s.kind !== 'hub'
+const byEmail = (s: SearchItem) => s.kind === 'email'
+const byClaude = (s: SearchItem) => s.kind === 'claude' || s.kind === 'varrida'
+const NO_MAIL = 'Não consegui ler nenhum e-mail'
 
 // Quem pediu a busca a pedido.
 const asked = (by: Asker) => by === 'agente' ? 'Você pediu ao Claude' : 'Você pediu'
@@ -58,7 +60,7 @@ const asked = (by: Asker) => by === 'agente' ? 'Você pediu ao Claude' : 'Você 
 function trouble(s: SearchItem) {
   if (s.running) return ''
   if (s.stopped) return 'Parou no meio'
-  if (s.problem === 'failed') return 'Não consegui ler nenhuma página'
+  if (s.problem === 'failed') return byEmail(s) ? NO_MAIL : 'Não consegui ler nenhuma página'
   return s.problem === 'few' ? 'Bem menos que o normal' : ''
 }
 
@@ -162,27 +164,48 @@ function Problems({ search }: { search: Search }) {
   )
 }
 
+// De quem são os e-mails: "do LinkedIn", "do LinkedIn e do Indeed". Sempre "do": é "do alerta".
+const ofAlerts = (l: { name: string }[]) => joined(l.map((a) => `do ${a.name}`))
+
+// O aviso do dia de e-mail: os alertas de que nenhuma vaga saiu.
+function UnreadAlerts({ email }: { email: SearchEmail }) {
+  const { unread } = email
+  if (!unread.length) return null
+  const one = unread.length === 1
+  return (
+    <div className="note">
+      <div>
+        <b>{one ? '1 alerta não foi lido' : `${unread.length} alertas não foram lidos`}</b>
+        <p>{unread.map((a) => `${a.name}: ${plural(a.messages, 'e-mail', 'e-mails')}, e nenhuma vaga saiu ${a.messages === 1 ? 'dele' : 'deles'}.`).join(' ')}</p>
+      </div>
+      <a className="btn" href={one ? `#/alertas/${unread[0].id}` : '#/alertas'} onClick={leave}>{one ? 'Ver o alerta' : 'Ver os alertas'}</a>
+    </div>
+  )
+}
+
 function HubSearch({ search, lists, onCut }: { search: Search; lists: Lists; onCut: (kind: CutKind) => void }) {
   const { read, new: fresh, in_doubt: doubt, running } = search
   const kept = fresh + doubt
   const failed = search.problem === 'failed' && !running
-  const heading = failed ? 'Não consegui ler nenhuma página'
+  const email = search.email
+  const heading = failed ? (email ? NO_MAIL : 'Não consegui ler nenhuma página')
     : !read ? (running ? 'O hub ainda está lendo' : 'Nenhuma vaga lida')
       : kept === 0 ? `Nenhuma vaga ficou, de ${read}` : `${kept === 1 ? '1 vaga ficou' : `${kept} vagas ficaram`}, de ${read}`
   const keptSub = [fresh && `${fresh} para olhar`, doubt && `${doubt} com título em dúvida`].filter(Boolean).join(' e ')
   const cut = CUTS.some(([kind]) => search.cuts[kind] > 0)
   return (<>
     <header className="title">
-      <p>{when(search.started_at)}. {search.asked_by ? asked(search.asked_by) : 'O hub leu sozinho'}</p>
+      <p>{email ? `${dayName(search.started_at)}, até ${hour(search.ended_at)}. Chegou no seu e-mail`
+        : `${when(search.started_at)}. ${search.asked_by ? asked(search.asked_by) : 'O hub leu sozinho'}`}</p>
       <h1 tabIndex={-1}>{heading}</h1>
       {running && read > 0 && <p>O hub ainda está lendo as páginas. Os números podem mudar.</p>}
     </header>
-    <Problems search={search} />
+    {email ? <UnreadAlerts email={email} /> : <Problems search={search} />}
     {read > 0 && (
       <section>
         <h2>O caminho até você</h2>
         <ul className="fun">
-          <Step n={read} total={read} title="vagas lidas" sub={`Em ${plural(search.pages, 'página de empresa', 'páginas de empresas')}`} />
+          <Step n={read} total={read} title="vagas lidas" sub={email ? `Em ${plural(email.messages, 'e-mail', 'e-mails')} ${ofAlerts(email.alerts)}` : `Em ${plural(search.pages, 'página de empresa', 'páginas de empresas')}`} />
           {search.seen > 0 && <Step kind="cut" n={search.seen} total={read} title="você já tinha visto" sub="Apareceram em outro dia" />}
           {CUTS.filter(([kind]) => search.cuts[kind] > 0).map(([kind, title]) => {
             const back = search.brought_back[kind] ?? 0
@@ -198,6 +221,7 @@ function HubSearch({ search, lists, onCut }: { search: Search; lists: Lists; onC
         {cut && <p className="help">Toque em um corte para ver as vagas e trazer alguma de volta. Se o anúncio não diz o nível, o contrato ou o local, a vaga não é cortada por isso.</p>}
       </section>
     )}
+    {email?.alerts.map((a) => <div key={a.id}><a className="ghost flush" href={`#/alertas/${a.id}`} onClick={leave}><Icon name="mail" size={18} />Ver o alerta do {a.name}</a></div>)}
     <div><a className="ghost flush" href="#/criterio" onClick={leave}><Icon name="filter" size={18} />Mudar o que é cortado</a></div>
   </>)
 }
@@ -707,7 +731,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
 
   const row = (s: SearchItem) => (
     <button key={s.id} data-row={s.id} className="row" onClick={() => pick(s.id)} aria-current={focusId === s.id || undefined}>
-      <span className="tt">{s.running && s.asked_by ? `Agora, ${hour(s.started_at)}` : when(s.started_at)}{byClaude(s) ? '. Claude' : s.asked_by && `. ${asked(s.asked_by)}`}</span>
+      <span className="tt">{byEmail(s) ? `${dayName(s.started_at)}, por e-mail` : s.running && s.asked_by ? `Agora, ${hour(s.started_at)}` : when(s.started_at)}{byClaude(s) ? '. Claude' : s.asked_by && `. ${asked(s.asked_by)}`}</span>
       {s.problem !== 'failed' && !(s.running && (!s.read || s.asked_by)) && <span className="count">{s.kept}</span>}
       {trouble(s) && <span className="need">{trouble(s)}</span>}
       {summary(s, info.times) && <span className="me">{summary(s, info.times)}</span>}
@@ -773,7 +797,7 @@ export default function SearchesPage({ focusId, kind }: { focusId?: string; kind
             {!kind ? (byClaude(open) ? <ClaudeSearch search={open} /> : <HubSearch search={open} lists={lists} onCut={openCut} />)
               : !cut || byClaude(open) ? <Failure text="Este item não existe mais." /> : (<>
                 <header className="title">
-                  <p>Busca de {dayName(open.started_at).toLowerCase()}, {hour(open.started_at)}</p>
+                  <p>Busca de {dayName(open.started_at).toLowerCase()}, {byEmail(open) ? 'por e-mail' : hour(open.started_at)}</p>
                   <h1 tabIndex={-1}>{open.cuts[cut[0]] === 0 ? `Nenhuma vaga ${cut[1]}` : `${open.cuts[cut[0]]} ${cut[1]}`}</h1>
                 </header>
                 <p className="long">{rules[cut[0]]}</p>

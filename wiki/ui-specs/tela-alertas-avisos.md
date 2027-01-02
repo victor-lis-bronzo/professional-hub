@@ -1,7 +1,7 @@
 ---
 title: "Alertas por e-mail fora da tela deles: Novas, Acesso e Buscas"
 type: ui-spec
-status: draft
+status: active
 tags: [ui]
 sources: []
 related: ["[[2027-01-02-alertas-por-email-no-apps-script]]", "[[alertas-por-email]]", "[[plano-dos-alertas-por-email]]", "[[tela-alertas]]", "[[tela-alertas-instalar]]", "[[tela-novas]]", "[[tela-buscas]]"]
@@ -13,7 +13,7 @@ updated: 2027-01-02
 
 O usuário fica sabendo que um alerta parou sem precisar abrir Alertas por e-mail, e vê o que cada dia de e-mail trouxe.
 
-> Em parte construída: Novas e Acesso, na peça A3.4 ([[alertas-novas-e-acesso]]). Falta Buscas, a A3.5 do [[plano-dos-alertas-por-email]].
+> Feita em duas peças do [[plano-dos-alertas-por-email]]: Novas e Acesso em [[alertas-novas-e-acesso]]; Buscas em [[alertas-em-buscas]].
 
 ## Telas
 | Tela | Onde | O que mostra | Marcação |

@@ -737,3 +737,4 @@ form.read { margin: 0; }
 .note .f, .bar .f, .cutrows .f { flex: 1 0 100%; }
 .pair .help + .cutrows { margin-top: 14px; }
 .cutrows li:focus { outline: none; }
+.scroll > div > .ghost[href^="#/alertas/"] { overflow-wrap: anywhere; } /* "Ver o alerta do …": um nome sem espaço quebra a linha */

@@ -111,6 +111,8 @@ const preferences = { areas: ['desenvolvimento'], levels: ['junior'], contracts:
 const token = { id: 't1', name: 'claude', scopes: ['vagas:ler'], created_at: now, expires_at: tomorrow }
 
 const searches = ['hub', 'claude'].map((kind, i) => ({ id: `b${i}`, kind, phrase: 'Busca vagas para mim', started_at: now, read: 3, kept: 1, problem: null, running: false }))
+const email = { messages: 1, alerts: [{ id: 'a1', name: 'LinkedIn' }], unread: [{ id: 'a2', name: 'Glassdoor', messages: 1 }] }
+searches.push({ id: 'b2', kind: 'email', phrase: '', started_at: now, ended_at: now, read: 3, kept: 1, problem: null, running: false, email })
 
 let tested // o que o teste de um endereço responde na vez
 let mode = 'full' // full | empty | error | loading
@@ -365,6 +367,7 @@ await withPage((req, url, send) => {
 
   await go('#/buscas/b0')
   await go('#/buscas/b1')
+  await go('#/buscas/b2')
   await go('#/alertas')
   await press('^Como funciona')
   await press('^Entendi', 'dialog')
@@ -434,7 +437,7 @@ await withPage((req, url, send) => {
     for (const t of targets) if (!small.has(t)) small.set(t, where)
   }
   let measured = 0
-  for (const hash of [...routes, ...items, '#/empresas/sugeridas', '#/empresas/c3', '#/buscas/b0', '#/buscas/b1', '#/alertas/a1', '#/alertas/a2', '#/alertas/a3', '#/vagas/j4', '#/candidaturas/n1', '#/candidaturas/o1', '#/perfil/_duvidas', '#/perfil/_nova']) {
+  for (const hash of [...routes, ...items, '#/empresas/sugeridas', '#/empresas/c3', '#/buscas/b0', '#/buscas/b1', '#/buscas/b2', '#/alertas/a1', '#/alertas/a2', '#/alertas/a3', '#/vagas/j4', '#/candidaturas/n1', '#/candidaturas/o1', '#/perfil/_duvidas', '#/perfil/_nova']) {
     await open(hash)
     await settle()
     measured++
