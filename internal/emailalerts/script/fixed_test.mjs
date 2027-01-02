@@ -10,7 +10,7 @@ const reader = `function ler(email) { return blocos(email.html, 'job-card').map(
 
 // world monta um Google e um hub de mentira. mails: { id: [alerta, html] }; readers: { alerta: função ler }.
 function world({ mails = {}, readers = { a: reader }, archive = true, hubDown = '' } = {}) {
-  const w = { box: {}, labels: [], calls: [], queries: [], props: { CHAVE_DO_HUB: 'chave-de-teste' }, triggers: [], known: {}, lost: {}, archive, hubDown, status: 200, locked: false, reject: () => 0, broken: new Set() }
+  const w = { box: {}, labels: [], calls: [], queries: [], props: { CHAVE_DO_HUB: 'chave-de-teste' }, triggers: [], known: {}, lost: {}, archive, hubDown, status: 200, locked: false, reject: () => 0, broken: new Set(), stuck: new Set() }
   for (const [id, [alert, html]] of Object.entries(mails)) w.box[id] = { from: `${alert}@example.com`, html, labels: new Set(['INBOX', 'UNREAD']) }
   const answer = {
     run: () => ({ alerts: Object.keys(readers).map((id) => ({ id, archive, since: '2026-12-20T00:00:00Z' })) }),
@@ -44,7 +44,7 @@ function world({ mails = {}, readers = { a: reader }, archive = true, hubDown = 
         // um em base64 e outro em bytes: o serviço avançado pode entregar dos dois jeitos
         get: (_, id) => w.broken.has(id) ? assert.fail('Gmail fora') : ({ internalDate: '1767300000000', payload: { headers: [{ name: 'From', value: w.box[id].from }, { name: 'Subject', value: 'Vagas' }], mimeType: 'multipart/alternative', parts: [
           { mimeType: 'text/html', body: { data: id.endsWith('2') ? [...Buffer.from(w.box[id].html)] : Buffer.from(w.box[id].html).toString('base64url') } }] } }),
-        modify: (r, _, id) => { r.addLabelIds.forEach((l) => w.box[id].labels.add(l)); r.removeLabelIds.forEach((l) => w.box[id].labels.delete(l)) },
+        modify: (r, _, id) => { assert.ok(!w.stuck.has(id), 'Gmail não arquivou'); r.addLabelIds.forEach((l) => w.box[id].labels.add(l)); r.removeLabelIds.forEach((l) => w.box[id].labels.delete(l)) },
       },
       Labels: { list: () => ({ labels: w.labels }), create: (l) => { const made = { id: 'L1', ...l }; w.labels.push(made); return made } },
     } },
@@ -187,6 +187,27 @@ const tests = {
     w.props.LENDO = JSON.stringify({ alerta: 'a', id: 'a1', em: '2027-01-01T00:00:00Z', versao: 3 })
     w.run()
     assert.equal(w.sent().a1.outcome, 'com_vagas')
+    assert.equal(w.calls.filter(([p]) => p === 'messages').length, 1)
+  },
+  'e-mail que o Gmail não arquiva não para os outros, e a execução avisa'() {
+    const w = world({ mails: { a1: ['a', card(1)], a2: ['a', card(2)], a3: ['a', card(3)], b1: ['b', card(4)] }, readers: { a: reader, b: reader } })
+    Object.assign(w.known, { a1: 'com_vagas', a2: 'com_vagas' })
+    Object.assign(w.lost, { a1: true, a2: true })
+    w.stuck.add('a1')
+    assert.throws(() => w.run(), /Não consegui arquivar um e-mail: Gmail não arquivou/)
+    assert.deepEqual(plain(w.calls.find(([p]) => p === 'archived')[1].message_ids), ['a2'])
+    assert.deepEqual(Object.keys(w.sent()).sort(), ['a3', 'b1'])
+    w.untouched('a1')
+  },
+  'o que falhou ao arquivar depois da entrega é arquivado na execução seguinte'() {
+    const w = world({ mails: { a1: ['a', card(1)] } })
+    w.stuck.add('a1')
+    assert.throws(() => w.run(), /Não consegui arquivar/)
+    assert.equal(w.calls.filter(([p]) => p === 'archived').length, 0)
+    w.stuck.clear()
+    w.lost.a1 = true // o hub ainda espera o arquivamento
+    w.run()
+    assert.deepEqual([...w.box.a1.labels], ['L1'])
     assert.equal(w.calls.filter(([p]) => p === 'messages').length, 1)
   },
 }

@@ -629,4 +629,4 @@ type: log
 - Feita [[alertas-parte-fixa]] (#279): a parte fixa do código do Apps Script, testada em Node com um Gmail de mentira. [[codigo-do-apps-script]] e BR-060 a BR-062 continuam em `draft`. Atualizado: [[index]].
 
 ## [2027-01-02] fix | Parte fixa: um e-mail ou alerta com problema não para os outros
-- Revisão do PR #292 (#279): resultado recusado pelo hub, e-mail que o Gmail não abre e alerta pausado no meio paravam a execução; a marca do e-mail que derrubou saía antes da resposta do hub. Atualizados: [[codigo-do-apps-script]].
+- Revisão do PR #292 (#279): resultado recusado pelo hub, e-mail que o Gmail não abre alerta pausado no meio e falha do Gmail ao arquivar paravam a execução; a marca do e-mail que derrubou saía antes da resposta do hub. Atualizados: [[codigo-do-apps-script]].

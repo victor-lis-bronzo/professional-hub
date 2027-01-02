@@ -204,14 +204,14 @@ function lerAlertas() {
     }
     notas.deleteProperty('LENDO')
     let feitos = 0
-    let falha // e-mail que o Gmail não abriu: os outros seguem, e o erro aparece no fim
+    let falha // e-mail que o Gmail não abriu ou não arquivou: os outros seguem, e o erro aparece no fim
     fila: for (const opcao of alerts) {
       const alerta = ALERTAS.find((a) => a.id === opcao.id)
       if (!alerta) continue
       try {
         for (const ids of grupos(procura(alerta, opcao.since), 200)) {
           const { read, archive } = hub('check', { version: VERSAO, alert_id: alerta.id, message_ids: ids })
-          arquiva(archive)
+          falha = arquiva(archive) || falha
           for (const id of read) {
             if (feitos >= POR_VEZ || Date.now() - comeco > TEMPO) break fila // o resto fica para a próxima hora
             feitos++
@@ -225,7 +225,7 @@ function lerAlertas() {
             notas.setProperty('LENDO', JSON.stringify({ alerta: alerta.id, id, em: email.data, versao: VERSAO }))
             const { outcome, jobs, error } = le(alerta, email)
             notas.deleteProperty('LENDO')
-            if (entrega(alerta.id, id, email.data, outcome, jobs, error).archive) arquiva([id])
+            if (entrega(alerta.id, id, email.data, outcome, jobs, error).archive) falha = arquiva([id]) || falha
           }
         }
       } catch (e) {
@@ -296,11 +296,26 @@ function letras(data) {
   return Utilities.newBlob(bytes).getDataAsString('UTF-8')
 }
 
+// Só avisa o hub do que arquivou mesmo. O erro do Gmail é devolvido, não lançado.
 function arquiva(ids) {
   if (!ids.length) return
-  const etiqueta = idDaEtiqueta()
-  for (const id of ids) Gmail.Users.Messages.modify({ addLabelIds: [etiqueta], removeLabelIds: ['INBOX', 'UNREAD'] }, 'me', id)
-  hub('archived', { message_ids: ids })
+  const arquivados = []
+  let falha
+  try {
+    const etiqueta = idDaEtiqueta()
+    for (const id of ids) {
+      try {
+        Gmail.Users.Messages.modify({ addLabelIds: [etiqueta], removeLabelIds: ['INBOX', 'UNREAD'] }, 'me', id)
+        arquivados.push(id)
+      } catch (e) {
+        falha = e
+      }
+    }
+  } catch (e) {
+    falha = e
+  }
+  if (arquivados.length) hub('archived', { message_ids: arquivados })
+  return falha && new Error('Não consegui arquivar um e-mail: ' + falha.message)
 }
 
 function idDaEtiqueta() {
@@ -325,7 +340,7 @@ Detalhes que não são acaso:
 - **`LENDO`** guarda o e-mail que está sendo lido. Se o Google derrubar a execução no meio, a próxima entrega esse e-mail como `nao_leu` e segue. A marca só sai depois da resposta do hub, e é ignorada se outra versão do código foi colada: o leitor novo tem a chance de ler. Sem isto, um leitor travado pararia todos os alertas para sempre.
 - **Arquiva a mensagem, não a conversa.** Se outro e-mail da mesma conversa ainda está na caixa de entrada, a conversa continua aparecendo.
 - **Erro com a chave ou com o hub interrompe a execução** e aparece em Execuções, no Apps Script. O Google também manda um e-mail de resumo de falhas.
-- **Um e-mail ou um alerta com problema não segura a fila.** Resultado recusado (400, 413, 422) é entregue de novo como `nao_leu`, sem vagas. Alerta pausado ou apagado no meio (409) para só ele. E-mail que o Gmail não abre é pulado, e o erro aparece no fim da execução.
+- **Um e-mail ou um alerta com problema não segura a fila.** Resultado recusado (400, 413, 422) é entregue de novo como `nao_leu`, sem vagas. Alerta pausado ou apagado no meio (409) para só ele. E-mail que o Gmail não abre ou não arquiva é pulado, e o erro aparece no fim da execução. O hub só fica sabendo do que foi arquivado mesmo, e pede o resto de novo.
 - **`instalar` pode rodar de novo** sem criar execução repetida.
 
 ## Testes esperados
