@@ -672,3 +672,6 @@ type: log
 
 ## [2027-01-02] fix | alertas-alerta-aberto
 - Na revisão do #286: "Vagas achadas" diz de que e-mail são as vagas quando mais de um trouxe vaga, e o alerta aberto é lido de novo quando a aba volta. Atualizados: [[tela-alertas]]
+
+## [2027-01-02] implement | alertas-novas-e-acesso
+- Feita [[alertas-novas-e-acesso]] (#288): o aviso dos alertas em Novas, o alerta de cada vaga de e-mail e o nome da permissão em Acesso. Atualizados: [[tela-alertas-avisos]] [[tela-novas]] [[index]]
