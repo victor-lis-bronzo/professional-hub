@@ -81,7 +81,7 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
         <SubHead title="Alertas por e-mail" sub="Vagas que chegam no seu Gmail" action={<button className="ghost" onClick={help}><Icon name="ask" />Como funciona</button>} />
         <LoadFailure error={error} text="Não foi possível carregar os alertas." onRetry={load} />
         {!ready && !error && <p className="empty">Carregando…</p>}
-        {empty && <p className="empty">Nenhum alerta ainda.</p>}
+        {empty && !error && <p className="empty">Nenhum alerta ainda.</p>}
         {note && (
           <div className="note invite">
             <div><b>{note.title}</b><p>{note.text}</p></div>
@@ -119,6 +119,10 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
         ) : (
           <div className="scroll">
             {focusId && <DetailBar onBack={back} backLabel="Voltar para a lista" position={current?.name} items={[]} />}
+            {/* no celular a lista fica escondida: o que ela diz, a leitura repete */}
+            {focusId && compact && !ready && (error
+              ? <LoadFailure error={error} text={PAGES.includes(focusId) ? undefined : 'Não foi possível carregar o alerta.'} onRetry={load} />
+              : <p className="empty">Carregando…</p>)}
             {focusId && !current && ready && !PAGES.includes(focusId) ? <LoadFailure error={Object.assign(new Error(), { status: 404 })} onRetry={load} />
               : current ? <header className="title"><h1 tabIndex={-1}>Vagas {of(current.name)}</h1></header>
                 : ready && <p className="placeholder">Escolha um alerta da lista.</p>}

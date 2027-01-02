@@ -72,7 +72,12 @@ export function AskHost() {
     show = (q, done) => { setTyped(''); setNow((old) => { old?.done(null); return { q, done } }) }
     return () => { show = null }
   }, [])
-  useEffect(() => { if (now) ref.current?.showModal() }, [now])
+  useEffect(() => {
+    if (!now) return
+    ref.current?.showModal()
+    // sem isto o foco iria para o único botão, no fim, e em tela baixa a janela abriria já rolada
+    if (now.q.only) ref.current?.querySelector('h2')?.focus()
+  }, [now])
   if (!now) return null
   const { q, done } = now
   const end = (f: FormData | null) => { ref.current?.close(); setNow(null); done(f) }
@@ -80,7 +85,7 @@ export function AskHost() {
     <dialog ref={ref} className="ask" aria-labelledby="ask-title" onCancel={(e) => { e.preventDefault(); end(null) }}
       onClick={(e) => { if (e.target === e.currentTarget) end(null) }}>
       <form onSubmit={(e) => { e.preventDefault(); end(new FormData(e.currentTarget)) }}>
-        <h2 id="ask-title">{q.title}</h2>
+        <h2 id="ask-title" tabIndex={q.only ? -1 : undefined}>{q.title}</h2>
         {q.body && <div className="ask-body">{q.body}</div>}
         {q.field && <label className="f">{q.field}<input name="text" autoComplete="off" autoFocus placeholder={q.placeholder} onChange={(e) => setTyped(e.target.value)} /></label>}
         <div className="acts end">

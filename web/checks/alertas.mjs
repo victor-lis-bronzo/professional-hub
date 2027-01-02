@@ -24,7 +24,9 @@ const all = [
 ]
 let answer = { alerts: all, code, key }
 let broken = false
+let hung = false // a resposta demora
 function api(req, url, send) {
+  if (url.pathname === '/api/email-alerts' && hung) return void setTimeout(() => send(200, answer), 2000)
   if (url.pathname === '/api/email-alerts') return broken ? send(500, { error: 'erro interno' }) : send(200, answer)
   const one = all.find((a) => url.pathname === `/api/email-alerts/${a.id}`)
   if (one) return send(200, { ...one, code: 'function ler(email) {}', code_hash: 'h', sample: { emails: 1, from: '2026-12-03', to: '2026-12-03', without_jobs: 0, chosen: { date: '2026-12-03', subject: 'Vagas' }, jobs: [] }, last_message: null, last_good: null })
@@ -50,6 +52,8 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
     [{}, '2 alertas precisam de atenção'],
     [{ alerts: [all[1]] }, '1 alerta precisa de atenção'],
     [{ alerts: [all[0]] }, 'Vagas que chegam no seu Gmail'],
+    // o alerta conferido foi apagado: o código existe, mas não há o que instalar
+    [{ alerts: [all[2]], code: { ...code, latest: 1, installed: 0 } }, '1 alerta precisa de atenção'],
   ]
   for (const [more, want] of cases) { answer = { alerts: all, code, key, ...more }; same(await phrase(), want, `tela-alertas/T1: em Mais, "${want}"`) }
   broken = true
@@ -82,6 +86,7 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
     [{ key: { ...key, status: 'expiring', days_left: 10 } }, 'A chave vence em 10 dias Sem ela, o hub para de receber as vagas. Trocar a chave #/alertas/chave'],
     [{}, 'Há uma versão nova do código A versão 4 traz o alerta do Indeed. Você usa a 3. Instalar #/alertas/instalar'],
     [{ code: { ...code, installed: 4 } }, ''],
+    [{ alerts: [all[2]], code: { ...code, latest: 1, installed: 0 } }, ''],
   ]
   for (const [more, want] of notes) {
     answer = { alerts: all, code, key, ...more }
@@ -103,6 +108,16 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   await until(`!document.querySelector('dialog')`)
   check(await run(`document.activeElement.innerText`) === 'Como funciona', 'tela-alertas/T5: Esc fecha e o foco volta ao botão')
 
+  // T5: em tela baixa, a ajuda abre no começo, com o título à vista
+  for (const [width, height] of [[360, 640], [1440, 600]]) {
+    await size(width, height)
+    await open('#/alertas')
+    await until(`!!document.querySelector('.row')`)
+    await click('Como funciona')
+    await until(`!!document.querySelector('dialog[open]')`)
+    check(await run(`document.querySelector('dialog').scrollTop === 0 && document.querySelector('dialog h2').getBoundingClientRect().top >= 0`), `tela-alertas/T5 ${width}x${height}: a ajuda abre no começo`)
+  }
+
   // T11: no celular, abrir leva ao título, e voltar, à linha
   await size(390, 844)
   await open('#/alertas')
@@ -115,6 +130,21 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   await until(`location.hash === '#/alertas' && document.activeElement?.dataset.row === 'li'`)
   check(true, 'tela-alertas/T11: voltar devolve o foco à linha')
 
+  // T4: no celular a lista fica escondida no endereço de um alerta: carregando e falha aparecem na leitura
+  const seen = (text) => `[...document.querySelectorAll('.read *')].some((e) => e.innerText?.includes(${JSON.stringify(text)}) && e.getBoundingClientRect().height > 0)`
+  hung = true
+  await open('#/alertas/li')
+  await until(seen('Carregando…'))
+  check(true, 'tela-alertas/T4: no celular, o alerta diz que está carregando')
+  hung = false
+  broken = true
+  await open('#/alertas/li')
+  await until(seen('Não foi possível carregar o alerta.'))
+  broken = false
+  await click('Tentar de novo')
+  await until(`document.activeElement?.matches('.read h1')`)
+  check(true, 'tela-alertas/T4: no celular, a falha aparece e tentar de novo traz o alerta')
+
   // T3: sem nenhum alerta
   answer = { alerts: [], code: { ...code, latest: 0, installed: 0, adds: [] }, key: { status: 'none', expires_at: '', days_left: 0 } }
   await size(1440, 900)
@@ -122,6 +152,11 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   await until(`!!document.querySelector('.read h1')`)
   const empty = await run(`document.querySelector('main').innerText`)
   check(['Nenhum alerta ainda.', 'Receba aqui as vagas que chegam por e-mail', '“Cria um alerta para as vagas do LinkedIn”', '3. Você instala'].every((t) => empty.includes(t)), 'tela-alertas/T3: o convite do primeiro uso', empty)
+
+  broken = true
+  await run(`document.dispatchEvent(new Event('visibilitychange'))`)
+  await until(`!!document.querySelector('.queue [role=alert]')`)
+  check(!(await run(`document.querySelector('.queue').innerText`)).includes('Nenhum alerta ainda.'), 'tela-alertas/T4: a falha ao reler não diz que não há alertas')
 
   // T4: falha ao carregar, e tentar de novo
   broken = true
