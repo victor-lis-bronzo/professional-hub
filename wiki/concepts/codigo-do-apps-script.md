@@ -100,21 +100,25 @@ Um leitor é recusado, com a linha e o motivo em português, quando:
 4. usa `constructor`, `prototype`, `__proto__`, `__defineGetter__`, `__defineSetter__`, `__lookupGetter__`, `__lookupSetter__`, `caller`, `callee` ou `arguments` como nome de propriedade, em qualquer lugar: `a.constructor`, `a['constructor']`, `{ constructor: x } = a`;
 5. usa colchetes com outra coisa que não um número escrito: `m[1]` pode, `a[b]` não. Para o resto há `.at(i)`, `Map` e `.get()`. Sem isto, `a['con' + 'structor']` passaria;
 6. atribui a uma propriedade, de qualquer jeito: `a.x = …`, `a[0]++`, `delete a.x`. Para montar dados, crie o objeto já pronto ou use `push`, `add` e `set`. Sem isto, `const J = JSON; J.x = …` passaria;
-7. contém `<!--` ou `-->`.
+7. contém `<!--` ou `-->`;
+8. tem expressão regular com espaço antes das letras, letra que não existe ou comentário logo depois. Nesses casos o goja toma o nome que vem a seguir por letra da expressão, e o nome **some** da árvore. Provado em 2027-01-02: `/x///c` com `Gmail.…` na linha de baixo passava pela checagem.
 
 É uma **lista do que pode**, não do que não pode: nome novo do Google nasce recusado. Provado em 2027-01-02: sem a regra 4, `[].flatMap.constructor('return this')()` devolve o objeto global, com acesso a tudo.
 
 ### O teste
 Depois da checagem, o hub roda o leitor nos e-mails enviados e devolve o que saiu.
-- **Em um processo separado:** o próprio binário, no comando `hub reader-test`, com entrada e saída em JSON, morto depois de 5 segundos (`exec.CommandContext`) ou ao passar de 256 MB de memória. Uma expressão regular ruim, como `/^(a+)+$/`, trava o goja e **não** é interrompida por `Runtime.Interrupt`: só matar o processo resolve. Provado em 2027-01-02.
-- O processo não recebe variável de ambiente nem abre o banco. Um teste por vez.
+- **A checagem e o teste rodam em um processo separado:** o próprio binário, no comando `hub reader-test`, com entrada e saída em JSON, morto depois de 5 segundos (`exec.CommandContext`) ou ao passar de 256 MB de memória. Uma expressão regular ruim, como `/^(a+)+$/`, trava o goja e **não** é interrompida por `Runtime.Interrupt`: só matar o processo resolve. Provado em 2027-01-02.
+- O processo não recebe variável de ambiente nem abre o banco. Um teste por vez. A checagem também fica nele: há código válido em tamanho que o goja leva mais de 6 segundos para ler (`a:a:a:…`).
+- O teste chama `protege()` antes do leitor, como o Google.
 - As funções `blocos`, `texto`, `link` e `semTags` do teste são **as mesmas da parte fixa**: o arquivo `common.js`. Não escreva uma segunda versão em Go.
 
 ## Segurança, em camadas
 | Risco | Barreira |
 |---|---|
 | E-mail malicioso convence o Claude a escrever código ruim | lista do que pode; teste no hub; o usuário vê as vagas e o código antes |
-| Leitor tenta alcançar o Gmail ou a internet | regras 2 a 6, e `protege()` no começo da execução |
+| Leitor tenta alcançar o Gmail ou a internet | regras 2 a 8, e `protege()` no começo da execução |
+| Leitor escreve no que é de todos com método emprestado (`[1].forEach([].push, JSON)`) | `protege()` trava tudo o que o leitor alcança |
+| Leitor lê o texto que o anterior leu (`RegExp.input`, `RegExp.$1`) | `le()` apaga antes de cada leitor |
 | Chave vazada | só entrega vagas: não lê nada do hub, não vale em `/mcp` nem em `/api/`, vence em 90 dias, e o usuário revoga |
 | Hub invadido | não manda código para o Gmail: o código só muda quando o usuário cola |
 | Link malicioso dentro de uma vaga | o hub nunca abre; a tela abre em aba nova com `rel="noreferrer"`, só `http(s)` |
@@ -148,16 +152,44 @@ function link(bloco, trecho) {
   return m ? m.split(/[?#]/)[0] : ''
 }
 
+// Trava o que é de todos os leitores, antes do primeiro: ele não atribui, mas
+// "[1].forEach([].push, JSON)" escreve mesmo assim. E "[].map.constructor('…')()" criaria código novo.
+function protege() {
+  Object.defineProperty(Function.prototype, 'constructor', { value: undefined, writable: false, configurable: false })
+  const vistos = new Set()
+  const trava = (o) => {
+    if (o === null || (typeof o !== 'object' && typeof o !== 'function') || vistos.has(o)) return
+    vistos.add(o)
+    Object.freeze(o)
+    trava(Object.getPrototypeOf(o))
+    for (const nome of Reflect.ownKeys(o)) {
+      const d = Object.getOwnPropertyDescriptor(o, nome)
+      trava(d.value)
+      trava(d.get)
+      trava(d.set)
+    }
+  }
+  const pares = [].values()
+  ;[blocos, texto, link, semTags, String, Number, Array, Math, JSON, RegExp, Set, Map, Date, parseInt, parseFloat, isNaN, Promise,
+    pares, pares.map && pares.map(String), new Set().values(), new Map().values(), ''.matchAll(/a/g), ''[Symbol.iterator]()].forEach(trava)
+}
+
 // O leitor de um alerta não para os outros.
 function le(alerta, email) {
   try {
+    /^/.test('') // apaga RegExp.input e RegExp.$1, que guardam o texto lido pelo leitor anterior
     const vagas = alerta.ler(Object.freeze(email))
     if (vagas === null) return { outcome: 'sem_vagas', jobs: [], error: '' }
     if (!Array.isArray(vagas) || !vagas.length) return { outcome: 'nao_leu', jobs: [], error: 'nenhuma vaga encontrada' }
-    if (vagas.length > 50 || JSON.stringify(vagas).length > 200000) return { outcome: 'nao_leu', jobs: [], error: 'resultado grande demais' }
-    return { outcome: 'com_vagas', jobs: vagas.map(vaga), error: '' }
+    const grande = { outcome: 'nao_leu', jobs: [], error: 'resultado grande demais' }
+    if (vagas.length > 50) return grande
+    const jobs = vagas.map(vaga) // mede o que vai ser enviado, depois de virar texto
+    if (JSON.stringify(jobs).length > 200000) return grande
+    return { outcome: 'com_vagas', jobs, error: '' }
   } catch (e) {
-    return { outcome: 'nao_leu', jobs: [], error: String(e && e.message).slice(0, 200) }
+    let error = 'erro sem mensagem'
+    try { error = String(e && e.message).slice(0, 200) } catch {}
+    return { outcome: 'nao_leu', jobs: [], error }
   }
 }
 
@@ -324,15 +356,6 @@ function idDaEtiqueta() {
 }
 
 const grupos = (lista, n) => Array.from({ length: Math.ceil(lista.length / n) }, (_, i) => lista.slice(i * n, i * n + n))
-
-// Segunda barreira: a primeira é o hub, que recusa leitor com comando fora da lista. Sem isto,
-// "[].map.constructor('…')()" criaria código novo com acesso a tudo.
-function protege() {
-  Object.defineProperty(Function.prototype, 'constructor', { value: undefined, writable: false, configurable: false })
-  for (const t of [Array, String, Object, RegExp, Number, Date, Promise, Map, Set]) Object.freeze(t) && Object.freeze(t.prototype)
-  Object.freeze(JSON)
-  Object.freeze(Math)
-}
 ```
 
 Detalhes que não são acaso:
@@ -345,7 +368,7 @@ Detalhes que não são acaso:
 
 ## Testes esperados
 - T1: Dado um leitor bom, quando o hub o checa e testa, então devolve as vagas, iguais às que a parte fixa entregaria.
-- T2: Dado cada um dos desvios das regras 1 a 6 (pelo menos um exemplo por item), quando o hub checa, então recusa, com a linha e o motivo.
+- T2: Dado cada um dos desvios das regras 1 a 8 (pelo menos um exemplo por item), quando o hub checa, então recusa, com a linha e o motivo.
 - T3: Dado um leitor com laço sem fim ou com `/^(a+)+$/` em um texto longo, quando o hub testa, então em até 6 segundos responde "a leitura demorou demais", e o hub continua atendendo.
 - T4: Dados dois alertas conferidos, quando o código é montado, então ele é JavaScript válido, tem os dois leitores e a versão, e não tem chave nenhuma.
 - T5: Dado um código montado, quando o usuário pausa, renomeia ou desliga o arquivamento, então a versão é a mesma; quando confere um leitor, então é a seguinte.

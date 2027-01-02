@@ -21,16 +21,44 @@ function link(bloco, trecho) {
   return m ? m.split(/[?#]/)[0] : ''
 }
 
+// Trava o que é de todos os leitores, antes do primeiro: ele não atribui, mas
+// "[1].forEach([].push, JSON)" escreve mesmo assim. E "[].map.constructor('…')()" criaria código novo.
+function protege() {
+  Object.defineProperty(Function.prototype, 'constructor', { value: undefined, writable: false, configurable: false })
+  const vistos = new Set()
+  const trava = (o) => {
+    if (o === null || (typeof o !== 'object' && typeof o !== 'function') || vistos.has(o)) return
+    vistos.add(o)
+    Object.freeze(o)
+    trava(Object.getPrototypeOf(o))
+    for (const nome of Reflect.ownKeys(o)) {
+      const d = Object.getOwnPropertyDescriptor(o, nome)
+      trava(d.value)
+      trava(d.get)
+      trava(d.set)
+    }
+  }
+  const pares = [].values()
+  ;[blocos, texto, link, semTags, String, Number, Array, Math, JSON, RegExp, Set, Map, Date, parseInt, parseFloat, isNaN, Promise,
+    pares, pares.map && pares.map(String), new Set().values(), new Map().values(), ''.matchAll(/a/g), ''[Symbol.iterator]()].forEach(trava)
+}
+
 // O leitor de um alerta não para os outros.
 function le(alerta, email) {
   try {
+    /^/.test('') // apaga RegExp.input e RegExp.$1, que guardam o texto lido pelo leitor anterior
     const vagas = alerta.ler(Object.freeze(email))
     if (vagas === null) return { outcome: 'sem_vagas', jobs: [], error: '' }
     if (!Array.isArray(vagas) || !vagas.length) return { outcome: 'nao_leu', jobs: [], error: 'nenhuma vaga encontrada' }
-    if (vagas.length > 50 || JSON.stringify(vagas).length > 200000) return { outcome: 'nao_leu', jobs: [], error: 'resultado grande demais' }
-    return { outcome: 'com_vagas', jobs: vagas.map(vaga), error: '' }
+    const grande = { outcome: 'nao_leu', jobs: [], error: 'resultado grande demais' }
+    if (vagas.length > 50) return grande
+    const jobs = vagas.map(vaga) // mede o que vai ser enviado, depois de virar texto
+    if (JSON.stringify(jobs).length > 200000) return grande
+    return { outcome: 'com_vagas', jobs, error: '' }
   } catch (e) {
-    return { outcome: 'nao_leu', jobs: [], error: String(e && e.message).slice(0, 200) }
+    let error = 'erro sem mensagem'
+    try { error = String(e && e.message).slice(0, 200) } catch {}
+    return { outcome: 'nao_leu', jobs: [], error }
   }
 }
 

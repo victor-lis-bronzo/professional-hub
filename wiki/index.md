@@ -6,7 +6,7 @@ updated: 2027-01-02
 
 # Índice
 
-> Última atualização: 2027-01-02 · 259 páginas · 11 fontes
+> Última atualização: 2027-01-02 · 260 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
@@ -115,7 +115,7 @@ updated: 2027-01-02
 - [[busca-a-pedido]] — Como o hub começa uma busca pedida pelo usuário e como guarda os horários · status: active
 - [[leitor-de-pagina]] — O hub lê qualquer página que publique vagas no formato padrão `JobPosting` (schema.org), e testa antes de salvar · status: active
 - [[alertas-por-email]] — Alertas por e-mail: dados, rotas e situações · status: draft
-- [[codigo-do-apps-script]] — O código dos alertas: parte fixa, leitor e checagem · status: draft
+- [[codigo-do-apps-script]] — O código dos alertas: parte fixa, leitor, checagem e travas · status: draft
 
 ## Decisões
 - [[2026-12-21-sqlite-no-inicio]] — SQLite no início; migra para Postgres só com mais usuários; RLS adiado · fontes: 1
@@ -281,6 +281,7 @@ updated: 2027-01-02
 - [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
 - [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: completed · issue: #240
 - [[alertas-dados-e-situacao]] — Guardar os alertas por e-mail e calcular a situação · vertical: integracoes · status: completed · issue: #277
+- [[alertas-leitor-checagem-e-teste]] — Conferir e testar um leitor de alerta com segurança · vertical: integracoes · status: completed · issue: #278
 - [[alertas-parte-fixa]] — A parte fixa do código do Apps Script · vertical: integracoes · status: completed · issue: #279
 
 ## Fontes
