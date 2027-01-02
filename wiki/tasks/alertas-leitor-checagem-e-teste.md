@@ -36,7 +36,7 @@ A página [[codigo-do-apps-script]] segue em `draft` até a última peça dela.
 ## Diferenças em relação à issue
 - `common.js` é o texto de [[codigo-do-apps-script]], que recusa de uma vez um resultado grande demais (mais de 50 vagas ou 200.000 caracteres).
 - Três desvios passavam pela checagem e foram fechados: um `var` do corpo escondia um nome de fora no valor padrão de um parâmetro; o valor em `for (var x = … in …)` não era conferido; e `{ a = valor }` fora de um padrão era aceito.
-- A revisão de segurança fechou mais: nome escondido depois de uma expressão regular (regra 8); `protege()` foi para `common.js`, trava tudo o que o leitor alcança e roda também no teste; `RegExp.input` é apagado antes de cada leitor; o tamanho do resultado é medido depois de virar texto; um erro sem texto não para os outros alertas; o limite da saída do teste vale também para `io.Copy`.
+- A revisão de segurança fechou mais: nome escondido depois de uma expressão regular (regra 8); `protege()` foi para `common.js`, trava tudo o que o leitor alcança e roda também no teste; `RegExp.input` é apagado antes de cada leitor; o tamanho do resultado é medido depois de virar texto; um erro sem texto não para os outros alertas; o limite da saída do teste vale também para `io.Copy`; `CheckReader` passou para o processo separado.
 - Falta conferir na peça 1.1 que o Apps Script aceita a trava de `protege()`.
 
 ## Fora do escopo

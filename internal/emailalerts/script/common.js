@@ -39,7 +39,7 @@ function protege() {
     }
   }
   const pares = [].values()
-  ;[blocos, texto, link, semTags, String, Number, Array, Math, JSON, RegExp, Set, Map, Date, parseInt, parseFloat, isNaN,
+  ;[blocos, texto, link, semTags, String, Number, Array, Math, JSON, RegExp, Set, Map, Date, parseInt, parseFloat, isNaN, Promise,
     pares, pares.map && pares.map(String), new Set().values(), new Map().values(), ''.matchAll(/a/g), ''[Symbol.iterator]()].forEach(trava)
 }
 

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Desvios além dos que a issue lista.
@@ -125,29 +126,54 @@ func TestLeitorEscondeNomeDepoisDeRegex(t *testing.T) {
 }
 
 // O leitor não atribui, mas um método emprestado escreve por ele. O que é de todos fica travado.
-var sharedWrites = []string{
-	"[1].forEach([].push, JSON)",
-	"[1].map([].push, Math)",
-	"[1].forEach([].push, Array)",
-	"Array.from([1], [].push, JSON.parse)",
-	"[1].forEach([].push, blocos)",
-	"[1].forEach([].push, texto)",
-	"[1].forEach([].push, parseInt)",
-	"[1].forEach([].push, [].push)",
-	"[1].forEach([].push, ''.trim)",
-	"[1].forEach([].push, [].values().next)",
-	"[1].forEach([].unshift, /a/.exec)",
-	"[].fill.call(blocos, 1, 0, 1)",
-	"Array.from.call(function () { return JSON }, [1])",
-	"Array.of.call(function () { return String }, 1)",
+var sharedWrites = []struct{ write, target string }{
+	{"[7].forEach([].push, JSON)", "JSON"},
+	{"[7].map([].push, Math)", "Math"},
+	{"[7].forEach([].unshift, Array)", "Array"},
+	{"Array.from([7], [].unshift, JSON.parse)", "JSON.parse"},
+	{"[7].forEach([].unshift, blocos)", "blocos"},
+	{"[7].forEach([].unshift, texto)", "texto"},
+	{"[7].forEach([].unshift, parseInt)", "parseInt"},
+	{"[7].forEach([].unshift, [].push)", "[].push"},
+	{"[7].forEach([].push, ''.trim)", "''.trim"},
+	{"[7].forEach([].push, [].values().next)", "[].values().next"},
+	{"[7].forEach([].unshift, /a/.exec)", "/a/.exec"},
+	{"[].fill.call(blocos, 7, 0, 1)", "blocos"},
+	{"Array.from.call(function () { return JSON }, [7])", "JSON"},
+	{"Array.of.call(function () { return String }, 7)", "String"},
+}
+
+// O leitor devolve null se o alvo ficou como estava: só o erro ao escrever não prova nada.
+func writeAndLook(write, target string) string {
+	return "try { " + write + " } catch {}\nreturn " + target + "[0] === 7 ? [] : null"
 }
 
 func TestLeitorNaoMudaOQueEDeTodos(t *testing.T) {
-	for _, body := range sharedWrites {
-		_, out, err := newTester(t).Test(t.Context(), "function ler(email) { "+body+"; return null }", []Email{{}})
-		if err != nil || out[0].Outcome != "nao_leu" {
-			t.Errorf("%s: %v %+v", body, err, out)
+	for _, c := range sharedWrites {
+		_, out, err := newTester(t).Test(t.Context(), "function ler(email) { "+writeAndLook(c.write, c.target)+" }", []Email{{}})
+		if err != nil || out[0].Outcome != "sem_vagas" {
+			t.Errorf("%s: %v %+v", c.write, err, out)
 		}
+	}
+}
+
+// A checagem também roda no processo separado: um código feito para demorar não prende o hub.
+func TestChecagemNaoPrendeOHub(t *testing.T) {
+	tt, err := NewTester("false")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := tt.Test(t.Context(), "function ler(", []Email{{}}); err == nil || strings.Contains(err.Error(), "não é JavaScript") {
+		t.Errorf("o hub leu o código no próprio processo: %v", err)
+	}
+	start := time.Now()
+	_, _, err = newTester(t).Test(t.Context(), "function ler(email) { "+strings.Repeat("a:", 9500)+"; }", []Email{{}})
+	if !errors.Is(err, ErrReader) || time.Since(start) > 6*time.Second {
+		t.Errorf("%v em %v", err, time.Since(start))
+	}
+	_, _, err = newTester(t).Test(t.Context(), "function ler(email) {\n return Gmail }", []Email{{}})
+	if !errors.Is(err, ErrReader) || !strings.HasPrefix(err.Error(), ErrReader.Error()+`: linha 2: o leitor não pode usar "Gmail"`) {
+		t.Error(err)
 	}
 }
 
@@ -184,8 +210,11 @@ func TestBarreirasNoV8(t *testing.T) {
 protege()
 const roda = (ler) => le({ ler }, {})
 const falhas = []
-for (const corpo of JSON.parse(process.argv[1])) {
-  if (roda(new Function('email', corpo + '; return null')).outcome !== 'nao_leu') falhas.push(corpo)
+const corpos = JSON.parse(process.argv[1])
+// Só o V8 tem Array.fromAsync, que entrega uma promessa.
+corpos.push("try { [7].forEach([].unshift, Array.fromAsync([]).then) } catch {}\nreturn Array.fromAsync([]).then[0] === 7 ? [] : null")
+for (const corpo of corpos) {
+  if (roda(new Function('email', corpo)).outcome !== 'sem_vagas') falhas.push(corpo)
 }
 roda(() => { /(segredo)/.exec('um segredo de outro alerta'); return null })
 roda(() => null)
@@ -195,7 +224,11 @@ roda(() => { /(segredo)/.exec('um segredo de outro alerta'); return null })
 const lido = roda(() => [{ titulo: RegExp.input, empresa: RegExp.$1 }]).jobs[0]
 if (lido.title || lido.company) falhas.push('o leitor seguinte leu: ' + lido.title)
 process.stdout.write(falhas.join('\n'))`
-	bodies, err := json.Marshal(sharedWrites)
+	var list []string
+	for _, c := range sharedWrites {
+		list = append(list, writeAndLook(c.write, c.target))
+	}
+	bodies, err := json.Marshal(list)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dop251/goja"
 )
@@ -46,8 +48,16 @@ type testInput struct {
 	Emails []Email `json:"emails"`
 }
 
-// Tester roda leitores em um processo separado, um por vez. Só matar o processo para uma expressão
-// regular sem fim: Runtime.Interrupt não a interrompe.
+// testOutput é a resposta do processo separado: o leitor limpo e as leituras, ou por que foi recusado.
+type testOutput struct {
+	Clean    string    `json:"clean"`
+	Readings []Reading `json:"readings"`
+	Refused  string    `json:"refused"`
+}
+
+// Tester confere e roda leitores em um processo separado, um por vez. Só matar o processo para uma
+// expressão regular sem fim (Runtime.Interrupt não a interrompe) ou um código que o goja demora
+// segundos para ler.
 type Tester struct {
 	command []string
 	turn    chan struct{}
@@ -68,8 +78,9 @@ func NewTester(command ...string) (*Tester, error) {
 // Test confere o leitor e o roda em cada e-mail. Devolve o leitor como deve ser guardado e uma
 // leitura por e-mail, na mesma ordem. Os e-mails não são guardados nem vão para o log.
 func (t *Tester) Test(ctx context.Context, code string, emails []Email) (clean string, out []Reading, err error) {
-	if clean, err = CheckReader(code); err != nil {
-		return "", nil, err
+	// A checagem fica no processo separado; aqui só o tamanho, para não repassar qualquer coisa.
+	if len(code) > MaxReader*utf8.UTFMax {
+		return "", nil, fmt.Errorf("%w: passou de %d caracteres", ErrReader, MaxReader)
 	}
 	if len(emails) == 0 || len(emails) > MaxTestEmails {
 		return "", nil, fmt.Errorf("%w: mande de 1 a %d e-mails para o teste", ErrReader, MaxTestEmails)
@@ -81,7 +92,7 @@ func (t *Tester) Test(ctx context.Context, code string, emails []Email) (clean s
 	if size > MaxTestBytes {
 		return "", nil, fmt.Errorf("%w: os e-mails do teste passaram de 1 MB", ErrReader)
 	}
-	in, err := json.Marshal(testInput{clean, emails})
+	in, err := json.Marshal(testInput{code, emails})
 	if err != nil {
 		return "", nil, err
 	}
@@ -104,10 +115,14 @@ func (t *Tester) Test(ctx context.Context, code string, emails []Email) (clean s
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return "", nil, ErrSlowReader
 	}
+	var res testOutput
 	if err == nil {
-		err = json.Unmarshal(stdout.Bytes(), &out)
+		err = json.Unmarshal(stdout.Bytes(), &res)
 	}
-	if err != nil || len(out) != len(emails) {
+	if err == nil && res.Refused != "" {
+		return "", nil, fmt.Errorf("%w%s", ErrReader, strings.TrimPrefix(res.Refused, ErrReader.Error()))
+	}
+	if out = res.Readings; err != nil || len(out) != len(emails) {
 		return "", nil, fmt.Errorf("%w: o teste parou no meio; o leitor usou memória demais ou chama a si mesmo sem parar", ErrReader)
 	}
 	for i := range out {
@@ -118,7 +133,7 @@ func (t *Tester) Test(ctx context.Context, code string, emails []Email) (clean s
 			out[i] = Reading{Outcome: "nao_leu", Jobs: []Job{}, Error: why}
 		}
 	}
-	return clean, out, nil
+	return res.Clean, out, nil
 }
 
 // capped guarda a saída até um limite.
@@ -134,24 +149,28 @@ func (c *capped) Write(p []byte) (int, error) {
 
 func (c *capped) Bytes() []byte { return c.buf.Bytes() }
 
-// RunTest é o lado de dentro do processo separado (`hub reader-test`): lê o pedido, roda o leitor e
-// escreve as leituras.
+// RunTest é o lado de dentro do processo separado (`hub reader-test`): lê o pedido, confere o
+// leitor, roda e escreve as leituras.
 func RunTest(in io.Reader, out io.Writer) error {
 	limitMemory()
 	var t testInput
 	if err := json.NewDecoder(in).Decode(&t); err != nil {
 		return err
 	}
+	clean, err := CheckReader(t.Code)
+	if err != nil {
+		return json.NewEncoder(out).Encode(testOutput{Refused: err.Error()})
+	}
 	vm := goja.New()
 	vm.SetMaxCallStackSize(1000)
-	if _, err := vm.RunString(common + "\nprotege()\nconst ALERTA = { ler: " + t.Code + "\n}\nconst testa = (json) => JSON.stringify(le(ALERTA, JSON.parse(json)))"); err != nil {
+	if _, err := vm.RunString(common + "\nprotege()\nconst ALERTA = { ler: " + clean + "\n}\nconst testa = (json) => JSON.stringify(le(ALERTA, JSON.parse(json)))"); err != nil {
 		return err
 	}
 	var testa func(string) (string, error)
 	if err := vm.ExportTo(vm.Get("testa"), &testa); err != nil {
 		return err
 	}
-	list := make([]json.RawMessage, 0, len(t.Emails))
+	list := make([]Reading, 0, len(t.Emails))
 	for _, e := range t.Emails {
 		b, err := json.Marshal(e)
 		if err != nil {
@@ -161,7 +180,11 @@ func RunTest(in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		list = append(list, json.RawMessage(s))
+		var r Reading
+		if err := json.Unmarshal([]byte(s), &r); err != nil {
+			return err
+		}
+		list = append(list, r)
 	}
-	return json.NewEncoder(out).Encode(list)
+	return json.NewEncoder(out).Encode(testOutput{Clean: clean, Readings: list})
 }

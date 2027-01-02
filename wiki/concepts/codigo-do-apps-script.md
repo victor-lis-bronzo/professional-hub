@@ -107,8 +107,8 @@ Um leitor é recusado, com a linha e o motivo em português, quando:
 
 ### O teste
 Depois da checagem, o hub roda o leitor nos e-mails enviados e devolve o que saiu.
-- **Em um processo separado:** o próprio binário, no comando `hub reader-test`, com entrada e saída em JSON, morto depois de 5 segundos (`exec.CommandContext`) ou ao passar de 256 MB de memória. Uma expressão regular ruim, como `/^(a+)+$/`, trava o goja e **não** é interrompida por `Runtime.Interrupt`: só matar o processo resolve. Provado em 2027-01-02.
-- O processo não recebe variável de ambiente nem abre o banco. Um teste por vez.
+- **A checagem e o teste rodam em um processo separado:** o próprio binário, no comando `hub reader-test`, com entrada e saída em JSON, morto depois de 5 segundos (`exec.CommandContext`) ou ao passar de 256 MB de memória. Uma expressão regular ruim, como `/^(a+)+$/`, trava o goja e **não** é interrompida por `Runtime.Interrupt`: só matar o processo resolve. Provado em 2027-01-02.
+- O processo não recebe variável de ambiente nem abre o banco. Um teste por vez. A checagem também fica nele: há código válido em tamanho que o goja leva mais de 6 segundos para ler (`a:a:a:…`).
 - O teste chama `protege()` antes do leitor, como o Google.
 - As funções `blocos`, `texto`, `link` e `semTags` do teste são **as mesmas da parte fixa**: o arquivo `common.js`. Não escreva uma segunda versão em Go.
 
@@ -170,7 +170,7 @@ function protege() {
     }
   }
   const pares = [].values()
-  ;[blocos, texto, link, semTags, String, Number, Array, Math, JSON, RegExp, Set, Map, Date, parseInt, parseFloat, isNaN,
+  ;[blocos, texto, link, semTags, String, Number, Array, Math, JSON, RegExp, Set, Map, Date, parseInt, parseFloat, isNaN, Promise,
     pares, pares.map && pares.map(String), new Set().values(), new Map().values(), ''.matchAll(/a/g), ''[Symbol.iterator]()].forEach(trava)
 }
 
