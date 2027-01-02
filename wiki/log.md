@@ -656,4 +656,4 @@ type: log
 - Feita [[alertas-receber-vagas]] (#282): as quatro rotas do código do Google, com a busca por e-mail do dia. A chave nova só troca a antiga num pedido aceito. Atualizados: [[alertas-por-email]] [[alertas-chave]] [[index]]
 
 ## [2027-01-02] fix | alertas-receber-vagas (revisão)
-- A empresa de e-mail sugerida e depois recusada não aparece mais nas listas, e o limite do corpo vale para o pedido inteiro. Atualizados: [[alertas-receber-vagas]] [[index]]
+- A empresa de e-mail sugerida e depois recusada não aparece mais nas listas, e o limite do corpo vale para o pedido inteiro. Atualizados: [[alertas-receber-vagas]]
