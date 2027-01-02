@@ -81,6 +81,11 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   await show('vn')
   await has('tela-alertas/T8: conferir', 'Confira se está certo. O alerta só entra no código depois do seu sim.', 'E-mails conferidos 4 De 03/12 a 29/12', 'Em 1 e-mail. Os outros não trazem vaga', 'Compare com o e-mail de 29/12, “Oportunidades para o seu perfil”.', 'E-mail sem vaga, como um convite, não sai da caixa de entrada.')
   check(!(await text()).includes('Foi para Novas'), 'tela-alertas/T8: a amostra não diz para onde a vaga foi')
+  // a amostra guarda as vagas de um e-mail só: com vagas em mais de um, a conta não os soma
+  Object.assign(alerts[2].sample, { without_jobs: 1 })
+  await show('vn')
+  await has('tela-alertas/T8: diz de que e-mail são as vagas', 'Vagas achadas 3 No e-mail de 29/12')
+  check(!(await text()).includes('Em 3 e-mails'), 'tela-alertas/T8: não diz que 3 vagas vieram de 3 e-mails')
   refuse = true
   await click('Está certo')
   await until(`!!document.querySelector('.read [role=alert]')`)
@@ -93,6 +98,13 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   await has('tela-alertas/T8: depois, falta instalar', 'Falta instalar', 'Este alerta já está na versão 4 do código.')
   check(await run(`!document.querySelector('.bar') && document.activeElement !== document.body`), 'tela-alertas/T8: a barra sai, e o foco não se perde')
 
+  await show('li')
+  // o que mudou fora daqui aparece no alerta aberto quando a aba volta
+  Object.assign(alerts[0], { state: 'conferir' })
+  await run(`document.dispatchEvent(new Event('visibilitychange'))`)
+  await until(`!!document.querySelector('.bar')`)
+  check(true, 'tela-alertas/T8: ao voltar para a aba, o alerta aberto é lido de novo')
+  Object.assign(alerts[0], { state: 'funcionando' })
   await show('li')
   await run(`document.querySelector('.switch input').click()`)
   await said('Os próximos ficam na caixa de entrada')

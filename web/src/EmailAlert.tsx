@@ -55,8 +55,10 @@ function factsOf(a: EmailAlertDetail): Fact[] {
   const out: Fact[] = []
   if (a.state === 'conferir' || a.state === 'aguardando') {
     const s = a.sample, others = s.without_jobs
+    // as vagas da amostra são as de um e-mail só: com vagas em mais de um, diz qual, sem somar
+    const from = s.emails - others > 1 ? `No e-mail de ${dayMonth(s.chosen.date)}` : `Em 1 e-mail${others ? `. ${others === 1 ? 'O outro não traz vaga' : 'Os outros não trazem vaga'}` : ''}`
     out.push(['E-mails conferidos', String(s.emails), s.from === s.to ? `De ${dayMonth(s.from)}` : `De ${dayMonth(s.from)} a ${dayMonth(s.to)}`])
-    out.push(['Vagas achadas', String(s.jobs.length), `Em ${plural(s.emails - others, 'e-mail', 'e-mails')}${others ? `. ${others === 1 ? 'O outro não traz vaga' : 'Os outros não trazem vaga'}` : ''}`])
+    out.push(['Vagas achadas', String(s.jobs.length), from])
     return out
   }
   if (a.state === 'nao_le') {
@@ -94,11 +96,23 @@ export default function EmailAlertPage({ id, code, onShown, onChanged, onGone, s
   const alive = useRef(true)
   const sending = useRef(false) // vale já no segundo toque, antes de a tela redesenhar
 
-  const load = () => call<EmailAlertDetail>('GET', `/email-alerts/${id}`)
-    .then((a) => { if (alive.current) { setAlert(a); setLoadError(null); onShown() } })
-    .catch((e: Error) => { if (alive.current) setLoadError(e) })
+  const round = useRef(0) // só vale a leitura pedida por último
+  const load = () => {
+    const mine = ++round.current
+    const current = () => alive.current && mine === round.current
+    return call<EmailAlertDetail>('GET', `/email-alerts/${id}`)
+      .then((a) => { if (current()) { setAlert(a); setLoadError(null); onShown() } })
+      .catch((e: Error) => { if (current()) setLoadError(e) })
+  }
   // A página é montada de novo a cada alerta (key={id}).
-  useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Como a lista, o alerta é lido de novo quando a aba volta: o Claude pode ter mudado o leitor.
+  useEffect(() => {
+    alive.current = true
+    load()
+    const back = () => { if (document.visibilityState === 'visible') load() }
+    document.addEventListener('visibilitychange', back)
+    return () => { alive.current = false; document.removeEventListener('visibilitychange', back) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => { holdScreen(); closeItem('alertas') }
   // No celular a ação pode partir do fim da página: o erro, que fica sob o título, vem para a vista.
   useEffect(() => { if (error) document.querySelector('.read [role=alert]')?.scrollIntoView({ block: 'center' }) }, [error])
