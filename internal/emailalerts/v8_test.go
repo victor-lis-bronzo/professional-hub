@@ -49,9 +49,11 @@ func readerWith(body string) string { return "function ler(email) {\n" + body + 
 
 func TestLeitorQueOV8NaoLe(t *testing.T) {
 	for _, body := range brokenInV8 {
-		if _, err := CheckReader(readerWith(body)); !errors.Is(err, ErrReader) || !strings.Contains(err.Error(), "linha ") {
-			t.Errorf("%q: aceitou (%v)", body, err)
-		}
+		t.Run("codigo-do-apps-script/T2 regra 9 "+body, func(t *testing.T) {
+			if _, err := CheckReader(readerWith(body)); !errors.Is(err, ErrReader) || !strings.Contains(err.Error(), "linha 2:") {
+				t.Errorf("%v", err)
+			}
+		})
 	}
 	for _, body := range validInV8 {
 		if _, err := CheckReader(readerWith(body)); err != nil {
