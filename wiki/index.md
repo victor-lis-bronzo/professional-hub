@@ -280,6 +280,7 @@ updated: 2027-01-02
 - [[coletor-busca-a-pedido]] — Buscar vagas agora, pelo hub ou pelo Claude · vertical: integracoes · status: completed · issue: #238
 - [[coletor-horario-da-busca]] — Escolher a que horas o hub busca · vertical: integracoes · status: completed · issue: #239
 - [[ui-buscar-agora]] — Buscar agora e mudar o horário, em Buscas · vertical: vagas · status: completed · issue: #240
+- [[alertas-dados-e-situacao]] — Guardar os alertas por e-mail e calcular a situação · vertical: integracoes · status: completed · issue: #277
 - [[alertas-leitor-checagem-e-teste]] — Conferir e testar um leitor de alerta com segurança · vertical: integracoes · status: completed · issue: #278
 
 ## Fontes
