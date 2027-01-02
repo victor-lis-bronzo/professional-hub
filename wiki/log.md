@@ -624,3 +624,6 @@ type: log
 - Planejado, sem código: receber as vagas dos alertas por e-mail por um código no Apps Script do usuário.
 - Criados: [[2027-01-02-alertas-por-email-no-apps-script]], [[alertas-por-email]], [[codigo-do-apps-script]], [[plano-dos-alertas-por-email]], [[tela-alertas]], [[tela-alertas-instalar]], [[tela-alertas-avisos]], [[req-013-receber-as-vagas-dos-alertas-por-email]], [[br-059-alerta-so-vale-depois-de-conferido]], [[br-060-email-so-sai-da-entrada-depois-de-recebido]], [[br-061-email-sem-vaga-nao-e-mexido]], [[br-062-alerta-que-falha-nao-para-os-outros]], [[br-063-vaga-de-email-passa-pelos-mesmos-cortes]], e o desenho em `docs/design/alertas/`.
 - Atualizados: [[overview]], [[catalog]], [[glossary]], [[integracoes-e-mcp]], [[2026-12-21-claude-como-cerebro-hub-como-mcp]], [[index]]. A contagem de páginas do índice foi corrigida.
+
+## [2027-01-02] orchestrate | alertas-leitor-checagem-e-teste
+- Entregue [[alertas-leitor-checagem-e-teste]] (#278): conferir e testar um leitor de alerta. Fechados três desvios da checagem (valor padrão com `var` no corpo; valor em `for (var … in …)`; `{ a = valor }` fora de padrão). Wiki delta: [[index]]. UI: na (no screen).
