@@ -135,7 +135,7 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   hung = true
   await open('#/alertas/li')
   await until(seen('Carregando…'))
-  check(true, 'tela-alertas/T4: no celular, o alerta diz que está carregando')
+  check(await run(`(() => { const p = [...document.querySelectorAll('.read p')].find((e) => e.innerText === 'Carregando…'); const g = document.createRange(); g.selectNodeContents(p); const r = g.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2) <= 1 })()`), 'tela-alertas/T4: no celular, o alerta diz que está carregando, no meio da coluna')
   hung = false
   broken = true
   await open('#/alertas/li')
@@ -156,7 +156,8 @@ await withPage(api, async ({ cdp, run, until, click, open, check }) => {
   broken = true
   await run(`document.dispatchEvent(new Event('visibilitychange'))`)
   await until(`!!document.querySelector('.queue [role=alert]')`)
-  check(!(await run(`document.querySelector('.queue').innerText`)).includes('Nenhum alerta ainda.'), 'tela-alertas/T4: a falha ao reler não diz que não há alertas')
+  const stale = await run(`document.querySelector('main').innerText`)
+  check(!stale.includes('Nenhum alerta ainda') && !stale.includes('Escolha um alerta'), 'tela-alertas/T4: a falha ao reler não diz que não há alertas, em nenhuma coluna', stale)
 
   // T4: falha ao carregar, e tentar de novo
   broken = true

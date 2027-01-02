@@ -110,7 +110,7 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
       </section>
 
       <div className="read">
-        {empty && !focusId ? (
+        {empty && !error && !focusId ? (
           <article className="scroll">
             <header className="title"><p>Nenhum alerta ainda</p><h1>Receba aqui as vagas que chegam por e-mail</h1></header>
             <p className="long">O Claude prepara a leitura de cada remetente, você confere e instala. Quando um alerta muda, você cola o código de novo. O hub nunca entra no seu Gmail.</p>
@@ -122,10 +122,10 @@ export default function EmailAlertsPage({ focusId }: { focusId?: string }) {
             {/* no celular a lista fica escondida: o que ela diz, a leitura repete */}
             {focusId && compact && !ready && (error
               ? <LoadFailure error={error} text={PAGES.includes(focusId) ? undefined : 'Não foi possível carregar o alerta.'} onRetry={load} />
-              : <p className="empty">Carregando…</p>)}
+              : <p className="placeholder">Carregando…</p>)}
             {focusId && !current && ready && !PAGES.includes(focusId) ? <LoadFailure error={Object.assign(new Error(), { status: 404 })} onRetry={load} />
               : current ? <header className="title"><h1 tabIndex={-1}>Vagas {of(current.name)}</h1></header>
-                : ready && <p className="placeholder">Escolha um alerta da lista.</p>}
+                : ready && !empty && <p className="placeholder">Escolha um alerta da lista.</p>}
           </div>
         )}
       </div>
