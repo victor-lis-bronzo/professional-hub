@@ -321,7 +321,9 @@ func (r *Repo) alertsWithState(ctx context.Context, q querier, id, keyStatus str
 		// o contrato não diz desde quando em parado; em sem_vagas é a última vaga, vazia sem nenhuma
 		switch state {
 		case AlertUnread, AlertNoMail:
-			a.Since = since.UTC().Format(auditTS)
+			if !since.IsZero() {
+				a.Since = since.UTC().Format(auditTS)
+			}
 		case AlertNoJobs:
 			a.Since = a.LastJobsAt
 		}
