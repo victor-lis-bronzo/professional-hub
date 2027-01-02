@@ -29,7 +29,8 @@ type EmailOption struct {
 
 // EmailJob é uma vaga de um e-mail, já com a ficha e o corte. Company é o nome citado.
 type EmailJob struct {
-	Company string
+	Company  string
+	WorkMode string
 	CollectedJob
 }
 
@@ -255,8 +256,8 @@ func (r *Repo) insertEmailJob(ctx context.Context, q querier, m EmailMessage, se
 		reason = j.Reason
 	}
 	_, err = q.ExecContext(ctx, `INSERT INTO email_message_jobs
-		(owner_id, message_id, position, title, company_name, location, url, outcome, reason, found_id) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		r.owner, m.ID, position, j.Title, j.Company, j.Location, j.URL, result, reason, found)
+		(owner_id, message_id, position, title, company_name, location, work_mode, url, outcome, reason, found_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		r.owner, m.ID, position, j.Title, j.Company, j.Location, j.WorkMode, j.URL, result, reason, found)
 	return result, err
 }
 

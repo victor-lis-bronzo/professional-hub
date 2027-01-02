@@ -657,3 +657,6 @@ type: log
 
 ## [2027-01-02] fix | alertas-receber-vagas (revisão)
 - A empresa de e-mail sugerida e depois recusada não aparece mais nas listas, e o limite do corpo vale para o pedido inteiro. Atualizados: [[alertas-receber-vagas]]
+
+## [2027-01-02] implement | alertas-rotas-da-tela
+- Feita [[alertas-rotas-da-tela]] (#283): as sete rotas de `/api/email-alerts` e `alert_name` em Novas. A migração 0046 guarda a modalidade de cada vaga de e-mail. Atualizados: [[alertas-por-email]] [[index]]

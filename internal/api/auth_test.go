@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/victor-lis-bronzo/professional-hub/internal/db"
+	"github.com/victor-lis-bronzo/professional-hub/internal/emailalerts"
 	"github.com/victor-lis-bronzo/professional-hub/internal/httpserver"
 	"github.com/victor-lis-bronzo/professional-hub/internal/identity"
 	"github.com/victor-lis-bronzo/professional-hub/internal/mcpserver"
@@ -50,7 +51,7 @@ func authSetup(t *testing.T) *authEnv {
 	ts := httptest.NewUnstartedServer(nil)
 	idp := fakeIdP{&url.URL{Scheme: "http", Host: ts.Listener.Addr().String(), Path: "/auth/callback"}}
 	ts.Config.Handler = httpserver.New(httpserver.Options{
-		Resolve: st.ResolveToken, MCP: mcpserver.New("t", st, nil, nil, nil), API: New(st, nil, nil),
+		Resolve: st.ResolveToken, MCP: mcpserver.New("t", st, nil, nil, nil), API: New(st, nil, nil, emailalerts.NewScript("https://hub.example.com")),
 		Login: NewLogin(st, idp, "dono", nil), PublicURL: PublicURL(idp), LoginLimiter: ratelimit.New(100, 0, time.Minute),
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 	})

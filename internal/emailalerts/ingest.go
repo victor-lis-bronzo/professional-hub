@@ -192,7 +192,7 @@ func prepare(in []Job, prefs store.Preferences) ([]store.EmailJob, error) {
 	}
 	out := make([]store.EmailJob, len(ready))
 	for i, j := range ready {
-		out[i] = store.EmailJob{Company: norm.Text(in[i].Company), CollectedJob: j}
+		out[i] = store.EmailJob{Company: norm.Text(in[i].Company), WorkMode: postings[i].WorkMode, CollectedJob: j}
 	}
 	return out, nil
 }

@@ -60,8 +60,10 @@ type FoundJob struct {
 	SourceID string `json:"source_id,omitempty"`
 	Platform string `json:"platform,omitempty"`
 	// FoundBy é FoundByClaude na vaga que o agente achou em uma varrida; vazio nas do hub.
-	FoundBy string          `json:"found_by,omitempty"`
-	Facts   json.RawMessage `json:"facts,omitempty"`
+	FoundBy string `json:"found_by,omitempty"`
+	// AlertName é o alerta por e-mail que trouxe a vaga; vazio nas outras.
+	AlertName string          `json:"alert_name,omitempty"`
+	Facts     json.RawMessage `json:"facts,omitempty"`
 	// Summary é o resumo montado pelo coletor; Order, o lugar da vaga nova na lista.
 	Summary   json.RawMessage `json:"summary,omitempty"`
 	Order     *Order          `json:"order,omitempty"`
@@ -70,15 +72,16 @@ type FoundJob struct {
 }
 
 const foundJobCols = `f.id, f.company_id, c.name, f.title, f.url, f.location, f.description,
-	` + foundState + `, f.interest_at <> '', f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.summary, f.created_at, f.updated_at, f.found_by`
+	` + foundState + `, f.interest_at <> '', f.reason, f.cut_kind, f.in_doubt, f.compat_score, f.compat_note, COALESCE(f.job_id, ''), COALESCE(f.source_id, ''), COALESCE(s.platform, ''), f.facts, f.summary, f.created_at, f.updated_at, f.found_by, COALESCE(al.name, '')`
 const foundJobFrom = ` FROM found_jobs f JOIN companies c ON c.owner_id = f.owner_id AND c.id = f.company_id
-	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id `
+	LEFT JOIN company_sources s ON s.owner_id = f.owner_id AND s.id = f.source_id
+	LEFT JOIN email_alerts al ON al.owner_id = f.owner_id AND al.id = f.alert_id `
 
 func scanFoundJob(s rowScanner) (FoundJob, error) {
 	var f FoundJob
 	var facts, summary string
 	err := s.Scan(&f.ID, &f.CompanyID, &f.CompanyName, &f.Title, &f.URL, &f.Location, &f.Description,
-		&f.State, &f.Interest, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &summary, &f.CreatedAt, &f.UpdatedAt, &f.FoundBy)
+		&f.State, &f.Interest, &f.Reason, &f.CutKind, &f.InDoubt, &f.CompatScore, &f.CompatNote, &f.JobID, &f.SourceID, &f.Platform, &facts, &summary, &f.CreatedAt, &f.UpdatedAt, &f.FoundBy, &f.AlertName)
 	f.Facts, f.Summary = json.RawMessage(facts), json.RawMessage(summary)
 	return f, err
 }
