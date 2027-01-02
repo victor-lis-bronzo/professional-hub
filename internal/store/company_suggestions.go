@@ -215,6 +215,13 @@ func (r *Repo) SuggestCompany(ctx context.Context, in SuggestionInput) (c Compan
 			}
 			existing = company.ID
 		}
+		// a que só veio em e-mail nunca esteve nas listas: recusada, continua fora. Antes das
+		// notas, que a tirariam dessa conta.
+		emailOnly, e := r.emailOnlyCompanies(ctx, q)
+		if e != nil {
+			return e
+		}
+		created = created || emailOnly[existing]
 		current, e := r.currentRatings(ctx, q, existing)
 		if e != nil {
 			return e
@@ -515,7 +522,11 @@ func (r *Repo) WatchCitedCompany(ctx context.Context, companyID, cited string) (
 // sugestão, quando ficou ligada.
 func (r *Repo) AddCompanyByUser(ctx context.Context, name, website string) (c Company, entered bool, page string, warns []Warning, err error) {
 	err = r.tx(ctx, func(q querier) (e error) {
-		if c, entered, warns, e = r.ensureCompany(ctx, q, name, website, ""); e != nil || entered || c.Suggestion == "" {
+		if c, entered, warns, e = r.ensureCompany(ctx, q, name, website, ""); e != nil || entered {
+			return e
+		}
+		// a que só veio em e-mail não estava na tela: para o usuário, ela entra agora
+		if entered, e = r.keepListed(ctx, q, c.ID); e != nil || c.Suggestion == "" {
 			return e
 		}
 		s, e := r.suggestionRow(ctx, q, c.ID)

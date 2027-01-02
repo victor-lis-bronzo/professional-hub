@@ -35,6 +35,20 @@ func (r *Repo) CreateAlertsKey(ctx context.Context) (Token, string, error) {
 	return r.createToken(ctx, auth.KindAPI, "Alertas por e-mail", []string{auth.ScopeAlerts}, MaxAPITokenTTL, "hub_", time.Time{})
 }
 
+// CheckAlertsKey confere, antes de um pedido, se a chave `id` ainda vale. Não registra o uso: um
+// pedido que a rota recusa não pode trocar a chave.
+func (r *Repo) CheckAlertsKey(ctx context.Context, id string) error {
+	return r.read(ctx, func(q querier) error {
+		var ok bool
+		err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM api_tokens WHERE owner_id = ? AND kind = 'api' AND scopes = ? AND id = ?
+			AND revoked_at IS NULL AND expires_at > ?)`, r.owner, auth.ScopeAlerts, id, r.ts()).Scan(&ok)
+		if err == nil && !ok {
+			err = ErrCredential
+		}
+		return err
+	})
+}
+
 // UseAlertsKey registra um pedido aceito com a chave `id` e revoga as chaves de alertas mais antigas
 // que ela. A mais nova, ainda sem uso, continua valendo: a antiga não derruba a que vai entrar.
 // Se a chave deixou de valer depois de reconhecida, devolve ErrCredential e não revoga nada.

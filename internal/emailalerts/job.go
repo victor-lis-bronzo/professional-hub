@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"unicode/utf8"
+
+	"github.com/victor-lis-bronzo/professional-hub/internal/norm"
 )
 
 // Limites de uma leitura (wiki/concepts/alertas-por-email.md, "Limites").
@@ -37,14 +39,16 @@ func CheckJobs(jobs []Job) string {
 	for i, j := range jobs {
 		n := i + 1
 		switch {
-		case j.Title == "":
+		case norm.IsEmpty(j.Title):
 			return fmt.Sprintf("a vaga %d veio sem título", n)
-		case j.Company == "":
+		case norm.IsEmpty(j.Company):
 			return fmt.Sprintf("a vaga %d veio sem empresa", n)
 		case j.URL == "":
 			return fmt.Sprintf("a vaga %d veio sem link", n)
 		}
-		if u, err := url.Parse(j.URL); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
+		// o hub compara as vagas pelo endereço: o que ele não aceita também não entra
+		_, keyErr := norm.URLKey(j.URL)
+		if u, err := url.Parse(j.URL); keyErr != nil || err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
 			return fmt.Sprintf("o link da vaga %d não é um endereço da internet", n)
 		}
 		if utf8.RuneCountInString(j.URL) > MaxURL {

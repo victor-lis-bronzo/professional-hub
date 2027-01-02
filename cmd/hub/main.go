@@ -118,10 +118,14 @@ func run() error {
 			RequireHTTPS: cfg.RequireHTTPS,
 			MCP:          mcpserver.New(version, st, render.New(cfg.Typst), col, aud),
 			API:          api.New(st, files, col),
+			Ingest:       emailalerts.NewIngest(st),
 			Static:       static,
 			Audit:        aud,
 			Limiter:      httpserver.NewLimiter(cfg.RateLimit, time.Minute),
 			LockdownFile: cfg.LockdownFile,
+			AlertsKeyCheck: func(ctx context.Context, p auth.Principal) error {
+				return st.ForOwner(p.Owner).CheckAlertsKey(ctx, p.TokenID)
+			},
 			AlertsKeyUsed: func(ctx context.Context, p auth.Principal) error {
 				return st.ForOwner(p.Owner).UseAlertsKey(ctx, p.TokenID)
 			},

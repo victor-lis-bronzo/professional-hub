@@ -88,8 +88,8 @@ func TestChaveDosAlertasRecusaSemCache(t *testing.T) {
 	check("segredo", http.StatusServiceUnavailable)
 }
 
-// Se o registro do uso recusa o pedido, a rota não roda.
-func TestChaveDosAlertasRecusadaNoRegistroDoUso(t *testing.T) {
+// Se a conferência da chave recusa o pedido, a rota não roda.
+func TestChaveDosAlertasRecusadaNaConferencia(t *testing.T) {
 	for _, c := range []struct {
 		err  error
 		want int
@@ -100,7 +100,7 @@ func TestChaveDosAlertasRecusadaNoRegistroDoUso(t *testing.T) {
 			Resolve: func(context.Context, string) (auth.Principal, error) {
 				return auth.Principal{Owner: "o", TokenID: "k1", Kind: auth.KindAPI, Scopes: []string{auth.ScopeAlerts}}, nil
 			},
-			AlertsKeyUsed: func(context.Context, auth.Principal) error { return c.err },
+			AlertsKeyCheck: func(context.Context, auth.Principal) error { return c.err },
 		})
 		r := httptest.NewRequest("POST", "/ingest/email/run", nil)
 		r.Header.Set("Authorization", "Bearer x")

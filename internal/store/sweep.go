@@ -272,6 +272,9 @@ func (r *Repo) AddCitedCompany(ctx context.Context, name, page string) (c Compan
 		if e != nil {
 			return e
 		}
+		if _, e = r.keepListed(ctx, q, c.ID); e != nil {
+			return e
+		}
 		if page == "" {
 			s, e := r.suggestionRow(ctx, q, c.ID)
 			if e != nil {

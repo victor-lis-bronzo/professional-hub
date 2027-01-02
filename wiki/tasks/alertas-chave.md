@@ -32,8 +32,8 @@ Peça A2.3 de [[plano-dos-alertas-por-email]]: o escopo `alertas:entregar`, a cr
 | alertas-por-email/T10 | internal/store/alerts_key_test.go | green |
 
 ## Notas
-- `last_used_at` da chave dos alertas só é gravado por um pedido aceito em `/ingest/email/`. Uma recusa em outro lugar não conta como uso.
-- `UseAlertsKey` confere na mesma transação se a chave ainda vale: revogada ou trocada no meio do pedido, ele responde 401 e não revoga nada.
+- `last_used_at` da chave dos alertas só é gravado por um pedido aceito em `/ingest/email/` (resposta 2xx da rota, desde [[alertas-receber-vagas]]). Uma recusa em outro lugar não conta como uso.
+- `CheckAlertsKey` recusa com 401, antes da rota, a chave que deixou de valer. `UseAlertsKey`, depois dela, confere de novo na mesma transação e não revoga nada se a chave caiu no meio do pedido.
 - Com a chave em uso revogada e outra valendo, a situação é a da outra.
 
 ## Fora do escopo
