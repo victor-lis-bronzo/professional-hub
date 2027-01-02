@@ -96,6 +96,7 @@ Sem outra chave válida (a primeira, ou a que se cria depois de uma revogada), o
 | Em cima do título | `Última execução hoje, 9h` |
 | Título | `O código não roda desde as 9h`. À 1h, `desde a 1h`. Ontem, `desde ontem`. Antes, `desde 30/12` |
 | Nota de problema | `Nenhum alerta está sendo lido`, `Seus e-mails continuam na caixa de entrada. Quando o código voltar, ele lê os que faltaram.` |
+| Chave nova por colar | Só com uma chave criada e não usada: nota `Falta colar a chave nova no Apps Script.`, com o botão claro `Trocar a chave`, que leva a `#/alertas/chave` |
 | Passo 1 | `1. Abra o projeto`, `No Apps Script, entre em Execuções e veja o último erro.`, botão escuro `Abrir o Apps Script` |
 | Passo 2 | `2. Ligue de novo`, `No editor, escolha “instalar”, toque em Executar e aceite o que o Google pedir.` |
 | Passo 3 | `3. Não voltou? Peça ao Claude`, `Mande o erro que aparece em Execuções.`, `Copiar o pedido` |
