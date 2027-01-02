@@ -6,7 +6,7 @@ updated: 2027-01-02
 
 # Índice
 
-> Última atualização: 2027-01-02 · 258 páginas · 11 fontes
+> Última atualização: 2027-01-02 · 259 páginas · 11 fontes
 
 ## Visão geral
 - [[overview]] — Plataforma 24/7 de vagas e candidaturas com servidor MCP; o Claude é o agente.
